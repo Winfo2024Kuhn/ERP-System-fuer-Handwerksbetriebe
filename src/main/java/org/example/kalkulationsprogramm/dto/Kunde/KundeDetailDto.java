@@ -13,7 +13,12 @@ public class KundeDetailDto {
     private String kundennummer;
     private String name;
     private String anrede;
+    /** Name des Hauptansprechpartners (abgeleitet, gepflegt unter {@code /api/kunden/{id}/ansprechpartner}). */
     private String ansprechspartner;
+    /** Anrede für Dokumente und Mails: die des Hauptansprechpartners, ohne ihn die des Kunden; null = Damen und Herren. */
+    private String anredeAnschreiben;
+    /** Zähler am Reiter „Ansprechpartner“. */
+    private long ansprechpartnerAnzahl;
     /** PRIVAT, FIRMA oder OEFFENTLICH (nie null). */
     private String kundenart;
     /** USt-IdNr. (nur Firma und öffentlicher Auftraggeber), sonst null. */

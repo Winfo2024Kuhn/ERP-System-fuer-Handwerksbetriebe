@@ -6,6 +6,9 @@ import { KundeNotizenTab } from '../../components/KundeNotizenTab';
 import { cn } from '../../lib/utils';
 import type { KundeDetail } from '../../types';
 import { KontaktAnrufeTab } from '../telefon/KontaktAnrufeTab';
+import { KUNDE_BEREICH } from '../ansprechpartner/ansprechpartnerBereich';
+import { AnsprechpartnerTab } from '../ansprechpartner/AnsprechpartnerTab';
+import { domainDerHauptEmail } from '../lieferanten/lieferantEmail';
 import { KartenLeerzustand } from './karten/KartenLeerzustand';
 import { KundenAnfrageKarte } from './karten/KundenAnfrageKarte';
 import { KundenDokumentKarte } from './karten/KundenDokumentKarte';
@@ -41,8 +44,16 @@ export const KundenReiterLeiste: React.FC<{ tabs: KundenReiterEintrag[]; aktiv: 
     </div>
 );
 
+interface KundenReiterInhaltProps {
+    kunde: KundeDetail;
+    aktiv: KundeDetailTab;
+    onAnsprechpartnerAnzahl: (anzahl: number) => void;
+    /** Hauptansprechpartner geändert: Kopf und Kontaktspalte brauchen die frische Akte. */
+    onNeuLaden: () => void;
+}
+
 /** Inhalt des gewählten Reiters der Kundenakte. */
-export const KundenReiterInhalt: React.FC<{ kunde: KundeDetail; aktiv: KundeDetailTab }> = ({ kunde, aktiv }) => {
+export const KundenReiterInhalt: React.FC<KundenReiterInhaltProps> = ({ kunde, aktiv, onAnsprechpartnerAnzahl, onNeuLaden }) => {
     const navigate = useNavigate();
     const projekte = kunde.projekte || [];
     const anfragen = kunde.anfragen || [];
@@ -61,6 +72,17 @@ export const KundenReiterInhalt: React.FC<{ kunde: KundeDetail; aktiv: KundeDeta
     switch (aktiv) {
         case 'emails':
             return <EmailsTab bezug="kunde" bezugId={kunde.id} showComposeButton={false} showReplyButton={false} />;
+        case 'ansprechpartner':
+            return (
+                <AnsprechpartnerTab
+                    key={kunde.id}
+                    bereich={KUNDE_BEREICH}
+                    besitzerId={kunde.id}
+                    onAnzahl={onAnsprechpartnerAnzahl}
+                    onHauptGeaendert={onNeuLaden}
+                    hauptDomain={domainDerHauptEmail(kunde.kundenEmails)}
+                />
+            );
         case 'anrufe':
             return <KontaktAnrufeTab typ="KUNDE" kontaktId={kunde.id} />;
         case 'projekte':

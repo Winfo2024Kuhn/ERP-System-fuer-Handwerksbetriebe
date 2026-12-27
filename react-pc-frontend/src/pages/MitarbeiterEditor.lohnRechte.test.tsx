@@ -36,6 +36,7 @@ beforeEach(() => {
         if (url === '/api/abteilungen') return antwort([{ id: 7, name: 'Werkstatt' }]);
         if (url === '/api/lohnabrechnungen/berechtigung') return antwort({ darfLohnSehen: rolle.lohnRecht ?? rolle.isAdmin });
         if (url.startsWith('/api/mitarbeiter/') && init?.method === 'PUT') return antwort({ ...CHEF, ...JSON.parse(String(init.body)) });
+        if (url.startsWith('/api/zeitverwaltung/zeitkonten/')) return antwort({ mitarbeiterId: 4, fuehrtZeitkonto: false, eingerichtet: false, aktuell: null, letzteVersion: null, historie: [] });
         return antwort([]);
     }) as unknown as typeof fetch;
 });

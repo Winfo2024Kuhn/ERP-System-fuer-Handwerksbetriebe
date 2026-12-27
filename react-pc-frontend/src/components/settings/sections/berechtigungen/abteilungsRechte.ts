@@ -4,7 +4,6 @@ import type { ThemenEintrag, ThemenGruppe } from '../../../themen/themen';
 
 /** Rechte, die an oder aus sind. */
 const SCHALTER = [
-    'darfMonatAbschliessen',
     'darfZeiterfassungSehen',
     'darfFinanzenSehen',
     'darfLohnSehen',

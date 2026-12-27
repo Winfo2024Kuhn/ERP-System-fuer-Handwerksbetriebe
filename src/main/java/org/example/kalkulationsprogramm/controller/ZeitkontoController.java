@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.example.kalkulationsprogramm.config.NurAdminAmPc;
 import org.example.kalkulationsprogramm.dto.ZeitkontoStatusDto;
 import org.example.kalkulationsprogramm.dto.ZeitkontoWechselDto;
 import org.example.kalkulationsprogramm.dto.ZeitkontoWechselErgebnisDto;
@@ -23,13 +24,16 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * Zeitkonten der Mitarbeiter (Stand, Wechsel mit Vorschau, Ausschalten) und das Neu-Befüllen des
- * MonatsSaldo-Zwischenspeichers. Aus dem früheren {@code ZeitverwaltungController} ausgelagert
- * (Issue #451); Pfade und Rechte unverändert.
+ * MonatsSaldo-Zwischenspeichers, am PC nur für Admins. Aus dem früheren {@code ZeitverwaltungController} ausgelagert
+ * (Issue #451).
  */
 @RestController
+@NurAdminAmPc(ZeitkontoController.NUR_ADMIN)
 @RequestMapping("/api/zeitverwaltung")
 @RequiredArgsConstructor
 public class ZeitkontoController {
+
+    static final String NUR_ADMIN = "Zeitkonten sehen und ändern nur Admins.";
 
     private final ZeitkontoWechselService wechselService;
     private final MonatsSaldoWarmupService monatsSaldoWarmupService;

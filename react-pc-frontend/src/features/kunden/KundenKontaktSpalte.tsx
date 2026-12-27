@@ -1,5 +1,5 @@
 import React from 'react';
-import { CreditCard, FileCheck, Landmark, Mail, MapPin, Phone, Smartphone, User } from 'lucide-react';
+import { Cake, CreditCard, FileCheck, Landmark, Mail, MapPin, Phone, Smartphone, User } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import GoogleMapsEmbed from '../../components/GoogleMapsEmbed';
 import { alsKundenArt } from '../../lib/kundenSteuerAngaben';
@@ -48,11 +48,10 @@ export const KundenKontaktSpalte: React.FC<KundenKontaktSpalteProps> = ({ kunde,
                 {kunde.ansprechspartner && (
                     <KontaktZeile symbol={User} beschriftung="Ansprechpartner">
                         <p className={WERT}>{kunde.ansprechspartner}</p>
-                        {geburtstag && <p className="text-sm text-slate-600">Geburtstag: {geburtstag}</p>}
                     </KontaktZeile>
                 )}
-                {!kunde.ansprechspartner && geburtstag && (
-                    <KontaktZeile symbol={User} beschriftung="Geburtstag">
+                {geburtstag && (
+                    <KontaktZeile symbol={Cake} beschriftung="Geburtstag">
                         <p className={WERT}>{geburtstag}</p>
                     </KontaktZeile>
                 )}

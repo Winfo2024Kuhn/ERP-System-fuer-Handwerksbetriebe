@@ -89,7 +89,7 @@ export interface EditorTeile {
  * Zitierte Vorgänger-Mail: an der Klasse erkennen, sonst am typischen Rand-Stil. Ein Kasten
  * aus der Vorlage (z. B. zum Online-Annehmen) hat denselben Rand, ist aber kein Zitat.
  */
-function findeZitat(container: Element): Element | null {
+export function findeZitat(container: Element): Element | null {
     return container.querySelector('.email-quote')
         ?? [...container.querySelectorAll('div[style*="border-left"]')].find(e => !e.closest('[data-stammtext]')) ?? null;
 }

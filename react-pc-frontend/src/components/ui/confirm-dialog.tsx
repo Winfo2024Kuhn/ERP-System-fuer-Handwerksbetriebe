@@ -158,18 +158,20 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                                     </p>
                                 </div>
 
-                                <div className="flex gap-3 w-full mt-2">
+                                {/* Beide Knöpfe gleich breit; ein längerer Text bekommt mehr Platz, statt umzubrechen.
+                                    Passen sie nicht nebeneinander, stehen sie untereinander. */}
+                                <div className="flex flex-wrap gap-3 w-full mt-2">
                                     <button
                                         onClick={handleCancel}
                                         autoFocus={dialog.standardFokus === 'abbrechen'}
-                                        className="flex-1 px-4 py-2.5 text-sm font-medium rounded-xl border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-300"
+                                        className="flex-1 min-w-fit px-4 py-2.5 text-sm font-medium rounded-xl border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-300"
                                     >
                                         {dialog.cancelLabel || 'Abbrechen'}
                                     </button>
                                     <button
                                         onClick={handleConfirm}
                                         autoFocus={dialog.standardFokus !== 'abbrechen'}
-                                        className={`flex-1 px-4 py-2.5 text-sm font-medium rounded-xl transition-colors focus:outline-none focus:ring-2 ${confirmBtnMap[variant]}`}
+                                        className={`flex-1 min-w-fit px-4 py-2.5 text-sm font-medium rounded-xl transition-colors focus:outline-none focus:ring-2 ${confirmBtnMap[variant]}`}
                                     >
                                         {dialog.confirmLabel || 'Bestätigen'}
                                     </button>

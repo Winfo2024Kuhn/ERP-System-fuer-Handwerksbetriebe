@@ -31,8 +31,9 @@ Der Knopf „Standard-Texte“ in der Vorlage legt fest, welche Textbausteine be
 
 Für die Begrüßung `{{Anrede}} {{Ansprechpartner}},` schreiben (statt `{{Ansprechpartner}}` geht auch `{{Kundenname}}`). Das Programm setzt daraus die passende Briefanrede zusammen:
 
-- Kunde mit Anrede „Herr“, „Frau“ oder „Familie“ und eingetragenem Namen: „Sehr geehrter Herr Mustermann,“.
-- Firma, Behörde, „Damen und Herren“, keine Anrede oder kein Name eingetragen: „Sehr geehrte Damen und Herren,“.
+- Hat der Kunde einen Hauptansprechpartner (Kundenakte, Reiter „Ansprechpartner“), zählen dessen Name und Anrede: „Sehr geehrter Herr Max Mustermann,“. Das gilt auch, wenn im Text `{{Kundenname}}` steht.
+- Sonst zählt der Kunde selbst: mit Anrede „Herr“, „Frau“ oder „Familie“ z. B. „Sehr geehrte Familie Mustermann,“.
+- Firma, Behörde, „Damen und Herren“, keine Anrede oder kein Name eingetragen (auch beim Hauptansprechpartner): „Sehr geehrte Damen und Herren,“.
 - Steht im Namen schon „Herr“, „Frau“ oder „Familie“, kommt das Wort nicht doppelt.
 
 `{{Anrede}}` allein ergibt nur den Anfang, z. B. „Sehr geehrter Herr“, bei Firmen „Sehr geehrte Damen und Herren“.

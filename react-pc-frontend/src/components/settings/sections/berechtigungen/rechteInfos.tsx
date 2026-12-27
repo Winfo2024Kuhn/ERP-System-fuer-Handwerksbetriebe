@@ -6,9 +6,9 @@ export function ZeiterfassungSichtbarkeitInfo() {
             <InfoAbschnitt titel="Was passiert im Hintergrund?">
                 <p>
                     Mitarbeiter dieser Abteilung sehen am PC den Bereich „Zeiterfassung“ mit Kalender,
-                    Monatsabschluss und den übrigen Seiten. Administratoren und die Geschäftsführung
+                    Auswertung und Urlaubsanträgen. Administratoren und die Geschäftsführung
                     sehen ihn immer. Gehört ein Mitarbeiter zu mehreren Abteilungen, reicht ein Haken.
-                    Die Seite „Lange Krankheit“ sehen trotzdem nur Administratoren.
+                    Die Seiten „Monatsabschluss“, „Report Centre“, „Zeitkonten“, „Feiertage“ und „Lange Krankheit“ sehen nur Administratoren.
                 </p>
             </InfoAbschnitt>
             <InfoAbschnitt titel="Was bewirkt das?">

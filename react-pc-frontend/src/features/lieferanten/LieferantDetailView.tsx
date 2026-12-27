@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
 import { DetailLayout } from '../../components/DetailLayout';
+import { useGemeldeteAnzahl } from '../../hooks/useGemeldeteAnzahl';
 import { useKontaktAnrufAnzahl } from '../telefon/useKontaktAnrufAnzahl';
 import { useTelefonBerechtigung } from '../telefon/useTelefonBerechtigung';
 import { LieferantDetailKopf } from './LieferantDetailKopf';
@@ -21,19 +21,6 @@ interface Props {
     onEdit: () => void;
 }
 
-/**
- * Zahl am Reiter (Ansprechpartner, Bankverbindungen): zuerst vom Server (Detaildaten),
- * nach Anlegen oder Ändern die Zahl, die der Reiter meldet. Gilt nur für den Lieferanten
- * und Ladestand, für den sie gemeldet wurde.
- */
-function useGemeldeteAnzahl(lieferant: LieferantDetail, ladeVersion: number, vomServer: number | undefined) {
-    const schluessel = `${lieferant.id}-${ladeVersion}`;
-    const [gemeldet, setGemeldet] = useState<{ fuer: string; anzahl: number } | null>(null);
-    const melden = useCallback((anzahl: number) => setGemeldet({ fuer: schluessel, anzahl }), [schluessel]);
-    const anzahl = gemeldet?.fuer === schluessel ? gemeldet.anzahl : vomServer ?? 0;
-    return { anzahl, melden };
-}
-
 /** Detailansicht eines Lieferanten: Kopf, Reiter und Kontaktdaten. */
 export function LieferantDetailView({ lieferant, ladeVersion, activeTab: angefragterTab, onTabChange, onBack, onEdit }: Props) {
     // Reiter "Anrufe" nur mit dem Abteilungs-Recht "Anrufe & Anrufbeantworter".
@@ -42,8 +29,9 @@ export function LieferantDetailView({ lieferant, ladeVersion, activeTab: angefra
     const statistik = nachgeladen.statistik ?? lieferant.statistik;
     const statistikLaedt = nachgeladen.statistik === undefined && !lieferant.statistik;
     const anrufAnzahl = useKontaktAnrufAnzahl('LIEFERANT', Number(lieferant.id) || null, darfTelefon);
-    const ansprechpartner = useGemeldeteAnzahl(lieferant, ladeVersion, lieferant.ansprechpartnerAnzahl);
-    const bankverbindungen = useGemeldeteAnzahl(lieferant, ladeVersion, lieferant.bankverbindungAnzahl);
+    const zaehlerFuer = `${lieferant.id}-${ladeVersion}`;
+    const ansprechpartner = useGemeldeteAnzahl(zaehlerFuer, lieferant.ansprechpartnerAnzahl);
+    const bankverbindungen = useGemeldeteAnzahl(zaehlerFuer, lieferant.bankverbindungAnzahl);
     const artikelnummern = useOffeneArtikelnummern(Number(lieferant.id));
     // Ohne Recht fällt ein ?tab=anrufe bzw. ?tab=artikelnummern auf den E-Mail-Verlauf zurück.
     const ohneRecht = (angefragterTab === 'anrufe' && !darfTelefon) || (angefragterTab === 'artikelnummern' && artikelnummern.keinRecht);

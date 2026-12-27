@@ -39,7 +39,7 @@ class MonatsabschlussUebersichtSecurityTest {
     @MockitoBean PlatformTransactionManager tm;
     static final String B="/api/zeitverwaltung/monatsabschluesse";
     FrontendUserPrincipal principal() {
-        var m=new Mitarbeiter();m.setId(1L);var a=new Abteilung();a.setDarfMonatAbschliessen(true);m.setAbteilungen(Set.of(a));var p=new FrontendUserProfile();p.setMitarbeiter(m);when(profiles.findById(70L)).thenReturn(Optional.of(p));return new FrontendUserPrincipal(70L,"test@example.com","Max Mustermann","",true,Set.of());
+        var m=new Mitarbeiter();m.setId(1L);var p=new FrontendUserProfile();p.setMitarbeiter(m);when(profiles.findById(70L)).thenReturn(Optional.of(p));return new FrontendUserPrincipal(70L,"test@example.com","Max Mustermann","",true,Set.of(FrontendUserRole.ADMIN));
     }
     @BeforeEach
     void sitzungsRechteUnveraendert() {
@@ -47,7 +47,7 @@ class MonatsabschlussUebersichtSecurityTest {
     }
 
     @Test void anonym401() throws Exception { for(String path:List.of("/uebersicht","/vergleich","/jahresvergleich")) mvc.perform(get(B+path).param("jahr","2025").param("monat","1").header("X-Mitarbeiter-Id","1")).andExpect(status().isUnauthorized());mvc.perform(post(B+"/sammelabschluss").with(csrf()).contentType("application/json").content("{\"auswahl\":[]}")).andExpect(status().isUnauthorized()); }
-    @Test @WithMockUser void alleEndpunkteVerlangenRecht() throws Exception { for(String path:List.of("/uebersicht","/vergleich","/jahresvergleich"))mvc.perform(get(B+path).param("jahr","2025").param("monat","1")).andExpect(status().isForbidden());mvc.perform(post(B+"/sammelabschluss").with(csrf()).contentType("application/json").content("{\"auswahl\":[]}")).andExpect(status().isForbidden());verifyNoInteractions(repo,saldo,tm); }
+    @Test @WithMockUser void alleEndpunkteVerlangenRecht() throws Exception { for(String path:List.of("/uebersicht","/vergleich","/jahresvergleich"))mvc.perform(get(B+path).param("jahr","2025").param("monat","1")).andExpect(status().isForbidden()).andExpect(jsonPath("$.message").value(MonatsabschlussBerechtigungService.NUR_ADMIN));mvc.perform(post(B+"/sammelabschluss").with(csrf()).contentType("application/json").content("{\"auswahl\":[]}")).andExpect(status().isForbidden());verifyNoInteractions(repo,saldo,tm); }
     @Test void berechtigterZugriffUndUngueltigeFilter() throws Exception {
         var p=principal();mvc.perform(get(B+"/uebersicht").with(user(p)).param("jahr","2025").param("monat","1")).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
         mvc.perform(get(B+"/vergleich").with(user(p)).param("jahr","2025").param("monat","1")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(6));

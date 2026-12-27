@@ -26,7 +26,8 @@ const tag = (nr: number, wochentag: number) => ({
     buchungen: [],
 });
 
-async function stubbeApi(page: Page, opts: { darfMonatAbschliessen?: boolean; festgeschrieben?: boolean } = {}) {
+async function stubbeApi(page: Page, opts: { admin?: boolean; festgeschrieben?: boolean } = {}) {
+    const admin = opts.admin ?? true;
     const abwesenheiten: Array<{ datum: string; typ: string; halberTag: boolean }> = [];
     await page.route('**/api/**', (route) => {
         const url = new URL(route.request().url());
@@ -34,11 +35,11 @@ async function stubbeApi(page: Page, opts: { darfMonatAbschliessen?: boolean; fe
         const methode = route.request().method();
 
         if (pfad === '/api/auth/me') {
-            return json(route, { id: 1, username: 'anna.buero', vorname: 'Anna', nachname: 'Büro', admin: true, roles: ['ADMIN'], requiresInitialSetup: false });
+            return json(route, { id: 1, username: 'anna.buero', vorname: 'Anna', nachname: 'Büro', admin, roles: admin ? ['ADMIN'] : ['USER'], requiresInitialSetup: false });
         }
         if (pfad === '/api/notifications/summary') return json(route, { totalCount: 0, categories: [], recentItems: [] });
         if (pfad === '/api/mitarbeiter') return json(route, [{ id: 1, vorname: 'Max', nachname: 'Mustermann', aktiv: true }]);
-        if (pfad.endsWith('/berechtigung')) return json(route, { darfMonatAbschliessen: opts.darfMonatAbschliessen ?? true });
+        if (pfad.endsWith('/berechtigung')) return json(route, { darfMonatAbschliessen: admin });
         if (pfad === '/api/zeitverwaltung/monatsabschluesse/1/2026/8') {
             return json(route, {
                 mitarbeiterId: 1, jahr: 2026, monat: 8, festgeschrieben: opts.festgeschrieben ?? false, version: 1,
@@ -106,8 +107,8 @@ test('Rechtsklick bucht den angeklickten Tag; Resturlaub mit halben Tagen und In
     expect(abwesenheiten).toHaveLength(1);
 });
 
-test('ohne Abschlussrecht fehlt „Monatsabschluss zurücksetzen" und der Dialog erklärt warum', async ({ page }, testInfo) => {
-    await stubbeApi(page, { darfMonatAbschliessen: false, festgeschrieben: true });
+test('ohne Admin-Recht fehlt „Monatsabschluss zurücksetzen" und der Dialog erklärt warum', async ({ page }, testInfo) => {
+    await stubbeApi(page, { admin: false, festgeschrieben: true });
     await stubbeZeiterfassungSichtbarkeit(page);
     await page.goto('/zeitbuchungen?mitarbeiterId=1&jahr=2026&monat=8');
     await expect(page.getByText(/Abgeschlossen – die Monatssummen/)).toBeVisible();
@@ -116,7 +117,7 @@ test('ohne Abschlussrecht fehlt „Monatsabschluss zurücksetzen" und der Dialog
     const dialog = page.getByRole('dialog', { name: 'Monatsabschluss ist festgeschrieben' });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { name: /Monatsabschluss zurücksetzen/ })).toHaveCount(0);
-    await expect(dialog).toContainText('fehlt dir das Abschlussrecht');
+    await expect(dialog).toContainText('Zurücksetzen können ihn nur Administratoren.');
     await designPruefung(page, testInfo, 'kalender-festgeschrieben-ohne-recht', {
         primaerAktion: dialog.getByRole('button', { name: 'Nur ansehen' }),
     });

@@ -34,6 +34,11 @@ export function istGesperrterStammtext(element: Element): boolean {
     return element.getAttribute(MARKE) === kennung(normalisiert(element));
 }
 
+/** Nach einer Änderung durchs Programm (Anrede getauscht): Das Element gilt weiter als Vorlage. */
+export function erneuereStammtextMarke(element: Element): void {
+    element.setAttribute(MARKE, kennung(normalisiert(element)));
+}
+
 function huelleZeile(zeile: ChildNode[]): void {
     while (zeile.length && !hatText(zeile[0])) zeile.shift();
     while (zeile.length && !hatText(zeile[zeile.length - 1])) zeile.pop();

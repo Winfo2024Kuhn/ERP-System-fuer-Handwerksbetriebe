@@ -181,15 +181,15 @@ class LieferantAnsprechpartnerRepositoryTest {
 
         for (String wort : List.of("MAX", "mustermann", "max muster", "@musterstahl", "innendienst", "musterstahl")) {
             assertThat(repository.sucheKontakte(LikeMuster.enthaelt(wort), PageRequest.of(0, 30)))
-                    .as(wort).extracting(LieferantKontaktTreffer::id).contains(max.getId());
+                    .as(wort).extracting(AnsprechpartnerTreffer::id).contains(max.getId());
         }
-        LieferantKontaktTreffer treffer = repository.sucheKontakte(LikeMuster.enthaelt("musterstahl"),
+        AnsprechpartnerTreffer treffer = repository.sucheKontakte(LikeMuster.enthaelt("musterstahl"),
                 PageRequest.of(0, 30)).getFirst();
         assertThat(treffer.vorname()).isEqualTo("Max");
         assertThat(treffer.nachname()).isEqualTo("Mustermann");
         assertThat(treffer.aufgabe()).isEqualTo("Innendienst");
         assertThat(treffer.email()).isEqualTo("max.mustermann@musterstahl.example");
-        assertThat(treffer.lieferantenname()).isEqualTo("Musterstahl GmbH");
+        assertThat(treffer.firma()).isEqualTo("Musterstahl GmbH");
         assertThat(repository.sucheKontakte(LikeMuster.enthaelt("'; DROP TABLE lieferanten; --"),
                 PageRequest.of(0, 30))).isEmpty();
         assertThat(repository.sucheKontakte(LikeMuster.enthaelt("%"), PageRequest.of(0, 30))).isEmpty();
@@ -204,10 +204,10 @@ class LieferantAnsprechpartnerRepositoryTest {
         em.flush();
 
         assertThat(repository.sucheKontakte(LikeMuster.enthaelt("beispiel"), PageRequest.of(0, 30)))
-                .extracting(LieferantKontaktTreffer::vorname).containsExactly("Moritz");
+                .extracting(AnsprechpartnerTreffer::vorname).containsExactly("Moritz");
         // Mustermann ohne Vorname hat keine Adresse und fällt weg; Erika und Max bleiben, nach Name sortiert
         assertThat(repository.sucheKontakte(LikeMuster.enthaelt("muster"), PageRequest.of(0, 30)))
-                .extracting(LieferantKontaktTreffer::vorname).containsExactly("Erika", "Max");
+                .extracting(AnsprechpartnerTreffer::vorname).containsExactly("Erika", "Max");
         assertThat(repository.sucheKontakte(LikeMuster.enthaelt("muster"), PageRequest.of(0, 1))).hasSize(1);
     }
 

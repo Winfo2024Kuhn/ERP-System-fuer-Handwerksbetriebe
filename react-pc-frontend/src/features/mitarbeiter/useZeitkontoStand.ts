@@ -7,8 +7,8 @@ interface Anlass {
     bearbeitenOffen: boolean;
     arbeitszeitOffen: boolean;
     mitarbeiterId: number | undefined;
-    /** Recht „Zeiterfassung sehen“ (null = wird geprüft). Ohne Recht wird nichts geladen. */
-    darfZeiterfassung: boolean | null;
+    /** Zeitkonten pflegen nur Admins; für alle anderen wird nichts geladen. */
+    istAdmin: boolean;
 }
 
 /**
@@ -17,7 +17,7 @@ interface Anlass {
  * sobald beide Dialoge zu sind.
  */
 export function useZeitkontoStand(anlass: Anlass) {
-    const { bearbeitenOffen, arbeitszeitOffen, mitarbeiterId, darfZeiterfassung } = anlass;
+    const { bearbeitenOffen, arbeitszeitOffen, mitarbeiterId, istAdmin } = anlass;
     const toast = useToast();
     const [status, setStatus] = useState<ZeitkontoStatus | null>(null);
     const [modelle, setModelle] = useState<Zeitkontenmodell[]>([]);
@@ -43,10 +43,10 @@ export function useZeitkontoStand(anlass: Anlass) {
     if (vorher.bearbeitenOffen !== bearbeitenOffen
         || vorher.arbeitszeitOffen !== arbeitszeitOffen
         || vorher.mitarbeiterId !== mitarbeiterId
-        || vorher.darfZeiterfassung !== darfZeiterfassung) {
-        setVorher({ bearbeitenOffen, arbeitszeitOffen, mitarbeiterId, darfZeiterfassung });
+        || vorher.istAdmin !== istAdmin) {
+        setVorher({ bearbeitenOffen, arbeitszeitOffen, mitarbeiterId, istAdmin });
         if (bearbeitenOffen && mitarbeiterId) {
-            if (darfZeiterfassung === true) setLaedt(true);
+            if (istAdmin) setLaedt(true);
         } else if (!bearbeitenOffen && !arbeitszeitOffen) {
             setStatus(null);
         }
@@ -54,8 +54,8 @@ export function useZeitkontoStand(anlass: Anlass) {
 
     // Nur beim Öffnen oder für einen anderen Mitarbeiter erneut laden.
     useEffect(() => {
-        if (bearbeitenOffen && mitarbeiterId && darfZeiterfassung === true) void laden(mitarbeiterId);
-    }, [bearbeitenOffen, arbeitszeitOffen, mitarbeiterId, darfZeiterfassung, laden]);
+        if (bearbeitenOffen && mitarbeiterId && istAdmin) void laden(mitarbeiterId);
+    }, [bearbeitenOffen, arbeitszeitOffen, mitarbeiterId, istAdmin, laden]);
 
     return { status, setStatus, modelle, laedt };
 }

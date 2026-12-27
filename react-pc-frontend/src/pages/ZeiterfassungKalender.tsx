@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Loader2, Calendar, Clock, Briefcase, BarChart2, RefreshCw, Plane, Stethoscope, GraduationCap, Calculator, TrendingUp, Palmtree, CalendarCheck, LockKeyhole, History, LockOpen, Eye } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, Loader2, Calendar, Clock, Briefcase, BarChart2, RefreshCw, Plane, Stethoscope, GraduationCap, Calculator, TrendingUp, Palmtree, LockKeyhole, LockOpen, Eye } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { Button } from '../components/ui/button';
 import { Select } from '../components/ui/select-custom';
@@ -13,6 +13,7 @@ import { anspruchHinweis, formatUrlaubstage, vorjahresHinweis, type VorjahresRes
 import { InfoAbschnitt, InfoButton } from '../components/ui/info-button';
 import { useMonatsabschlussBerechtigung } from '../features/monatsabschluss/useMonatsabschlussBerechtigung';
 import { DayEditorModal } from '../features/zeitkalender/DayEditorModal';
+import { MonatsabschlussKasten } from '../features/zeitkalender/MonatsabschlussKasten';
 import { useTagAusLink } from '../features/zeitkalender/useTagAusLink';
 import type { Arbeitsgang, KalenderData, KalenderTag, Mitarbeiter, Monatsabschluss, Projekt } from '../features/zeitkalender/kalenderTypen';
 
@@ -638,37 +639,13 @@ export default function ZeiterfassungKalender() {
                     </div>
                 </div>
 
-                {selectedMitarbeiter && !istGeschaeftsfuehrer && <section aria-label="Monatsabschluss" className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                        <div className="min-w-0 flex-1">
-                            <h2 className="flex items-center gap-2 font-semibold text-slate-900">
-                                {aktuellerAbschluss?.festgeschrieben ? <LockKeyhole className="h-4 w-4 text-slate-600" /> : <CalendarCheck className="h-4 w-4 text-rose-600" />}
-                                Monatsabschluss · {MONATE[monat]} {jahr}
-                            </h2>
-                            {abschlussLaedt ? <p role="status" className="mt-2 motion-safe:animate-pulse text-sm text-slate-500">Monatsstand wird geladen …</p>
-                                : abschlussFehler ? <p role="alert" className="mt-1 text-sm text-rose-700">{abschlussFehler} Die Zeiten bleiben sichtbar.</p>
-                                : aktuellerAbschluss && <p className="mt-1 text-sm text-slate-600">
-                                    {aktuellerAbschluss.festgeschrieben ? 'Abgeschlossen – die Monatssummen zeigen den festgehaltenen Stand.' : 'Noch offen – die Stunden werden weiterhin aktuell angezeigt.'}
-                                </p>}
-                        </div>
-                        {abschlussFehler ? (
-                            <Button size="sm" variant="outline" onClick={() => setAbschlussRevision(v => v + 1)}>Monatsstand erneut laden</Button>
-                        ) : (
-                            <Link
-                                to={`/monatsabschluss?jahr=${jahr}&monat=${monat}&mitarbeiterId=${selectedMitarbeiter}`}
-                                className="inline-flex items-center justify-center gap-2 transition-colors px-3 py-1.5 text-sm rounded border border-rose-300 text-rose-700 hover:bg-rose-50 bg-white font-medium"
-                            >
-                                Zum Monatsabschluss
-                            </Link>
-                        )}
-                    </div>
-                    {!!aktuellerAbschluss?.audit.length && <details className="mt-3 border-t border-slate-100 pt-3 text-sm">
-                        <summary className="w-fit cursor-pointer rounded text-slate-700 hover:text-rose-700 focus-visible:ring-2 focus-visible:ring-rose-500"><History className="mr-2 inline h-4 w-4" />Verlauf der Monatsabschlüsse ({aktuellerAbschluss.audit.length})</summary>
-                        <ol className="mt-3 space-y-2 text-slate-600">{aktuellerAbschluss.audit.map(e => <li key={e.id}>
-                            <span className="font-medium text-slate-800">{e.aktion === 'ABSCHLIESSEN' ? 'Abgeschlossen' : 'Wieder geöffnet'}</span> von {e.akteurName} · {new Date(e.zeitpunkt).toLocaleString('de-DE')}
-                        </li>)}</ol>
-                    </details>}
-                </section>}
+                {selectedMitarbeiter && !istGeschaeftsfuehrer && (
+                    <MonatsabschlussKasten
+                        mitarbeiterId={selectedMitarbeiter} jahr={jahr} monat={monat}
+                        abschluss={aktuellerAbschluss} laedt={abschlussLaedt} fehler={abschlussFehler}
+                        onNeuLaden={() => setAbschlussRevision(v => v + 1)} istAdmin={isAdmin}
+                    />
+                )}
 
                 {/* Summary Cards */}
                 {kalenderData && (
@@ -1040,7 +1017,7 @@ export default function ZeiterfassungKalender() {
                                         {abschlussRecht === true
                                             ? 'Um Buchungen zu bearbeiten, setz bitte den Monatsabschluss zurück. Alternativ kannst du die bestehenden Buchungen im Nur-Lese-Modus ansehen.'
                                             : abschlussRecht === false
-                                                ? 'Zum Zurücksetzen fehlt dir das Abschlussrecht – bitte wende dich an jemanden mit diesem Recht. Die bestehenden Buchungen kannst du im Nur-Lese-Modus ansehen.'
+                                                ? `${isAdmin ? 'Zum Zurücksetzen muss dein Benutzer mit einem aktiven Mitarbeiter verknüpft sein.' : 'Zurücksetzen können ihn nur Administratoren.'} Die bestehenden Buchungen kannst du im Nur-Lese-Modus ansehen.`
                                                 : 'Die bestehenden Buchungen kannst du im Nur-Lese-Modus ansehen.'}
                                     </p>
                                 </div>

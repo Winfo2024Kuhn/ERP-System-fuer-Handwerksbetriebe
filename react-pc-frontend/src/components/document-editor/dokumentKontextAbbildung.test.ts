@@ -66,6 +66,19 @@ describe('eindeutigeEmails', () => {
     });
 });
 
+describe('Anrede fürs Anschreiben', () => {
+    it('kommt vom Hauptansprechpartner, nicht vom Kunden', () => {
+        const mitHaupt = { ...kunde, anrede: 'FIRMA', anredeAnschreiben: 'FRAU', ansprechspartner: 'Erika Musterfrau' };
+        expect(dokumentKontextAusProjekt(dokument, { ...projekt, kundeDto: mitHaupt })).toMatchObject({ anrede: 'FRAU', ansprechpartner: 'Erika Musterfrau' });
+        expect(dokumentKontextAusKunde({}, dokument, mitHaupt, false)).toMatchObject({ anrede: 'FRAU' });
+        expect(dokumentKontextAusKunde({}, dokument, { ...kunde, anredeAnschreiben: null }, false).anrede).toBeUndefined();
+    });
+
+    it('ein gebuchtes Dokument kennt den Kunden, damit das Mailfenster seine Ansprechpartner findet', () => {
+        expect(kontextAusDokumentSelbst({ ...dokument, kundeId: 7 }).kundeId).toBe(7);
+    });
+});
+
 describe('Kontext eines neuen Dokuments', () => {
     it('aus dem Projekt: Kunde, Adresse aus Stammdaten, E-Mails, Zahlungsziel des Kunden', () => {
         const ergebnis = neuerKontextAusProjekt({ bezugsdokument: 'X' }, projekt, {

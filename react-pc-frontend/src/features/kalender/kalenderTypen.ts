@@ -44,7 +44,7 @@ export interface Termin {
 export interface Geburtstag {
     /** Tag im abgefragten Zeitraum, an dem gefeiert wird. */
     datum: string;
-    art: 'MITARBEITER' | 'KUNDE' | 'LIEFERANT_ANSPRECHPARTNER';
+    art: 'MITARBEITER' | 'KUNDE' | 'KUNDE_ANSPRECHPARTNER' | 'LIEFERANT_ANSPRECHPARTNER';
     name: string;
     firma: string | null;
     mitarbeiterId: number | null;

@@ -4,6 +4,7 @@ import org.example.kalkulationsprogramm.config.CloudflareAccessJwtFilter;
 import org.example.kalkulationsprogramm.config.FrontendUserDetailsService;
 import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
 import org.example.kalkulationsprogramm.config.SecurityConfig;
+import org.example.kalkulationsprogramm.domain.FrontendUserRole;
 import org.example.kalkulationsprogramm.dto.zeitbericht.SteuerberaterBerichtDto;
 import org.example.kalkulationsprogramm.service.ZeiterfassungSichtbarkeitService;
 import org.example.kalkulationsprogramm.service.zeitbericht.MitarbeiterBerichtPdfService;
@@ -67,7 +68,7 @@ class ZeitberichtControllerSecurityTest {
     @MockitoBean MitarbeiterBerichtPdfService mitarbeiterPdf;
 
     private final FrontendUserPrincipal principal =
-            new FrontendUserPrincipal(70L, "test@example.com", "Max Mustermann", "", true, Set.of());
+            new FrontendUserPrincipal(70L, "test@example.com", "Max Mustermann", "", true, Set.of(FrontendUserRole.ADMIN));
 
     @BeforeEach
     void setUp() {
@@ -85,10 +86,12 @@ class ZeitberichtControllerSecurityTest {
     }
 
     @Test
-    void ohneRechtZeiterfassungIst403() throws Exception {
-        when(sichtbarkeit.darfZeiterfassungSehen(any())).thenReturn(false);
-        mvc.perform(get(BASIS + "/steuerberater/pdf").with(user(principal)).param("jahr", "2026").param("monat", "10"))
-                .andExpect(status().isForbidden());
+    void ohneAdminRolleIst403AuchMitRechtZeiterfassung() throws Exception {
+        var ohneAdmin = new FrontendUserPrincipal(71L, "max@example.com", "Max Mustermann", "", true,
+                Set.of(FrontendUserRole.USER));
+        mvc.perform(get(BASIS + "/steuerberater/pdf").with(user(ohneAdmin)).param("jahr", "2026").param("monat", "10"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("Das Report Centre sehen nur Admins."));
         verifyNoInteractions(steuerberaterService, steuerberaterPdf);
     }
 

@@ -26,3 +26,31 @@ describe('ladeMailText', () => {
         expect(await betragBei(0)).toBe('3.200,00 €');
     });
 });
+
+describe('ladeMailText – Hauptansprechpartner', () => {
+    const HAUPT = { id: 1, anrede: 'FRAU', vorname: 'Erika', nachname: 'Musterfrau', email: 'erika@musterbau.example', hauptansprechpartner: true };
+    const mitKunde = { ...kontext, kontextDaten: { kundenName: 'Musterbau GmbH', anrede: 'FIRMA', kundeId: 7, kundenEmails: ['info@musterbau.example'] } };
+
+    async function anfrageBei(personen: unknown, ok = true) {
+        const fetchMock = vi.fn().mockImplementation((url: string) => Promise.resolve(url === '/api/kunden/7/ansprechpartner'
+            ? { ok, status: ok ? 200 : 500, json: () => Promise.resolve(personen) }
+            : { ok: true, json: () => Promise.resolve({ body: '<p>Hallo</p>' }) }));
+        vi.stubGlobal('fetch', fetchMock);
+        expect(await ladeMailText(mitKunde, { ...angaben, steuersatz: 0.19 })).toBe('<p>Hallo</p>');
+        return JSON.parse(fetchMock.mock.calls.find(([url]) => url === '/api/email/template')![1].body);
+    }
+
+    it('füllt Anrede, Name und Empfänger mit der Hauptperson', async () => {
+        expect(await anfrageBei([HAUPT])).toMatchObject({ anrede: 'FRAU', ansprechpartner: 'Erika Musterfrau', recipient: 'erika@musterbau.example' });
+    });
+
+    it('nimmt ohne E-Mail der Hauptperson die Adresse des Kunden und ohne Anrede keine vom Kunden', async () => {
+        expect(await anfrageBei([{ ...HAUPT, anrede: null, email: null }])).toMatchObject({ anrede: null, ansprechpartner: 'Erika Musterfrau', recipient: 'info@musterbau.example' });
+    });
+
+    it('nimmt ohne Hauptperson oder nach einem Fehler die Angaben des Dokuments', async () => {
+        const erwartet = { anrede: 'FIRMA', ansprechpartner: '', recipient: 'info@musterbau.example' };
+        expect(await anfrageBei([{ ...HAUPT, hauptansprechpartner: false }])).toMatchObject(erwartet);
+        expect(await anfrageBei({}, false)).toMatchObject(erwartet);
+    });
+});

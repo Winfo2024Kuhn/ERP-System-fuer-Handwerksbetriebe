@@ -90,7 +90,7 @@ describe('Kundeneditor – Geburtstag beim Bearbeiten', () => {
 
         await waitFor(() => expect(gespeichert).toHaveLength(1));
         expect(gespeichert[0].geburtstag).toBe('1975-12-24');
-        expect(await screen.findByText('Geburtstag: 24.12.')).toBeInTheDocument();
+        expect(await screen.findByText('24.12.')).toBeInTheDocument();
     });
 
     it('ein zweites Bearbeiten direkt nach dem Speichern behält den Geburtstag', async () => {
@@ -100,7 +100,7 @@ describe('Kundeneditor – Geburtstag beim Bearbeiten', () => {
         await user.click(await screen.findByRole('button', { name: /Bearbeiten/ }));
         await user.click(await screen.findByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(gespeichert).toHaveLength(1));
-        expect(await screen.findByText('Geburtstag: 17.12.')).toBeInTheDocument();
+        expect(await screen.findByText('17.12.')).toBeInTheDocument();
 
         await user.click(screen.getByRole('button', { name: /Bearbeiten/ }));
         expect(await screen.findByLabelText('Geburtstag')).toHaveTextContent('17.12.1980');

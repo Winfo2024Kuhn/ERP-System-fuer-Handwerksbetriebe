@@ -861,7 +861,7 @@ class AutoAuftragsbestaetigungVersandServiceTest {
         Kunde k = new Kunde();
         k.setAnrede(anrede);
         k.setName(name);
-        k.setAnsprechspartner(ansprechpartner);
+        k.uebernimmHauptansprechpartner(ansprechpartner, anrede);
         return k;
     }
 

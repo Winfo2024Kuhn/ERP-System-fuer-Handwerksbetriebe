@@ -5,7 +5,6 @@ import { Button } from '../components/ui/button';
 import { Select } from '../components/ui/select-custom';
 import { useToast } from '../components/ui/toast';
 import { useConfirm } from '../components/ui/confirm-dialog';
-import { useAuth } from '../auth/AuthContext';
 import { DatevBereich } from '../features/monatsabschluss/DatevBereich';
 import { JahresvergleichCharts } from '../features/monatsabschluss/JahresvergleichCharts';
 import { api } from '../features/monatsabschluss/api';
@@ -50,8 +49,6 @@ export default function Monatsabschluss() {
     // useToast() liefert eine stabile API – kein Ref auf den neuesten Wert nötig.
     const toast = useToast();
     const confirm = useConfirm();
-    // DATEV einrichten dürfen nur Admins (Einstellungen → Zeiterfassung).
-    const { isAdmin } = useAuth();
     const vergangen = filter.jahr * 12 + filter.monat < heute.getFullYear() * 12 + heute.getMonth() + 1;
     const recht = useMonatsabschlussBerechtigung(text => { setFehler(text); toast.error(text); });
     // Neue Abfrage (Recht da, anderer Filter, Neu laden): Ladeanzeige an und alten Fehler weg,
@@ -157,7 +154,7 @@ export default function Monatsabschluss() {
                 <p className="text-slate-500 mt-1">Zeiten prüfen und den Monatsstand für deine Mitarbeiter festhalten.</p>
             </div>
         </header>
-        {recht === null ? <p role="status" className="motion-safe:animate-pulse rounded-lg bg-slate-100 p-6">Abschlussrecht wird geprüft …</p> : !recht ? <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-rose-800">{fehler || 'Keine Berechtigung für den Monatsabschluss. Bitte die Administration um das Abschlussrecht bitten.'}</p> : <>
+        {recht === null ? <p role="status" className="motion-safe:animate-pulse rounded-lg bg-slate-100 p-6">Abschlussrecht wird geprüft …</p> : !recht ? <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-rose-800">{fehler || 'Zum Abschließen muss dein Benutzer mit einem aktiven Mitarbeiter verknüpft sein, denn der Name steht im Verlauf. Verknüpfe ihn unter „Benutzer“.'}</p> : <>
         <section aria-label="Monatsfilter" className="grid grid-cols-5 gap-4 bg-white border border-slate-200 rounded-lg shadow-sm p-4">
             <label className="text-sm font-medium space-y-2">Monat<Select aria-label="Monat" value={String(filter.monat)} options={monate.map((m, i) => ({ value: String(i + 1), label: m }))} onChange={v => aendereFilter({ monat: Number(v) })} /></label>
             <label className="text-sm font-medium space-y-2">Jahr<Select aria-label="Jahr" value={String(filter.jahr)} options={Array.from({ length: 27 }, (_, i) => ({ value: String(heute.getFullYear() + 1 - i), label: String(heute.getFullYear() + 1 - i) }))} onChange={v => aendereFilter({ jahr: Number(v) })} /></label>
@@ -175,7 +172,7 @@ export default function Monatsabschluss() {
             </div>
             <Button variant="outline" size="sm" disabled={laedt || busy} onClick={() => { generation.current++; setAuswahl([]); setRevision(v => v + 1); }}><RefreshCw aria-hidden="true" className="w-4 h-4 mr-2" />Neu laden</Button>
         </div>
-        <DatevBereich auswahl={laedt || busy || !daten ? [] : auswahl} mitarbeiter={mitarbeiter} darfEinrichten={isAdmin} />
+        <DatevBereich auswahl={laedt || busy || !daten ? [] : auswahl} mitarbeiter={mitarbeiter} />
         {laedt ? <p role="status" className="bg-slate-100 rounded-lg p-8 motion-safe:animate-pulse">Monatsdaten werden geladen …</p> : daten && <section className="bg-white border border-slate-200 rounded-lg shadow-sm p-4 space-y-4" aria-label="Monatsübersicht">
             <h2 className="font-semibold text-lg">{monate[filter.monat - 1]} {filter.jahr}</h2>
             <p className="text-sm text-slate-600">Alle Angaben in Stunden. Gesamt = {spalten.filter(([id]) => bestandteile.has(id)).map(([, name]) => name.replace('\u00AD', '')).join(' + ')}. Zeitausgleich baut Überstunden ab und zählt nicht zu Gesamt. Korrektur: von Hand im Büro nachgetragene Stunden.{mitSonstigen && ' Sonstige sind Fortbildungen und ältere Abwesenheiten, die beim Abschluss noch nicht aufgeteilt wurden, bei älteren abgeschlossenen Monaten auch der damalige Zeitausgleich.'}</p>

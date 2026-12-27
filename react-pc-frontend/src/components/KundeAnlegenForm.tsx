@@ -115,16 +115,9 @@ export const KundeAnlegenForm: React.FC<KundeAnlegenFormProps> = ({
                             placeholder="Anrede wählen"
                         />
                     </div>
-                    <div>
-                        <Label htmlFor="kunde-anlegen-ansprechpartner">Ansprechpartner</Label>
-                        <Input
-                            id="kunde-anlegen-ansprechpartner"
-                            value={daten.ansprechspartner}
-                            onChange={e => setFeld('ansprechspartner', e.target.value)}
-                            placeholder="Vor- und Nachname"
-                            className="rounded-lg"
-                        />
-                    </div>
+                    <p className="text-sm text-slate-600 md:self-end md:pb-2">
+                        Ansprechpartner trägst du danach in der Kundenakte im Reiter „Ansprechpartner“ ein.
+                    </p>
                 </div>
 
                 <KundenSteuerFelder

@@ -229,7 +229,9 @@ export function terminAusFeiertag(f: Feiertag): KalenderTermin {
 
 /** Geburtstag als ganztägiger Eintrag: „Geburtstag Max Mustermann“, darunter die Firma. Ohne Alter. */
 export function terminAusGeburtstag(g: Geburtstag): KalenderTermin {
-    const personId = g.mitarbeiterId ?? g.kundeId ?? g.lieferantId ?? g.name
+    // Ein Kunde oder Lieferant kann mehrere Ansprechpartner haben, die am selben Tag feiern: der Name gehört dann dazu.
+    const firmaId = g.mitarbeiterId ?? g.kundeId ?? g.lieferantId ?? g.name
+    const personId = g.art.endsWith('_ANSPRECHPARTNER') ? `${firmaId}-${g.name}` : firmaId
     return {
         key: `g-${g.datum}-${g.art}-${personId}`,
         terminId: null,

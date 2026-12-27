@@ -189,7 +189,7 @@ export async function stubbeTelefonApi(page: Page, optionen: {
             return json(route, { id: 7, kundennummer: 'K-1007', name: 'Max Mustermann', strasse: 'Musterweg 1', plz: '12345', ort: 'Musterstadt', telefon: '0931 1234567', kundenEmails: [], emailAnzahl: 0, projekte: [], anfragen: [], geschaeftsdokumente: [], notizen: [] });
         }
         if (pfad === '/api/abteilungen/berechtigungen') {
-            return json(route, [{ abteilungId: 1, abteilungName: 'Büro', berechtigungen: [], darfMonatAbschliessen: false, darfTelefonSehen: true, darfRechnungenGenehmigen: false, darfRechnungenSehen: false, darfFreigabeAnnahmePushen: false, darfWebseitenAnfragenPushen: false }]);
+            return json(route, [{ abteilungId: 1, abteilungName: 'Büro', berechtigungen: [], darfTelefonSehen: true, darfRechnungenGenehmigen: false, darfRechnungenSehen: false, darfFreigabeAnnahmePushen: false, darfWebseitenAnfragenPushen: false }]);
         }
         if (pfad.startsWith('/api/settings/')) return json(route, {});
         return json(route, []);

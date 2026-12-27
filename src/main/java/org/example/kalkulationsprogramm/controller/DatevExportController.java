@@ -1,10 +1,13 @@
 package org.example.kalkulationsprogramm.controller;
 import lombok.RequiredArgsConstructor;
+import org.example.kalkulationsprogramm.config.NurAdminAmPc;
 import org.example.kalkulationsprogramm.dto.DatevDto.*;
 import org.example.kalkulationsprogramm.service.DatevExportService;
+import org.example.kalkulationsprogramm.service.MonatsabschlussBerechtigungService;
 import org.springframework.security.core.Authentication;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+@NurAdminAmPc(MonatsabschlussBerechtigungService.NUR_ADMIN)
 @RestController @RequiredArgsConstructor
 @RequestMapping("/api/zeitverwaltung/monatsabschluesse/datev")
 public class DatevExportController {

@@ -6,6 +6,7 @@ package org.example.kalkulationsprogramm.domain;
  */
 public enum TelefonbuchQuelle {
     KUNDE,
+    KUNDE_ANSPRECHPARTNER,
     LIEFERANT,
     LIEFERANT_ANSPRECHPARTNER,
     MITARBEITER,

@@ -35,7 +35,7 @@ export function nebenlistenHinweis(fehlend: string[]): string | null {
     return `${aufzaehlung} konnten nicht geladen werden.`;
 }
 
-const GEBURTSTAG_ARTEN: readonly string[] = ['MITARBEITER', 'KUNDE', 'LIEFERANT_ANSPRECHPARTNER'];
+const GEBURTSTAG_ARTEN: readonly string[] = ['MITARBEITER', 'KUNDE', 'KUNDE_ANSPRECHPARTNER', 'LIEFERANT_ANSPRECHPARTNER'];
 
 /** Nur Einträge mit Datum, Name und bekannter Art; alles andere würde als Chip ohne Sinn erscheinen. */
 export function istGeburtstag(wert: unknown): wert is Geburtstag {

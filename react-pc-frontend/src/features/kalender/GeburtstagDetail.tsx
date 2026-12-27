@@ -8,6 +8,7 @@ import { parseLocalDate } from './kalenderZeit';
 const WER: Record<Geburtstag['art'], string> = {
     MITARBEITER: 'Mitarbeiter',
     KUNDE: 'Kunde',
+    KUNDE_ANSPRECHPARTNER: 'Ansprechpartner beim Kunden',
     LIEFERANT_ANSPRECHPARTNER: 'Ansprechpartner beim Lieferanten',
 };
 
@@ -21,6 +22,9 @@ interface Ziel {
 function ziel(g: Geburtstag, darfMitarbeiter: boolean): Ziel | null {
     if (g.art === 'KUNDE' && g.kundeId != null) {
         return { text: 'Kunden öffnen', pfad: `/kunden?kundeId=${encodeURIComponent(g.kundeId)}`, Icon: User };
+    }
+    if (g.art === 'KUNDE_ANSPRECHPARTNER' && g.kundeId != null) {
+        return { text: 'Kunden öffnen', pfad: `/kunden?kundeId=${encodeURIComponent(g.kundeId)}&tab=ansprechpartner`, Icon: User };
     }
     if (g.art === 'LIEFERANT_ANSPRECHPARTNER' && g.lieferantId != null) {
         return { text: 'Lieferanten öffnen', pfad: `/lieferanten?lieferantId=${encodeURIComponent(g.lieferantId)}&tab=ansprechpartner`, Icon: Truck };

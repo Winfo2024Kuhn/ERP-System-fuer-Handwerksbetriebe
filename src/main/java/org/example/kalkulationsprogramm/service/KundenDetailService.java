@@ -7,6 +7,7 @@ import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsG
 import org.example.kalkulationsprogramm.mapper.KundeMapper;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
 import org.example.kalkulationsprogramm.repository.EmailReiterRepository;
+import org.example.kalkulationsprogramm.repository.KundeAnsprechpartnerRepository;
 import org.example.kalkulationsprogramm.repository.KundeNotizRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
@@ -42,6 +43,7 @@ public class KundenDetailService {
     private final ProjektNachkalkulationService nachkalkulation;
     private final AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService;
     private final KundeNotizRepository kundeNotizRepository;
+    private final KundeAnsprechpartnerRepository kundeAnsprechpartnerRepository;
 
     @Transactional(readOnly = true)
     public Optional<KundeDetailDto> loadDetails(Long kundenId) {
@@ -60,6 +62,8 @@ public class KundenDetailService {
         dto.setName(kunde.getName());
         dto.setAnrede(kunde.getAnrede() != null ? kunde.getAnrede().name() : null);
         dto.setAnsprechspartner(kunde.getAnsprechspartner());
+        dto.setAnredeAnschreiben(KundeMapper.anredeAnschreiben(kunde));
+        dto.setAnsprechpartnerAnzahl(kundeAnsprechpartnerRepository.countByKundeId(kunde.getId()));
         dto.setKundenart(KundeMapper.kundenart(kunde));
         dto.setUstIdNr(kunde.getUstIdNr());
         dto.setLeitwegId(kunde.getLeitwegId());

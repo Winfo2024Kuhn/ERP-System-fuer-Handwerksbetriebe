@@ -1,14 +1,18 @@
+import { AlertTriangle } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
 import { EmailRecipientInput } from '../../../components/EmailRecipientInput';
 import type { EmailZuordnung } from '../../../components/EmailZuordnungSearchModal';
+import { cn } from '../../../lib/utils';
 import { EinzelversandSchalter } from '../EinzelversandSchalter';
 import { verbindeEmpfaenger, zerlegeEmpfaenger } from '../empfaengerListe';
 import type { PostfachKurz } from '../postfach';
+import { AnsprechpartnerFeld } from './AnsprechpartnerFeld';
 import { AbsenderFeld } from './AbsenderFeld';
 import { ZuordnungFeld } from './ZuordnungFeld';
 import type { Absender } from './useAbsender';
+import type { AnsprechpartnerWahl } from './useAnsprechpartnerWahl';
 import type { Empfaenger } from './useEmpfaenger';
 
 const ZEILE_INLINE = "grid grid-cols-[68px_minmax(0,1fr)] items-center gap-2";
@@ -19,6 +23,9 @@ interface EmailComposeDetailsProps {
     vorschlaege: string[];
     /** Antwort mit bekanntem Empfänger: An steht fest. */
     empfaengerFest: boolean;
+    ansprechpartner: AnsprechpartnerWahl;
+    /** Die KI schreibt gerade: Die Anrede lässt sich nicht tauschen. */
+    ansprechpartnerGesperrt: boolean;
     absender: Absender;
     absenderFest: boolean;
     weiterleitung: boolean;
@@ -31,7 +38,7 @@ interface EmailComposeDetailsProps {
     markDirty: () => void;
 }
 
-/** Karte „E-Mail-Details“: An, Einzelversand, Von, Betreff, Gehört zu und CC. */
+/** Karte „E-Mail-Details“: An, Ansprechpartner, Einzelversand, Von, Betreff, Gehört zu und CC. */
 export function EmailComposeDetails(p: EmailComposeDetailsProps) {
     const { inline, empfaenger: e, markDirty } = p;
     return (
@@ -70,6 +77,17 @@ export function EmailComposeDetails(p: EmailComposeDetailsProps) {
                         readOnly={p.empfaengerFest}
                     />
                 </div>
+
+                {e.empfaengerPruefen && (
+                    <p role="status" className={cn('flex items-start gap-2 text-sm text-amber-800', inline && 'pl-[76px]')}>
+                        <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                        Anderer Kunde gewählt. Prüf den Empfänger und die Anrede.
+                    </p>
+                )}
+
+                {p.ansprechpartner.sichtbar && (
+                    <AnsprechpartnerFeld inline={inline} wahl={p.ansprechpartner} gesperrt={p.ansprechpartnerGesperrt} />
+                )}
 
                 {e.einzelversandMoeglich && (
                     <EinzelversandSchalter

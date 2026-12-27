@@ -234,7 +234,7 @@ test.describe('Kunden-Detailseite: Kopfzeile mit langem Kundennamen (Spec-Befund
 
         // Reiterleiste: einzeilig, kein overflow-x-auto mehr (auch bei 1920
         // pruefen, siehe Hinweis aus Abschnitt 2 zur breiteren rechten Spalte).
-        // data-testid grenzt praezise auf die fuenf Reiter-Knoepfe ein --
+        // data-testid grenzt praezise auf die sechs Reiter-Knoepfe ein --
         // ein Selektor ueber "border-b" traf sonst auch Knoepfe anderswo auf
         // der Seite (z.B. RibbonNav), weil "border-b-2" ebenfalls "border-b"
         // enthaelt.
@@ -242,7 +242,7 @@ test.describe('Kunden-Detailseite: Kopfzeile mit langem Kundennamen (Spec-Befund
         const reiterY = await reiterleiste.locator('button').evaluateAll((buttons) =>
             buttons.map((b) => b.getBoundingClientRect().y),
         );
-        expect(reiterY.length, 'Reiterleiste: fuenf Reiter-Knoepfe erwartet').toBe(5);
+        expect(reiterY.length, 'Reiterleiste: sechs Reiter-Knoepfe erwartet').toBe(6);
         // +/-2px Toleranz fuer Sub-Pixel-Rundung (Flex-Layout) statt exakter
         // Gleichheit -- eine echte zweite Zeile liegt um mehr als eine
         // Knopfhoehe auseinander, nicht um 1px.
@@ -251,7 +251,7 @@ test.describe('Kunden-Detailseite: Kopfzeile mit langem Kundennamen (Spec-Befund
 
         // Nacharbeit Abschnitt 4, Punkt 7 (Code-Review-Hinweis 2): Reiterleiste
         // darf kein verstecktes Scrollen zurueckbekommen -- bei Kunde faengt
-        // das bisher NICHTS ab, weil die fuenf Reiter ohnehin in eine Zeile
+        // das bisher NICHTS ab, weil die sechs Reiter ohnehin in eine Zeile
         // passen und die y-Pruefung oben bei overflow-x-auto zufaellig gruen
         // bliebe.
         const reiterleisteOverflowX = await reiterleiste.evaluate((el) => getComputedStyle(el).overflowX);

@@ -118,7 +118,7 @@ class MonatsabschlussPostgresTest {
         abschluss.abschliessen(person.getId(), month.getYear(), month.getMonthValue(), null);
         var older = month.minusMonths(1);
         service.saveMonatsSaldoCache(person.getId(), older.getYear(), older.getMonthValue(), cache("10"));
-        long closedVersion = abschluss.status(person.getId(), month.getYear(), month.getMonthValue()).version();
+        long closedVersion = abschluss.status(person.getId(), month.getYear(), month.getMonthValue(), true).version();
         long before = salden.findByMitarbeiterIdAndJahrAndMonat(person.getId(), older.getYear(), older.getMonthValue()).orElseThrow().getVersion();
         service.invalidiereMonat(person.getId(), month.getYear(), month.getMonthValue());
         service.invalidiereJahr(person.getId(), month.getYear()); service.invalidiereAlle(person.getId());
@@ -135,11 +135,11 @@ class MonatsabschlussPostgresTest {
         })).isInstanceOf(OptimisticLockException.class);
     }
     @Test void statusSchliesstNichtImplizitUndReopenErhaeltAuditUndNeueSummen() {
-        assertThat(abschluss.status(person.getId(), month.getYear(), month.getMonthValue()).festgeschrieben()).isFalse();
+        assertThat(abschluss.status(person.getId(), month.getYear(), month.getMonthValue(), true).festgeschrieben()).isFalse();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM monatsabschluss_audit", Integer.class)).isZero();
         var fixed = abschluss.abschliessen(person.getId(), month.getYear(), month.getMonthValue(), null);
         when(zeitkontoService.berechneSollstundenFuerMonat(anyLong(), anyInt(), anyInt())).thenReturn(new BigDecimal("100"));
-        assertThat(abschluss.status(person.getId(), month.getYear(), month.getMonthValue()).sollStunden()).isEqualByComparingTo("80");
+        assertThat(abschluss.status(person.getId(), month.getYear(), month.getMonthValue(), true).sollStunden()).isEqualByComparingTo("80");
         var open = abschluss.oeffnen(person.getId(), month.getYear(), month.getMonthValue(), null);
         assertThat(open.sollStunden()).isEqualByComparingTo("100"); assertThat(open.version()).isGreaterThan(fixed.version());
         assertThat(open.audit()).extracting(a -> a.aktion()).containsExactly("ABSCHLIESSEN", "OEFFNEN");

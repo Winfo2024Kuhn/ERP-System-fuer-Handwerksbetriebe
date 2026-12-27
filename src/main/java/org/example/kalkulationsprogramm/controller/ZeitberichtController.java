@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.controller;
 
 import lombok.RequiredArgsConstructor;
+import org.example.kalkulationsprogramm.config.NurAdminAmPc;
 import org.example.kalkulationsprogramm.dto.zeitbericht.SteuerberaterBerichtDto;
 import org.example.kalkulationsprogramm.dto.zeitbericht.SteuerberaterBerichtDto.Stundenart;
 import org.example.kalkulationsprogramm.service.zeitbericht.MitarbeiterBerichtPdfService;
@@ -22,14 +23,14 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Berichte im Report Centre der Zeiterfassung (Steuerberater, Mitarbeiter). Liegt unter
- * {@code /api/zeitverwaltung/**} und ist damit nur mit dem Recht „Zeiterfassung sehen“ erreichbar
- * ({@code ZeiterfassungZugriffInterceptor}). Ohne {@code stundenart} gilt die Admin-Einstellung
+ * Berichte im Report Centre der Zeiterfassung (Steuerberater, Mitarbeiter), nur für Admins
+ * ({@link NurAdminAmPc}). Ohne {@code stundenart} gilt die Admin-Einstellung
  * (Einstellungen → Zeiterfassung); das Frontend schickt beim PDF die Art der Vorschau mit, damit
  * beide übereinstimmen. Der Mitarbeiter-Bericht endet spätestens gestern; der Dateiname nennt dieses
  * effektive Ende.
  */
 @RestController
+@NurAdminAmPc("Das Report Centre sehen nur Admins.")
 @RequestMapping("/api/zeitverwaltung/berichte")
 @RequiredArgsConstructor
 public class ZeitberichtController {

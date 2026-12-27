@@ -22,7 +22,7 @@ class KundeMapperTest {
         kunde.setKundennummer("K-001");
         kunde.setName("Müller Bau GmbH");
         kunde.setAnrede(Anrede.FIRMA);
-        kunde.setAnsprechspartner("Frau Schmidt");
+        kunde.uebernimmHauptansprechpartner("Frau Schmidt", Anrede.FRAU);
         kunde.setStrasse("Hauptstraße 10");
         kunde.setPlz("80331");
         kunde.setOrt("München");
@@ -32,6 +32,19 @@ class KundeMapperTest {
         kunde.setZahlungsziel(14);
         kunde.setGeburtstag(java.time.LocalDate.of(1970, 5, 1));
         return kunde;
+    }
+
+    @Test
+    void anredeAnschreibenKommtVomHauptansprechpartnerSonstVomKunden() {
+        Kunde kunde = new Kunde();
+        assertThat(KundeMapper.anredeAnschreiben(kunde)).isNull();
+        kunde.setAnrede(Anrede.HERR);
+        assertThat(KundeMapper.anredeAnschreiben(kunde)).isEqualTo("HERR");
+        kunde.uebernimmHauptansprechpartner("Erika Musterfrau", Anrede.FRAU);
+        assertThat(KundeMapper.anredeAnschreiben(kunde)).isEqualTo("FRAU");
+        // Ansprechpartner ohne Anrede: nie die des Kunden (sonst „Sehr geehrter Herr Erika Musterfrau“)
+        kunde.uebernimmHauptansprechpartner("Erika Musterfrau", null);
+        assertThat(KundeMapper.anredeAnschreiben(kunde)).isNull();
     }
 
     @Nested
@@ -48,6 +61,7 @@ class KundeMapperTest {
             assertThat(dto.getName()).isEqualTo("Müller Bau GmbH");
             assertThat(dto.getAnrede()).isEqualTo("FIRMA");
             assertThat(dto.getAnsprechspartner()).isEqualTo("Frau Schmidt");
+            assertThat(dto.getAnredeAnschreiben()).as("Anrede des Hauptansprechpartners").isEqualTo("FRAU");
             assertThat(dto.getStrasse()).isEqualTo("Hauptstraße 10");
             assertThat(dto.getPlz()).isEqualTo("80331");
             assertThat(dto.getOrt()).isEqualTo("München");
@@ -122,6 +136,7 @@ class KundeMapperTest {
             assertThat(dto.getName()).isEqualTo("Müller Bau GmbH");
             assertThat(dto.getAnrede()).isEqualTo("FIRMA");
             assertThat(dto.getAnsprechspartner()).isEqualTo("Frau Schmidt");
+            assertThat(dto.getAnredeAnschreiben()).as("Anrede des Hauptansprechpartners").isEqualTo("FRAU");
             assertThat(dto.getStrasse()).isEqualTo("Hauptstraße 10");
             assertThat(dto.getPlz()).isEqualTo("80331");
             assertThat(dto.getOrt()).isEqualTo("München");

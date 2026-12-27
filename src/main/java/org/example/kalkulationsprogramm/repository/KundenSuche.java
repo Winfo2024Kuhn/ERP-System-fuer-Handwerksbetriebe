@@ -1,8 +1,10 @@
 package org.example.kalkulationsprogramm.repository;
 
+import java.util.Arrays;
 import java.util.Locale;
 
 import org.example.kalkulationsprogramm.domain.Kunde;
+import org.example.kalkulationsprogramm.domain.KundeAnsprechpartner;
 import org.example.kalkulationsprogramm.domain.KundenArt;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -11,6 +13,7 @@ import org.springframework.util.StringUtils;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.ListJoin;
+import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 
@@ -34,8 +37,9 @@ public final class KundenSuche {
     }
 
     /**
-     * @param freitext sucht in Name, Kundennummer, Ort, Straße, Ansprechpartner, Telefonnummern und E-Mail-Adressen
-     * @param email    sucht in den hinterlegten E-Mail-Adressen
+     * @param freitext sucht in Name, Kundennummer, Ort, Straße, Telefonnummern, E-Mail-Adressen und allen
+     *                 Ansprechpartnern (Name, Aufgabe, Telefon, Handy, E-Mail)
+     * @param email    sucht in den hinterlegten E-Mail-Adressen, auch denen der Ansprechpartner
      * @param typ      {@code KUNDE} (hat Projekte) oder {@code ANFRAGER} (noch keins), sonst alle
      */
     public static Specification<Kunde> spezifikation(String freitext, String name, String kundennummer, String ort,
@@ -64,14 +68,17 @@ public final class KundenSuche {
                     cb.like(cb.lower(root.get("ansprechspartner")), muster),
                     cb.like(cb.lower(cb.coalesce(root.get("telefon"), "")), muster),
                     cb.like(cb.lower(cb.coalesce(root.get("mobiltelefon"), "")), muster),
-                    cb.exists(emailTreffer(root, cq, cb, muster))));
+                    cb.exists(emailTreffer(root, cq, cb, muster)),
+                    cb.exists(ansprechpartnerTreffer(root, cq, cb, muster,
+                            "vorname", "nachname", "aufgabe", "telefon", "mobiltelefon", "email"))));
         }
         spec = spec.and(feld("name", name));
         spec = spec.and(feld("kundennummer", kundennummer));
         spec = spec.and(feld("ort", ort));
         if (StringUtils.hasText(email)) {
             final String muster = muster(email);
-            spec = spec.and((root, cq, cb) -> cb.exists(emailTreffer(root, cq, cb, muster)));
+            spec = spec.and((root, cq, cb) -> cb.or(cb.exists(emailTreffer(root, cq, cb, muster)),
+                    cb.exists(ansprechpartnerTreffer(root, cq, cb, muster, "email"))));
         }
         if ("KUNDE".equalsIgnoreCase(typ)) {
             spec = spec.and((root, cq, cb) -> cb.isNotEmpty(root.get("projekts")));
@@ -106,6 +113,18 @@ public final class KundenSuche {
         Root<Kunde> kunde = treffer.correlate(root);
         ListJoin<Kunde, String> adresse = kunde.joinList("kundenEmails");
         treffer.select(adresse).where(cb.like(cb.lower(adresse), muster));
+        return treffer;
+    }
+
+    /** Unterabfrage: hat der Kunde einen Ansprechpartner, bei dem eines der Felder auf das Muster passt? */
+    private static Subquery<Integer> ansprechpartnerTreffer(Root<Kunde> root, CriteriaQuery<?> cq, CriteriaBuilder cb,
+            String muster, String... felder) {
+        Subquery<Integer> treffer = cq.subquery(Integer.class);
+        Root<KundeAnsprechpartner> person = treffer.from(KundeAnsprechpartner.class);
+        Predicate[] passend = Arrays.stream(felder)
+                .map(feld -> cb.like(cb.lower(person.get(feld)), muster))
+                .toArray(Predicate[]::new);
+        treffer.select(cb.literal(1)).where(cb.equal(person.get("kunde"), root), cb.or(passend));
         return treffer;
     }
 

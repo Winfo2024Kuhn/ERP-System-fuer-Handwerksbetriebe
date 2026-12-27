@@ -1,6 +1,6 @@
 # Zeiterfassung
 
-Die Mitarbeiter stempeln ihre Zeiten in der Handy-App. Im Büro prüft und korrigiert man sie unter **Zeiterfassung → Kalender**. Nicht verwechseln mit **Projektmanagement → Kalender** – dort stehen die Termine (siehe [Kalender](kalender.md)). Arbeitszeiten, Urlaubsanträge und Feiertage richtet man unter [Arbeitszeit, Urlaub und Feiertage](arbeitszeit-urlaub-feiertage.md) ein, den Monatsabschluss beschreibt [Monatsabschluss](monatsabschluss.md). Den Bereich **Zeiterfassung** sehen am PC nur Administratoren, die Geschäftsführung und Abteilungen mit dem Recht „Zeiterfassung im Menü sehen“ (siehe [Einstellungen](einstellungen.md)).
+Die Mitarbeiter stempeln ihre Zeiten in der Handy-App. Im Büro prüft und korrigiert man sie unter **Zeiterfassung → Kalender**. Nicht verwechseln mit **Projektmanagement → Kalender** – dort stehen die Termine (siehe [Kalender](kalender.md)). Arbeitszeiten, Urlaubsanträge und Feiertage richtet man unter [Arbeitszeit, Urlaub und Feiertage](arbeitszeit-urlaub-feiertage.md) ein, den Monatsabschluss beschreibt [Monatsabschluss](monatsabschluss.md). „Monatsabschluss“, „Report Centre“, „Zeitkonten“, „Feiertage“ und „Lange Krankheit“ sehen nur Admins. Den übrigen Bereich **Zeiterfassung** sehen am PC nur Administratoren, die Geschäftsführung und Abteilungen mit dem Recht „Zeiterfassung im Menü sehen“ (siehe [Einstellungen](einstellungen.md)).
 
 ## Wie stempeln Mitarbeiter mit dem Handy?
 
@@ -69,7 +69,7 @@ Stunden-Korrekturen zählen im Monat des Datums, Urlaubs-Korrekturen im Jahr des
 
 ## Abgeschlossene Monate
 
-Ist ein Monat abgeschlossen, öffnet ein Doppelklick in **Zeiterfassung → Kalender** den Hinweis „Monatsabschluss ist festgeschrieben“: „Nur ansehen“ zeigt die Zeiten schreibgeschützt, „Monatsabschluss zurücksetzen“ öffnet den Monat wieder. Wieder öffnen darf nur, wer das Recht „Monate abschließen und wieder öffnen“ hat. Mehr in [Monatsabschluss](monatsabschluss.md).
+Ist ein Monat abgeschlossen, öffnet ein Doppelklick in **Zeiterfassung → Kalender** den Hinweis „Monatsabschluss ist festgeschrieben“: „Nur ansehen“ zeigt die Zeiten schreibgeschützt, „Monatsabschluss zurücksetzen“ öffnet den Monat wieder. Wieder öffnen können ihn nur Admins; bei allen anderen fehlt dieser Knopf. Mehr in [Monatsabschluss](monatsabschluss.md).
 
 ## Wer darf Zeiten ändern?
 
@@ -87,7 +87,7 @@ Jede Gruppe zeigt Mitarbeiter, Tätigkeit, Datum, Zeit, Dauer und Bemerkung mit 
 
 ## Stunden ans Steuerbüro schicken
 
-Unter **Zeiterfassung → Report Centre**:
+Unter **Zeiterfassung → Report Centre** (nur Admins):
 
 1. „Neuer Bericht“, dann „An Steuerberater schicken“ und „Weiter“.
 2. Monat wählen und die Mitarbeiter anhaken. Mit „Stundenkonto zeigen“ und „Resturlaub zeigen“ kommen diese Spalten dazu. „Weiter“.
@@ -104,7 +104,7 @@ Den Steuerberater mit Ansprechpartnern legt ein Admin unter **Vorlagen & Stammda
 
 ## Bericht für Mitarbeiter
 
-Unter **Zeiterfassung → Report Centre**:
+Unter **Zeiterfassung → Report Centre** (nur Admins):
 
 1. „Neuer Bericht“, dann „Bericht für Mitarbeiter“ und „Weiter“.
 2. Mitarbeiter anhaken (höchstens 50 auf einmal) und den Zeitraum wählen: „Monat“, „Ganzes Jahr“ oder „Von–bis“ (höchstens 366 Tage). Mit „Tagesliste“ und „Unterschriftszeile“ festlegen, was im Bericht steht. „Weiter“.

@@ -17,7 +17,7 @@ function json(route: Route, body: unknown, status = 200) {
 
 const ABTEILUNG_WERKSTATT = {
     abteilungId: 2, abteilungName: 'Werkstatt', berechtigungen: [],
-    darfMonatAbschliessen: false, darfZeiterfassungSehen: true, darfTelefonSehen: false,
+    darfZeiterfassungSehen: true, darfTelefonSehen: false,
     darfRechnungenGenehmigen: false, darfRechnungenSehen: false, darfFreigabeAnnahmePushen: false, darfWebseitenAnfragenPushen: false,
 };
 
@@ -60,7 +60,7 @@ test('Haken „Zeiterfassung im Menü sehen“ wegnehmen, speichern und im Info-
     await page.getByRole('button', { name: 'Speichern', exact: true }).click();
     await expect(page.getByText('Alles gespeichert')).toBeVisible();
     expect(puts).toHaveLength(1);
-    expect(puts[0]).toMatchObject({ darfZeiterfassungSehen: false, darfMonatAbschliessen: false });
+    expect(puts[0]).toMatchObject({ darfZeiterfassungSehen: false });
     await designPruefung(page, info, 'zeiterfassung-sichtbarkeit-haken');
 });
 

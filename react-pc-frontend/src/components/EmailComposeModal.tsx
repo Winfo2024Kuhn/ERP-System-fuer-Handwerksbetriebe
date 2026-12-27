@@ -17,7 +17,7 @@ interface EmailComposeModalProps {
         kundenAnrede?: string;
         kundenAnsprechpartner?: string;
     };
-    /** Customer ID for saving new email addresses */
+    /** Siehe EmailComposeForm: Kunde der Mail. */
     kundeId?: number;
     /** Pre-attached files (e.g. generated PDF from DocumentEditor) */
     initialAttachments?: File[];

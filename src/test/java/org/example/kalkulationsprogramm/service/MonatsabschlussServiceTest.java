@@ -81,9 +81,9 @@ class MonatsabschlussServiceTest {
         assertThat(audits).allSatisfy(a -> assertThat(a.getAkteur()).isSameAs(m));
     }
     @Test void ungueltigeIdsUndMonateWerdenAbgewiesen() {
-        for (long id : new long[]{-1, 0}) assertThatThrownBy(() -> service.status(id, 2025, 1)).isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(() -> service.status(Long.MAX_VALUE, 2025, 1)).isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(() -> service.status(1L, 2025, 13)).isInstanceOf(ResponseStatusException.class);
+        for (long id : new long[]{-1, 0}) assertThatThrownBy(() -> service.status(id, 2025, 1, true)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> service.status(Long.MAX_VALUE, 2025, 1, true)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> service.status(1L, 2025, 13, true)).isInstanceOf(ResponseStatusException.class);
         verifyNoInteractions(zeitkontoService);
     }
 }

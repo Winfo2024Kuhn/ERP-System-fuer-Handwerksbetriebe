@@ -19,11 +19,11 @@ import java.util.stream.Collectors;
 
 /**
  * Empfänger-Vorschläge für „An“/„CC“ im E-Mail-Center ({@code GET /api/emails/contacts}).
- * Reihenfolge: Mitarbeiter, Kunden, Lieferanten (Stammadressen), Ansprechpartner von Lieferanten
- * ({@link LieferantAnsprechpartnerKontakte}), Projekte, Anfragen, Steuerberater; je Adresse
+ * Reihenfolge: Mitarbeiter, Kunden, Lieferanten (jeweils Stammadressen, dann Ansprechpartner aus
+ * {@link AnsprechpartnerKontakte}), Projekte, Anfragen, Steuerberater; je Adresse
  * nur der erste Treffer, höchstens 30. Mitarbeiter stehen vorn, damit sie bei vielen
  * Kundentreffern nicht hinter die Grenze rutschen. Personen-Einträge (Ansprechpartner von
- * Lieferanten und Steuerberatern) tragen zusätzlich {@code anzeigename} = Personenname fürs An-Feld.
+ * Kunden, Lieferanten und Steuerberatern) tragen zusätzlich {@code anzeigename} = Personenname fürs An-Feld.
  */
 @Service
 @RequiredArgsConstructor
@@ -35,7 +35,7 @@ public class ContactService {
     private final AnfrageRepository anfrageRepository;
     private final SteuerberaterKontaktRepository steuerberaterKontaktRepository;
     private final MitarbeiterKontakte mitarbeiterKontakte;
-    private final LieferantAnsprechpartnerKontakte lieferantAnsprechpartnerKontakte;
+    private final AnsprechpartnerKontakte ansprechpartnerKontakte;
 
     @Transactional(readOnly = true)
     public List<ContactDto> searchContacts(String query) {
@@ -65,6 +65,9 @@ public class ContactService {
             }
         });
 
+        // 1b. Ansprechpartner der Kunden (Person + Aufgabe im Kontext), direkt nach den Stammadressen
+        results.addAll(ansprechpartnerKontakte.sucheBeiKunden(query));
+
         // 2. Lieferanten
         lieferantenRepository.searchByNameOrEmail(query).forEach(l -> {
             if (l.getKundenEmails() != null) {
@@ -81,7 +84,7 @@ public class ContactService {
         });
 
         // 2b. Ansprechpartner der Lieferanten (Person + Aufgabe im Kontext), direkt nach den Stammadressen
-        results.addAll(lieferantAnsprechpartnerKontakte.suche(query));
+        results.addAll(ansprechpartnerKontakte.sucheBeiLieferanten(query));
 
         // 3. Projekte
         projektRepository.searchByBauvorhabenOrKundeOrEmail(query).forEach(p -> {

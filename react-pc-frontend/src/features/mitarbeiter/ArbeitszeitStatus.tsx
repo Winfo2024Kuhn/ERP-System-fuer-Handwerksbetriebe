@@ -9,21 +9,11 @@ const Platzhalter = () => (
 
 interface Props {
     zeitkonto: Zeitkonto;
-    /** Recht „Zeiterfassung sehen“ (null = wird geprüft). */
-    darfZeiterfassung: boolean | null;
     istGeschaeftsfuehrer: boolean;
 }
 
-/** „Arbeitszeit erfassen“ im Bearbeiten-Dialog einer bestehenden Person: Stand, Verlauf, Ändern und Ausschalten. */
-export function ArbeitszeitStatus({ zeitkonto, darfZeiterfassung, istGeschaeftsfuehrer }: Props) {
-    if (darfZeiterfassung === null) return <Platzhalter />;
-    if (darfZeiterfassung === false) {
-        return (
-            <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
-                Arbeitszeit und Zeitkonto pflegt, wer die Zeiterfassung sehen darf.
-            </p>
-        );
-    }
+/** „Arbeitszeit erfassen“ im Bearbeiten-Dialog einer bestehenden Person (nur Admins): Stand, Verlauf, Ändern und Ausschalten. */
+export function ArbeitszeitStatus({ zeitkonto, istGeschaeftsfuehrer }: Props) {
     if (zeitkonto.laedt) return <Platzhalter />;
     const status = zeitkonto.status;
     if (!status) return null;

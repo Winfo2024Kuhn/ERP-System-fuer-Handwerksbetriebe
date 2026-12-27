@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { BarChart3, Bell, CalendarCheck, Percent, Shield, Users, Wallet } from 'lucide-react';
+import { BarChart3, Bell, Clock, Percent, Shield, Users, Wallet } from 'lucide-react';
 import { setzeFinanzenSichtbarkeitZurueck } from '../../../../features/finanzen/useFinanzenSichtbarkeit';
 import { setzeZeiterfassungSichtbarkeitZurueck } from '../../../../features/zeiterfassung/useZeiterfassungSichtbarkeit';
 import { KartenFuss } from '../../../themen/KartenFuss';
@@ -117,14 +117,11 @@ export function AbteilungsRechteKarte({ abteilung, onGespeichert }: AbteilungsRe
                             erklaerung="Darf neue Kostenstellen eintragen, umbenennen, löschen und gelöschte wiederherstellen."
                             info={<KostenstellenInfo />} />
                     </Gruppe>
-                    <Gruppe icon={<CalendarCheck aria-hidden="true" className="h-4 w-4 text-slate-500" />} titel="Zeiterfassung, Monatsabschluss & Telefon">
+                    <Gruppe icon={<Clock aria-hidden="true" className="h-4 w-4 text-slate-500" />} titel="Zeiterfassung & Telefon">
                         <RechtZeile {...recht('darfZeiterfassungSehen')}
                             titel="Zeiterfassung im Menü sehen"
                             erklaerung="Zeigt am PC den Bereich „Zeiterfassung“ in der Menüleiste."
                             info={<ZeiterfassungSichtbarkeitInfo />} />
-                        <RechtZeile {...recht('darfMonatAbschliessen')}
-                            titel="Monate abschließen und wieder öffnen"
-                            erklaerung="Darf Monatsstände prüfen und festhalten. Gilt auch für Administratoren nur mit diesem Recht." />
                         <RechtZeile {...recht('darfTelefonSehen')}
                             titel="Anrufe & Anrufbeantworter"
                             erklaerung="Sieht die Anrufliste, hört Nachrichten auf dem Anrufbeantworter ab und bekommt bei Anrufen das Anruf-Fenster." />

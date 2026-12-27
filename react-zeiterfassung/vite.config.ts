@@ -15,33 +15,9 @@ export default defineConfig({
       filename: 'sw.ts',
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'app-icon.png'],
-      manifest: {
-        name: 'Zeiterfassung App',
-        short_name: 'Zeiterfassung',
-        description: 'Mobile Zeiterfassung für Mitarbeiter',
-        theme_color: '#dc2626', // red-600 = Logo-/App-Icon-Farbe, nicht die UI-Primärfarbe
-        background_color: '#ffffff',
-        display: 'standalone',
-        orientation: 'portrait',
-        icons: [
-          {
-            src: 'pwa-192x192.png',
-            sizes: '192x192',
-            type: 'image/png'
-          },
-          {
-            src: 'pwa-512x512.png',
-            sizes: '512x512',
-            type: 'image/png'
-          },
-          {
-            src: 'pwa-512x512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'any maskable'
-          }
-        ]
-      },
+      // Das Manifest liegt in public/manifest.json (in index.html verlinkt). Kein zweites
+      // vom Plugin: Der Browser nimmt nur den ersten Link, das andere veraltet unbemerkt.
+      manifest: false,
       injectManifest: {
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // größte Datei: Erkennungs-Modell ~1,9 MB
         // mjs/wasm/ort = Ecken-Erkennung des Scanners (scanic-ml: Modell ~1,9 MB +

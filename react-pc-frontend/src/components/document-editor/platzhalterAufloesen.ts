@@ -1,5 +1,5 @@
 import { AUSGANGS_GESCHAEFTSDOKUMENT_TYPEN } from '../../types';
-import { anredeText, briefanrede } from '../../lib/briefanrede';
+import { anredeText, briefanrede, nameFuerAnschreiben } from '../../lib/briefanrede';
 import { chipsZuPlatzhaltern } from './chip/chipPlatzhalter';
 import { DEFAULT_ZAHLUNGSZIEL_TAGE, berechneZahlungszielDatum } from './helpers';
 import { leistungszeitText, type Leistungszeit } from './leistung/leistungszeit';
@@ -75,7 +75,8 @@ function baueWerte(quelle: PlatzhalterQuelle, optionen: PlatzhalterOptionen): Re
  * Steht {{Anrede}} direkt vor {{Ansprechpartner}} oder {{Kundenname}}, wird das
  * Paar zuerst als Ganzes durch die Briefanrede ersetzt („Sehr geehrter Herr
  * Mustermann“, sonst „Sehr geehrte Damen und Herren“), damit weder ein
- * Leerzeichen vor dem Komma noch „Damen und Herren Mustermann“ entsteht.
+ * Leerzeichen vor dem Komma noch „Damen und Herren Mustermann“ entsteht. Hat der
+ * Kunde einen Ansprechpartner, nimmt auch das Paar mit {{Kundenname}} dessen Namen.
  */
 export function loesePlatzhalterAuf(text: string, quelle: PlatzhalterQuelle, optionen: PlatzhalterOptionen = {}): string {
     if (!text) return text;
@@ -84,7 +85,11 @@ export function loesePlatzhalterAuf(text: string, quelle: PlatzhalterQuelle, opt
     const normalisiert = chipsZuPlatzhaltern(text);
     const werte = baueWerte(quelle, optionen);
     return normalisiert.replace(PLATZHALTER, (treffer, paarName: string | undefined, schluessel: string | undefined) => {
-        if (paarName) return briefanrede(quelle.kontext.anrede, werte[paarName.toUpperCase()]);
+        if (paarName) {
+            const { anrede, ansprechpartner } = quelle.kontext;
+            const kundenName = paarName.toUpperCase() === 'KUNDENNAME' ? werte.KUNDENNAME : '';
+            return briefanrede(anrede, nameFuerAnschreiben(ansprechpartner, kundenName));
+        }
         return werte[(schluessel ?? '').toUpperCase()] ?? treffer;
     });
 }

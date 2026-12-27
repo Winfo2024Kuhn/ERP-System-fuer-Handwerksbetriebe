@@ -6,6 +6,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -14,6 +15,7 @@ import org.example.kalkulationsprogramm.domain.Kunde;
 import org.example.kalkulationsprogramm.domain.KundenArt;
 import org.example.kalkulationsprogramm.dto.Anfrage.AnfrageFunnelRequestDto;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
+import org.example.kalkulationsprogramm.service.ansprechpartner.KundeAnsprechpartnerService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -25,15 +27,17 @@ class AnfrageFunnelKundeTest {
 
     private KundeRepository kundeRepository;
     private KundennummerService kundennummerService;
+    private KundeAnsprechpartnerService ansprechpartner;
     private AnfrageFunnelKunde funnelKunde;
 
     @BeforeEach
     void setUp() {
         kundeRepository = mock(KundeRepository.class);
         kundennummerService = mock(KundennummerService.class);
+        ansprechpartner = mock(KundeAnsprechpartnerService.class);
         given(kundeRepository.save(any(Kunde.class))).willAnswer(inv -> inv.getArgument(0));
         given(kundennummerService.reserviereNaechsteKundennummer()).willReturn("1042");
-        funnelKunde = new AnfrageFunnelKunde(kundeRepository, kundennummerService);
+        funnelKunde = new AnfrageFunnelKunde(kundeRepository, kundennummerService, ansprechpartner);
     }
 
     private static AnfrageFunnelRequestDto dto(String kundenart, String firmenname) {
@@ -58,7 +62,7 @@ class AnfrageFunnelKundeTest {
 
         assertThat(kunde.getKundenart()).isEqualTo(KundenArt.PRIVAT);
         assertThat(kunde.getName()).isEqualTo("Max Mustermann");
-        assertThat(kunde.getAnsprechspartner()).isEqualTo("Max Mustermann");
+        verify(ansprechpartner).legeErstenAn(kunde, "Max", "Mustermann");
         assertThat(kunde.getKundennummer()).isEqualTo("1042");
         assertThat(kunde.getStrasse()).isEqualTo("Musterweg 7");
         assertThat(kunde.getPlz()).isEqualTo("54321");
@@ -75,7 +79,7 @@ class AnfrageFunnelKundeTest {
 
         assertThat(kunde.getKundenart()).isEqualTo(KundenArt.ausText(kundenart));
         assertThat(kunde.getName()).isEqualTo("Muster Bau GmbH");
-        assertThat(kunde.getAnsprechspartner()).isEqualTo("Max Mustermann");
+        verify(ansprechpartner).legeErstenAn(kunde, "Max", "Mustermann");
         assertThat(kunde.getUstIdNr()).isNull();
         assertThat(kunde.getLeitwegId()).isNull();
     }
@@ -95,5 +99,19 @@ class AnfrageFunnelKundeTest {
         assertThat(kunde.getKundenart()).isEqualTo(KundenArt.PRIVAT);
         assertThat(kunde.getName()).isEqualTo("Max Mustermann");
         verify(kundennummerService, never()).reserviereNaechsteKundennummer();
+        verifyNoInteractions(ansprechpartner);
+    }
+
+    @Test
+    void kundeMitEigenerAdresseGehtVorKundeMitDieserAdresseBeimAnsprechpartner() {
+        Kunde nurUeberAnsprechpartner = new Kunde();
+        nurUeberAnsprechpartner.setId(3L);
+        Kunde eigene = new Kunde();
+        eigene.setId(7L);
+        eigene.setKundenEmails(new ArrayList<>(List.of("Max@example.de")));
+        given(kundeRepository.findByKundenEmailIgnoreCase("max@example.de"))
+                .willReturn(List.of(nurUeberAnsprechpartner, eigene));
+
+        assertThat(funnelKunde.findeOderErstelle(dto("PRIVAT", null), "max@example.de")).isSameAs(eigene);
     }
 }

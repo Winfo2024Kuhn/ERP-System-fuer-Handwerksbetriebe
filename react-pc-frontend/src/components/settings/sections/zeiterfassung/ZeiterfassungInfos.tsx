@@ -116,7 +116,7 @@ export function DatevEinrichtenInfo() {
                     <li>Nummern und Lohnarten bitte mit dem Steuerbüro abstimmen. Führende Nullen bleiben erhalten.</li>
                     <li>Fehlende Angaben kannst du später ergänzen, ohne sie ist aber kein Export möglich.</li>
                     <li>Jede Änderung hier macht eine laufende Vorprüfung ungültig. Prüf danach im Monatsabschluss neu.</li>
-                    <li>Bearbeiten dürfen nur Admins. Exportieren darf, wer Monate abschließen darf.</li>
+                    <li>Bearbeiten und exportieren dürfen nur Admins. Zum Exportieren muss der eigene Benutzer mit einem aktiven Mitarbeiter verknüpft sein.</li>
                 </ul>
             </InfoAbschnitt>
         </InfoButton>

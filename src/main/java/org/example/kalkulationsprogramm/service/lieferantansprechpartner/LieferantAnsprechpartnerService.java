@@ -4,20 +4,21 @@ import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.LieferantAnsprechpartner;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.dto.Lieferant.LieferantAnsprechpartnerDto;
-import org.example.kalkulationsprogramm.dto.Lieferant.LieferantAnsprechpartnerRequestDto;
+import org.example.kalkulationsprogramm.dto.ansprechpartner.AnsprechpartnerFelderDto;
 import org.example.kalkulationsprogramm.event.EmailAddressChangedEvent;
+import org.example.kalkulationsprogramm.mapper.AnsprechpartnerMapper;
 import org.example.kalkulationsprogramm.mapper.LieferantAnsprechpartnerMapper;
 import org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.service.LieferantEmailResolver;
+import org.example.kalkulationsprogramm.service.ansprechpartner.AnsprechpartnerEingabe;
 import org.example.kalkulationsprogramm.service.telefon.RufnummernZuordnungService;
+import org.example.kalkulationsprogramm.util.NachCommit;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -60,8 +61,8 @@ public class LieferantAnsprechpartnerService {
     }
 
     @Transactional
-    public LieferantAnsprechpartnerDto anlegen(Long lieferantId, LieferantAnsprechpartnerRequestDto eingabe) {
-        LieferantAnsprechpartnerEingabe.Werte werte = LieferantAnsprechpartnerEingabe.pruefe(eingabe);
+    public LieferantAnsprechpartnerDto anlegen(Long lieferantId, AnsprechpartnerFelderDto eingabe) {
+        AnsprechpartnerEingabe.Werte werte = AnsprechpartnerEingabe.pruefe(eingabe);
         Lieferanten lieferant = lieferantenRepository.findById(lieferantId).orElseThrow(this::lieferantFehlt);
         if (repository.countByLieferantId(lieferantId) >= MAX_JE_LIEFERANT) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -69,7 +70,7 @@ public class LieferantAnsprechpartnerService {
         }
         LieferantAnsprechpartner neu = new LieferantAnsprechpartner();
         neu.setLieferant(lieferant);
-        LieferantAnsprechpartnerMapper.uebernehme(werte, neu);
+        AnsprechpartnerMapper.uebernehme(werte, neu);
         LieferantAnsprechpartner gespeichert = repository.save(neu);
         verwerfeRufnummernNachCommit();
         meldeNeueAdresse(gespeichert, null);
@@ -78,11 +79,11 @@ public class LieferantAnsprechpartnerService {
 
     @Transactional
     public LieferantAnsprechpartnerDto aendern(Long lieferantId, Long ansprechpartnerId,
-                                               LieferantAnsprechpartnerRequestDto eingabe) {
-        LieferantAnsprechpartnerEingabe.Werte werte = LieferantAnsprechpartnerEingabe.pruefe(eingabe);
+                                               AnsprechpartnerFelderDto eingabe) {
+        AnsprechpartnerEingabe.Werte werte = AnsprechpartnerEingabe.pruefe(eingabe);
         LieferantAnsprechpartner vorhanden = lade(lieferantId, ansprechpartnerId);
         String alteEmail = vorhanden.getEmail();
-        LieferantAnsprechpartnerMapper.uebernehme(werte, vorhanden);
+        AnsprechpartnerMapper.uebernehme(werte, vorhanden);
         verwerfeRufnummernNachCommit();
         meldeNeueAdresse(vorhanden, alteEmail);
         return LieferantAnsprechpartnerMapper.toDto(vorhanden);
@@ -103,13 +104,9 @@ public class LieferantAnsprechpartnerService {
     }
 
     private void meldeNeueAdresse(LieferantAnsprechpartner ansprechpartner, String alteEmail) {
-        List<String> neu = EmailAddressChangedEvent.hinzugekommen(
-                alteEmail == null ? List.of() : List.of(alteEmail),
-                ansprechpartner.getEmail() == null ? List.of() : List.of(ansprechpartner.getEmail()));
-        if (!neu.isEmpty()) {
-            ereignisse.publishEvent(EmailAddressChangedEvent.forAddressChange(
-                    EmailAddressChangedEvent.EntityType.LIEFERANT, ansprechpartner.getLieferant().getId(), neu, neu));
-        }
+        EmailAddressChangedEvent.fuerAnsprechpartner(EmailAddressChangedEvent.EntityType.LIEFERANT,
+                ansprechpartner.getLieferant().getId(), alteEmail, ansprechpartner.getEmail())
+                .ifPresent(ereignisse::publishEvent);
     }
 
     private ResponseStatusException lieferantFehlt() {
@@ -123,15 +120,6 @@ public class LieferantAnsprechpartnerService {
      */
     private void verwerfeRufnummernNachCommit() {
         mailZuordnung.neuLadenNachCommit();
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    rufnummernZuordnung.verwerfeCache();
-                }
-            });
-        } else {
-            rufnummernZuordnung.verwerfeCache();
-        }
+        NachCommit.ausfuehren(rufnummernZuordnung::verwerfeCache);
     }
 }

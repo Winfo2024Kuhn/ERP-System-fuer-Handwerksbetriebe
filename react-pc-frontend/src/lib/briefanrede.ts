@@ -42,6 +42,21 @@ export function briefanrede(art: string | null | undefined, name: string | null 
     return `${text} ${nachname}`;
 }
 
+/** Name fürs Anschreiben: der Hauptansprechpartner, ohne ihn der Kunde (nie „Herr Musterbau GmbH“). */
+export function nameFuerAnschreiben(ansprechpartner: string | null | undefined, kundenName: string | null | undefined): string {
+    return ansprechpartner?.trim() || kundenName?.trim() || '';
+}
+
+/**
+ * Anrede fürs Anschreiben aus einer Kundenantwort. `anredeAnschreiben` rechnet der Server aus
+ * (Hauptansprechpartner vor Kunde); ist sie leer, gilt „Damen und Herren“ und nicht `anrede`.
+ */
+export function anredeFuerAnschreiben(
+    kunde: { anrede?: string | null; anredeAnschreiben?: string | null } | null | undefined,
+): string | undefined {
+    return (kunde?.anredeAnschreiben !== undefined ? kunde.anredeAnschreiben : kunde?.anrede) ?? undefined;
+}
+
 /**
  * Auswahlliste „Anrede“ für Kunden- und Ansprechpartner-Formulare. Die
  * Beschriftung ist der Anredetext, der später im Brief steht. Eine leere

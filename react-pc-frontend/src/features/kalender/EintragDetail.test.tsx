@@ -247,6 +247,14 @@ describe('Geburtstag im Seitenpanel', () => {
         expect(screen.getByRole('link', { name: /Lieferanten öffnen/ })).toHaveAttribute('href', '/lieferanten?lieferantId=3&tab=ansprechpartner');
     });
 
+    it('Kunden-Ansprechpartner: Name der Person, Firma des Kunden und Link in den Reiter „Ansprechpartner“', () => {
+        zeige({ art: 'GEBURTSTAG', geburtstag: geburtstag({ art: 'KUNDE_ANSPRECHPARTNER', name: 'Erika Musterfrau' }) });
+        const panel = screen.getByRole('dialog', { name: 'Erika Musterfrau' });
+        expect(panel).toHaveTextContent('Ansprechpartner beim Kunden');
+        expect(panel).toHaveTextContent('Muster GmbH');
+        expect(within(panel).getByRole('link', { name: /Kunden öffnen/ })).toHaveAttribute('href', '/kunden?kundeId=7&tab=ansprechpartner');
+    });
+
     it('Mitarbeiter: Link zu den Mitarbeitern nur mit Recht', () => {
         zeige({ art: 'GEBURTSTAG', geburtstag: geburtstag({ art: 'MITARBEITER', kundeId: null, mitarbeiterId: 2, firma: null }) });
         expect(screen.getByRole('dialog')).toHaveTextContent('Mitarbeiter');

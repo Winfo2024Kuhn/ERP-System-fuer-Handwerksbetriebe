@@ -18,7 +18,6 @@ public class AbteilungBerechtigungDto {
         private Long abteilungId;
         private String abteilungName;
         private List<TypBerechtigung> berechtigungen;
-        private Boolean darfMonatAbschliessen;
         private Boolean darfTelefonSehen;
         private Boolean darfZeiterfassungSehen;
         /** Reiter „Finanzen & Controlling“ sehen ({@code FinanzenSichtbarkeitService}). */
@@ -48,7 +47,6 @@ public class AbteilungBerechtigungDto {
     @AllArgsConstructor
     public static class UpdateRequest {
         private List<TypBerechtigung> berechtigungen;
-        private Boolean darfMonatAbschliessen;
         private Boolean darfTelefonSehen;
         private Boolean darfZeiterfassungSehen;
         /** Reiter „Finanzen & Controlling“ sehen ({@code FinanzenSichtbarkeitService}). */

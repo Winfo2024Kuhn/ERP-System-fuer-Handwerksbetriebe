@@ -20,16 +20,19 @@ const fetchMock = vi.fn();
 beforeEach(() => { vi.clearAllMocks(); vi.stubGlobal('fetch', fetchMock); });
 const zeige = (thema?: string) => render(<BereichProbe Bereich={BerechtigungenSection} thema={thema} />);
 /** Ändert irgendein anderes Recht, damit es etwas zu speichern gibt. */
-const aendereAnderes = () => fireEvent.click(screen.getByRole('checkbox', { name: /Monate abschließen und wieder öffnen/ }));
-const abteilung = { abteilungId: 1, abteilungName: 'Testabteilung', berechtigungen: [], darfMonatAbschliessen: false };
-it('speichert das explizite Abschlussrecht mit den bisherigen Dokumentrechten', async () => {
-    fetchMock.mockResolvedValue({ ok: true, json: async () => [abteilung] });
+const aendereAnderes = () => fireEvent.click(screen.getByRole('checkbox', { name: /Kunde hat angenommen/ }));
+const abteilung = { abteilungId: 1, abteilungName: 'Testabteilung', berechtigungen: [], darfFreigabeAnnahmePushen: false };
+it('kennt kein Abschlussrecht mehr: kein Haken, und auch ein alter Wert vom Server geht nicht zurück', async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => [{ ...abteilung, darfMonatAbschliessen: true }] });
     zeige('abteilung-1');
-    const checkbox = await screen.findByRole('checkbox', { name: /Monate abschließen und wieder öffnen/ });
-    expect(checkbox).not.toBeChecked(); fireEvent.click(checkbox);
+    await screen.findByRole('checkbox', { name: /Zeiterfassung im Menü sehen/ });
+    expect(screen.queryByRole('checkbox', { name: /Monate abschließen/ })).not.toBeInTheDocument();
+    aendereAnderes();
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
-    expect(JSON.parse(fetchMock.mock.calls.find(c => c[1]?.method === 'PUT')![1].body)).toMatchObject({ darfMonatAbschliessen: true, berechtigungen: [] });
+    const gesendet = JSON.parse(fetchMock.mock.calls.find(c => c[1]?.method === 'PUT')![1].body);
+    expect(gesendet).toMatchObject({ darfFreigabeAnnahmePushen: true, berechtigungen: [] });
+    expect(gesendet).not.toHaveProperty('darfMonatAbschliessen');
 });
 it('zeigt 403 beim Speichern und meldet keinen Erfolg', async () => {
     fetchMock.mockImplementation(async (_url, init) => init?.method === 'PUT' ? { ok: false, status: 403 } : { ok: true, json: async () => [abteilung] });
@@ -45,7 +48,7 @@ it('unterscheidet Ladefehler von einer leeren Abteilungsliste', async () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Berechtigungen konnten nicht geladen werden.');
     expect(screen.queryByText(/Noch keine Abteilungen\./)).not.toBeInTheDocument();
 });
-it('speichert das Recht "Anrufe & Anrufbeantworter" wie das Abschlussrecht', async () => {
+it('speichert das Recht "Anrufe & Anrufbeantworter" wie die übrigen Rechte', async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => [{ ...abteilung, darfTelefonSehen: undefined }] });
     zeige('abteilung-1');
     const checkbox = await screen.findByRole('checkbox', { name: /Anrufe & Anrufbeantworter/ });
@@ -54,7 +57,7 @@ it('speichert das Recht "Anrufe & Anrufbeantworter" wie das Abschlussrecht', asy
     fireEvent.click(checkbox);
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
-    expect(JSON.parse(fetchMock.mock.calls.find(c => c[1]?.method === 'PUT')![1].body)).toMatchObject({ darfTelefonSehen: true, darfMonatAbschliessen: false });
+    expect(JSON.parse(fetchMock.mock.calls.find(c => c[1]?.method === 'PUT')![1].body)).toMatchObject({ darfTelefonSehen: true, darfFreigabeAnnahmePushen: false });
 });
 it('zeigt Dokumenttypen in Klartext und koppelt Scannen an Sehen', async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => [{ ...abteilung, berechtigungen: [{ typ: 'GUTSCHRIFT', darfSehen: false, darfScannen: false }] }] });
@@ -101,7 +104,7 @@ it('lädt den Haken "Zeiterfassung im Menü sehen" und speichert ihn über den b
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
     const put = fetchMock.mock.calls.find(c => c[1]?.method === 'PUT')!;
     expect(put[0]).toBe('/api/abteilungen/1/berechtigungen');
-    expect(JSON.parse(put[1].body)).toMatchObject({ darfZeiterfassungSehen: false, darfMonatAbschliessen: false });
+    expect(JSON.parse(put[1].body)).toMatchObject({ darfZeiterfassungSehen: false, darfFreigabeAnnahmePushen: false });
 });
 it('setzt den Haken "Zeiterfassung im Menü sehen" und schickt ihn mit', async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => [{ ...abteilung, darfZeiterfassungSehen: false }] });
@@ -122,7 +125,7 @@ it('erklärt "Zeiterfassung im Menü sehen" im Info-Popover, ohne den Haken zu v
     expect(within(info).getByText('Was passiert im Hintergrund?')).toBeInTheDocument();
     expect(within(info).getByText('Was bewirkt das?')).toBeInTheDocument();
     expect(within(info).getByText(/Administratoren und die Geschäftsführung sehen ihn immer\. Gehört ein Mitarbeiter zu mehreren Abteilungen, reicht ein Haken/)).toBeInTheDocument();
-    expect(within(info).getByText(/„Lange Krankheit“ sehen trotzdem nur Administratoren/)).toBeInTheDocument();
+    expect(within(info).getByText(/Die Seiten „Monatsabschluss“, „Report Centre“, „Zeitkonten“, „Feiertage“ und „Lange Krankheit“ sehen nur Administratoren/)).toBeInTheDocument();
     expect(within(info).getByText(/Urlaubsanträge anderer Mitarbeiter an diesen Zugang auch nicht mehr heraus/)).toBeInTheDocument();
     expect(within(info).getByText(/kranke Kollegen nur als „Abwesend“/)).toBeInTheDocument();
     expect(within(info).getByText(/Den eigenen Urlaub beantragt am PC jeder unter „Urlaubsanträge“, auch ohne Haken\. Die Handy-App bleibt unberührt\. Ein PC-Zugang ohne verknüpften Mitarbeiter sieht den Bereich nur als Administrator/)).toBeInTheDocument();
@@ -142,7 +145,7 @@ it('lädt das Recht "Aufschläge ändern", erklärt es im Info-Popover und speic
     fireEvent.click(checkbox);
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
-    expect(JSON.parse(fetchMock.mock.calls.find(c => c[1]?.method === 'PUT')![1].body)).toMatchObject({ darfAufschlaegeAendern: true, darfMonatAbschliessen: false });
+    expect(JSON.parse(fetchMock.mock.calls.find(c => c[1]?.method === 'PUT')![1].body)).toMatchObject({ darfAufschlaegeAendern: true, darfFreigabeAnnahmePushen: false });
 });
 it('ein schon gesetztes Recht "Aufschläge ändern" bleibt beim Speichern erhalten', async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => [{ ...abteilung, darfAufschlaegeAendern: true }] });
@@ -219,9 +222,9 @@ it('zeigt genau eine Abteilung und behält den gespeicherten Stand beim Wechsel'
     expect(screen.getByRole('link', { name: /^Testabteilung/ })).toHaveTextContent('1 Recht');
 
     fireEvent.click(screen.getByRole('link', { name: /^Montage/ }));
-    expect(screen.getByRole('checkbox', { name: /Monate abschließen/ })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /Kunde hat angenommen/ })).not.toBeChecked();
     fireEvent.click(screen.getByRole('link', { name: /^Testabteilung/ }));
-    expect(screen.getByRole('checkbox', { name: /Monate abschließen/ })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /Kunde hat angenommen/ })).toBeChecked();
 });
 it('lässt neue Rechte einer Abteilung stehen, wenn die Antwort zu einer anderen später kommt', async () => {
     const offen = new Map<string, () => void>();
@@ -230,7 +233,7 @@ it('lässt neue Rechte einer Abteilung stehen, wenn die Antwort zu einer anderen
         : Promise.resolve({ ok: true, json: async () => (url === '/api/postfaecher' ? [] : [abteilung, { ...abteilung, abteilungId: 2, abteilungName: 'Montage' }]) })));
     zeige('abteilung-1');
     const aendereUndSpeichere = async () => {
-        await screen.findByRole('checkbox', { name: /Monate abschließen/ });
+        await screen.findByRole('checkbox', { name: /Kunde hat angenommen/ });
         aendereAnderes();
         fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     };

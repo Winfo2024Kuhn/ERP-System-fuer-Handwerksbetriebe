@@ -44,7 +44,7 @@ test('Monatsabschluss: Filter, vollständige Auswahl, Teilerfolg und Verlauf', a
  await expect(page.getByRole('link', { name: 'Kalender für Max Mustermann', exact: true })).toHaveAttribute('href', /^\/zeitbuchungen\?mitarbeiterId=1&jahr=\d+&monat=\d+$/);
  await page.screenshot({ path: info.outputPath('teilerfolg-verlauf.png'), fullPage: true });
 });
-test('Monatsabschluss prüft zuerst das Recht und erklärt fehlenden Zugriff', async ({ page }, info) => {
+test('Monatsabschluss prüft zuerst das Recht und erklärt die fehlende Verknüpfung', async ({ page }, info) => {
  await blockiereFremdeNetzwerkzugriffe(page); const datenabrufe: string[] = []; let freigeben!: () => void;
  const warten = new Promise<void>(resolve => { freigeben = resolve; });
  await page.route('**/api/**', async route => {
@@ -57,5 +57,5 @@ test('Monatsabschluss prüft zuerst das Recht und erklärt fehlenden Zugriff', a
  });
  await stubbeZeiterfassungSichtbarkeit(page);
  await page.goto('/monatsabschluss'); await expect(page.getByRole('status').filter({ hasText: 'Abschlussrecht wird geprüft' })).toBeVisible(); await page.screenshot({ path: info.outputPath('rechte-laden.png') });
- freigeben(); await expect(page.getByRole('alert').filter({ hasText: 'Keine Berechtigung' })).toBeVisible(); expect(datenabrufe).toEqual([]); await designPruefung(page, info, 'monatsabschluss-kein-recht');
+ freigeben(); await expect(page.getByRole('alert').filter({ hasText: 'mit einem aktiven Mitarbeiter verknüpft sein' })).toBeVisible(); expect(datenabrufe).toEqual([]); await designPruefung(page, info, 'monatsabschluss-kein-recht');
 });

@@ -91,9 +91,12 @@ export function useKundenFormular({ kunde, isCreating, onSave }: Optionen) {
         if (steuerFehler) return { fehler: steuerFehler, toast: true };
         const zahlungsziel = pruefeZahlungszielTage(zahlungszielText);
         if (!zahlungsziel.gueltig) return { fehler: zahlungsziel.meldung };
+        // Name des Hauptansprechpartners leitet der Server ab, er gehört nicht in die Anfrage.
+        const { ansprechspartner: _abgeleitet, ...eingaben } = formData;
+        void _abgeleitet;
         return {
             payload: {
-                ...formData,
+                ...eingaben,
                 ...angabenFuerArt(kundenart, formData),
                 kundennummer: (isCreating && autoKundennummer) ? '' : formData.kundennummer.trim(),
                 // Die vorgeschlagene Ortsvorwahl allein ist keine Telefonnummer.

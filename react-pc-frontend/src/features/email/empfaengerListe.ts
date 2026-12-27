@@ -51,6 +51,19 @@ export function fuegeEmpfaengerHinzu(liste: string[], neue: string[]): string[] 
     return ergebnis;
 }
 
+/**
+ * Tauscht die vom Programm eingetragenen Adressen (`alte`) gegen `neu`; was der Nutzer
+ * selbst eingetragen hat, bleibt stehen. Ist keine der alten mehr da, kommt `neu` dazu.
+ */
+export function tauscheEmpfaenger(text: string, alte: string[], neu: string): string {
+    const liste = zerlegeEmpfaenger(text);
+    const stelle = liste.findIndex(eintrag => enthaeltEmpfaenger(alte, eintrag));
+    const bleibt = (eintrag: string) => !enthaeltEmpfaenger(alte, eintrag);
+    const vorne = stelle < 0 ? liste : liste.slice(0, stelle).filter(bleibt);
+    const hinten = stelle < 0 ? [] : liste.slice(stelle).filter(bleibt);
+    return verbindeEmpfaenger(fuegeEmpfaengerHinzu(fuegeEmpfaengerHinzu(vorne, [neu]), hinten));
+}
+
 /** Steht der Empfänger schon in der Liste? */
 export function enthaeltEmpfaenger(liste: string[], eintrag: string): boolean {
     const schluessel = extractEmailAddress(eintrag).toLowerCase();

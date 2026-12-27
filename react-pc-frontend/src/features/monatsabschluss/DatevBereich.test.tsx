@@ -12,7 +12,7 @@ const kategorien = ['ARBEIT', 'FEIERTAG', 'URLAUB', 'KRANKHEIT', 'FORTBILDUNG', 
 let config: Konfiguration; let requests: { url: string; method: string; body: unknown }[]; let exclusions: boolean; let exportConflict: boolean;
 const fetchMock = vi.fn();
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-const view = (auswahl = ids, darfEinrichten = true) => <MemoryRouter><DatevBereich auswahl={auswahl} mitarbeiter={mitarbeiter} darfEinrichten={darfEinrichten} /></MemoryRouter>;
+const view = (auswahl = ids) => <MemoryRouter><DatevBereich auswahl={auswahl} mitarbeiter={mitarbeiter} /></MemoryRouter>;
 async function openExport() { fireEvent.click(screen.getByRole('button', { name: 'Für DATEV exportieren' })); const button = await screen.findByRole('button', { name: 'Vorprüfung starten' }); await waitFor(() => expect(button).toBeEnabled()); return button; }
 async function check() { fireEvent.click(await openExport()); await screen.findByText('Die Vorprüfung ist erfolgreich.'); }
 beforeEach(() => {
@@ -28,22 +28,13 @@ beforeEach(() => {
  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:datev-test'), revokeObjectURL: vi.fn() }));
  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 });
-it('führt Admins über „DATEV einrichten“ in die Einstellungen statt ein Formular aufzuklappen', () => {
+it('führt über „DATEV einrichten“ in die Einstellungen statt ein Formular aufzuklappen', () => {
  render(view());
  const link = screen.getByRole('link', { name: 'DATEV einrichten' });
  expect(link).toHaveAttribute('href', '/einstellungen#zeiterfassung/datev');
  fireEvent.click(link);
  expect(screen.queryByRole('textbox', { name: 'Beraternummer' })).not.toBeInTheDocument();
- expect(screen.queryByText('DATEV richtet ein Admin unter Einstellungen → Zeiterfassung ein.')).not.toBeInTheDocument();
  expect(requests).toHaveLength(0);
-});
-it('zeigt Nicht-Admins statt des Knopfs, wer DATEV einrichtet – exportieren geht trotzdem', async () => {
- exclusions = false; render(view(ids, false));
- expect(screen.queryByRole('link', { name: 'DATEV einrichten' })).not.toBeInTheDocument();
- expect(screen.queryByRole('button', { name: 'DATEV einrichten' })).not.toBeInTheDocument();
- expect(screen.getByText('DATEV richtet ein Admin unter Einstellungen → Zeiterfassung ein.')).toBeVisible();
- await check(); fireEvent.click(screen.getByRole('button', { name: 'Datei herunterladen' }));
- await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Datei heruntergeladen – bitte im Steuerbüro importieren.'));
 });
 it('liest die Einstellungen nur noch und schreibt nie auf die alte Monatsabschluss-Adresse', async () => {
  exclusions = false; render(view()); await check();
@@ -58,17 +49,12 @@ it('nennt abweichende Stunden einzelner Mitarbeiter im Export-Dialog', async () 
 });
 it('weist bei fehlender Berater- oder Mandantennummer auf die Einstellungen hin und sperrt die Vorprüfung', async () => {
  config = { ...config, beraterNr: '', mandantenNr: null };
- const page = render(view()); fireEvent.click(screen.getByRole('button', { name: 'Für DATEV exportieren' }));
+ render(view()); fireEvent.click(screen.getByRole('button', { name: 'Für DATEV exportieren' }));
  const dialog = await screen.findByRole('dialog', { name: 'DATEV-Export prüfen' });
  expect(await within(dialog).findByText(/Beraternummer und Mandantennummer fehlen noch/)).toBeVisible();
  expect(within(dialog).getByRole('link', { name: 'Jetzt in den Einstellungen eintragen' })).toHaveAttribute('href', '/einstellungen#zeiterfassung/datev');
  expect(within(dialog).getByRole('button', { name: 'Vorprüfung starten' })).toBeDisabled();
  expect(requests.some(r => r.url.endsWith('/vorpruefung'))).toBe(false);
- page.unmount(); render(view(ids, false)); fireEvent.click(screen.getByRole('button', { name: 'Für DATEV exportieren' }));
- const ohneRecht = await screen.findByRole('dialog', { name: 'DATEV-Export prüfen' });
- await within(ohneRecht).findByText(/Beraternummer und Mandantennummer fehlen noch/);
- expect(within(ohneRecht).queryByRole('link')).not.toBeInTheDocument();
- expect(within(ohneRecht).getByText('DATEV richtet ein Admin unter Einstellungen → Zeiterfassung ein.')).toBeVisible();
 });
 it('lädt die Einstellungen bei jedem Öffnen neu und prüft gegen die aktuelle Version', async () => {
  exclusions = false; render(view()); await check();
@@ -80,7 +66,7 @@ it('lädt die Einstellungen bei jedem Öffnen neu und prüft gegen die aktuelle 
  expect(requests.filter(r => r.url.endsWith('/vorpruefung')).map(r => (r.body as { konfigurationVersion: number }).konfigurationVersion)).toEqual([2, 5]);
 });
 it('erklärt per Info-Knopf, was „Für DATEV exportieren“ tut und dass nichts automatisch verschickt wird', () => {
- render(view(ids, false));
+ render(view());
  fireEvent.click(screen.getByRole('button', { name: 'Mehr zu: Für DATEV exportieren' }));
  const info = screen.getByRole('dialog', { name: 'Für DATEV exportieren' });
  expect(within(info).getByText(/Danach lädst du eine LODAS-Textdatei herunter/)).toBeVisible();

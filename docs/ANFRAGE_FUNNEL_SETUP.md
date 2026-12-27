@@ -269,12 +269,13 @@ Erwartetes Ergebnis: HTTP 201.
 
 ## Was im ERP passiert
 
-1. **Kunde** (`AnfrageFunnelKunde`): Wird über die E-Mail-Adresse (Groß-/Kleinschreibung egal)
+1. **Kunde** (`AnfrageFunnelKunde`): Wird über die E-Mail-Adresse (Groß-/Kleinschreibung egal;
+   auch die eines Ansprechpartners, die eigene Adresse eines Kunden geht vor)
    wiederverwendet – fehlt dort eine Telefonnummer, wird sie ergänzt; Name und
    Kundenart des Bestandskunden bleiben unverändert. Sonst wird er neu angelegt
    mit atomarer Kundennummer (Counter-Tabelle) und der Kundenart aus dem
-   Formular: Firma und öffentlicher Auftraggeber heißen wie die Firma, Vor- und
-   Nachname werden Ansprechpartner; Privatkunden heißen wie die Person.
+   Formular: Firma und öffentlicher Auftraggeber heißen wie die Firma, Privatkunden
+   wie die Person. Vor- und Nachname werden in beiden Fällen Hauptansprechpartner.
 2. **Anfrage:** `bauvorhaben` = `<ServiceTyp> - <Projektarten>` (z.B.
    „Neubau - Wohnhaus, Sanierung"), `kurzbeschreibung` enthält Bauvorhaben und
    Funnel-Text (höchstens 1000 Zeichen).

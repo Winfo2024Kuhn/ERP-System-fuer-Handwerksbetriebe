@@ -49,7 +49,7 @@ public interface ProjektRepository extends JpaRepository<Projekt, Long>, JpaSpec
                         WHERE LOWER(p.bauvorhaben) LIKE LOWER(CONCAT('%', :query, '%'))
                            OR LOWER(k.name) LIKE LOWER(CONCAT('%', :query, '%'))
                            OR LOWER(k.kundennummer) LIKE LOWER(CONCAT('%', :query, '%'))
-                           OR LOWER(k.ansprechspartner) LIKE LOWER(CONCAT('%', :query, '%'))
+                           OR """ + AnsprechpartnerJpql.TRIFFT_QUERY + """
                            OR LOWER(k.telefon) LIKE LOWER(CONCAT('%', :query, '%'))
                            OR LOWER(k.mobiltelefon) LIKE LOWER(CONCAT('%', :query, '%'))
                            OR LOWER(k.ort) LIKE LOWER(CONCAT('%', :query, '%'))
@@ -208,13 +208,14 @@ public interface ProjektRepository extends JpaRepository<Projekt, Long>, JpaSpec
         Optional<Projekt> findByBauvorhaben(String bauvorhaben);
 
         /**
-         * Findet Projekte wo die Email in kunden_emails ODER projekt_kunden_emails
-         * vorkommt.
+         * Findet Projekte, deren Adresse (projekt_kunden_emails), Kunde (kunden_emails) oder Ansprechpartner des
+         * Kunden (kunde_ansprechpartner) genau diese E-Mail hat.
          */
         @NativeQuery("""
                         SELECT DISTINCT p.* FROM projekt p
                         LEFT JOIN kunde k ON p.kunden_id = k.id
                         WHERE EXISTS (SELECT 1 FROM kunden_emails ke WHERE ke.kunden_id = k.id AND lower(ke.email) = lower(:email))
+                           OR EXISTS (SELECT 1 FROM kunde_ansprechpartner ka WHERE ka.kunde_id = k.id AND lower(ka.email) = lower(:email))
                            OR EXISTS (SELECT 1 FROM projekt_kunden_emails pke WHERE pke.projekt_id = p.id AND lower(pke.email) = lower(:email))
                         """)
         List<Projekt> findByKundenEmail(@Param("email") String email);
@@ -241,7 +242,7 @@ public interface ProjektRepository extends JpaRepository<Projekt, Long>, JpaSpec
                            OR LOWER(p.bauvorhaben) LIKE LOWER(CONCAT('%', :query, '%'))
                            OR LOWER(k.name) LIKE LOWER(CONCAT('%', :query, '%'))
                            OR LOWER(k.kundennummer) LIKE LOWER(CONCAT('%', :query, '%'))
-                           OR LOWER(k.ansprechspartner) LIKE LOWER(CONCAT('%', :query, '%'))
+                           OR """ + AnsprechpartnerJpql.TRIFFT_QUERY + """
                            OR LOWER(p.auftragsnummer) LIKE LOWER(CONCAT('%', :query, '%')))
                         ORDER BY p.anlegedatum DESC
                         """)

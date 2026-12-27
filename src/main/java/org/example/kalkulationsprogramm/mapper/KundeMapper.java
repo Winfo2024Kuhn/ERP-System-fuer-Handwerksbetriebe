@@ -18,6 +18,7 @@ public class KundeMapper {
         dto.setName(kunde.getName());
         dto.setAnrede(kunde.getAnrede() != null ? kunde.getAnrede().name() : null);
         dto.setAnsprechspartner(kunde.getAnsprechspartner());
+        dto.setAnredeAnschreiben(anredeAnschreiben(kunde));
         dto.setKundenart(kundenart(kunde));
         dto.setUstIdNr(kunde.getUstIdNr());
         dto.setLeitwegId(kunde.getLeitwegId());
@@ -43,6 +44,7 @@ public class KundeMapper {
         dto.setName(kunde.getName());
         dto.setAnrede(kunde.getAnrede() != null ? kunde.getAnrede().name() : null);
         dto.setAnsprechspartner(kunde.getAnsprechspartner());
+        dto.setAnredeAnschreiben(anredeAnschreiben(kunde));
         dto.setKundenart(kundenart(kunde));
         dto.setUstIdNr(kunde.getUstIdNr());
         dto.setLeitwegId(kunde.getLeitwegId());
@@ -53,6 +55,11 @@ public class KundeMapper {
         dto.setMobiltelefon(kunde.getMobiltelefon());
         dto.setKundenEmails(kunde.getKundenEmails());
         return dto;
+    }
+
+    /** {@link Kunde#anredeAnschreiben} für Antworten: Name des Enum oder {@code null}. */
+    public static String anredeAnschreiben(Kunde kunde) {
+        return kunde.anredeAnschreiben() != null ? kunde.anredeAnschreiben().name() : null;
     }
 
     /** Kundenart für Antworten: nie {@code null}, ohne Angabe Privatkunde. */

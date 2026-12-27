@@ -4,6 +4,7 @@ import org.example.kalkulationsprogramm.domain.Anfrage;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp;
 import org.example.kalkulationsprogramm.domain.Kunde;
+import org.example.kalkulationsprogramm.domain.KundeAnsprechpartner;
 import org.example.kalkulationsprogramm.domain.LieferantAnsprechpartner;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.domain.Projekt;
@@ -16,6 +17,7 @@ import org.example.kalkulationsprogramm.domain.TelefonZuordnung;
 import org.example.kalkulationsprogramm.dto.Telefon.AnrufKontaktUeberblickDto;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
+import org.example.kalkulationsprogramm.repository.KundeAnsprechpartnerRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.repository.LieferantAnsprechpartnerRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
@@ -55,6 +57,7 @@ class AnrufSucheUndUeberblickTest {
 
     @Autowired TelefonAnrufRepository anrufe;
     @Autowired KundeRepository kunden;
+    @Autowired KundeAnsprechpartnerRepository kundenAnsprechpartner;
     @Autowired LieferantenRepository lieferanten;
     @Autowired LieferantAnsprechpartnerRepository lieferantenAnsprechpartner;
     @Autowired ProjektRepository projekte;
@@ -139,6 +142,17 @@ class AnrufSucheUndUeberblickTest {
             assertThat(nummern("Bahnhofstr")).containsExactly("097211111");
             assertThat(nummern("K-2")).containsExactly("097211111");
             assertThat(nummern("max.mustermann@")).containsExactly("09311234567");
+        }
+
+        @Test
+        @DisplayName("findet Kunden über jeden Ansprechpartner (Name, Aufgabe, Handy), nicht nur den Hauptansprechpartner")
+        void kundenAnsprechpartner() {
+            kundenPerson(musterfrau, "Paula", "Bauleiterin", "Objektleitung", "0160 9876543");
+
+            assertThat(nummern("paula")).containsExactly("097211111");
+            assertThat(nummern("Paula Bauleiterin")).containsExactly("097211111");
+            assertThat(nummern("objektleitung")).containsExactly("097211111");
+            assertThat(nummern("0160 9876")).containsExactly("097211111");
         }
 
         @Test
@@ -405,14 +419,31 @@ class AnrufSucheUndUeberblickTest {
         Kunde k = new Kunde();
         k.setKundennummer(nummer);
         k.setName(name);
-        k.setAnsprechspartner(ansprechpartner);
+        k.uebernimmHauptansprechpartner(ansprechpartner, null);
         k.setStrasse(strasse);
         k.setPlz(plz);
         k.setOrt(ort);
         if (email != null) {
             k.getKundenEmails().add(email);
         }
-        return kunden.save(k);
+        k = kunden.save(k);
+        if (ansprechpartner != null) {
+            int leer = ansprechpartner.indexOf(' ');
+            KundeAnsprechpartner haupt = kundenPerson(k, ansprechpartner.substring(0, leer),
+                    ansprechpartner.substring(leer + 1), null, null);
+            haupt.setHauptansprechpartner(true);
+        }
+        return k;
+    }
+
+    private KundeAnsprechpartner kundenPerson(Kunde kunde, String vorname, String nachname, String aufgabe, String handy) {
+        KundeAnsprechpartner a = new KundeAnsprechpartner();
+        a.setKunde(kunde);
+        a.setVorname(vorname);
+        a.setNachname(nachname);
+        a.setAufgabe(aufgabe);
+        a.setMobiltelefon(handy);
+        return kundenAnsprechpartner.save(a);
     }
 
     private void projekt(Kunde kunde, String bauvorhaben, String auftragsnummer, boolean abgeschlossen,

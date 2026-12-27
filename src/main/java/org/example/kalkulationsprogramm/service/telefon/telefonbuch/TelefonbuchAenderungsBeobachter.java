@@ -5,6 +5,7 @@ import jakarta.persistence.EntityManagerFactory;
 import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.domain.KontaktRufnummer;
 import org.example.kalkulationsprogramm.domain.Kunde;
+import org.example.kalkulationsprogramm.domain.KundeAnsprechpartner;
 import org.example.kalkulationsprogramm.domain.LieferantAnsprechpartner;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
@@ -47,6 +48,7 @@ public class TelefonbuchAenderungsBeobachter
     /** Beobachtete Entitäten → Felder, deren Änderung den Telefonbuch-Eintrag ändern kann. */
     static final Map<Class<?>, Set<String>> RELEVANTE_FELDER = Map.of(
             Kunde.class, Set.of("name", "anrede", "telefon", "mobiltelefon", "gesperrtAm", "anonymisiertAm"),
+            KundeAnsprechpartner.class, Set.of("vorname", "nachname", "telefon", "mobiltelefon", "kunde"),
             Lieferanten.class, Set.of("lieferantenname", "telefon", "mobiltelefon", "istAktiv"),
             LieferantAnsprechpartner.class, Set.of("vorname", "nachname", "telefon", "mobiltelefon", "lieferant"),
             Mitarbeiter.class, Set.of("vorname", "nachname", "telefon", "festnetz", "aktiv", "art"),

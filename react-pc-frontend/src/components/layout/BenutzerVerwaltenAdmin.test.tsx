@@ -86,7 +86,7 @@ describe('„Benutzer verwalten“ nur für Admins', () => {
         stubbe(false);
         zeige(<MobileBottomNav />);
         const bereich = await oeffneMehr();
-        expect(within(bereich).getByRole('link', { name: /Feiertage/ })).toBeInTheDocument();
+        expect(within(bereich).getByRole('link', { name: /Leistungen/ })).toBeInTheDocument();
         expect(within(bereich).queryByRole('link', { name: /Benutzer/ })).toBeNull();
     });
 });

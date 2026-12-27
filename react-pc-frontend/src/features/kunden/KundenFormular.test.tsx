@@ -6,7 +6,7 @@ import type { KundeDetail } from '../../types';
 import { KundenFormular } from './KundenFormular';
 import { LEITWEG_FEHLER, USTID_FEHLER } from '../../lib/kundenSteuerAngaben';
 
-/** Geburtstag des Ansprechpartners im Kundenformular. Nur Dummy-Daten. */
+/** Geburtstag des Kunden im Kundenformular. Nur Dummy-Daten. */
 
 const KUNDE: KundeDetail = {
     id: 7,
@@ -65,11 +65,21 @@ describe('KundenFormular – Geburtstag', () => {
 
         expect(screen.getByLabelText('Geburtstag')).toHaveTextContent('17.12.1980');
         expect(screen.getByLabelText('Geburtstag')).toHaveAccessibleDescription(
-            'Bei Firmen der Geburtstag des Ansprechpartners. Freiwillig, erscheint im Kalender ohne Alter.');
+            'Freiwillig, erscheint im Kalender ohne Alter.');
 
         await user.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(onSave).toHaveBeenCalled());
         expect(gespeichert[0].geburtstag).toBe('1980-12-17');
+    });
+
+    it('hat kein Feld „Ansprechpartner“ mehr, verweist auf den Reiter und schickt keinen Namen mit', async () => {
+        const user = userEvent.setup();
+        const onSave = renderFormular({ ...KUNDE, ansprechpartnerAnzahl: 1, anredeAnschreiben: 'HERR' });
+        expect(screen.queryByLabelText('Ansprechpartner')).not.toBeInTheDocument();
+        expect(screen.getByText('Anrede und Geburtstag gehören zum Kunden selbst. Ansprechpartner stehen in der Kundenakte im Reiter „Ansprechpartner“.')).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
+        await waitFor(() => expect(onSave).toHaveBeenCalled());
+        expect(gespeichert[0]).not.toHaveProperty('ansprechspartner');
     });
 
     it('schickt ohne Geburtstag null statt eines leeren Textes', async () => {

@@ -74,7 +74,6 @@ public class AbteilungBerechtigungController {
         return AbteilungBerechtigungDto.Response.builder()
             .abteilungId(abteilung.getId())
             .abteilungName(abteilung.getName())
-            .darfMonatAbschliessen(Boolean.TRUE.equals(abteilung.getDarfMonatAbschliessen()))
             .darfTelefonSehen(Boolean.TRUE.equals(abteilung.getDarfTelefonSehen()))
             .darfZeiterfassungSehen(Boolean.TRUE.equals(abteilung.getDarfZeiterfassungSehen()))
             .darfFinanzenSehen(Boolean.TRUE.equals(abteilung.getDarfFinanzenSehen()))
@@ -142,9 +141,6 @@ public class AbteilungBerechtigungController {
         }
         if (request.getDarfWebseitenAnfragenPushen() != null) {
             abteilung.setDarfWebseitenAnfragenPushen(request.getDarfWebseitenAnfragenPushen());
-        }
-        if (request.getDarfMonatAbschliessen() != null) {
-            abteilung.setDarfMonatAbschliessen(request.getDarfMonatAbschliessen());
         }
         if (request.getDarfTelefonSehen() != null) {
             abteilung.setDarfTelefonSehen(request.getDarfTelefonSehen());

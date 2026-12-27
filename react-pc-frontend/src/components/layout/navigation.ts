@@ -188,7 +188,10 @@ function liegtIn(seiten: ReadonlySet<string>, pfad: string): boolean {
 }
 
 /** Seiten, die nur Admins im Menü sehen; gilt für die Menüleiste und die Handy-Leiste. Die Routen sperrt `RequireAdmin`. */
-export const NUR_ADMIN_PFADE: ReadonlySet<string> = new Set(['/firma', '/formulare', '/einstellungen', '/benutzer', '/website', '/arbeitsgaenge', '/langzeitkrankmeldungen']);
+export const NUR_ADMIN_PFADE: ReadonlySet<string> = new Set([
+    '/firma', '/formulare', '/einstellungen', '/benutzer', '/website', '/arbeitsgaenge',
+    '/monatsabschluss', '/report-centre', '/zeitkonten', '/feiertage', '/langzeitkrankmeldungen',
+]);
 
 /** Name der Menü-Gruppe, deren Seiten bis auf die Urlaubsanträge das Abteilungs-Recht „Zeiterfassung im Menü sehen“ brauchen. */
 export const ZEITERFASSUNG_KATEGORIE = 'Zeiterfassung';

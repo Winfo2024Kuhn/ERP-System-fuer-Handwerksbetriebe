@@ -22,10 +22,10 @@ final class EmailOrdnerSql {
 
     /**
      * „Nicht zugeordnet“: unzugeordnete eingehende Mails von BEKANNTEN Kunden (Absender exakt in
-     * kunden_emails, anfrage_kunden_emails oder projekt_kunden_emails), ohne Newsletter, und das
+     * kunden_emails, kunde_ansprechpartner, anfrage_kunden_emails oder projekt_kunden_emails), ohne Newsletter, und das
      * Sendedatum liegt innerhalb von ±1 Monat um Anlege- bzw. Abschlussdatum eines passenden
-     * Projekts oder einer passenden Anfrage (Karenzzeit). Drei EXISTS-Zweige: Projekt-Kunden,
-     * Anfrage-Kunden, Kunden über ihre Projekte. Ohne SQL-Kommentare, weil die Bedingung in andere
+     * Projekts oder einer passenden Anfrage (Karenzzeit). Vier EXISTS-Zweige: Projekt-Kunden,
+     * Anfrage-Kunden, Kunden und ihre Ansprechpartner über ihre Projekte. Ohne SQL-Kommentare, weil die Bedingung in andere
      * Abfragen eingesetzt wird.
      */
     static final String NICHT_ZUGEORDNET = """
@@ -62,6 +62,16 @@ final class EmailOrdnerSql {
                       JOIN kunde k ON ke.kunden_id = k.id
                       JOIN projekt p ON p.kunden_id = k.id
                       WHERE (LOWER(ke.email) = LOWER(e.from_address) OR LOWER(e.from_address) LIKE CONCAT('%<', LOWER(ke.email), '>%'))
+                      AND (
+                          (CAST(e.sent_at AS DATE) BETWEEN p.anlegedatum - INTERVAL '1' MONTH AND COALESCE(p.abschlussdatum, p.anlegedatum) + INTERVAL '1' MONTH)
+                      )
+                  )
+                  OR
+                  EXISTS (
+                      SELECT 1 FROM kunde_ansprechpartner ka
+                      JOIN projekt p ON p.kunden_id = ka.kunde_id
+                      WHERE ka.email IS NOT NULL
+                      AND (LOWER(ka.email) = LOWER(e.from_address) OR LOWER(e.from_address) LIKE CONCAT('%<', LOWER(ka.email), '>%'))
                       AND (
                           (CAST(e.sent_at AS DATE) BETWEEN p.anlegedatum - INTERVAL '1' MONTH AND COALESCE(p.abschlussdatum, p.anlegedatum) + INTERVAL '1' MONTH)
                       )

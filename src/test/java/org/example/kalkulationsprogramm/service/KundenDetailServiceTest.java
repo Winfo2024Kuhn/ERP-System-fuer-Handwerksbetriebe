@@ -14,6 +14,7 @@ import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.dto.Kunde.KundeDetailDto;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
 import org.example.kalkulationsprogramm.repository.EmailReiterRepository;
+import org.example.kalkulationsprogramm.repository.KundeAnsprechpartnerRepository;
 import org.example.kalkulationsprogramm.repository.KundeNotizRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
@@ -39,12 +40,15 @@ class KundenDetailServiceTest {
     @Mock private AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService;
     @Mock private KundeNotizRepository kundeNotizRepository;
 
+    @Mock private KundeAnsprechpartnerRepository kundeAnsprechpartnerRepository;
+
     private KundenDetailService service;
 
     @BeforeEach
     void setUp() {
         service = new KundenDetailService(kundeRepository, projektRepository, anfrageRepository,
-                emailReiterRepository, nachkalkulation, ausgangsGeschaeftsDokumentService, kundeNotizRepository);
+                emailReiterRepository, nachkalkulation, ausgangsGeschaeftsDokumentService, kundeNotizRepository,
+                kundeAnsprechpartnerRepository);
     }
 
     private Kunde erstelleKunde(Long id) {
@@ -135,6 +139,8 @@ class KundenDetailServiceTest {
         void mapptKundeGrunddaten() {
             Kunde kunde = erstelleKunde(1L);
             kunde.setZahlungsziel(30);
+            kunde.uebernimmHauptansprechpartner("Erika Musterfrau", org.example.kalkulationsprogramm.domain.Anrede.FRAU);
+            when(kundeAnsprechpartnerRepository.countByKundeId(1L)).thenReturn(3L);
             kunde.setGeburtstag(java.time.LocalDate.of(1980, 12, 17));
             when(kundeRepository.findById(1L)).thenReturn(Optional.of(kunde));
             when(projektRepository.findByKundenId_Id(1L)).thenReturn(List.of());
@@ -145,6 +151,9 @@ class KundenDetailServiceTest {
             assertThat(result).isPresent();
             KundeDetailDto dto = result.get();
             assertThat(dto.getZahlungsziel()).isEqualTo(30);
+            assertThat(dto.getAnsprechpartnerAnzahl()).isEqualTo(3);
+            assertThat(dto.getAnsprechspartner()).isEqualTo("Erika Musterfrau");
+            assertThat(dto.getAnredeAnschreiben()).isEqualTo("FRAU");
             assertThat(dto.getGeburtstag()).isEqualTo(java.time.LocalDate.of(1980, 12, 17));
             assertThat(dto.getId()).isEqualTo(1L);
             assertThat(dto.getName()).isEqualTo("Max Mustermann");

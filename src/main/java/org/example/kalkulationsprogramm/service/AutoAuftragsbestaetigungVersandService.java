@@ -668,7 +668,7 @@ public class AutoAuftragsbestaetigungVersandService
             ctx.put("KUNDENADRESSE", nullSafe(baueAdresseAusKunde(kunde)));
             ctx.put("ANSPRECHPARTNER", nullSafe(kunde.getAnsprechspartner()));
         }
-        Briefanrede.inKontext(ctx, kunde != null ? kunde.getAnrede() : null);
+        Briefanrede.inKontext(ctx, kunde != null ? kunde.anredeAnschreiben() : null);
 
         if (vorgaenger != null)
         {
@@ -1123,7 +1123,7 @@ public class AutoAuftragsbestaetigungVersandService
         // Fallback auf hartkodiertes Template; Anrede + Name als fertige Briefanrede
         return EmailService.buildOrderConfirmationEmail(
                 null,
-                Briefanrede.briefanrede(Briefanrede.artAus(ctx), ctx.get("KUNDENNAME")),
+                Briefanrede.ausKontext(ctx),
                 "",
                 ctx.getOrDefault("BAUVORHABEN", ""),
                 ctx.getOrDefault("PROJEKTNUMMER", ""),

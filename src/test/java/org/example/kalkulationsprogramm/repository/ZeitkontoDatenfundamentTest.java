@@ -87,7 +87,6 @@ class ZeitkontoDatenfundamentTest {
         assertThat(modell.getSollstundenFuerTag(8)).isEqualByComparingTo("0");
         assertThat(new Mitarbeiter().getArt()).isEqualTo(MitarbeiterArt.MENSCH);
         assertThat(new Mitarbeiter().getFuehrtZeitkonto()).isTrue();
-        assertThat(new Abteilung().getDarfMonatAbschliessen()).isFalse();
         assertThat(new MonatsSaldo().getFestgeschrieben()).isFalse();
     }
 

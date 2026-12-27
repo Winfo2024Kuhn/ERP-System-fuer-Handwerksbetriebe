@@ -4,7 +4,7 @@ import { heuteIso, parseIsoDatum } from '../../lib/datum';
 export const GEBURTSTAG_IN_ZUKUNFT = 'Der Geburtstag darf nicht in der Zukunft liegen.';
 
 /**
- * Prüft den freiwilligen Geburtstag des Ansprechpartners (`YYYY-MM-DD`).
+ * Prüft den freiwilligen Geburtstag des Kunden (`YYYY-MM-DD`).
  * Liefert die Meldung für den Nutzer oder `null`, wenn alles passt.
  */
 export function pruefeGeburtstag(iso: string | null | undefined, heute: string = heuteIso()): string | null {

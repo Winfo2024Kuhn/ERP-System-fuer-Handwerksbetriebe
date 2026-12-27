@@ -41,7 +41,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Feiertage pflegen (Issue #222): Anlegen, Anpassen und Löschen wirkt auf Soll und Lohn
- * aller Mitarbeiter und ist deshalb Admins vorbehalten. Lesen darf jeder Angemeldete.
+ * aller Mitarbeiter und ist deshalb Admins vorbehalten. Auch sehen dürfen sie am PC nur Admins;
+ * frei bleibt {@code /feiertage/zwischen} für den Urlaubsantrag.
  */
 @WebMvcTest(controllers = FeiertagController.class)
 @Import({ SecurityConfig.class, FeiertageSecurityTest.EchteFilterBeans.class })
@@ -73,8 +74,21 @@ class FeiertageSecurityTest {
 
     @Test
     @WithMockUser(roles = "USER")
-    @DisplayName("Jeder Angemeldete sieht die Feiertage mit allen Feldern")
-    void lesenFuerAlle() throws Exception {
+    @DisplayName("Ohne Admin-Rolle keine Feiertage-Liste, aber der Zeitraum für den Urlaubsantrag")
+    void listeNurAdminZeitraumFuerAlle() throws Exception {
+        mockMvc.perform(get(URL).param("jahr", "2026")).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("Feiertage sehen und ändern nur Admins."));
+        verifyNoInteractions(feiertagService);
+
+        given(feiertagService.getFeiertageZwischen(any(), any())).willReturn(List.of(feiertag(1, false)));
+        mockMvc.perform(get(URL + "/zwischen").param("von", "2026-12-20").param("bis", "2026-12-31"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].bezeichnung").value("Heiligabend"));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("Admins sehen die Feiertage mit allen Feldern")
+    void lesenAdmin() throws Exception {
         Feiertag abgeschaltet = feiertag(3, false);
         abgeschaltet.setAktiv(false);
         given(feiertagService.getFeiertageZurVerwaltung(2026)).willReturn(List.of(abgeschaltet));

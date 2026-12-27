@@ -123,14 +123,14 @@ const router = createBrowserRouter(createRoutesFromElements(
                 <Route path="/benutzer" element={<RequireAdmin><Seite><BenutzerEditor /></Seite></RequireAdmin>} />
 
                 {/* Zeiterfassung & Admin */}
-                <Route path="/monatsabschluss" element={<Seite><Monatsabschluss /></Seite>} />
+                <Route path="/monatsabschluss" element={<RequireAdmin><Seite><Monatsabschluss /></Seite></RequireAdmin>} />
                 <Route path="/zeitbuchungen" element={<Seite><ZeiterfassungKalender /></Seite>} />
                 <Route path="/auswertung" element={<Seite><ZeiterfassungAuswertung /></Seite>} />
-                <Route path="/report-centre" element={<Seite><ReportCentre /></Seite>} />
+                <Route path="/report-centre" element={<RequireAdmin><Seite><ReportCentre /></Seite></RequireAdmin>} />
                 {/* Die Steuerberater-Seite ist im Report Centre aufgegangen; alte Links und Lesezeichen landen dort. */}
                 <Route path="/steuerberater" element={<Navigate to="/report-centre" replace />} />
-                <Route path="/zeitkonten" element={<Seite><ZeiterfassungZeitkonten /></Seite>} />
-                <Route path="/feiertage" element={<Seite><ZeiterfassungFeiertage /></Seite>} />
+                <Route path="/zeitkonten" element={<RequireAdmin><Seite><ZeiterfassungZeitkonten /></Seite></RequireAdmin>} />
+                <Route path="/feiertage" element={<RequireAdmin><Seite><ZeiterfassungFeiertage /></Seite></RequireAdmin>} />
                 <Route path="/urlaubsantraege" element={<Seite><Urlaubsantraege /></Seite>} />
                 <Route path="/langzeitkrankmeldungen" element={<RequireAdmin><Seite><Langzeitkrankmeldungen /></Seite></RequireAdmin>} />
                 {/* Die Rechte sind in die Einstellungen umgezogen; alte Links und Lesezeichen landen im Reiter. */}

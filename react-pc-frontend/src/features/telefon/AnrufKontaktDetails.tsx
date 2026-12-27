@@ -29,7 +29,7 @@ export function AnrufKontaktDetails({ kontakt, zustand, onOeffnen }: AnrufKontak
 
     const ortZeile = [daten?.plz, daten?.ort ?? kontakt.ort].filter(Boolean).join(' ');
     const hatAdresse = Boolean(daten?.strasse || ortZeile);
-    // Ruft ein Ansprechpartner (Kanzlei oder Lieferant) von seiner eigenen Nummer an, steht genau er da – nicht alle.
+    // Ruft ein Ansprechpartner (Kanzlei, Kunde oder Lieferant) von seiner eigenen Nummer an, steht genau er da – nicht alle.
     const ansprechpartner = kontakt.ansprechpartner || daten?.ansprechpartner;
     // Den Namen aus dem Anruf gibt es sofort – dafür muss der Überblick nicht erst laden.
     const ansprechpartnerLaedt = laedt && !kontakt.ansprechpartner;

@@ -26,8 +26,8 @@ class AnfrageMapperTest {
         kunde.setOrt("Berlin");
         kunde.setTelefon("030 12345");
         kunde.setMobiltelefon("0170 12345");
-        kunde.setAnsprechspartner("Herr Meier");
-        kunde.setAnrede(Anrede.HERR);
+        kunde.setAnrede(Anrede.FIRMA);
+        kunde.uebernimmHauptansprechpartner("Herr Meier", Anrede.HERR);
 
         Anfrage anfrage = new Anfrage();
         anfrage.setId(42L);

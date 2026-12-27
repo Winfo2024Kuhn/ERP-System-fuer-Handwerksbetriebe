@@ -15,11 +15,15 @@ import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp;
 import org.example.kalkulationsprogramm.domain.KalenderEintrag;
 import org.example.kalkulationsprogramm.domain.KontaktRufnummer;
 import org.example.kalkulationsprogramm.domain.Kunde;
+import org.example.kalkulationsprogramm.domain.KundeAnsprechpartner;
 import org.example.kalkulationsprogramm.domain.KundeNotiz;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.domain.Sprachnachricht;
 import org.example.kalkulationsprogramm.domain.TelefonAnruf;
 import org.example.kalkulationsprogramm.domain.TelefonAnrufArt;
+import org.example.kalkulationsprogramm.service.ansprechpartner.KundeAnsprechpartnerService;
+import org.example.kalkulationsprogramm.service.telefon.RufnummernZuordnungService;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -51,7 +55,7 @@ import jakarta.persistence.EntityManager;
         "spring.flyway.enabled=true", "spring.flyway.baseline-on-migrate=true", "spring.flyway.out-of-order=true",
         "spring.flyway.validate-on-migrate=false", "spring.jpa.show-sql=false" })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ FlywayStartSetupConfig.class, KundeDatenschutzService.class })
+@Import({ FlywayStartSetupConfig.class, KundeDatenschutzService.class, KundeAnsprechpartnerService.class })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @EnabledIfSystemProperty(named = "kompat.db.url", matches = "jdbc:postgresql:.*")
 class KundeDatenschutzPostgresTest {
@@ -70,6 +74,8 @@ class KundeDatenschutzPostgresTest {
         r.add("spring.datasource.password", () -> System.getProperty("kompat.db.pass", "kompat"));
     }
 
+    @MockitoBean
+    RufnummernZuordnungService rufnummern;
     @Autowired
     KundeDatenschutzService service;
     @Autowired
@@ -103,6 +109,7 @@ class KundeDatenschutzPostgresTest {
             jdbc.update("DELETE FROM kalender_eintrag WHERE id = ?", abgeloeste[1]);
         }
         jdbc.update("DELETE FROM kontakt_rufnummer WHERE kunde_id = ?", kundeId);
+        jdbc.update("DELETE FROM kunde_ansprechpartner WHERE kunde_id = ?", kundeId);
         jdbc.update("DELETE FROM kunde_notiz WHERE kunde_id = ?", kundeId);
         jdbc.update("DELETE FROM projekt_kunden_emails WHERE projekt_id IN (SELECT id FROM projekt WHERE kunden_id = ?)", kundeId);
         jdbc.update("DELETE FROM projekt WHERE kunden_id = ?", kundeId);
@@ -128,6 +135,7 @@ class KundeDatenschutzPostgresTest {
         service.loesche(kundeId, "admin");
 
         assertThat(zaehle("kunde", "id", kundeId)).isZero();
+        assertThat(zaehle("kunde_ansprechpartner", "kunde_id", kundeId)).isZero();
         assertThat(zaehle("kunde_notiz", "kunde_id", kundeId)).isZero();
         assertThat(zaehle("kontakt_rufnummer", "kunde_id", kundeId)).isZero();
         assertThat(zaehle("kunden_emails", "kunden_id", kundeId)).isZero();
@@ -172,6 +180,7 @@ class KundeDatenschutzPostgresTest {
         assertThat(kunde.get("aufbewahren_bis")).isEqualTo(java.sql.Date.valueOf(LocalDate.of(2032, 12, 31)));
 
         assertThat(zaehle("kunden_emails", "kunden_id", kundeId)).isZero();
+        assertThat(zaehle("kunde_ansprechpartner", "kunde_id", kundeId)).isZero();
         assertThat(zaehle("kunde_notiz", "kunde_id", kundeId)).isZero();
         assertThat(zaehle("kontakt_rufnummer", "kunde_id", kundeId)).isZero();
         assertThat(zaehle("projekt_kunden_emails", "projekt_id", ids[3])).isZero();
@@ -213,9 +222,15 @@ class KundeDatenschutzPostgresTest {
         kunde.setOrt("Musterstadt");
         kunde.setTelefon("0123 456789");
         kunde.setMobiltelefon("0123 111111");
-        kunde.setAnsprechspartner("Erika Mustermann");
         kunde.getKundenEmails().add("max.mustermann@example.com");
+        kunde.uebernimmHauptansprechpartner("Erika Mustermann", null);
         em.persist(kunde);
+        KundeAnsprechpartner person = new KundeAnsprechpartner();
+        person.setKunde(kunde);
+        person.setVorname("Erika");
+        person.setNachname("Mustermann");
+        person.setHauptansprechpartner(true);
+        em.persist(person);
         return kunde;
     }
 

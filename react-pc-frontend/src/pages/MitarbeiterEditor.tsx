@@ -34,7 +34,7 @@ export default function MitarbeiterEditor() {
     const confirmDialog = useConfirm();
     const toast = useToast();
     const { isAdmin, user } = useAuth();
-    // Arbeitszeit und Zeitkonto gehören zur Zeiterfassung: ohne Recht wird nichts geladen oder angezeigt (null = wird geprüft).
+    // Resturlaub gehört zur Zeiterfassung: ohne Recht wird er weder geladen noch angezeigt (null = wird geprüft).
     const darfZeiterfassung = useZeiterfassungSichtbarkeit();
     // Übersicht seitenweise (Seite und Suche in der Adresse); die Detailansicht hält ihren Mitarbeiter selbst.
     const liste = useMitarbeiterSeite();
@@ -65,7 +65,7 @@ export default function MitarbeiterEditor() {
         bearbeitenOffen: isDialogOpen,
         setBearbeitenOffen: setIsDialogOpen,
         mitarbeiterId: formData.id,
-        darfZeiterfassung,
+        istAdmin: isAdmin,
         onStatus: (status: ZeitkontoStatus) => {
             setFormData(prev => ({ ...prev, fuehrtZeitkonto: status.fuehrtZeitkonto }));
             aendereMitarbeiter(status.mitarbeiterId, { fuehrtZeitkonto: status.fuehrtZeitkonto });
@@ -116,7 +116,8 @@ export default function MitarbeiterEditor() {
             if (!formData.id) {
                 setSelectedMitarbeiter(mitAktuellemZeitkonto);
                 setView('DETAIL');
-                toast.info('Mitarbeiter gespeichert. Die Arbeitszeit kannst du jetzt bewusst einrichten.');
+                if (isAdmin) toast.info('Mitarbeiter gespeichert. Die Arbeitszeit kannst du jetzt bewusst einrichten.');
+                else toast.success('Mitarbeiter gespeichert.');
             } else {
                 toast.success('Mitarbeiter gespeichert.');
             }
@@ -156,7 +157,6 @@ export default function MitarbeiterEditor() {
                 darfLohnSehen={darfLohnSehen}
                 istAdmin={isAdmin}
                 speichernGesperrt={lohnRecht === null ? LOHN_RECHT_WIRD_GEPRUEFT : null}
-                darfZeiterfassung={darfZeiterfassung}
                 zeitkonto={zeitkonto}
                 fokusFeld={fokusFeld}
                 onFokusGesetzt={() => setFokusFeld(null)}

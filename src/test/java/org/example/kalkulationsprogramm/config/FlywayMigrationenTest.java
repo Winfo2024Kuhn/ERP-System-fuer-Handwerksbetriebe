@@ -122,7 +122,8 @@ class FlywayMigrationenTest {
             Map.entry("V478__abwesenheit_je_benutzer.sql", 1198744259),
             Map.entry("V479__urlaubsantrag_zurueckziehen.sql", 551939538),
             Map.entry("V480__krankheitstage_phasen_zuordnen.sql", 497016713),
-            Map.entry("V481__krankheitstage_automatisch.sql", -149034803));
+            Map.entry("V481__krankheitstage_automatisch.sql", -149034803),
+            Map.entry("V482__kunde_ansprechpartner.sql", 23157762));
 
     private static final char BOM = 0xFEFF;
 

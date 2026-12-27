@@ -23,6 +23,7 @@ import org.example.kalkulationsprogramm.domain.EmailDirection;
 import org.example.kalkulationsprogramm.domain.EmailOrdner;
 import org.example.kalkulationsprogramm.domain.EmailZuordnungTyp;
 import org.example.kalkulationsprogramm.domain.Kunde;
+import org.example.kalkulationsprogramm.domain.KundeAnsprechpartner;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.domain.ProjektArt;
 import org.example.kalkulationsprogramm.dto.SteuerberaterKontaktDto;
@@ -204,7 +205,17 @@ class DatenbankKompatibilitaetEmailSucheTest {
         projekt.setKundenEmails(new ArrayList<>(List.of("erika." + kennung + "@example.com")));
         em.persist(projekt);
         mail("Bekannter Kunde", e -> e.setFromAddress("Erika Musterfrau <erika." + kennung + "@example.com>"));
+        // Steht nur beim Ansprechpartner des Kunden
+        KundeAnsprechpartner bauleiter = new KundeAnsprechpartner();
+        bauleiter.setKunde(kunde);
+        bauleiter.setNachname("Mustermann");
+        bauleiter.setEmail("Bauleiter." + kennung + "@example.com");
+        em.persist(bauleiter);
+        ansprechpartnerMailId = mail("Ansprechpartner des Kunden",
+                e -> e.setFromAddress("Max Mustermann <bauleiter." + kennung + "@example.com>")).getId();
     }
+
+    private Long ansprechpartnerMailId;
 
     private Map<EmailOrdner, List<Email>> ordnerlisten() {
         Map<EmailOrdner, List<Email>> listen = new EnumMap<>(EmailOrdner.class);
@@ -224,6 +235,7 @@ class DatenbankKompatibilitaetEmailSucheTest {
         listen.put(EmailOrdner.OFFERS, emailRepository.findAnfrageEmails());
         listen.put(EmailOrdner.SUPPLIERS, emailRepository.findLieferantEmails());
         listen.put(EmailOrdner.TAX_ADVISORS, steuerberaterOrdner.emails());
+        assertThat(nichtZugeordnetIds).as("Mail vom Ansprechpartner eines Kunden").contains(ansprechpartnerMailId);
         listen.put(EmailOrdner.UNASSIGNED, nichtZugeordnet);
         listen.put(EmailOrdner.INQUIRIES, emailRepository.findPotentialInquiries());
         return listen;
