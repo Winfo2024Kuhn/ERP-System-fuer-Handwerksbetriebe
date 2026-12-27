@@ -764,7 +764,7 @@ describe('DashboardPage – Langzeitkrankmeldung-Karte', () => {
 })
 
 describe('DashboardPage – Zahnrad zu den Einstellungen', () => {
-    it('führt links neben dem Online-Abzeichen in die Einstellungen', async () => {
+    it('führt rechts neben der Glocke in die Einstellungen', async () => {
         const user = userEvent.setup()
         render(
             <ToastProvider>

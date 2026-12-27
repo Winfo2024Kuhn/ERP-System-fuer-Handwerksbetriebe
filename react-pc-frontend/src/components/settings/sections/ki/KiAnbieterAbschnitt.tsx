@@ -10,6 +10,7 @@ import { Schalter } from '../../../ui/schalter';
 import { useToast } from '../../../ui/toast';
 import { KiAnbieterKarte } from './KiAnbieterKarte';
 import { KiAnbieterInfo, KiErsatzInfo } from './kiInfos';
+import { neuEinzuschalten } from './kiStand';
 
 interface KiAnbieterAbschnittProps {
     einstellungen: KiEinstellungen;
@@ -48,7 +49,14 @@ export function KiAnbieterAbschnitt({ einstellungen, onAenderung, modellListe }:
         setWaehlt(typ);
         speichereKiWahl(typ, ersatzErlaubt)
             .then((stand) => {
-                toast.success(`${anbieterName(stand, stand.anbieter)} ist jetzt der KI-Anbieter. Das gilt ab sofort.`);
+                const name = anbieterName(stand, stand.anbieter);
+                const aus = neuEinzuschalten(einstellungen, stand).length;
+                if (aus > 0) {
+                    toast.warning(`${name} ist jetzt der KI-Anbieter. ${aus === 1 ? 'Eine Funktion ist' : `${aus} Funktionen sind`} dadurch aus. `
+                        + `Schalte sie unter „Funktionen“ für ${name} neu ein.`, 8000);
+                } else {
+                    toast.success(`${name} ist jetzt der KI-Anbieter. Das gilt ab sofort.`);
+                }
                 onAenderung(stand);
             })
             .catch((e: unknown) => toast.error(fehlerText(e, 'Die Auswahl konnte nicht gespeichert werden.')))
