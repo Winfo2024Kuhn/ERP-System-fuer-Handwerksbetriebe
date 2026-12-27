@@ -139,4 +139,12 @@ public interface MitarbeiterRepository extends JpaRepository<Mitarbeiter, Long>,
             + "AND (m.istGeschaeftsfuehrer IS NULL OR m.istGeschaeftsfuehrer = false "
             + "OR m.beschaeftigungsart = org.example.kalkulationsprogramm.domain.Beschaeftigungsart.GF_SV_PFLICHTIG)")
     List<LohnpflichtigePerson> findLohnpflichtige();
+
+    /**
+     * Vor- und Nachnamen aller Menschen, auch ausgeschiedener, damit die E-Mail-KI sie nur als Beispielnamen sieht.
+     * Je Zeile {@code [vorname, nachname]}; kleine Tabelle, deshalb ohne Seiten.
+     */
+    @Query("SELECT m.vorname, m.nachname FROM Mitarbeiter m "
+            + "WHERE m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH ORDER BY m.id")
+    List<Object[]> findeNamen();
 }

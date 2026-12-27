@@ -37,6 +37,9 @@ import lombok.RequiredArgsConstructor;
 public class EmailDraftService {
     // Same raw attachment budget as the composer (20 MB MIME message minus 1 MiB text).
     public static final long MAX_ATTACHMENT_BYTES = (long) ((20_000_000 - 1024 * 1024) / 1.353);
+    /** Merkt sich im Editor, welcher Text aus der Vorlage stammt und deshalb nie an die KI geht; nur ein Hash ist erlaubt. */
+    private static final String STAMMTEXT = "data-stammtext";
+    private static final Pattern STAMMTEXT_HASH = Pattern.compile("[0-9a-z]{1,32}+");
     private static final Pattern DRAFT_IMAGE_PATH = Pattern.compile("/api/(?:email/signatures/[0-9]++/images|emails/[0-9]++/attachments)/[0-9]++");
     private static final String SIGNATURE_BASE = "https://draft-signature.invalid";
     private static final Set<String> BLOCKED_EXTENSIONS = Set.of(
@@ -271,13 +274,15 @@ public class EmailDraftService {
             String source = image.attr("src");
             if (DRAFT_IMAGE_PATH.matcher(source).matches()) image.attr("src", SIGNATURE_BASE + source);
         }
-        Document clean = Jsoup.parseBodyFragment(EmailHtmlSanitizer.sanitizeDetailHtml(original.body().html()));
+        Document clean = Jsoup.parseBodyFragment(EmailHtmlSanitizer.sanitizeDetailHtml(original.body().html(), STAMMTEXT));
         clean.outputSettings().prettyPrint(false);
         for (Element image : clean.select("img[src]")) {
             String source = image.attr("src");
             if (source.startsWith(SIGNATURE_BASE) && DRAFT_IMAGE_PATH.matcher(source.substring(SIGNATURE_BASE.length())).matches())
                 image.attr("src", source.substring(SIGNATURE_BASE.length()));
         }
+        clean.select("[" + STAMMTEXT + "]").stream().filter(element -> !STAMMTEXT_HASH.matcher(element.attr(STAMMTEXT)).matches())
+                .forEach(element -> element.removeAttr(STAMMTEXT));
         return clean.body().html();
     }
 

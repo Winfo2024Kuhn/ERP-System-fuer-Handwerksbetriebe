@@ -5,11 +5,10 @@
  * DSGVO: ausschliesslich Dummy-Daten.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { markiereStammtext } from './stammtext';
 import {
-    formuliereMitKi,
     hatSignaturRahmen,
     hatZitiertenVerlauf,
-    KEIN_VERLAUF_MELDUNG,
     htmlFuerVersand,
     ladeStandardSignatur,
     setzeEditorHtml,
@@ -23,6 +22,9 @@ const SIGNATUR = '<div class="email-signature"><p>Max Mustermann</p></div>';
 const GENERATOR_SIGNATUR = '<table><tbody><tr><td>'
     + '<img src="https://cdn.example.com/tools/email-signature-generator/icons/phone-icon-dark.png" alt="Telefon">'
     + ' 0123 456789</td></tr><tr><td>Max Mustermann</td></tr></tbody></table>';
+
+const FREIGABE = '<div style="margin:24px 0;border-left:3px solid #500010;"><p>Online annehmen</p>'
+    + '<table><tbody><tr><td><a href="https://example.org/a">Jetzt ansehen</a></td></tr></tbody></table></div>';
 
 let fetchMock: ReturnType<typeof vi.fn>;
 
@@ -175,7 +177,26 @@ describe('htmlFuerVersand', () => {
     });
 });
 
+describe('Stammtext im Versand', () => {
+    it.each([
+        '<p>Sehr geehrter Herr Mustermann,</p><p>im Anhang <b>das Angebot</b>.<br>Fragen an max@example.org</p>',
+        'Guten Tag,<br><br>siehe www.example.org<br><table><tbody><tr><td>Knopf</td></tr></tbody></table>',
+        FREIGABE,
+    ])('verschickt eine unbearbeitete Vorlage genau wie ohne Markierung', (vorlage) => {
+        expect(htmlFuerVersand(markiereStammtext(vorlage))).toBe(htmlFuerVersand(vorlage));
+    });
+});
+
 describe('zerlegeEditorHtml', () => {
+    it('hält den Kasten zum Online-Annehmen nicht für ein Zitat, auch wenn der Nutzer ihn ändert', () => {
+        const markiert = markiereStammtext(`<p>Anbei.</p>${FREIGABE}`);
+        for (const html of [markiert, markiert.replace('Online annehmen', 'Online ansehen')]) {
+            expect(zerlegeEditorHtml(html).zitatHtml).toBe('');
+            expect(hatZitiertenVerlauf(html)).toBe(false);
+        }
+        expect(zerlegeEditorHtml(`${markiert}<div style="border-left: 1px solid">Alt</div>`).zitatHtml).toContain('>Alt<');
+    });
+
     it('trennt eigenen Text als HTML, Signatur und Zitat', () => {
         const teile = zerlegeEditorHtml(
             `<p>Sehr geehrte Damen und Herren,</p><p><br></p><p>bitte um <b>Angebot</b>.<br>Danke</p>${SIGNATUR}<div class="email-quote">Alte Nachricht</div>`,
@@ -183,7 +204,6 @@ describe('zerlegeEditorHtml', () => {
         expect(teile.eigenerHtml).toBe('<p>Sehr geehrte Damen und Herren,</p><p><br></p><p>bitte um <b>Angebot</b>.<br>Danke</p>');
         expect(teile.signaturHtml).toBe(SIGNATUR);
         expect(teile.zitatHtml).toBe('<div class="email-quote">Alte Nachricht</div>');
-        expect(teile.zitatText).toBe('Alte Nachricht');
     });
 
     it('behält Tabellen im eigenen HTML, leere Zeilen vor Signatur und Zitat fallen weg', () => {
@@ -194,116 +214,8 @@ describe('zerlegeEditorHtml', () => {
 
     it('erkennt Zitate am Rand-Stil, wenn die Klasse fehlt', () => {
         const teile = zerlegeEditorHtml('<p>Text</p><div style="border-left: 3px solid #ccc">Zitat</div>');
-        expect(teile.zitatText).toBe('Zitat');
+        expect(teile.zitatHtml).toContain('>Zitat<');
         expect(teile.eigenerHtml).toBe('<p>Text</p>');
-    });
-});
-
-describe('formuliereMitKi', () => {
-    it('meldet fehlenden eigenen Text, ohne die KI zu fragen', async () => {
-        expect(await formuliereMitKi(SIGNATUR)).toEqual({ status: 'kein-text' });
-        expect(await formuliereMitKi(`<p><br></p><p>&nbsp;</p>${SIGNATUR}`)).toEqual({ status: 'kein-text' });
-        expect(fetchMock).not.toHaveBeenCalled();
-    });
-
-    it('schickt den eigenen Text als HTML mit Kontext, setzt Vorschlag, Signatur und Zitat zusammen', async () => {
-        fetchMock.mockReturnValue(antwort({ body: '<p>Guten Tag,</p><p>wir bitten um ein Angebot.</p>' }));
-        const ergebnis = await formuliereMitKi(
-            `<p>hallo</p><p><b>angebot</b> bitte</p>${SIGNATUR}<div class="email-quote">Alte Nachricht</div>`,
-            { kontext: 'Bestellung' },
-        );
-
-        const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-        expect(url).toBe('/api/email/beautify');
-        expect(JSON.parse(String(init.body))).toEqual({ body: '<p>hallo</p><p><b>angebot</b> bitte</p>', context: 'Alte Nachricht' });
-        expect(ergebnis).toEqual({
-            status: 'ok',
-            html: `<p>Guten Tag,</p><p>wir bitten um ein Angebot.</p>${SIGNATUR}<br><div class="email-quote">Alte Nachricht</div>`,
-        });
-    });
-
-    it('nutzt ohne Zitat den Kontext und ohne Signatur im Editor die Ersatz-Signatur', async () => {
-        fetchMock.mockReturnValue(antwort({ body: '<p>Neu.</p>' }));
-        const ergebnis = await formuliereMitKi('<p>alt</p>', { kontext: 'Bestellung', ersatzSignaturHtml: SIGNATUR });
-        expect(JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body)).context).toBe('Bestellung');
-        expect(ergebnis).toEqual({ status: 'ok', html: `<p>Neu.</p>${SIGNATUR}` });
-    });
-
-    it('hängt bei einer Generator-Signatur genau eine Signatur an und schickt sie nicht an die KI', async () => {
-        fetchMock.mockReturnValue(antwort({ body: '<p>Guten Tag Herr Mustermann,</p><p>vielen Dank.</p>' }));
-        const signatur = signaturAlsEditorHtml(GENERATOR_SIGNATUR);
-        const editor = `<p>hallo herr mustermann danke</p>${signatur}<br><div class="email-quote">Alte Nachricht</div>`;
-
-        const ergebnis = await formuliereMitKi(editor, { ersatzSignaturHtml: signatur, stil: 'FOERMLICH' });
-
-        const gesendet = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body)).body as string;
-        expect(gesendet).toBe('<p>hallo herr mustermann danke</p>');
-        expect(ergebnis.status).toBe('ok');
-        const html = ergebnis.status === 'ok' ? ergebnis.html : '';
-        const dom = new DOMParser().parseFromString(html, 'text/html');
-        expect(dom.querySelectorAll('.email-signature')).toHaveLength(1);
-        expect(dom.querySelectorAll('img[alt="Telefon"]')).toHaveLength(1);
-    });
-
-    it('uebernimmt HTML-Vorschlaege nur bereinigt', async () => {
-        fetchMock.mockReturnValue(antwort({ body: `<p>Fertig.</p>${BOESE}` }));
-        const ergebnis = await formuliereMitKi('<p>alt</p>');
-        expect(ergebnis).toEqual({ status: 'ok', html: '<p>Fertig.</p><img src="x">' });
-    });
-
-    it('behält Formatierung und Tabelle der Antwort', async () => {
-        const tabelle = '<table><tbody><tr><td style="border:1px solid #cbd5e1">Träger</td></tr></tbody></table>';
-        fetchMock.mockReturnValue(antwort({ body: `<p>Bitte <strong>bis Freitag</strong>, Preis &lt; 100 €.</p>${tabelle}` }));
-        const ergebnis = await formuliereMitKi(`<p>bitte bis freitag</p>${tabelle}`);
-        expect(JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body)).body).toBe(`<p>bitte bis freitag</p>${tabelle}`);
-        expect(ergebnis).toEqual({ status: 'ok', html: `<p>Bitte <strong>bis Freitag</strong>, Preis &lt; 100 €.</p>${tabelle}` });
-    });
-
-    it('meldet einen leeren Vorschlag', async () => {
-        fetchMock.mockReturnValue(antwort({ body: '   ' }));
-        expect(await formuliereMitKi('<p>alt</p>')).toEqual({ status: 'kein-vorschlag' });
-    });
-
-    it('wirft bei einem Fehler der KI', async () => {
-        fetchMock.mockReturnValue(antwort({}, 502));
-        await expect(formuliereMitKi('<p>alt</p>')).rejects.toThrow('HTTP 502');
-    });
-
-    it('schickt den gewaehlten Stil mit, ohne Stil bleibt das Feld weg', async () => {
-        fetchMock.mockImplementation(() => antwort({ body: 'Neu.' }));
-        await formuliereMitKi('<p>alt</p>', { kontext: 'Projekt', stil: 'LOCKER' });
-        expect(JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body)))
-            .toEqual({ body: '<p>alt</p>', context: 'Projekt', stil: 'LOCKER' });
-        await formuliereMitKi('<p>alt</p>');
-        expect(JSON.parse(String((fetchMock.mock.calls[1][1] as RequestInit).body))).not.toHaveProperty('stil');
-    });
-
-    it('schickt bei VERLAUF nur die zitierte Mail als Kontext', async () => {
-        fetchMock.mockReturnValue(antwort({ body: 'Passt, bis Donnerstag.' }));
-        await formuliereMitKi('<p>ja passt</p><div class="email-quote">Hi, passt Donnerstag?</div>',
-            { kontext: 'Projekt/Anfrage: Carport', stil: 'VERLAUF' });
-        expect(JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body)))
-            .toEqual({ body: '<p>ja passt</p>', context: 'Hi, passt Donnerstag?', stil: 'VERLAUF' });
-    });
-
-    it('fragt bei VERLAUF ohne Zitat gar nicht erst, auch nicht mit Projekt-Kontext', async () => {
-        expect(await formuliereMitKi('<p>alt</p><div class="email-quote">  </div>', { kontext: 'Projekt', stil: 'VERLAUF' }))
-            .toEqual({ status: 'abgelehnt', meldung: KEIN_VERLAUF_MELDUNG });
-        expect(KEIN_VERLAUF_MELDUNG).toBe('Kein Mail-Verlauf vorhanden. Bitte einen anderen Stil wählen.');
-        expect(fetchMock).not.toHaveBeenCalled();
-    });
-
-    it('gibt die Meldung einer begruendeten Ablehnung weiter', async () => {
-        fetchMock.mockReturnValue(antwort({ message: 'Unbekannter Schreibstil.' }, 400));
-        expect(await formuliereMitKi('<p>alt</p>', { stil: 'FOERMLICH' }))
-            .toEqual({ status: 'abgelehnt', meldung: 'Unbekannter Schreibstil.' });
-    });
-
-    it('wirft bei 400 ohne brauchbare Meldung', async () => {
-        fetchMock.mockReturnValue(antwort({ message: '  ' }, 400));
-        await expect(formuliereMitKi('<p>alt</p>')).rejects.toThrow('HTTP 400');
-        fetchMock.mockReturnValue(Promise.resolve(new Response('kein json', { status: 400 })));
-        await expect(formuliereMitKi('<p>alt</p>')).rejects.toThrow('HTTP 400');
     });
 });
 

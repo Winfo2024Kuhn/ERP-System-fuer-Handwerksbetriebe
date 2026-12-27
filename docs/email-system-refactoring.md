@@ -186,7 +186,7 @@ Ort: **Kommunikation › E-Mail › E-Mail Vorlagen**. Je Dokumenttyp eine Vorla
 |---|---|
 | `/api/emails` | Ordner: `GET /inbox`, `/sent`, `/projects`, `/offers` (Anfragen), `/suppliers`, `/tax-advisors`, `/unassigned`, `/starred`, `/stats`; Spam, Newsletter und Papierkorb mit 30-Tage-Frist `GET /newsletter`, `/spam`, `/trash` (`EmailFristOrdnerController`); Suche `GET /suche` (`q`, `ordner`, `page`, `size`; `EmailSucheController`); je Vorgang `GET /reiter/{bezug}/{id}` (`projekt`, `anfrage`, `kunde`, `lieferant`; `page`, `size`, `q`, `richtung`; `EmailReiterController`); Einzelmail `GET /{id}`, `/{id}/thread`, `/{id}/attachments/{aid}`; `GET /absender-postfaecher`; Senden `POST /send`, `/{id}/reply` (multipart); Zuordnen `POST /{id}/assign/projekt/{x}`, `/assign/anfrage/{x}`, `/assign/lieferant/{x}`, `/{id}/unassign`; Einordnung `POST /{id}/mark-spam`, `/mark-not-spam`, `/mark-not-newsletter`, `/confirm-newsletter`, `/{id}/block-sender`, `/bulk/move-to-folder` (`EmailEinordnungController`); `POST /{id}/mark-read`, `/{id}/toggle-star`, `/mark-all-read`; Papierkorb mit Rückgängig `POST /papierkorb`, `/papierkorb/zurueckholen` (`EmailPapierkorbController`); Wartung `POST /import`, `/scan-*`, `/admin/rebuild-threads` (nur Admin) |
 | `/api/emails/drafts` | Entwürfe anlegen, ändern, löschen, `/count`, Anhänge (geprüft nach Endung und Inhalt, nie nach dem Browser-Dateityp; Details in [API_REFERENZ.md](API_REFERENZ.md#emaildraftcontroller)) |
-| `/api/email` | `GET /from-addresses`, `/dokument-absender`; `POST /beautify` (KI-Formulierung), `/preview`, `/send`, `/send/anfrage` (Geschäftsdokumente) |
+| `/api/email` | `GET /from-addresses`, `/dokument-absender`; `POST /beautify` (Text verbessern), `/ki-antworten` (Antworten vorschlagen), `/preview`, `/send`, `/send/anfrage` (Geschäftsdokumente) |
 | `/api/email/template` | Vorlage für einen Dokumenttyp rendern (`anrede` = Anrede-Art als Rohwert, z. B. `HERR`) |
 | `/api/email/signatures` | `/firmenstandard`, `/benutzer/**`, `/automatische-mails`, `/eigenes-html/**`, `/ki/**` (Admin), `/meine`, `/vorschau`, `/layouts`, `/default`, Bilder alter Signaturen |
 | `/api/email-textvorlagen` | Vorlagen-CRUD, `/dokumenttypen`, `/placeholders` |
@@ -204,7 +204,7 @@ Ort: **Kommunikation › E-Mail › E-Mail Vorlagen**. Je Dokumenttyp eine Vorla
 | `mail.credentials.encryption-key` / `MAIL_CREDENTIALS_ENCRYPTIONKEY` | Schlüssel für die Postfach-Passwörter (16, 24 oder 32 Byte) |
 | `email.threading.subject-fallback-lookback` | Wie viele Mails die Verlaufs-Erkennung über den Betreff zurückschaut (Standard 500) |
 | `file.mail-attachment-dir`, `file.supplier-mail-attachment-dir` | Ablage der Anhänge |
-| `ai.email.enabled`, `ai.gemini.model.email-classification` (Stufe „Schnell“) | KI für E-Mails; Anbieter und Modell unter Einstellungen → KI-Funktionen |
+| `ai.email.enabled` (Standard `true`; nur interner Notschalter der Prod-Kopie, bei `false` melden `/beautify` und `/ki-antworten` 503), `ai.gemini.model.email-classification` (Stufe „Schnell“) | KI für E-Mails; „Text verbessern“ und „Antwort schreiben“ sind ab Werk aus. Einschalten, Anbieter und Modell unter Einstellungen → KI-Funktionen |
 | Systemeinstellung `mail.sent-kopie.aktiv` | Kopie gesendeter Mails in den „Gesendet“-Ordner des Anbieters |
 
 Server, Benutzernamen und Passwörter der Postfächer werden in der Oberfläche gepflegt, nicht in den Properties. Secrets gehören nur in `application-local.properties` bzw. die Umgebung.
@@ -223,6 +223,7 @@ Server, Benutzernamen und Passwörter der Postfächer werden in der Oberfläche 
 | `EmailAutoAssignmentService`, `SteuerberaterEmailProcessingService` | Automatische Zuordnung |
 | `SpamFilterService`, `EmailKiClassificationService` | Spam- und KI-Klassifikation |
 | `EmailAttachmentProcessingService` | Lieferanten-Anhänge → Lieferanten-Dokumente |
+| `EmailAiService`, `emailki/EmailAntwortService` | „Text verbessern“ und „Antwort schreiben“; `emailki/EmailKiPruefung` prüft, dass nichts fehlt, `emailki/pseudonym/` tauscht erkannte Namen und Daten vor der KI gegen Beispielwerte |
 | `BounceErkennungService` | Rückläufer erkennen |
 | `einordnung/EinordnungService` | Einordnungs-Kern: Ablage, Papierkorb, Spam-Urteil, Absender sperren (nie eigene Adressen, siehe `mail/EigeneAdressen`); `EinordnungNachlaeufe` ordnet offene Mails nach und urteilt still nach zwei Monaten |
 | `mail/liste/FristOrdner`, `FristOrdnerAbfragen`, `EmailFristOrdnerController` | Spam, Newsletter, Papierkorb: nur die letzten 30 Tage zeigen, zählen und als gelesen markieren – in der Datenbank; ältere bleiben gespeichert und auffindbar |

@@ -175,6 +175,11 @@ Modell-Schalter `AI_EMAIL_MODEL`, `AI_KIHILFE_MODEL`, `AI_GEMINI_MODEL_SPRACHEIN
 `…_PDFEXTRACTOR` gibt es nicht mehr; Modelle je Stufe (`AI_GEMINI_MODEL_SCHNELL|STANDARD|GRUENDLICH`,
 `AI_MISTRAL_MODEL_…`) und je Funktion stellt man in der Oberfläche ein.
 
+„Text verbessern“ und „Antwort schreiben“ im E-Mail-Fenster sind ab Werk aus. Ein Admin schaltet sie je Betrieb unter
+*Einstellungen → KI-Funktionen* ein und wieder aus („E-Mail-Texte verbessern“, „E-Mail-Antworten vorschlagen“). Nötig ist
+ein KI-Schlüssel; in der `app.env` ist dafür nichts einzustellen. Lief „Text verbessern“ schon vor dem Update, muss ein
+Admin es danach einmal einschalten.
+
 Nach einer Änderung: `docker compose up -d app`.
 
 Wird das ERP im Büronetz über eine eigene Domain aufgerufen (nicht IP, Rechnername, `*.fritz.box`

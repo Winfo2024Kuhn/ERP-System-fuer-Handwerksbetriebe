@@ -3,7 +3,7 @@ import tailwindConfig from '../../tailwind.config.js';
 
 /**
  * Das Programm hat kein dunkles Design (Nutzervorgabe 31.10.2026). Früher wurden Aufklappmenüs
- * (E-Mail „…“, KI-Optimierung) schwarz, wenn der Mac auf „Dunkel“ stand, weil Tailwind „dark:“-Klassen
+ * (E-Mail „…“, Text verbessern) schwarz, wenn der Mac auf „Dunkel“ stand, weil Tailwind „dark:“-Klassen
  * nach der Betriebssystem-Einstellung umschaltet.
  */
 describe('kein dunkles Design', () => {

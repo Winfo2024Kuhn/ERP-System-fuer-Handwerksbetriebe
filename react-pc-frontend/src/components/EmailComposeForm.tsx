@@ -12,7 +12,7 @@ import { EmailComposeDetails } from '../features/email/compose/EmailComposeDetai
 import { EmailComposeNachricht } from '../features/email/compose/EmailComposeNachricht';
 import { AutomatischAngehaengt, EmailComposeAnhaenge } from '../features/email/compose/EmailComposeAnhaenge';
 import { AnhangVorschau } from '../features/email/compose/AnhangVorschau';
-import { AdresseSpeichernDialog, ZuordnungWarnungDialog } from '../features/email/compose/EmailComposeRueckfragen';
+import { AdresseSpeichernDialog, VersandRueckfrageDialog } from '../features/email/compose/EmailComposeRueckfragen';
 import { EinzelversandTeilfehler, EntwurfLadenAnzeige } from '../features/email/compose/EmailComposeZustaende';
 import { emailComposeTitel, emailComposeUntertitel, sendenSperre, verlassenSperrGrund } from '../features/email/compose/emailComposeAnzeige';
 import type { EmailComposeFormProps } from '../features/email/compose/emailComposeTypen';
@@ -28,6 +28,8 @@ import { useEmailAnhaenge } from '../features/email/compose/useEmailAnhaenge';
 import { useAnhangVorschau } from '../features/email/compose/useAnhangVorschau';
 import { useAdresseSpeichern } from '../features/email/compose/useAdresseSpeichern';
 import { useEmailVersand } from '../features/email/compose/useEmailVersand';
+import { baueKiBezug } from '../features/email/ki/kiBezug';
+import { waehleErsteLuecke } from '../features/email/ki/luecken';
 
 /**
  * E-Mail schreiben, antworten, weiterleiten. Setzt nur zusammen: Teile und
@@ -79,7 +81,11 @@ export function EmailComposeForm(props: EmailComposeFormProps) {
         bekanntesAntwortPostfach: antwortPostfach, bekannteAnhaenge: weiterleitungsAnhaenge,
     });
     const nachricht = useNachricht({
-        editorRef, initialBody, replyQuote, initialDraftId, vorgangName: vorgang.entityName, markDirty, setError,
+        editorRef, initialBody, replyQuote, initialDraftId, betreff: subject, markDirty, setError,
+        bezug: baueKiBezug({
+            projektId: vorgang.isAnfrageContext ? undefined : vorgang.entityId, anfrageId: vorgang.isAnfrageContext ? vorgang.entityId : undefined,
+            kundeId, adressen: [empfaenger.recipient, ...empfaenger.ccRecipients],
+        }),
     });
     const anhaenge = useEmailAnhaenge({ uploadedFiles, setUploadedFiles, weiterleitungsBytes: original.bytes, markDirty, setError });
     const vorschau = useAnhangVorschau();
@@ -188,6 +194,7 @@ export function EmailComposeForm(props: EmailComposeFormProps) {
         beschaeftigt: verlassenGesperrt, originalAnhaengeLaden: original.laedt,
         empfaengerFehlt: !empfaenger.recipient.trim() && !empfaenger.anEntwurfVorhanden, betreffFehlt: !subject.trim(),
         anhaengeZuGross: anhaenge.limitUeberschritten, zuVieleEmpfaenger: empfaenger.zuVieleEmpfaenger, pflichtanhangFehlt,
+        kiSchreibt: nachricht.kiLaeuft,
     }, pflichtanhangHinweis);
 
     if (entwurf.laedt || entwurf.fehler) {
@@ -237,9 +244,8 @@ export function EmailComposeForm(props: EmailComposeFormProps) {
                         } : undefined}
                     />
                     <EmailComposeNachricht
-                        inline={inline} editorRef={editorRef} beautifying={nachricht.beautifying}
-                        aktuellesHtml={nachricht.aktuellesHtml} onFormulieren={(stil) => void nachricht.formuliere(stil)}
-                        onInput={nachricht.beimTippen} onDateien={anhaenge.hochladen}
+                        inline={inline} editorRef={editorRef} nachricht={nachricht}
+                        weiterleitung={!!weitergeleitetVonEmailId} onDateien={anhaenge.hochladen}
                     />
                     <EmailComposeAnhaenge
                         inline={inline} anhaenge={anhaenge} dateien={uploadedFiles} vorschau={vorschau}
@@ -263,7 +269,7 @@ export function EmailComposeForm(props: EmailComposeFormProps) {
                 sendet={versand.sending}
                 sendenGesperrt={senden.gesperrt}
                 sendenHinweis={senden.hinweis}
-                onSenden={versand.handleSend}
+                onSenden={() => void versand.handleSend()}
             />
 
             <EmailZuordnungSearchModal
@@ -272,13 +278,11 @@ export function EmailComposeForm(props: EmailComposeFormProps) {
                 onSelect={(auswahl) => { markDirty(); setZuordnung(auswahl); }}
                 current={zuordnung}
             />
-            {versand.zuordnungWarnung && (
-                <ZuordnungWarnungDialog
-                    onAuswaehlen={() => { versand.setZuordnungWarnung(false); setShowZuordnungSuche(true); }}
-                    onTrotzdemSenden={() => { versand.setZuordnungWarnung(false); void versand.sendeEmail(); }}
-                    onAbbrechen={() => versand.setZuordnungWarnung(false)}
-                />
-            )}
+            <VersandRueckfrageDialog
+                versand={versand}
+                onZuordnungSuchen={() => setShowZuordnungSuche(true)}
+                onLueckeAusfuellen={() => waehleErsteLuecke(editorRef.current)}
+            />
             {adresse.offen && <AdresseSpeichernDialog stand={adresse} kundeId={kundeId} zuordnung={zuordnung} />}
         </div>
     );

@@ -55,7 +55,7 @@ test('Mistral wählen, Schlüssel eintragen, Modell je Funktion festlegen – di
     await karte.getByRole('button', { name: 'Schlüssel speichern' }).click();
     await expect(karte).toContainText('Schlüssel hinterlegt');
     await expect(page.getByRole('note')).toHaveCount(0);
-    await expect(page.getByRole('region', { name: 'KI-Funktionen sind an' })).toContainText('Alle KI-Funktionen laufen: 1 über Mistral, 2 über einen Ersatz-Anbieter.');
+    await expect(page.getByRole('region', { name: 'KI-Funktionen sind teilweise an' })).toContainText('2 KI-Funktionen sind gerade aus');
     await oeffne('Funktionen');
     await expect(dokumente).toContainText('Läuft');
     await expect(dokumente).toContainText('mistral-medium-latest');
@@ -89,7 +89,23 @@ test('Mistral wählen, Schlüssel eintragen, Modell je Funktion festlegen – di
     await designPruefung(page, info, 'ki-anbieter-info-funktionsliste');
     await page.keyboard.press('Escape');
 
-    // 5. Erweitert: Standard-Modelle aufklappen – ganze Seite prüfen.
+    // 5. Antwort-Vorschläge bleiben aus, bis der Admin zustimmt.
+    const antworten = liste.getByRole('listitem', { name: 'E-Mail-Antworten vorschlagen' });
+    const schalter = antworten.getByRole('switch', { name: 'Einschalten' });
+    await expect(schalter).toHaveAttribute('aria-checked', 'false');
+    await schalter.click();
+    const rueckfrage = page.getByRole('dialog', { name: 'E-Mail-Antworten von der KI vorschlagen lassen?' });
+    await expect(rueckfrage).toContainText('der Betreff und deine Stichworte an Mistral');
+    await designPruefung(page, info, 'ki-antwort-zustimmung');
+    await rueckfrage.getByRole('button', { name: 'Einschalten' }).click();
+    await expect(schalter).toHaveAttribute('aria-checked', 'true');
+    await expect(antworten).toContainText('Läuft');
+    await expect(page.getByRole('region', { name: 'KI-Funktionen sind teilweise an' })).toContainText('Eine KI-Funktion ist gerade aus');
+    expect(ki.aenderungen.at(-1)).toEqual({
+        methode: 'PUT', pfad: '/api/settings/ki/funktionen/EMAIL_ANTWORT/zustimmung', body: { zugestimmt: true },
+    });
+
+    // 6. Erweitert: Standard-Modelle aufklappen – ganze Seite prüfen.
     await oeffne('Anbieter');
     await karte.getByRole('button', { name: 'Erweitert: Standard-Modelle' }).click();
     await expect(karte.getByLabel('Gründlich', { exact: true })).toContainText('Standard (mistral-large-latest)');

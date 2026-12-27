@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
-import { erwarteEineZeile, markiereText } from './hilfen/mailFeld';
+import { erwarteAntwortKopf, erwarteEineZeile, markiereText } from './hilfen/mailFeld';
 import { EINGANG, json, stubbeEmailCenter } from './hilfen/postfaecher';
 
 /**
@@ -161,7 +161,7 @@ test('Antwort im E-Mail-Reiter: Link-Dialog liegt über dem Verlauf, Escape schl
     const feld = antwort.getByRole('textbox', { name: 'Nachricht' });
     await expect(feld).toBeFocused();
     await expect(antwort.getByRole('toolbar', { name: 'Formatierung' })).toBeVisible();
-    await erwarteEineZeile(page);
+    await erwarteAntwortKopf(page);
     await page.keyboard.type('Die Fotos liegen hier.');
     await markiereText(feld, 'hier');
 

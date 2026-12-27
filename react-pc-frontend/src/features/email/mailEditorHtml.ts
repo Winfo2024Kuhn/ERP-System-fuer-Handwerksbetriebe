@@ -1,10 +1,11 @@
-import { htmlToText, parseHtmlInert, sanitizeHtml } from '../../lib/htmlSanitizer';
+import { parseHtmlInert, sanitizeHtml } from '../../lib/htmlSanitizer';
 import { verlinkeAdressen } from '../../lib/linkErkennungDom';
+import { entferneStammtextMarken } from './stammtext';
 
 /**
  * Gemeinsame HTML-Bausteine der Mail-Editoren (E-Mail-Formular, Bestellung,
- * Steuerberater-Mails): Signatur laden, Editor befüllen, KI-Formulierung,
- * Versand vorbereiten.
+ * Steuerberater-Mails): Signatur laden, Editor befüllen, in eigenen Text,
+ * Signatur und Zitat zerlegen, Versand vorbereiten. Die KI-Aufrufe liegen in `ki/`.
  *
  * Alles, was in einen angezeigten contentEditable-Editor geschrieben wird,
  * läuft über `sanitizeHtml()` – Signaturen, Zitate fremder E-Mails, Entwürfe
@@ -65,13 +66,14 @@ export function setzeEditorHtml(editor: HTMLElement | null | undefined, html: st
 /**
  * Bereitet Editor-HTML für den Versand auf: bereinigt, ohne `<style>`-Blöcke
  * (die Mailprogramme sonst als Text zeigen oder auf die ganze Mail anwenden)
- * und ohne `contenteditable`. Nackte Adressen werden zu Links, damit sie auch
+ * ohne `contenteditable` und ohne die Marken am Vorlagentext. Nackte Adressen werden zu Links, damit sie auch
  * in Mailprogrammen klickbar sind, die selbst nichts erkennen.
  */
 export function htmlFuerVersand(rawHtml?: string | null): string {
     const wrapper = parseHtmlInert(sanitizeHtml(rawHtml));
     wrapper.querySelectorAll('style').forEach(n => n.remove());
     wrapper.querySelectorAll('[contenteditable]').forEach(n => n.removeAttribute('contenteditable'));
+    entferneStammtextMarken(wrapper);
     verlinkeAdressen(wrapper);
     return wrapper.innerHTML.trim();
 }
@@ -81,7 +83,15 @@ export interface EditorTeile {
     eigenerHtml: string;
     signaturHtml: string;
     zitatHtml: string;
-    zitatText: string;
+}
+
+/**
+ * Zitierte Vorgänger-Mail: an der Klasse erkennen, sonst am typischen Rand-Stil. Ein Kasten
+ * aus der Vorlage (z. B. zum Online-Annehmen) hat denselben Rand, ist aber kein Zitat.
+ */
+function findeZitat(container: Element): Element | null {
+    return container.querySelector('.email-quote')
+        ?? [...container.querySelectorAll('div[style*="border-left"]')].find(e => !e.closest('[data-stammtext]')) ?? null;
 }
 
 /** Trennt den Editor-Inhalt in eigenen Text, Signatur und zitierte Vorgänger-Mail. */
@@ -92,14 +102,18 @@ export function zerlegeEditorHtml(editorHtml: string): EditorTeile {
     const signaturHtml = signatur?.outerHTML ?? '';
     signatur?.remove();
 
-    // Zitat an der Klasse erkennen, sonst am typischen Rand-Stil
-    const zitat = container.querySelector('.email-quote') ?? container.querySelector('div[style*="border-left"]');
+    const zitat = findeZitat(container);
     const zitatHtml = zitat?.outerHTML ?? '';
-    const zitatText = zitat?.textContent ?? '';
     zitat?.remove();
 
     entferneLeerraumAmEnde(container);
-    return { eigenerHtml: container.innerHTML.trim(), signaturHtml, zitatHtml, zitatText };
+    return { eigenerHtml: container.innerHTML.trim(), signaturHtml, zitatHtml };
+}
+
+/** Setzt neuen eigenen Text wieder mit Signatur und Zitat zusammen (bereinigt). */
+export function setzeEditorTeileZusammen(eigenerHtml: string, teile: EditorTeile, ersatzSignaturHtml = ''): string {
+    const zitat = teile.zitatHtml ? `<br>${teile.zitatHtml}` : '';
+    return sanitizeHtml(`${eigenerHtml}${teile.signaturHtml || ersatzSignaturHtml}${zitat}`);
 }
 
 /** Leere Zeilen vor Signatur und Zitat gehören nicht zum eigenen Text. */
@@ -113,79 +127,12 @@ function entferneLeerraumAmEnde(container: HTMLElement): void {
     }
 }
 
-/**
- * Schreibstil für die KI-Formulierung (`stil` im Body von `POST /api/email/beautify`).
- * - `RECHTSCHREIBUNG`: nur Fehler korrigieren, Stil bleibt (Standard)
- * - `FOERMLICH`: mit „Sie“, höflich und geschäftlich
- * - `LOCKER`: mit „Du“, kurz und freundlich
- * - `VERLAUF`: Anrede und Ton wie in der zitierten Vorgänger-Mail
- */
-export type KiStil = 'RECHTSCHREIBUNG' | 'FOERMLICH' | 'LOCKER' | 'VERLAUF';
-
-/** Meldung, wenn „Ton des Verlaufs übernehmen“ ohne zitierte Mail gewählt wird. */
-export const KEIN_VERLAUF_MELDUNG = 'Kein Mail-Verlauf vorhanden. Bitte einen anderen Stil wählen.';
-
-export type KiFormulierung =
-    | { status: 'ok'; html: string }
-    | { status: 'kein-text' }
-    | { status: 'kein-vorschlag' }
-    /** Das Backend hat die Anfrage begründet abgelehnt (HTTP 400) – `meldung` ist für den Nutzer gedacht. */
-    | { status: 'abgelehnt'; meldung: string };
-
 /** Hat der Editor eine zitierte Vorgänger-Mail mit Text (also eine Antwort)? */
 export function hatZitiertenVerlauf(editorHtml: string): boolean {
-    return zerlegeEditorHtml(editorHtml).zitatText.trim().length > 0;
+    return hatZitat(parseHtmlInert(editorHtml));
 }
 
-async function ablehnungsMeldung(res: Response): Promise<string | null> {
-    try {
-        const data = await res.json() as { message?: unknown } | null;
-        return typeof data?.message === 'string' && data.message.trim() ? data.message.trim() : null;
-    } catch {
-        return null;
-    }
-}
-
-/**
- * Lässt den eigenen Text im Editor von der KI neu formulieren (`POST /api/email/beautify`).
- * Der eigene Text geht als HTML hin (Formatierung, Links, Tabellen) und kommt als
- * HTML zurück; Tabellen und Bilder lässt das Backend unverändert stehen.
- * Signatur und Zitat bleiben unverändert; fehlt die Signatur im Editor, wird
- * `ersatzSignaturHtml` angehängt. Das Ergebnis ist bereinigtes Editor-HTML.
- *
- * Ohne `stil` entscheidet das Backend (bisheriges Verhalten: nur Rechtschreibung).
- * Bei `VERLAUF` geht nur die zitierte Mail als Kontext mit – nie der allgemeine
- * `kontext` als Ersatz; fehlt das Zitat, wird gar nicht erst gefragt.
- * Wirft bei HTTP- oder Netzwerkfehlern – die Meldung zeigt der Aufrufer.
- */
-export async function formuliereMitKi(
-    editorHtml: string,
-    optionen: { kontext?: string | null; ersatzSignaturHtml?: string; stil?: KiStil } = {},
-): Promise<KiFormulierung> {
-    const teile = zerlegeEditorHtml(editorHtml);
-    if (!htmlToText(teile.eigenerHtml).trim()) return { status: 'kein-text' };
-
-    const { stil } = optionen;
-    const zitatText = teile.zitatText.trim();
-    if (stil === 'VERLAUF' && !zitatText) return { status: 'abgelehnt', meldung: KEIN_VERLAUF_MELDUNG };
-    const context = stil === 'VERLAUF' ? zitatText : (teile.zitatText || optionen.kontext || null);
-
-    const res = await fetch('/api/email/beautify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ body: teile.eigenerHtml, context, ...(stil ? { stil } : {}) }),
-    });
-    if (res.status === 400) {
-        const meldung = await ablehnungsMeldung(res);
-        if (meldung) return { status: 'abgelehnt', meldung };
-    }
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-    const data = await res.json() as { body?: unknown } | null;
-    const vorschlag = typeof data?.body === 'string' ? data.body.trim() : '';
-    if (!vorschlag) return { status: 'kein-vorschlag' };
-
-    const signatur = teile.signaturHtml || optionen.ersatzSignaturHtml || '';
-    const zitat = teile.zitatHtml ? `<br>${teile.zitatHtml}` : '';
-    return { status: 'ok', html: sanitizeHtml(`${vorschlag}${signatur}${zitat}`) };
+/** Wie {@link hatZitiertenVerlauf}, direkt am Editor: billig genug für jeden Tastendruck. */
+export function hatZitat(container: Element): boolean {
+    return !!findeZitat(container)?.textContent?.trim();
 }

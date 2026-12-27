@@ -238,21 +238,21 @@ class KiDienstTest {
 
     @Test
     void ohneJedenSchluesselIstAllesAus() {
-        KiZuordnung zuordnung = dienst.zuordnung(KiFunktion.EMAIL_TEXT);
+        KiZuordnung zuordnung = dienst.zuordnung(KiFunktion.EMAIL_ZUORDNUNG);
 
         assertThat(zuordnung.status()).isEqualTo(KiZuordnung.Status.AUS);
         assertThat(zuordnung.hinweis()).isEqualTo(
                 "Für Google Gemini ist noch kein Schlüssel hinterlegt. Kein anderer eingerichteter Anbieter kann das.");
         assertThat(dienst.irgendeinAnbieterEingerichtet()).isFalse();
-        assertThat(dienst.verfuegbar(KiFunktion.EMAIL_TEXT)).isFalse();
-        assertThat(dienst.modell(KiFunktion.EMAIL_TEXT, KiModellStufe.STANDARD)).isEmpty();
+        assertThat(dienst.verfuegbar(KiFunktion.EMAIL_ZUORDNUNG)).isFalse();
+        assertThat(dienst.modell(KiFunktion.EMAIL_ZUORDNUNG, KiModellStufe.STANDARD)).isEmpty();
     }
 
     @Test
     void verfuegbarkeitGleichtDenEinzelabfragenUndLiestDieEinstellungenNurEinmal() {
         mitBegrenztemMistral();
         speicher.einstellungen.speichereAuswahl(KiAnbieterTyp.MISTRAL, false);
-        dienst.waehleFuerFunktion(KiFunktion.EMAIL_TEXT, new KiFunktionsWahl(KiAnbieterTyp.GEMINI, "gemini-eigen"));
+        dienst.waehleFuerFunktion(KiFunktion.EMAIL_ZUORDNUNG, new KiFunktionsWahl(KiAnbieterTyp.GEMINI, "gemini-eigen"));
 
         long vorher = speicher.lesezugriffe();
         boolean einzelnEingerichtet = dienst.irgendeinAnbieterEingerichtet();
@@ -266,13 +266,14 @@ class KiDienstTest {
         assertThat(verfuegbarkeit.irgendeinAnbieterEingerichtet()).isEqualTo(einzelnEingerichtet).isTrue();
         assertThat(verfuegbarkeit.funktionen()).isEqualTo(einzeln)
                 // Ohne Ersatz fehlt, was der begrenzte Mistral nicht kann; die eigene Wahl läuft über Gemini.
-                .contains(KiFunktion.DOKUMENT_ANALYSE, KiFunktion.EMAIL_TEXT)
+                .contains(KiFunktion.DOKUMENT_ANALYSE, KiFunktion.EMAIL_ZUORDNUNG)
                 .doesNotContain(KiFunktion.SPRACHEINGABE, KiFunktion.PROGRAMM_HILFE, KiFunktion.KOSTENKONTO_VORSCHLAG);
         // Auswahl, Ersatz-Schalter, je Anbieter der Schlüssel, je Funktion die eigene Wahl (eine mit Modell);
         // eine Funktion ohne Zustimmung liest nur ihre Zustimmung.
-        assertThat(gemeinsameZugriffe)
-                .isLessThanOrEqualTo(2 + 2 + KiFunktion.values().length + 1)
-                .isLessThanOrEqualTo(einzelZugriffe / 2);
+        assertThat(gemeinsameZugriffe).isLessThanOrEqualTo(2 + 2 + KiFunktion.values().length + 1);
+        // Dieser eine Zugriff fällt auf beiden Wegen an und zählt deshalb im Vergleich nicht mit.
+        long nurZustimmung = java.util.Arrays.stream(KiFunktion.values()).filter(KiFunktion::brauchtZustimmung).count();
+        assertThat(gemeinsameZugriffe - nurZustimmung).isLessThanOrEqualTo((einzelZugriffe - nurZustimmung) / 2);
     }
 
     @Test
@@ -317,7 +318,7 @@ class KiDienstTest {
         assertThat(dienst.modell(KiFunktion.DOKUMENT_ANALYSE, KiModellStufe.STANDARD)).hasValue("mistral-large-latest");
         assertThat(dienst.modell(KiFunktion.DOKUMENT_ANALYSE, KiModellStufe.GRUENDLICH)).hasValue("mistral-large-latest");
         // Die übrigen Funktionen folgen weiter dem Standard-Anbieter.
-        assertThat(dienst.zuordnung(KiFunktion.EMAIL_TEXT).anbieter()).isSameAs(gemini);
+        assertThat(dienst.zuordnung(KiFunktion.EMAIL_ZUORDNUNG).anbieter()).isSameAs(gemini);
 
         KiEinstellungenDto.Funktion dto = dienst.uebersicht().funktionen().get(0);
         assertThat(dto.funktion()).isEqualTo("DOKUMENT_ANALYSE");
@@ -362,7 +363,7 @@ class KiDienstTest {
         dienst.waehleFuerFunktion(KiFunktion.PROGRAMM_HILFE, new KiFunktionsWahl(KiAnbieterTyp.MISTRAL, null));
         assertThat(dienst.geminiEinbettungsSchluessel(KiFunktion.PROGRAMM_HILFE)).isEmpty();
         // Andere Funktionen laufen weiter über Gemini - das ändert für die Programm-Hilfe nichts.
-        assertThat(dienst.geminiEinbettungsSchluessel(KiFunktion.EMAIL_TEXT)).hasValue(GEMINI_SCHLUESSEL);
+        assertThat(dienst.geminiEinbettungsSchluessel(KiFunktion.EMAIL_ZUORDNUNG)).hasValue(GEMINI_SCHLUESSEL);
     }
 
     @Test
@@ -499,7 +500,7 @@ class KiDienstTest {
 
         assertThat(sprache.status()).isEqualTo(KiZuordnung.Status.AKTIV);
         assertThat(sprache.hinweis()).isEqualTo("Aufnahmen vom iPhone (MP4) kann Mistral nicht lesen.");
-        assertThat(mitGrenzeDienst.zuordnung(KiFunktion.EMAIL_TEXT).hinweis()).isNull();
+        assertThat(mitGrenzeDienst.zuordnung(KiFunktion.EMAIL_ZUORDNUNG).hinweis()).isNull();
     }
 
     /** Uhr, die der Test vorstellen kann. */

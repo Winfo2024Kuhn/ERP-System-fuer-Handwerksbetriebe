@@ -8,12 +8,15 @@
  *
  * DSGVO: ausschliesslich Dummy-Daten.
  */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BestellungEmailModal } from './BestellungEmailModal';
 import { ToastProvider } from '../../../components/ui/toast';
 import { ConfirmProvider } from '../../../components/ui/confirm-dialog';
+import { AuthProvider } from '../../../auth/AuthContext';
+import { benutzer } from '../../ki/kiTestdaten';
+import { KI_AUS_ERKLAERUNG } from '../../ki/useKiAktiv';
 import { ANHANG_ZU_GROSS, MAX_ATTACHMENT_BYTES } from '../../email/compose/anhangGrenze';
 
 vi.mock('../../../components/ui/PdfCanvasViewer', () => ({
@@ -124,7 +127,7 @@ describe('BestellungEmailModal KI-Formulierung', () => {
         oeffneDialog();
         await screen.findByText('Max Mustermann');
 
-        await userEvent.click(screen.getByRole('button', { name: /KI Formulierung/ }));
+        await userEvent.click(screen.getByRole('button', { name: 'Text verbessern' }));
 
         const editor = (await screen.findByText(/bis Freitag/)).closest('[contenteditable]')!;
         expect(Array.from(editor.querySelectorAll(':scope > p'), p => p.textContent))
@@ -135,8 +138,51 @@ describe('BestellungEmailModal KI-Formulierung', () => {
         const anfrage = fetchMock.mock.calls.find(([url]) => url === '/api/email/beautify')!;
         expect(JSON.parse(String((anfrage[1] as RequestInit).body))).toEqual({
             body: '<p>Sehr geehrte Damen und Herren,</p><p><br></p><p>bitte erstellen Sie uns ein Angebot für die angehängten Positionen.</p>',
-            context: 'Bestellung beim Lieferanten Mustermann Stahlhandel',
+            context: null,
+            bezug: { lieferantId: 1 },
         });
+        await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Rückgängig' }));
+        expect(editor).toHaveTextContent('bitte erstellen Sie uns ein Angebot');
+    });
+
+    it('sperrt das Senden, solange die KI schreibt, und nennt den Grund', async () => {
+        let antworte!: (r: Response) => void;
+        const wartet = new Promise<Response>(resolve => { antworte = resolve; });
+        const vorher = vi.mocked(fetch).getMockImplementation()!;
+        vi.mocked(fetch).mockImplementation((url, init) => (url === '/api/email/beautify' ? wartet : vorher(url, init)));
+        oeffneDialog();
+        await screen.findByText(/bitte erstellen Sie uns ein Angebot/);
+        const senden = screen.getByRole('button', { name: 'E-Mail senden' });
+        await waitFor(() => expect(senden).toBeEnabled());
+
+        await userEvent.click(screen.getByRole('button', { name: 'Text verbessern' }));
+        expect(senden).toBeDisabled();
+        expect(senden).toHaveAccessibleDescription('Die KI schreibt noch.');
+
+        antworte(new Response(JSON.stringify({ body: '<p>Neu.</p>' }), { status: 200 }));
+        await waitFor(() => expect(senden).toBeEnabled());
+    });
+
+    it('sperrt „Text verbessern“, solange ein Admin die Funktion nicht eingeschaltet hat, und sagt warum', async () => {
+        const vorher = vi.mocked(fetch).getMockImplementation()!;
+        vi.mocked(fetch).mockImplementation((url, init) => (url === '/api/auth/me'
+            ? Promise.resolve(new Response(JSON.stringify(benutzer({ kiFunktionen: ['DOKUMENT_ANALYSE'] }))))
+            : vorher(url, init)));
+        render(<AuthProvider><ToastProvider><ConfirmProvider>
+            <BestellungEmailModal isOpen onClose={vi.fn()} lieferantId={1} lieferantName="Mustermann Stahlhandel" onSuccess={vi.fn()} />
+        </ConfirmProvider></ToastProvider></AuthProvider>);
+
+        const knopf = await screen.findByRole('button', { name: 'Text verbessern' });
+        expect(knopf).toBeDisabled();
+        expect(knopf).toHaveAccessibleDescription(KI_AUS_ERKLAERUNG);
+    });
+
+    it('sagt im Info-Knopf, dass hier auch der vorgegebene Text an die KI geht', async () => {
+        oeffneDialog();
+        await userEvent.click(await screen.findByRole('button', { name: 'Mehr zu: Text verbessern' }));
+        const info = await screen.findByRole('dialog', { name: 'Text verbessern' });
+        expect(info).toHaveTextContent('Der Text im Feld geht an die KI, auch der vorgegebene.');
+        expect(info).not.toHaveTextContent('Text aus der Vorlage');
     });
 
     it('meldet einen Fehler der KI und laesst den Text stehen', async () => {
@@ -148,9 +194,9 @@ describe('BestellungEmailModal KI-Formulierung', () => {
         oeffneDialog();
         await screen.findByText(/bitte erstellen Sie uns ein Angebot/);
 
-        await userEvent.click(screen.getByRole('button', { name: /KI Formulierung/ }));
+        await userEvent.click(screen.getByRole('button', { name: 'Text verbessern' }));
 
-        expect(await screen.findByText('Formulierung fehlgeschlagen. Bitte erneut versuchen.')).toBeInTheDocument();
+        expect(await screen.findByText('Der Text konnte nicht verbessert werden. Versuch es noch einmal.')).toBeInTheDocument();
         expect(screen.getByText(/bitte erstellen Sie uns ein Angebot/)).toBeInTheDocument();
     });
 
@@ -160,9 +206,9 @@ describe('BestellungEmailModal KI-Formulierung', () => {
         const editor = name.closest('[contenteditable]')!;
         editor.innerHTML = editor.querySelector('.email-signature')!.outerHTML;
 
-        await userEvent.click(screen.getByRole('button', { name: /KI Formulierung/ }));
+        await userEvent.click(screen.getByRole('button', { name: 'Text verbessern' }));
 
-        expect(await screen.findByText('Bitte zuerst eine Nachricht schreiben.')).toBeInTheDocument();
+        expect(await screen.findByText('Schreib erst deinen Text. Dann kann die KI ihn verbessern.')).toBeInTheDocument();
         expect(vi.mocked(fetch).mock.calls.some(([url]) => url === '/api/email/beautify')).toBe(false);
     });
 
@@ -174,9 +220,9 @@ describe('BestellungEmailModal KI-Formulierung', () => {
         oeffneDialog();
         await screen.findByText(/bitte erstellen Sie uns ein Angebot/);
 
-        await userEvent.click(screen.getByRole('button', { name: /KI Formulierung/ }));
+        await userEvent.click(screen.getByRole('button', { name: 'Text verbessern' }));
 
-        expect(await screen.findByText('Die KI hat keine andere Formulierung geliefert.')).toBeInTheDocument();
+        expect(await screen.findByText('Die KI hat keinen brauchbaren Vorschlag geliefert. Dein Text bleibt, wie er ist.')).toBeInTheDocument();
         expect(screen.getByText(/bitte erstellen Sie uns ein Angebot/)).toBeInTheDocument();
     });
 
@@ -190,7 +236,7 @@ describe('BestellungEmailModal KI-Formulierung', () => {
         oeffneDialog();
         await screen.findByText(/bitte erstellen Sie uns ein Angebot/);
 
-        await userEvent.click(screen.getByRole('button', { name: /KI Formulierung/ }));
+        await userEvent.click(screen.getByRole('button', { name: 'Text verbessern' }));
 
         expect(await screen.findByText('Unbekannter Schreibstil.')).toBeInTheDocument();
         expect(screen.queryByRole('menu')).not.toBeInTheDocument();
