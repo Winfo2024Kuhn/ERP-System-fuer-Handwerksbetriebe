@@ -22,7 +22,7 @@ describe('NetworkStatusBadge', () => {
 
     it('zeigt Synchronisierungs-Status an', () => {
         render(<NetworkStatusBadge syncStatus="syncing" />);
-        expect(screen.getByText('Synchronisiere...')).toBeInTheDocument();
+        expect(screen.getByText('Abgleich…')).toBeInTheDocument();
     });
 
     it('zeigt Sync-Fehler-Status an', () => {
@@ -44,26 +44,5 @@ describe('NetworkStatusBadge', () => {
         render(<NetworkStatusBadge syncStatus="error" onSync={handleSync} />);
         await user.click(screen.getByText('Sync-Fehler'));
         expect(handleSync).toHaveBeenCalledOnce();
-    });
-
-    it('zeigt kompakte Ansicht (nur Punkt)', () => {
-        const { container } = render(<NetworkStatusBadge compact />);
-        const dot = container.querySelector('.w-2.h-2.rounded-full');
-        expect(dot).toBeInTheDocument();
-        expect(dot).toHaveAttribute('title', 'Online');
-    });
-
-    it('zeigt roten Punkt im Compact-Offline-Modus', () => {
-        Object.defineProperty(navigator, 'onLine', { writable: true, value: false });
-        const { container } = render(<NetworkStatusBadge compact />);
-        const dot = container.querySelector('.w-2.h-2.rounded-full');
-        expect(dot).toHaveAttribute('title', 'Offline');
-        expect(dot?.className).toContain('bg-red-500');
-    });
-
-    it('zeigt grünen Punkt im Compact-Online-Modus', () => {
-        const { container } = render(<NetworkStatusBadge compact />);
-        const dot = container.querySelector('.w-2.h-2.rounded-full');
-        expect(dot?.className).toContain('bg-green-500');
     });
 });

@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Play, FolderOpen, Users, Clock, Loader2, ChevronRight, ArrowRightLeft, LogOut, Settings, Plane, AlertTriangle, Calendar, Hammer, Receipt, Wrench, Stethoscope } from 'lucide-react'
+import { Play, FolderOpen, Users, Clock, Loader2, ChevronRight, ArrowRightLeft, LogOut, Plane, AlertTriangle, Calendar, Hammer, Receipt, Wrench, Stethoscope } from 'lucide-react'
 import { createOperationId, OfflineService, sendeBuchung, startZeitAusErgebnis, type FailedEntry } from '../services/OfflineService'
-import NetworkStatusBadge from '../components/NetworkStatusBadge'
 import FailedEntriesModal from '../components/FailedEntriesModal'
 import { zeitkontoHinweis } from '../types/zeitkonto'
 import { useZeitkontoStatus } from '../hooks/useZeitkontoStatus'
-import { NachrichtenGlocke } from '../features/nachrichten/NachrichtenGlocke'
+import { DashboardKopf } from '../features/dashboard/DashboardKopf'
 import { useToast } from '../components/ui/toast'
 import { meinAdresse } from '../auth/meinApi'
 
@@ -32,18 +31,6 @@ const isAbwesenheitOderPause = (typ: Session['typ']) =>
 // GET /aktiv (Server-Transaction noch nicht sichtbar) die lokale Session NICHT
 // löschen. Gleiche Größenordnung wie die bestehenden Cooldown-Fenster (15s).
 const SESSION_FRESHNESS_MS = 15000;
-
-// Rotating daily greetings for a personal touch
-const getDailyGreeting = (): string => {
-    const greetings = [
-        'Moin', 'Hey', 'Servus', 'Hallo', 'Hi', 'Grüß dich'
-    ];
-    // Use day of year as seed for consistent daily greeting
-    const now = new Date();
-    const startOfYear = new Date(now.getFullYear(), 0, 0);
-    const dayOfYear = Math.floor((now.getTime() - startOfYear.getTime()) / (1000 * 60 * 60 * 24));
-    return greetings[dayOfYear % greetings.length];
-};
 
 interface Arbeitsgang {
     id: number
@@ -451,11 +438,6 @@ export default function DashboardPage({ mitarbeiter, syncStatus, abgleichNummer 
         ? `${mitarbeiter.vorname}`
         : mitarbeiter?.name || 'Mitarbeiter'
 
-    const formatDate = (date: Date) => {
-        const days = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag']
-        return `${days[date.getDay()]}, ${date.toLocaleDateString('de-DE')}`
-    }
-
     const formatTime = (date: Date) => {
         return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
     }
@@ -801,29 +783,13 @@ export default function DashboardPage({ mitarbeiter, syncStatus, abgleichNummer 
 
     return (
         <div className="h-full bg-slate-50 flex flex-col">
-            {/* Header */}
-            <header className="bg-white border-b border-slate-200 px-4 py-4 safe-area-top">
-                <div className="flex items-center justify-between">
-                    {/* Fette Begrüßung zuerst, Datum darunter: iOS 26 legt unter der Statusleiste
-                        einen Weichzeichner über die obersten Zeilen – kleiner grauer Text wirkt dort
-                        unscharf, die fette Überschrift nicht. */}
-                    <div>
-                        <h1 className="text-xl font-bold text-slate-900">{getDailyGreeting()}, {displayName}!</h1>
-                        <p className="text-sm text-slate-500">{formatDate(new Date())}</p>
-                    </div>
-                    <div className="flex items-center gap-1">
-                        <NachrichtenGlocke mitarbeiterId={mitarbeiter?.id} neuLadenAusloeser={abgleichNummer} />
-                        <button
-                            onClick={() => navigate('/einstellungen')}
-                            aria-label="Einstellungen"
-                            className="flex min-h-11 min-w-11 items-center justify-center hover:bg-slate-100 rounded-lg transition-all active:scale-95 mr-1"
-                        >
-                            <Settings className="w-5 h-5 text-slate-600" />
-                        </button>
-                        <NetworkStatusBadge syncStatus={syncStatus} onSync={onSync} />
-                    </div>
-                </div>
-            </header>
+            <DashboardKopf
+                name={displayName}
+                mitarbeiterId={mitarbeiter?.id}
+                syncStatus={syncStatus}
+                abgleichNummer={abgleichNummer}
+                onSync={onSync}
+            />
 
             {/* Main Content */}
             <main className="flex-1 p-4 space-y-4 overflow-y-auto pb-16">
