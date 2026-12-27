@@ -1,5 +1,7 @@
 # Monatsabschluss
 
+So machst du den Monatsabschluss: Monat wählen, Stunden prüfen, Mitarbeiter markieren und „Monat jetzt abschließen“ klicken. Die Schritte im Einzelnen stehen weiter unten.
+
 Unter **Zeiterfassung → Monatsabschluss** lassen sich die Monatsstunden mehrerer Mitarbeiter gemeinsam prüfen und abschließen. Die Seite sehen nur Admins. Dein Benutzer muss mit einem aktiven Mitarbeiter verknüpft sein (Benutzermenü → „Benutzer verwalten“), denn dessen Name steht im Verlauf. Das frühere Abteilungsrecht „Monate abschließen und wieder öffnen“ gibt es nicht mehr. Wer kein Admin ist, sieht im Zeiterfassungs-Kalender nur, ob ein Monat noch offen oder schon abgeschlossen ist.
 
 Geschäftsführer und Mitarbeiter ohne Zeiterfassung haben keinen Monatsabschluss.

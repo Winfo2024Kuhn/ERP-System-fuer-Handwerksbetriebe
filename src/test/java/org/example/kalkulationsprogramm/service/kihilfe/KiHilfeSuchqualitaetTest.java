@@ -36,7 +36,8 @@ class KiHilfeSuchqualitaetTest {
             "Wo genehmige ich einen Urlaubsantrag?", List.of("pages/Urlaubsantraege.tsx"),
             "Mahnung verschicken offene Posten",
             List.of("pages/OffenePostenEditor.tsx", "docs/benutzer/offene-posten-und-mahnungen.md"),
-            "Arbeitszeit buchen im Zeiterfassung Kalender", List.of("pages/ZeiterfassungKalender.tsx"),
+            "Arbeitszeit buchen im Zeiterfassung Kalender",
+            List.of("pages/ZeiterfassungKalender.tsx", "features/zeitkalender/", "docs/benutzer/zeiterfassung.md"),
             "Stundensatz ändern Arbeitszeitart", List.of("pages/ArbeitszeitartEditor.tsx"),
             "Feiertage für die Zeiterfassung eintragen", List.of("pages/ZeiterfassungFeiertage.tsx"),
             "Lieferanten bearbeiten", List.of("pages/LieferantenEditor.tsx"));

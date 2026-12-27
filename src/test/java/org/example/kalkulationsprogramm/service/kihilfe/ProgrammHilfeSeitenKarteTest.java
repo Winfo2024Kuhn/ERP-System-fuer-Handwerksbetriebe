@@ -31,6 +31,8 @@ class ProgrammHilfeSeitenKarteTest {
         assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/stundensatz-rechner")).contains("StundensatzRechner");
         assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/urlaubsantraege")).containsExactly(
                 "Urlaubsantraege", "features/urlaub/");
+        assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/zeitbuchungen")).containsExactly(
+                "ZeiterfassungKalender", "features/zeitkalender/");
         assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/email-einstellungen")).containsExactly(
                 "EmailEinstellungenPage", "AbwesenheitBereich", "PersonAbwesenheitAnsicht", "AbwesenheitFormular", "FirmenurlaubAnsicht");
         assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/unbekannt")).isEmpty();

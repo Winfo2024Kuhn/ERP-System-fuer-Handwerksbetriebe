@@ -5,6 +5,7 @@ import { ResturlaubKarte } from './zeiterfassung/ResturlaubKarte';
 import { StartDerZeiterfassungKarte } from './zeiterfassung/StartDerZeiterfassungKarte';
 import { SteuerberaterStundenartKarte } from './zeiterfassung/SteuerberaterStundenartKarte';
 import { UrlaubEintrittsjahrKarte } from './zeiterfassung/UrlaubEintrittsjahrKarte';
+import { ZeitkorrekturenKarte } from './zeiterfassung/ZeitkorrekturenKarte';
 import { ZugangVonUnterwegsKarte } from './zeiterfassung/ZugangVonUnterwegsKarte';
 import { useZeiterfassungEinstellungen } from './zeiterfassung/useZeiterfassungEinstellungen';
 import { zeiterfassungThemen } from './zeiterfassung/zeiterfassungStand';
@@ -14,7 +15,7 @@ export function ZeiterfassungSection({ thema, onThema, onSaved }: BereichProps) 
     const e = useZeiterfassungEinstellungen();
     const gruppen = zeiterfassungThemen({
         start: e.start.wert, resturlaub: e.resturlaub.wert, eintrittsjahr: e.eintrittsjahr.wert,
-        steuerberater: e.steuerberater.wert, datev: e.datev.wert, zugang: e.zugang.wert,
+        zeitkorrekturen: e.zeitkorrekturen.wert, steuerberater: e.steuerberater.wert, datev: e.datev.wert, zugang: e.zugang.wert,
     });
     return (
         <BereichThemen reiter="zeiterfassung" ariaLabel="Themen der Zeiterfassung" gruppen={gruppen} thema={thema} onThema={onThema}>
@@ -22,6 +23,7 @@ export function ZeiterfassungSection({ thema, onThema, onSaved }: BereichProps) 
                 switch (offen) {
                     case 'resturlaub': return <ResturlaubKarte einstellung={e.resturlaub} onSaved={onSaved} />;
                     case 'eintrittsjahr': return <UrlaubEintrittsjahrKarte einstellung={e.eintrittsjahr} onSaved={onSaved} />;
+                    case 'zeitkorrekturen': return <ZeitkorrekturenKarte einstellung={e.zeitkorrekturen} onSaved={onSaved} />;
                     case 'steuerberater': return <SteuerberaterStundenartKarte einstellung={e.steuerberater} onSaved={onSaved} />;
                     case 'datev': return <DatevEinstellungenKarte einstellung={e.datev} onSaved={onSaved} />;
                     case 'handy': return <HandyAppKarte />;

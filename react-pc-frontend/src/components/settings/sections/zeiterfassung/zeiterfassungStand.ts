@@ -3,13 +3,14 @@ import { STUNDENART_TEXT, zugangEingetragen } from '../../../../features/monatsa
 import type { Konfiguration } from '../../../../features/monatsabschluss/types';
 import type { ThemenGruppe } from '../../../themen/themen';
 import { verfallsTagText } from './urlaubsverfall';
-import type { SteuerberaterStundenart, UrlaubEintrittsjahrRegel, UrlaubsverfallRegel, ZeiterfassungStart, ZugangStand } from './zeiterfassungApi';
+import type { SteuerberaterStundenart, UrlaubEintrittsjahrRegel, UrlaubsverfallRegel, ZeiterfassungStart, ZeitkorrekturenRegel, ZugangStand } from './zeiterfassungApi';
 
 /** Gespeicherter Stand je Einstellung; `null`, solange er nicht geladen ist oder nicht geladen werden konnte. */
 export interface ZeiterfassungStaende {
     start: ZeiterfassungStart | null;
     resturlaub: UrlaubsverfallRegel | null;
     eintrittsjahr: UrlaubEintrittsjahrRegel | null;
+    zeitkorrekturen: ZeitkorrekturenRegel | null;
     steuerberater: SteuerberaterStundenart | null;
     datev: Konfiguration | null;
     zugang: Pick<ZugangStand, 'funnelFreigegeben'> | null;
@@ -22,7 +23,7 @@ const stundenartText = (art: SteuerberaterStundenart['stundenart']) =>
     art === null ? 'noch nicht festgelegt' : art === 'IST' ? 'Iststunden' : 'Sollstunden';
 
 /** Themen des Reiters „Zeiterfassung“ mit ihrem Stand. Neue Einstellungen bekommen hier einen eigenen Eintrag. */
-export function zeiterfassungThemen({ start, resturlaub, eintrittsjahr, steuerberater, datev, zugang }: ZeiterfassungStaende): ThemenGruppe[] {
+export function zeiterfassungThemen({ start, resturlaub, eintrittsjahr, zeitkorrekturen, steuerberater, datev, zugang }: ZeiterfassungStaende): ThemenGruppe[] {
     return [
         {
             titel: 'Arbeitszeit und Urlaub',
@@ -30,6 +31,7 @@ export function zeiterfassungThemen({ start, resturlaub, eintrittsjahr, steuerbe
                 { id: 'start', label: 'Start der Zeiterfassung', stand: start ? (start.eingefuehrtAm ? `seit ${tagText(start.eingefuehrtAm)}` : 'kein Datum festgelegt') : undefined },
                 { id: 'resturlaub', label: 'Resturlaub', stand: resturlaub ? (resturlaub.verfaellt ? `verfällt nach dem ${verfallsTagText(resturlaub)}` : 'verfällt nicht') : undefined },
                 { id: 'eintrittsjahr', label: 'Urlaub im Eintrittsjahr', stand: eintrittsjahr ? (eintrittsjahr.mehrurlaubAnteilig ? 'immer anteilig' : 'voll bei Eintritt bis 1. Juli') : undefined },
+                { id: 'zeitkorrekturen', label: 'Zeiten nachträglich ändern', stand: zeitkorrekturen ? (zeitkorrekturen.nachtraeglichErlaubt ? 'auch nachträglich' : 'nur am selben Tag') : undefined },
             ],
         },
         {

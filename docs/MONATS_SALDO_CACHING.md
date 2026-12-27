@@ -164,7 +164,7 @@ Daneben gibt es `berechneOhneSpeichern()` – eine schreibfreie Vorschau (abgesc
 
 Wenn sich Quelldaten ändern, wird der zugehörige Cache als ungültig markiert (`gueltig = false`, `version + 1`). Die Neuberechnung erfolgt erst bei der nächsten Abfrage (**Lazy Invalidation**).
 
-**Abgeschlossene Monate werden nie invalidiert** – die Update-Abfragen in `MonatsSaldoRepository` schließen `festgeschrieben = true` aus. Zusätzlich lehnen das Ändern/Stornieren von Zeitbuchungen am PC und das Buchen/Löschen von Abwesenheiten in einem abgeschlossenen Monat mit `409` ab (bei Zeitbuchungen „Dieser Monat ist schon abgeschlossen. Setz zuerst den Monatsabschluss zurück.“).
+**Abgeschlossene Monate werden nie invalidiert** – die Update-Abfragen in `MonatsSaldoRepository` schließen `festgeschrieben = true` aus. Zusätzlich lehnen das Ändern/Stornieren von Zeitbuchungen am PC und das Buchen/Löschen von Abwesenheiten in einem abgeschlossenen Monat mit `409` ab, ebenso das Verschieben einer Zeitbuchung dorthin (bei Zeitbuchungen „Dieser Monat ist schon abgeschlossen. Setz zuerst den Monatsabschluss zurück.“).
 
 ### 5.2 Invalidierungs-Trigger
 
@@ -172,7 +172,7 @@ Wenn sich Quelldaten ändern, wird der zugehörige Cache als ungültig markiert 
 |---|---|---|
 | Zeitbuchung am Handy gestartet / gestoppt / Pause / Nachtrag | `HandyAnstechen`, `HandyBuchungBeenden` (über `StempelService`) | Monat der Buchung (Startzeit) |
 | Zeitbuchung automatisch beendet | `ZeitbuchungAutoStopService` | Monat der Buchung |
-| Zeitbuchung am PC erstellt / geändert / storniert | `ZeitbuchungController` | Monat der Buchung |
+| Zeitbuchung am PC erstellt / geändert / storniert | `ZeitbuchungBearbeitung` (über `ZeitbuchungController`) | Monat der Buchung; beim Verschieben in einen anderen Monat beide |
 | Abwesenheit manuell gebucht / gelöscht | `AbwesenheitService` | Monat der Abwesenheit |
 | Urlaubsantrag genehmigt / storniert | `UrlaubsantragService` | Alle Monate von–bis |
 | Langzeitkrankmeldung angelegt / geändert / beendet / wieder geöffnet / abgebrochen, Phase geändert | `LangzeitkrankmeldungService` | Alle Monate von Beginn bis heute, auch wenn die Meldung früher endet (eine entfallene Wiedereingliederung ändert dort das Soll); weiter bis zum Ende bzw. zum letzten neu zugeordneten Krankheitstag |

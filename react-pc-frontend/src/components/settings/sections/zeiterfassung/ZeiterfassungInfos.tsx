@@ -165,3 +165,23 @@ export function SteuerberaterStundenartInfo() {
         </InfoButton>
     );
 }
+
+export function ZeitkorrekturenInfo() {
+    return (
+        <InfoButton titel="Zeiten nachträglich ändern">
+            <InfoAbschnitt titel={HINTERGRUND}>
+                <p>
+                    Das Programm prüft bei jeder Änderung im Zeitkalender, ob die Buchung von heute ist.
+                    Es zählt der Tag in Deutschland. Admins sind ausgenommen.
+                </p>
+            </InfoAbschnitt>
+            <InfoAbschnitt titel={WIRKUNG}>
+                <ul className="list-disc space-y-0.5 pl-4">
+                    <li>Bei „Nur am selben Tag“ kann ein Mitarbeiter am PC nur Zeiten von heute eintragen, ändern oder löschen, eigene und die von Kollegen. Andere Tage übernimmt ein Admin, zum Beispiel wenn jemand den Feierabend vergessen hat.</li>
+                    <li>Stempeln am Handy läuft weiter wie bisher, auch wenn eine Zeit ohne Netz erst am nächsten Tag ankommt.</li>
+                    <li>Abgeschlossene Monate bleiben gesperrt. Stunden und Urlaubstage korrigieren immer nur Admins.</li>
+                </ul>
+            </InfoAbschnitt>
+        </InfoButton>
+    );
+}

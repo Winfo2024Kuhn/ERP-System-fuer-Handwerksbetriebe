@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Clock, LockKeyhole, LockOpen, X } from 'lucide-react';
+import { Clock, X } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
-import { Button } from '../../components/ui/button';
 import { useConfirm } from '../../components/ui/confirm-dialog';
 import { ProjektKategorieTreeModal } from '../../components/ProjektKategorieTreeModal';
 import { ProjektSearchModal } from '../../components/ProjektSearchModal';
 import { BuchungVerlaufDialog } from '../zeiterfassung/BuchungVerlaufDialog';
 import { istAbwesenheitTyp, type Arbeitsgang, type KalenderTag, type Projekt } from './kalenderTypen';
 import type { TagLinkAnlass } from './tagLink';
+import type { TagSperre } from './tagSperre';
 import { useTagesBuchungen } from './useTagesBuchungen';
 import { useTagSpeichern } from './useTagSpeichern';
 import { useBuchungBuchenUndLoeschen } from './useBuchungBuchenUndLoeschen';
@@ -18,6 +18,7 @@ import { projektFelder } from './buchungProjekt';
 import { TagEditorFuss } from './TagEditorFuss';
 import { TagMeldungHinweis } from './TagMeldungHinweis';
 import { TagNeuLeiste } from './TagNeuLeiste';
+import { TagSperreHinweis } from './TagSperreHinweis';
 import { UeberschneidungDialog } from './UeberschneidungDialog';
 import { UrlaubBuchenModal } from './UrlaubBuchenModal';
 import { ZeitausgleichBuchenModal } from './ZeitausgleichBuchenModal';
@@ -34,21 +35,24 @@ interface Props {
     projekte: Projekt[];
     arbeitsgaenge: Arbeitsgang[];
     onClose: () => void;
-    readOnly?: boolean;
+    /** Warum der Tag nur zum Ansehen offen ist; `null` = bearbeitbar. */
+    sperre?: TagSperre | null;
     onMonatsabschlussZuruecksetzen?: () => Promise<void>;
+    onRegelNeuLaden?: () => void;
     markierung?: TagMarkierung;
 }
 
 type Auswahl = { art: 'projekt' | 'kategorie'; buchungId: number } | { art: 'urlaub' | 'zeitausgleich' } | null;
 
 /** Tagesansicht eines Mitarbeiters: Buchungen ansehen, ändern, ergänzen und speichern. */
-export function DayEditorModal({ tag, mitarbeiterId, projekte, arbeitsgaenge, onClose, readOnly = false, onMonatsabschlussZuruecksetzen, markierung }: Props) {
+export function DayEditorModal({ tag, mitarbeiterId, projekte, arbeitsgaenge, onClose, sperre = null, onMonatsabschlussZuruecksetzen, onRegelNeuLaden, markierung }: Props) {
+    const readOnly = sperre !== null;
     const { isAdmin } = useAuth();
     const bestaetige = useConfirm();
     const tagesBuchungen = useTagesBuchungen(tag.buchungen);
     const { buchungen, zeitEntwurf, aendern, hinzufuegen, entfernen } = tagesBuchungen;
-    const speichern = useTagSpeichern(tagesBuchungen, mitarbeiterId, tag.datum);
-    const { abwesenheitBuchen, loeschen } = useBuchungBuchenUndLoeschen({ mitarbeiterId, tag, hinzufuegen, entfernen });
+    const speichern = useTagSpeichern(tagesBuchungen, mitarbeiterId, tag.datum, onRegelNeuLaden);
+    const { abwesenheitBuchen, loeschen } = useBuchungBuchenUndLoeschen({ mitarbeiterId, tag, hinzufuegen, entfernen, onVerboten: onRegelNeuLaden });
     const [fokusIndex, setFokusIndex] = useState(0);
     const zwischenablage = useTagTastenkuerzel({ buchungen, fokusIndex, setFokusIndex, zeitEntwurf, hinzufuegen, aktiv: !readOnly && !speichern.rueckfrage && !speichern.speichert });
     const [auswahl, setAuswahl] = useState<Auswahl>(null);
@@ -67,7 +71,7 @@ export function DayEditorModal({ tag, mitarbeiterId, projekte, arbeitsgaenge, on
     /** Schließen über X oder „Schließen“: bei ungespeicherten Änderungen erst nachfragen. */
     const requestClose = async () => {
         if (speichern.speichert) return;
-        if (!readOnly && tagesBuchungen.ungespeichert()) {
+        if (tagesBuchungen.ungespeichert()) {
             const verwerfen = await bestaetige({
                 title: 'Ungespeicherte Änderungen verwerfen?',
                 message: 'Es gibt Buchungen, die noch nicht gespeichert sind. Beim Schließen gehen diese Änderungen verloren.',
@@ -94,22 +98,15 @@ export function DayEditorModal({ tag, mitarbeiterId, projekte, arbeitsgaenge, on
                         </button>
                     </div>
 
-                    {readOnly && (
-                        <div className="mx-6 mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-center justify-between gap-3 text-amber-800 text-sm">
-                            <div className="flex items-center gap-2">
-                                <LockKeyhole className="w-4 h-4 text-amber-600 flex-shrink-0" />
-                                <span>Dieser Monat ist abgeschlossen (schreibgeschützt). Keine Buchungsänderungen möglich.</span>
-                            </div>
-                            {onMonatsabschlussZuruecksetzen && (
-                                <Button size="sm" variant="outline" className="border-amber-300 text-amber-900 hover:bg-amber-100 flex-shrink-0" onClick={onMonatsabschlussZuruecksetzen}>
-                                    <LockOpen className="w-4 h-4 mr-1.5" />
-                                    Monatsabschluss zurücksetzen
-                                </Button>
-                            )}
-                        </div>
+                    {sperre && (
+                        <TagSperreHinweis
+                            sperre={sperre}
+                            onMonatsabschlussZuruecksetzen={onMonatsabschlussZuruecksetzen}
+                            onRegelNeuLaden={onRegelNeuLaden}
+                        />
                     )}
 
-                    {markierung?.anlass && <TagMeldungHinweis anlass={markierung.anlass} />}
+                    {markierung?.anlass && <TagMeldungHinweis anlass={markierung.anlass} sperre={sperre} />}
 
                     {/* Gesperrt beim Speichern, sonst gälte eine Eingabe in diesem Moment als gespeichert. */}
                     <div ref={listeRef} data-testid="tag-liste" inert={speichern.speichert} className="flex-1 overflow-y-auto p-6 space-y-4">
@@ -117,7 +114,7 @@ export function DayEditorModal({ tag, mitarbeiterId, projekte, arbeitsgaenge, on
                             <div className="text-center py-12 text-slate-400 bg-white rounded-lg border-2 border-dashed border-slate-200">
                                 <Clock className="w-12 h-12 mx-auto mb-3 opacity-20" />
                                 <p>Keine Buchungen für diesen Tag.</p>
-                                <p className="text-sm">Mit „Neue Buchung“ legst du die erste Buchung an.</p>
+                                {!readOnly && <p className="text-sm">Mit „Neue Buchung“ legst du die erste Buchung an.</p>}
                             </div>
                         ) : buchungen.map((b, index) => istAbwesenheitTyp(b.typ) ? (
                             <AbwesenheitKarte key={b.id} buchung={{ ...b, typ: b.typ }} readOnly={readOnly || !isAdmin} onLoeschen={() => loeschen(b)} />
@@ -158,7 +155,7 @@ export function DayEditorModal({ tag, mitarbeiterId, projekte, arbeitsgaenge, on
                     </div>
 
                     <TagEditorFuss
-                        readOnly={readOnly}
+                        sperre={sperre}
                         kopiert={!!zwischenablage}
                         speichert={speichern.speichert}
                         gespeichert={speichern.gespeichert}

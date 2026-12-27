@@ -39,6 +39,7 @@ async function stubbeApi(page: Page, opts: { admin?: boolean; festgeschrieben?: 
         }
         if (pfad === '/api/notifications/summary') return json(route, { totalCount: 0, categories: [], recentItems: [] });
         if (pfad === '/api/mitarbeiter') return json(route, [{ id: 1, vorname: 'Max', nachname: 'Mustermann', aktiv: true }]);
+        if (pfad === '/api/zeitverwaltung/zeitkorrektur-regel') return json(route, { heute: '2026-08-14', nurHeute: true });
         if (pfad.endsWith('/berechtigung')) return json(route, { darfMonatAbschliessen: admin });
         if (pfad === '/api/zeitverwaltung/monatsabschluesse/1/2026/8') {
             return json(route, {

@@ -59,7 +59,7 @@ public final class ProgrammHilfeSeitenKarte {
             Map.entry("/einstellungen", List.of("EinstellungenEditor", "SystemSetupConfigurator", "BerechtigungenSection",
                     "NummernSettingsSection")),
             Map.entry("/monatsabschluss", List.of("Monatsabschluss")),
-            Map.entry("/zeitbuchungen", List.of("ZeiterfassungKalender")),
+            Map.entry("/zeitbuchungen", List.of("ZeiterfassungKalender", "features/zeitkalender/")),
             Map.entry("/auswertung", List.of("ZeiterfassungAuswertung")),
             Map.entry("/report-centre", List.of("ReportCentre", "report-centre", "SteuerberaterEmailModal")),
             Map.entry("/zeitkonten", List.of("ZeiterfassungZeitkonten")),

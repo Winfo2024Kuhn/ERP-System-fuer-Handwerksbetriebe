@@ -3,7 +3,7 @@ import type { Konfiguration } from '../../../../features/monatsabschluss/types';
 import { teilAusMeldung, zeiterfassungThemen } from './zeiterfassungStand';
 import { alleThemen } from '../../../themen/themen';
 
-const LEER = { start: null, resturlaub: null, eintrittsjahr: null, steuerberater: null, datev: null, zugang: null };
+const LEER = { start: null, resturlaub: null, eintrittsjahr: null, steuerberater: null, datev: null, zugang: null, zeitkorrekturen: null };
 const datev = (teil: Partial<Konfiguration>) => ({ beraterNr: '1234', mandantenNr: '1', stundenart: 'SOLL', ...teil }) as Konfiguration;
 const stand = (daten: Partial<Parameters<typeof zeiterfassungThemen>[0]>, id: string) =>
     alleThemen(zeiterfassungThemen({ ...LEER, ...daten })).find((t) => t.id === id)?.stand;
@@ -11,7 +11,7 @@ const stand = (daten: Partial<Parameters<typeof zeiterfassungThemen>[0]>, id: st
 describe('zeiterfassungThemen', () => {
     it('ordnet die Themen in drei Gruppen', () => {
         expect(zeiterfassungThemen(LEER).map((g) => [g.titel, g.eintraege.map((e) => e.id)])).toEqual([
-            ['Arbeitszeit und Urlaub', ['start', 'resturlaub', 'eintrittsjahr']],
+            ['Arbeitszeit und Urlaub', ['start', 'resturlaub', 'eintrittsjahr', 'zeitkorrekturen']],
             ['Steuerbüro', ['steuerberater', 'datev']],
             ['Handy-App', ['handy', 'unterwegs']],
         ]);
@@ -28,6 +28,8 @@ describe('zeiterfassungThemen', () => {
         expect(stand({ resturlaub: { verfaellt: false, tag: 31, monat: 3 } }, 'resturlaub')).toBe('verfällt nicht');
         expect(stand({ eintrittsjahr: { mehrurlaubAnteilig: true } }, 'eintrittsjahr')).toBe('immer anteilig');
         expect(stand({ eintrittsjahr: { mehrurlaubAnteilig: false } }, 'eintrittsjahr')).toBe('voll bei Eintritt bis 1. Juli');
+        expect(stand({ zeitkorrekturen: { nachtraeglichErlaubt: false } }, 'zeitkorrekturen')).toBe('nur am selben Tag');
+        expect(stand({ zeitkorrekturen: { nachtraeglichErlaubt: true } }, 'zeitkorrekturen')).toBe('auch nachträglich');
         expect(stand({ steuerberater: { stundenart: null } }, 'steuerberater')).toBe('noch nicht festgelegt');
         expect(stand({ steuerberater: { stundenart: 'IST' } }, 'steuerberater')).toBe('Iststunden');
         expect(stand({ datev: datev({}) }, 'datev')).toBe('Soll-Stunden');

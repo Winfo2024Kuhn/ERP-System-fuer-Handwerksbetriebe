@@ -12,6 +12,8 @@ import java.time.LocalDate;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -59,5 +61,22 @@ class ZeiterfassungEinstellungServiceTest {
                 .isInstanceOf(ResponseStatusException.class).hasMessageContaining("Zukunft");
         verify(settings, never()).save(eq(ZeiterfassungEinstellungService.EINGEFUEHRT_AM),
                 eq(LocalDate.now().plusDays(1).toString()), anyString());
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = { "true,true", "TRUE,true", "false,false", "NULL,false", "'',false", "<script>,false" }, nullValues = "NULL")
+    void andereTageNurMitAusdruecklicherFreigabe(String gespeichert, boolean erlaubt) {
+        when(settings.get(ZeiterfassungEinstellungService.NACHTRAEGLICH_ERLAUBT, "false")).thenReturn(gespeichert);
+        assertThat(service.nachtraeglicheKorrekturErlaubt()).isEqualTo(erlaubt);
+    }
+
+    @Test
+    void freigabeSpeichern() {
+        assertThat(service.speichereNachtraeglicheKorrektur(true)).isTrue();
+        verify(settings).save(eq(ZeiterfassungEinstellungService.NACHTRAEGLICH_ERLAUBT), eq("true"), anyString());
+        assertThat(service.speichereNachtraeglicheKorrektur(false)).isFalse();
+        verify(settings).save(eq(ZeiterfassungEinstellungService.NACHTRAEGLICH_ERLAUBT), eq("false"), anyString());
+        assertThatThrownBy(() -> service.speichereNachtraeglicheKorrektur(null))
+                .isInstanceOf(ResponseStatusException.class);
     }
 }

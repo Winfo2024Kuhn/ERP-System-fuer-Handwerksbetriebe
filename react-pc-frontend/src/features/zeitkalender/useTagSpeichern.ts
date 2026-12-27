@@ -8,7 +8,7 @@ import {
 import { findeUeberschneidungen, kuerzePassend, type Kuerzung, type Ueberschneidung } from './ueberschneidungen';
 import type { TagesBuchungen } from './useTagesBuchungen';
 
-type Ergebnis = { ok: true; stand: GespeicherteZeiten & { id: number } } | { ok: false; meldung?: string };
+type Ergebnis = { ok: true; stand: GespeicherteZeiten & { id: number } } | { ok: false; meldung?: string; verboten?: boolean };
 
 /** Offene Rückfrage zu Überschneidungen, mit dem geprüften Stand, um den es geht. */
 interface Rueckfrage {
@@ -30,8 +30,11 @@ function gespeicherterStand(buchung: Buchung, antwort: Partial<Buchung> | null):
     };
 }
 
-/** „Alle Speichern“ der Tagesansicht: erst alles prüfen, dann neue und geänderte Buchungen schicken. */
-export function useTagSpeichern(tagesBuchungen: TagesBuchungen, mitarbeiterId: number, datum: string) {
+/**
+ * „Alle Speichern“ der Tagesansicht: erst alles prüfen, dann neue und geänderte Buchungen schicken.
+ * `onVerboten` läuft einmal, wenn der Server mit 403 ablehnt (z. B. Tag blieb über Mitternacht offen).
+ */
+export function useTagSpeichern(tagesBuchungen: TagesBuchungen, mitarbeiterId: number, datum: string, onVerboten?: () => void) {
     const toast = useToast();
     const [speichert, setSpeichert] = useState(false);
     const [gespeichert, setGespeichert] = useState(false);
@@ -47,7 +50,7 @@ export function useTagSpeichern(tagesBuchungen: TagesBuchungen, mitarbeiterId: n
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(speicherInhalt(buchung, mitarbeiterId, datum, gespeicherteZeiten(buchung.id))),
             });
-            if (!res.ok) return { ok: false, meldung: await leseFehlermeldung(res, 'Buchung konnte nicht gespeichert werden.') };
+            if (!res.ok) return { ok: false, meldung: await leseFehlermeldung(res, 'Buchung konnte nicht gespeichert werden.'), verboten: res.status === 403 };
             // Neue Buchung bekommt ihre echte ID, damit sie beim nächsten Speichern nicht doppelt angelegt wird.
             return { ok: true, stand: gespeicherterStand(buchung, await res.json()) };
         } catch (e) {
@@ -63,6 +66,7 @@ export function useTagSpeichern(tagesBuchungen: TagesBuchungen, mitarbeiterId: n
         // Gleiche Server-Meldungen (z. B. 403 bei jeder Buchung) nur einmal zeigen.
         const meldungen = new Set<string>();
         let fehlerOhneMeldung = false;
+        let verboten = false;
         const offen = new Set<number>();
         const zuSpeichern = stand.filter(b => mussGespeichertWerden(b, geaendert));
         for (const buchung of speicherReihenfolge(zuSpeichern, gespeicherteZeiten)) {
@@ -71,6 +75,7 @@ export function useTagSpeichern(tagesBuchungen: TagesBuchungen, mitarbeiterId: n
             const ergebnis = await speichereEine(buchung);
             if (ergebnis.ok) { alsGespeichertMerken(buchung.id, ergebnis.stand); continue; }
             offen.add(buchung.id);
+            if (ergebnis.verboten) verboten = true;
             if (ergebnis.meldung) meldungen.add(ergebnis.meldung);
             else fehlerOhneMeldung = true;
         }
@@ -83,6 +88,7 @@ export function useTagSpeichern(tagesBuchungen: TagesBuchungen, mitarbeiterId: n
         }
         meldungen.forEach(meldung => toast.error(meldung));
         if (fehlerOhneMeldung) toast.warning('Einige Buchungen konnten nicht gespeichert werden.');
+        if (verboten) onVerboten?.();
     };
 
     const speichereAlle = async () => {

@@ -26,6 +26,7 @@ import lombok.extern.slf4j.Slf4j;
 public class ZeiterfassungEinstellungService {
 
     static final String EINGEFUEHRT_AM = "zeiterfassung.eingefuehrt-am";
+    static final String NACHTRAEGLICH_ERLAUBT = "zeiterfassung.nachtraegliche-korrektur-erlaubt";
 
     private final SystemSettingsService settings;
 
@@ -58,6 +59,26 @@ public class ZeiterfassungEinstellungService {
                 "Ab diesem Tag nutzt der Betrieb die Zeiterfassung; frühere Monate müssen nicht abgeschlossen werden");
         log.info("Einführungsdatum der Zeiterfassung gespeichert: {}", tag == null ? "(keine Grenze)" : tag);
         return Optional.ofNullable(tag);
+    }
+
+    /**
+     * Dürfen Mitarbeiter ohne Admin-Rolle am PC auch Zeiten anderer Tage als heute eintragen, ändern und löschen?
+     * Voreinstellung (auch bei unlesbarem Wert): nein.
+     */
+    public boolean nachtraeglicheKorrekturErlaubt() {
+        return "true".equalsIgnoreCase(settings.get(NACHTRAEGLICH_ERLAUBT, "false"));
+    }
+
+    @Transactional
+    public boolean speichereNachtraeglicheKorrektur(Boolean erlaubt) {
+        if (erlaubt == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Bitte angeben, ob Mitarbeiter auch andere Tage als heute ändern dürfen.");
+        }
+        settings.save(NACHTRAEGLICH_ERLAUBT, Boolean.toString(erlaubt),
+                "Dürfen Mitarbeiter ohne Admin-Rolle am PC auch Zeiten anderer Tage als heute ändern?");
+        log.info("Regel für nachträgliche Zeitkorrekturen gespeichert: erlaubt={}", erlaubt);
+        return erlaubt;
     }
 
     private static LocalDate parsen(String eingabe) {

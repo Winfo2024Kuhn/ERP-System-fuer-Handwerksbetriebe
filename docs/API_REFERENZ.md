@@ -1581,7 +1581,7 @@ Liefert die Handy-App (PWA) aus, kein JSON. Ohne Anmeldung erreichbar.
 
 Die Büro-Endpunkte unter `/api/zeitverwaltung` liegen seit Issue #451 in fünf Controllern (vorher ein `ZeitverwaltungController`); Pfade, Rechte und Antworten sind unverändert. Alle hängen an der Zeiterfassungs-Sperre (`ZeiterfassungZugriffInterceptor`), außer `/feiertage/zwischen`.
 
-**Nur Admins am PC (`@NurAdminAmPc`, sonst `403 {message}`):** Feiertage, Zeitkonten, Zeitkontenmodelle, Monatsabschlüsse samt Übersicht, Vergleichen, Sammelabschluss und DATEV sowie die Berichte. Das Recht „Zeiterfassung sehen“ reicht dafür nicht. Ausnahmen (`@AuchOhneAdminAmPc`): `GET /feiertage/zwischen`, `GET /monatsabschluesse/berechtigung` und `GET /monatsabschluesse/{mitarbeiterId}/{jahr}/{monat}` (Kalender und Buchungen brauchen die Monatssperre; Nicht-Admins bekommen `audit` leer). Für die Handy-App ändert sich nichts.
+**Nur Admins am PC (`@NurAdminAmPc`, sonst `403 {message}`):** Feiertage, Zeitkonten, Zeitkontenmodelle, Stunden- und Urlaubskorrekturen (nur schreibend), Monatsabschlüsse samt Übersicht, Vergleichen, Sammelabschluss und DATEV sowie die Berichte. Das Recht „Zeiterfassung sehen“ reicht dafür nicht. Ausnahmen (`@AuchOhneAdminAmPc`): `GET /feiertage/zwischen`, `GET /monatsabschluesse/berechtigung` und `GET /monatsabschluesse/{mitarbeiterId}/{jahr}/{monat}` (Kalender und Buchungen brauchen die Monatssperre; Nicht-Admins bekommen `audit` leer). Für die Handy-App ändert sich nichts.
 
 ### ZeitbuchungController
 
@@ -1599,11 +1599,14 @@ Die Fachlogik für Nachtragen, Ändern und Stornieren (GoBD-Verlauf: erst Versio
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/buchungen` | Zeitbuchungen eines Mitarbeiters im Monat (`mitarbeiterId`, `jahr`, `monat`). Jede Buchung (auch in `/kalender` und `/auswertung/projekt/{projektId}`, gebaut von `service/zeitbuchung/ZeitbuchungAnzeige`) trägt neben `projektId`/`projektName` (Bauvorhaben bzw. „Pause“) `projektAuftragsnummer` und `projektKunde` (Kundenname) – leer oder ohne Projekt `null` (`util/ProjektKennzeichen`) |
-| `POST` | `/buchungen` | Buchung nachtragen (Erfasser aus der Anmeldung, Version 1 im Verlauf). `400` Ende nicht nach Beginn, `403` Benutzer ohne Mitarbeiter, `409` Monat festgeschrieben |
-| `PUT` | `/buchungen/{id}` | Buchung ändern (Änderungsgrund Pflicht, Bearbeiter aus der Anmeldung, Verlauf bleibt). `startZeit` und `endeZeit` nur mitschicken, wenn sie geändert wurden: Fehlt ein Feld, bleibt der gespeicherte Wert samt Sekunden; `endeZeit: null` leert das Ende. `projektId: -1` heißt bei Pausen „kein Projekt“. `400` ohne Grund oder Ende nicht nach Beginn, `404` unbekannt, `409` Monat festgeschrieben |
-| `DELETE` | `/buchungen/{id}` | Buchung stornieren (`grund` optional; Storno im Verlauf). `409` Monat festgeschrieben |
+| `POST` | `/buchungen` | Buchung nachtragen (Erfasser aus der Anmeldung, Version 1 im Verlauf). `400` Ende nicht nach Beginn, `403` Benutzer ohne Mitarbeiter oder anderer Tag als heute (siehe unten), `409` Monat festgeschrieben |
+| `PUT` | `/buchungen/{id}` | Buchung ändern (Änderungsgrund Pflicht, Bearbeiter aus der Anmeldung, Verlauf bleibt). `startZeit` und `endeZeit` nur mitschicken, wenn sie geändert wurden: Fehlt ein Feld, bleibt der gespeicherte Wert samt Sekunden; `endeZeit: null` leert das Ende. `projektId: -1` heißt bei Pausen „kein Projekt“. `400` ohne Grund oder Ende nicht nach Beginn, `403` anderer Tag als heute, `404` unbekannt, `409` bisheriger oder neuer Monat festgeschrieben |
+| `DELETE` | `/buchungen/{id}` | Buchung stornieren (`grund` optional; Storno im Verlauf). `403` anderer Tag als heute, `409` Monat festgeschrieben |
+| `GET` | `/zeitkorrektur-regel` | Was der Aufrufer ändern darf: `{"heute":"2026-12-27","nurHeute":true}`. `heute` = Tag in Deutschland; `nurHeute` ist bei Admins immer `false`, bei allen anderen `true`, bis die Einstellung `zeitkorrekturen` (`/api/settings`) andere Tage erlaubt. Nicht für die Handy-App |
 | `GET` | `/buchungen/{id}/historie` | Änderungsverlauf einer Buchung |
 | `GET` | `/aenderungsgruende` | Auswahlliste der Änderungsgründe |
+
+**Tagesgrenze am PC (`service/zeitbuchung/ZeitkorrekturRegel` → `ZeitkorrekturRecht`):** Ohne Admin-Rolle darf man, eigene wie fremde Zeiten, nur für heute eintragen, ändern und löschen, sonst `403 {message}` („Zeiten für andere Tage als heute kann nur ein Admin ändern. …“). Geprüft werden beim Anlegen Beginn (Pflicht) und Ende, beim Ändern alter und neuer Beginn und altes und neues Ende, beim Löschen der Beginn. Ein festgeschriebener Monat (`409`) geht vor; beim Ändern werden erst Monat und Tag des alten, dann des neuen Stands geprüft. Mit `PUT /api/settings/zeitkorrekturen {"nachtraeglichErlaubt":true}` entfällt die Grenze für alle. Geschäftsführung ohne Admin-Rolle zählt als Nicht-Admin. Das Handy ist nicht betroffen, auch nicht mit Zeiten vom Vortag, die ohne Netz gestempelt wurden.
 
 ### ZeitKalenderController
 
@@ -1653,11 +1656,13 @@ Die Fachlogik für Nachtragen, Ändern und Stornieren (GoBD-Verlauf: erst Versio
 
 **Basis-URL:** `/api/zeitkonto/korrekturen`
 
+Anlegen, ändern und stornieren dürfen nur Admins (`@NurAdminAmPc`, sonst `403 {message}`), unabhängig von der Einstellung `zeitkorrekturen`. Lesen darf, wer die Zeiterfassung sehen darf.
+
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `POST` | `/` | Korrektur anlegen (Gutschrift oder Abzug) |
-| `PUT` | `/{id}` | Korrektur ändern (mit Verlauf) |
-| `DELETE` | `/{id}` | Korrektur stornieren (kein echtes Löschen) |
+| `POST` | `/` | Korrektur anlegen (Gutschrift oder Abzug) *(nur Admin)* |
+| `PUT` | `/{id}` | Korrektur ändern (mit Verlauf) *(nur Admin)* |
+| `DELETE` | `/{id}` | Korrektur stornieren (kein echtes Löschen) *(nur Admin)* |
 | `GET` | `/mitarbeiter/{mitarbeiterId}` | Korrekturen eines Mitarbeiters (`alleAnzeigen`) |
 | `GET` | `/{id}/historie` | Verlauf einer Korrektur |
 | `GET` | `/mitarbeiter/{mitarbeiterId}/summe` | Summe der Korrekturen im Jahr |
@@ -2512,6 +2517,8 @@ Liegt unter `/api/settings`, daher nur für Admins.
 |---|---|---|
 | `GET` | `/zeiterfassung` | Einstellungen zur Zeiterfassung *(nur Admin)* |
 | `PUT` | `/zeiterfassung` | Einstellungen zur Zeiterfassung speichern *(nur Admin)* |
+| `GET` | `/zeitkorrekturen` | Dürfen Mitarbeiter ohne Admin-Rolle am PC auch andere Tage als heute ändern? `{"nachtraeglichErlaubt":false}` (Voreinstellung) *(nur Admin)* |
+| `PUT` | `/zeitkorrekturen` | Speichern, gleicher Body, Antwort ist der gespeicherte Stand. `400 {message}`, wenn der Wert fehlt *(nur Admin)* |
 | `GET` | `/datev` | DATEV-Einstellungen für das Steuerbüro *(nur Admin)* |
 | `PUT` | `/datev` | DATEV-Einstellungen speichern *(nur Admin)* |
 
@@ -2761,11 +2768,11 @@ Alphabetisch, noch nicht alle Controller sind eingetragen. „Endpunkte“ zähl
 | 94 | `ZahlungsartController` | `/api/buchhaltung` | 1 | 14 |
 | 95 | `ZeiterfassungApiController` | `/api/zeiterfassung` | 17 | 10 |
 | 96 | `ZeiterfassungController` | `/zeiterfassung` (ohne Klassen-Mapping) | 2 | 10 |
-| 97 | `ZeiterfassungEinstellungenController` | `/api/settings` | 4 | 18 |
+| 97 | `ZeiterfassungEinstellungenController` | `/api/settings` | 12 | 18 |
 | 98 | `ZeiterfassungZugangController` | `/api/settings/zeiterfassung-zugang` | 2 | 18 |
 | 99 | `ZeitkontenmodellController` | `/api/zeitverwaltung/zeitkontenmodelle` | 4 | 11 |
 | 100 | `ZeitkontoKorrekturController` | `/api/zeitkonto/korrekturen` | 6 | 11 |
-| 101 | `ZeitbuchungController` | `/api/zeitverwaltung` | 6 | 11 |
+| 101 | `ZeitbuchungController` | `/api/zeitverwaltung` | 7 | 11 |
 | 101a | `ZeitKalenderController` | `/api/zeitverwaltung` | 1 | 11 |
 | 101b | `FeiertagController` | `/api/zeitverwaltung` | 6 | 11 |
 | 101c | `ZeitkontoController` | `/api/zeitverwaltung` | 7 | 11 |

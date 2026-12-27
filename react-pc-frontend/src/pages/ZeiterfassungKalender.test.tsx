@@ -42,6 +42,7 @@ function setup() {
             if (berechtigungHaengt) return new Promise(() => {});
             body = { darfMonatAbschliessen };
         }
+        if (input === '/api/zeitverwaltung/zeitkorrektur-regel') body = { heute: `${year}-08-03`, nurHeute: true };
         if (input === base) {
             if (statusFailure) return { ok: false, status: 500, json: async () => ({ message: 'Monatsabschluss konnte nicht geladen werden.' }) };
             body = status(closed);
@@ -530,13 +531,13 @@ describe('Rechtsklick-Abwesenheit (#269)', () => {
         });
     });
 
-    it('ohne Admin: der Rechtsklick bietet nur die Zeitkonto-Korrektur, keine Abwesenheiten', async () => {
+    it('ohne Admin: der Rechtsklick bietet nur das Ansehen der Korrekturen, keine Abwesenheiten', async () => {
         anmeldung.isAdmin = false;
         tage = [arbeitstag(14, 5)];
         mount();
         await screen.findByText('14', { selector: 'span' });
         fireEvent.contextMenu(tagZelle('14'));
-        expect(await screen.findByRole('button', { name: 'Zeitkonto-Korrektur' })).toBeVisible();
+        expect(await screen.findAllByRole('button', { name: 'Korrekturen ansehen' })).toHaveLength(2);
         expect(screen.queryByText('Abwesenheit buchen')).not.toBeInTheDocument();
         for (const name of [/^Urlaub/, /^Krankheit/, /^Fortbildung/, /^Zeitausgleich/]) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Mehr zu: Tipps zur Bedienung' }));
