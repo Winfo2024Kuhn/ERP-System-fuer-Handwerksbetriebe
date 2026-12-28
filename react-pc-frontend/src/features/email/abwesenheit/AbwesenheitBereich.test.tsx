@@ -37,8 +37,9 @@ describe('AbwesenheitBereich', () => {
         expect(screen.getByText('Kein Postfach')).toBeInTheDocument();
 
         await user.type(screen.getByRole('searchbox', { name: 'Benutzer suchen' }), 'max');
-        await waitFor(() => expect(screen.queryByText('Kein Postfach')).not.toBeInTheDocument(), { timeout: 2000 });
-        expect(String(aufrufe(mock, '/api/email/abwesenheit/benutzer').at(-1)?.[0])).toContain('suche=max');
+        // Auf die Anfrage warten: Die alte Liste verschwindet schon, bevor die neue Anfrage rausgeht.
+        await waitFor(() => expect(String(aufrufe(mock, '/api/email/abwesenheit/benutzer').at(-1)?.[0])).toContain('suche=max'), { timeout: 2000 });
+        await waitFor(() => expect(screen.queryByText('Kein Postfach')).not.toBeInTheDocument());
 
         await user.click(await screen.findByRole('button', { name: 'Max Mustermann: Abwesenheit öffnen' }));
         expect(await screen.findByRole('heading', { name: 'Abwesenheit von Max Mustermann' })).toBeInTheDocument();
