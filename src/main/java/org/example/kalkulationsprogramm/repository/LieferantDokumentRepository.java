@@ -136,6 +136,24 @@ public interface LieferantDokumentRepository extends JpaRepository<LieferantDoku
         List<Long> findIdsMitXmlAnzeigedatei(@Param("nachId") Long nachId,
                         org.springframework.data.domain.Pageable block);
 
+        /**
+         * IDs der Dokumente mit vermerkter Original-XML, bei denen statt der Rechnungsnummer die
+         * Profilkennung der E-Rechnung steht ({@code urn:…}) – aufsteigend ab {@code nachId},
+         * blockweise. Für den Nachlauf, der die Nummer aus der XML nachträgt
+         * ({@code service/erechnung/ERechnungNachlauf}).
+         */
+        @Query("SELECT d.id FROM LieferantDokument d JOIN d.geschaeftsdaten gd " +
+                        "WHERE d.id > :nachId " +
+                        "AND d.originalXmlDateiname IS NOT NULL " +
+                        "AND LOWER(gd.dokumentNummer) LIKE 'urn:%' " +
+                        "ORDER BY d.id")
+        List<Long> findIdsMitProfilkennungAlsNummer(@Param("nachId") Long nachId,
+                        org.springframework.data.domain.Pageable block);
+
+        /** {@code true}, wenn beim Lieferanten noch ein anderes Dokument diese gespeicherte Datei anzeigt. */
+        boolean existsByLieferantIdAndGespeicherterDateinameAndIdNot(Long lieferantId,
+                        String gespeicherterDateiname, Long ohneId);
+
         /** Das (älteste) Dokument eines Lieferanten, zu dem diese XML als Original-E-Rechnung gehört. */
         Optional<LieferantDokument> findFirstByLieferantIdAndOriginalXmlDateinameOrderByIdAsc(
                         Long lieferantId, String originalXmlDateiname);

@@ -1,10 +1,13 @@
 package org.example.kalkulationsprogramm.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -12,6 +15,7 @@ import org.example.kalkulationsprogramm.domain.Email;
 import org.example.kalkulationsprogramm.domain.EmailAttachment;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
+import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -21,6 +25,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.Mockito;
 
 /**
  * Die vier konfigurierten Ordner liegen hier bewusst getrennt nebeneinander statt ineinander
@@ -39,6 +44,7 @@ class LieferantDokumentDateiServiceTest {
     private Path uploadDir;
     private Path mailAnhangDir;
     private Path lieferantenMailAnhangDir;
+    private final EmailAttachmentRepository anhangRepository = Mockito.mock(EmailAttachmentRepository.class);
     private LieferantDokumentDateiService service;
 
     @BeforeEach
@@ -48,7 +54,8 @@ class LieferantDokumentDateiServiceTest {
         mailAnhangDir = tmp.resolve("mail");
         lieferantenMailAnhangDir = tmp.resolve("lieferanten-mail");
         service = new LieferantDokumentDateiService(uploadPath.toString(), uploadDir.toString(),
-                mailAnhangDir.toString(), lieferantenMailAnhangDir.toString());
+                mailAnhangDir.toString(), lieferantenMailAnhangDir.toString(),
+                anhangRepository);
     }
 
     private static LieferantDokument dokument(String gespeicherterName) {
@@ -377,7 +384,8 @@ class LieferantDokumentDateiServiceTest {
         @Test
         @DisplayName("Leer konfigurierte Ordner fallen auf uploads/ im Arbeitsverzeichnis zurück")
         void leereKonfigurationNimmtStandard() {
-            var standard = new LieferantDokumentDateiService("", " ", null, "");
+            var standard = new LieferantDokumentDateiService("", " ", null, "",
+                    Mockito.mock(EmailAttachmentRepository.class));
 
             assertThat(standard.liegtInAblage(Path.of("uploads", "a.pdf"))).isTrue();
             assertThat(standard.liegtInAblage(tmp.resolve("a.pdf"))).isFalse();
@@ -408,6 +416,57 @@ class LieferantDokumentDateiServiceTest {
             Path xml = datei(mailAnhangDir.resolve(XML), "<Invoice/>");
 
             assertThat(service.findeOriginalXml(dokument)).contains(xml);
+        }
+
+        @Test
+        @DisplayName("alter <emailId>/-Ordner: gefunden über den Mail-Anhang, der am Beleg hängt")
+        void imAltenMailOrdner() throws Exception {
+            var dokument = dokument(NAME);
+            dokument.setOriginalXmlDateiname(XML);
+            when(anhangRepository.findEmailIdsZuAnhangDesDokuments(1L, XML)).thenReturn(List.of(54L, EMAIL_ID));
+            Path xml = datei(mailAnhangDir.resolve("55").resolve(XML), "<Invoice/>");
+
+            assertThat(service.findeOriginalXml(dokument)).contains(xml);
+        }
+
+        @Test
+        @DisplayName("alter <emailId>/-Ordner: auch wenn der attachment des Belegs aus einer anderen Mail stammt")
+        void attachmentAusAndererMail() throws Exception {
+            var dokument = dokument(NAME);
+            dokument.setAttachment(anhang(NAME));
+            dokument.setOriginalXmlDateiname(XML);
+            when(anhangRepository.findEmailIdsZuAnhangDesDokuments(1L, XML)).thenReturn(List.of(56L));
+            Path xml = datei(uploadPath.resolve("attachments").resolve("56").resolve(XML), "<Invoice/>");
+
+            assertThat(service.findeOriginalXml(dokument)).contains(xml);
+        }
+
+        @Test
+        @DisplayName("keine zusätzliche Abfrage, wenn die XML an den bisherigen Orten liegt oder der Beleg neu ist")
+        void keineAbfrageImNormalfall() throws Exception {
+            var dokument = dokument(NAME);
+            dokument.setOriginalXmlDateiname(XML);
+            datei(mailAnhangDir.resolve(XML), "<Invoice/>");
+            assertThat(service.findeOriginalXml(dokument)).isPresent();
+
+            var neu = dokument(NAME);
+            neu.setId(null);
+            neu.setOriginalXmlDateiname("fehlt.xml");
+            assertThat(service.findeOriginalXml(neu)).isEmpty();
+
+            verifyNoInteractions(anhangRepository);
+        }
+
+        @Test
+        @DisplayName("Path Traversal führt auch aus dem alten Mail-Ordner nicht heraus")
+        void traversalImAltenMailOrdner() throws Exception {
+            datei(mailAnhangDir.resolve("99").resolve("geheim.xml"), "<geheim/>");
+            var dokument = dokument(NAME);
+            String name = "../99/geheim.xml";
+            dokument.setOriginalXmlDateiname(name);
+            when(anhangRepository.findEmailIdsZuAnhangDesDokuments(1L, name)).thenReturn(List.of(EMAIL_ID));
+
+            assertThat(service.findeOriginalXml(dokument)).isEmpty();
         }
 
         @Test

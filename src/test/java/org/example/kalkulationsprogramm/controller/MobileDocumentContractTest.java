@@ -44,7 +44,8 @@ class MobileDocumentContractTest {
     @BeforeEach void mobile() {
         // Echte Dateisuche: Lieferanten-Dokumente liegen direkt im Upload-Ordner storage.
         org.springframework.test.util.ReflectionTestUtils.setField(supplierDocuments, "dokumentDateiService",
-            new LieferantDokumentDateiService(storage.toString(), storage.toString(), storage.toString(), storage.toString()));
+            new LieferantDokumentDateiService(storage.toString(), storage.toString(), storage.toString(), storage.toString(),
+                    mock(EmailAttachmentRepository.class)));
         org.springframework.test.util.ReflectionTestUtils.setField(supplierPictures, "bildService",
             new LieferantBildService(pictures, null));
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(new MobilePrincipal(7L), null, List.of()));

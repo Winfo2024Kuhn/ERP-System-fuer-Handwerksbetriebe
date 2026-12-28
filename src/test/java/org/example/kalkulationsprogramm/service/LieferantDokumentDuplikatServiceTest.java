@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -27,10 +28,12 @@ import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfungSperreRepository;
 import org.example.kalkulationsprogramm.repository.LieferantReklamationRepository;
+import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -43,6 +46,7 @@ class LieferantDokumentDuplikatServiceTest {
     @Mock private LieferantReklamationRepository reklamationRepository;
     @Mock private LieferantDokumentVerknuepfungSperreRepository sperreRepository;
     @Mock private EmailAttachmentProcessingService anhangService;
+    @Mock private ERechnungBelegDateien belegDateien;
     @Mock private PlatformTransactionManager transactionManager;
 
     private LieferantDokumentDuplikatService service;
@@ -52,7 +56,7 @@ class LieferantDokumentDuplikatServiceTest {
     @BeforeEach
     void setUp() {
         service = new LieferantDokumentDuplikatService(dokumentRepository, attachmentRepository,
-                reklamationRepository, sperreRepository, anhangService, transactionManager);
+                reklamationRepository, sperreRepository, anhangService, belegDateien, transactionManager);
         lenient().when(dokumentRepository.findDateiDuplikate()).thenReturn(duplikatZeilen);
         lenient().when(dokumentRepository.findAllById(any())).thenAnswer(inv -> {
             Collection<Long> ids = inv.getArgument(0);
@@ -94,6 +98,21 @@ class LieferantDokumentDuplikatServiceTest {
         verify(dokumentRepository).delete(alt2);
         verify(dokumentRepository, never()).delete(verknuepft);
         assertThat(anhang.getLieferantDokument()).isSameAs(verknuepft);
+    }
+
+    @Test
+    void uebernimmtDieERechnungsDateienBevorDasDoppelGeloeschtWird() {
+        LieferantDokument bleibt = dokument(860, 4, "uuid_ls.pdf", LieferantDokumentTyp.LIEFERSCHEIN);
+        LieferantDokument doppel1 = dokument(861, 4, "uuid_ls.pdf", LieferantDokumentTyp.LIEFERSCHEIN);
+        LieferantDokument doppel2 = dokument(862, 4, "uuid_ls.pdf", LieferantDokumentTyp.LIEFERSCHEIN);
+
+        service.bereinigeDateiDuplikate();
+
+        InOrder reihenfolge = inOrder(belegDateien, dokumentRepository);
+        reihenfolge.verify(belegDateien).uebernimmVonInhaltsgleichem(bleibt, doppel1);
+        reihenfolge.verify(dokumentRepository).delete(doppel1);
+        reihenfolge.verify(belegDateien).uebernimmVonInhaltsgleichem(bleibt, doppel2);
+        reihenfolge.verify(dokumentRepository).delete(doppel2);
     }
 
     @Test

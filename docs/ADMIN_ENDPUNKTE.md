@@ -106,8 +106,15 @@ await fetch('/api/emails/admin/backfill-attachment-filenames',{method:'POST',hea
 Belege, die noch die XML statt eines PDFs anzeigen, bekommen die PDF aus derselben Mail –
 oder, wenn es keine gibt, eine Lesefassung (aus der XML erzeugtes PDF). Bei alten
 PDF+XML-Paaren wird die XML als Original vermerkt, damit sie sich herunterladen lässt.
-Läuft in Blöcken von 50, ändert keine Geschäftsdaten, liest nichts neu aus (keine KI) und ist
-beliebig oft wiederholbar. Die Antwort nennt, wie viele Belege jetzt ein PDF zeigen.
+Danach berichtigt der Lauf alte Dokumentnummern: Steht statt der Rechnungsnummer die
+Profilkennung der E-Rechnung da (`urn:…`), kommt die Nummer aus der Original-XML hinein, auch
+bei bezahlten und genehmigten Rechnungen. Das ist die einzige Änderung an den Geschäftsdaten;
+Beträge, Freigabe und Zahlstatus bleiben. Fehlt die XML-Datei oder ist sie unlesbar, bleibt der
+Beleg unverändert.
+Läuft in Blöcken von 50, ohne KI, und ist beliebig oft wiederholbar. Die Antwort nennt, wie viele
+Belege jetzt ein PDF zeigen; die Zahl der berichtigten Nummern und die ID
+jedes berichtigten Dokuments stehen im Log. Durch die richtigen
+Nummern können Doppel sichtbar werden: danach die Doppel-Liste aus Abschnitt 1 ansehen.
 ```js
 await fetch('/api/emails/admin/backfill-xml-to-pdf',{method:'POST',headers:{'X-XSRF-TOKEN':document.cookie.match(/XSRF-TOKEN=([^;]+)/)[1]}}).then(r=>r.json())
 ```
@@ -166,7 +173,21 @@ await fetch('/api/email-ki/classify-and-assign/{emailId}',{method:'POST',headers
 ## 4. Lieferanten-Dokumente
 
 ### Doppelte Dokumente löschen (nur Admin, endgültig)
-Behält pro Dokumentnummer und Lieferant das älteste, löscht den Rest.
+Ein Doppel ist ein Dokument mit gleichem Lieferanten, gleicher Dokumentart und gleicher Nummer.
+Lieferschein und Rechnung mit derselben Nummer sind keine Doppel, ebenso wenig Dokumente ohne
+Nummer oder mit der Profilkennung `urn:…` statt einer Nummer. Je Gruppe bleibt das älteste, der
+Rest wird gelöscht. Die Mail-Anhänge der gelöschten hängen danach am bleibenden Dokument und
+werden nicht neu ausgelesen. Fehlt ihm die Original-XML der E-Rechnung, übernimmt es die des
+Doppels. Zeigt es nur eine Lesefassung oder die rohe XML und ein Doppel das PDF des Lieferanten,
+zeigt es danach das PDF – außer die Datei fehlt auf der Platte. Von den Dateien wird nur eine
+nicht mehr gebrauchte Lesefassung gelöscht, nie eine Original-XML oder ein PDF des Lieferanten.
+**Alles oder nichts:** Lässt sich ein Doppel nicht löschen (z. B. weil eine Reklamation daran
+hängt), kommt 409 mit der ID dieses Dokuments, und es wurde nichts gelöscht.
+**Bei Altbestand vorher „E-Rechnungen nachziehen“ (Abschnitt 3) laufen lassen**, damit die XML
+an jedem Beleg vermerkt ist und alte `urn:`-Nummern berichtigt sind.
+**Nicht übernommen werden** „Bezahlt“, Freigabe, Projekt-Zuordnung und Verknüpfungen des
+gelöschten Dokuments. Ist nur das jüngere bezahlt, steht die Rechnung danach wieder als offen da
+und könnte ein zweites Mal überwiesen werden. Solche Paare vorher von Hand klären.
 **Vorher mit der GET-Adresse aus Abschnitt 1 prüfen, was weg kommt.**
 ```js
 await fetch('/api/lieferant-dokumente/duplicates',{method:'DELETE',headers:{'X-XSRF-TOKEN':document.cookie.match(/XSRF-TOKEN=([^;]+)/)[1]}}).then(r=>r.json())
@@ -226,7 +247,9 @@ await fetch('/api/admin/lieferanten/{lieferantId}/reprocess-attachments',{method
 ### Doppelte Lieferanten-Dokumente (läuft automatisch, kein Endpoint)
 Beim Start löscht `LieferantDokumentDuplikatBackfillRunner` Dokumente, die beim selben
 Lieferanten dieselbe gespeicherte Datei zeigen oder deren Mail-Anhang Byte für Byte
-gleich ist (z. B. die Widerrufsbelehrung in jeder Mail); je Gruppe bleibt eins.
+gleich ist (z. B. die Widerrufsbelehrung in jeder Mail); je Gruppe bleibt eins. Es übernimmt
+Verknüpfungen, Mail-Anhänge und, wenn es selbst keine hat, die Original-XML des Doppels
+(Regeln wie beim Löschen von Hand oben, auch für PDF und Lesefassung).
 Neue Mails schicken einen schon bekannten Anhang gar nicht erst an die KI.
 Gruppen, in denen mehrere Exemplare von Hand gepflegt sind (Projekt-Zuordnung, Beleg,
 Reklamation, bezahlt, freigegeben, Lagerbestellung), bleiben stehen und erscheinen im

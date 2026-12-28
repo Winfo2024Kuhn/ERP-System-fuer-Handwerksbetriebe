@@ -34,7 +34,8 @@ class RechnungsuebersichtControllerTest {
     /** Controller mit echter Dateisuche; die Ordner liegen unter {@code ablage} wie im Standard-Setup. */
     private RechnungsuebersichtController controllerMitAblage(java.nio.file.Path ablage) {
         var dateiService = new LieferantDokumentDateiService(ablage.toString(), ablage.toString(),
-                ablage.resolve("attachments").toString(), ablage.resolve("attachments").resolve("lieferanten").toString());
+                ablage.resolve("attachments").toString(), ablage.resolve("attachments").resolve("lieferanten").toString(),
+                mock(EmailAttachmentRepository.class));
         return new RechnungsuebersichtController(
                 new org.example.kalkulationsprogramm.service.RechnungsuebersichtService(
                         new org.example.kalkulationsprogramm.service.rechnung.GestellteRechnungen(ausgangsRepository),

@@ -794,8 +794,8 @@ Löschen (jedes DELETE) nur für Admins.
 | `POST` | `/process-assigned-emails` | Anhänge aller Lieferanten-Mails zu Dokumenten machen (KI) *(nur Admin)* |
 | `POST` | `/process-email/{emailId}` | Anhänge einer Mail verarbeiten *(nur Admin)* |
 | `POST` | `/lieferant/{lieferantId}/process-emails` | Anhänge aller Mails eines Lieferanten verarbeiten *(nur Admin)* |
-| `GET` | `/duplicates` | Doppelte Dokumente anzeigen (gleiche Nummer und Lieferant) *(nur Admin)* |
-| `DELETE` | `/duplicates` | Doppelte Dokumente löschen, das älteste bleibt; freigegebene Rechnungen bleiben ohne Recht „genehmigen“ stehen (`uebersprungen`) *(nur Admin)* |
+| `GET` | `/duplicates` | Doppelte Dokumente anzeigen: gleicher Lieferant, gleiche Dokumentart, gleiche Nummer; ohne leere und `urn:`-Nummern. Je Gruppe `dokumentNummer`, `typ`, `lieferantName`, `behalteId`, `loescheIds`, `anzahlDuplikate` *(nur Admin)* |
+| `DELETE` | `/duplicates` | Doppelte Dokumente löschen (dieselben Gruppen wie `GET`), das älteste bleibt und übernimmt die Mail-Anhänge, eine fehlende Original-XML und statt Lesefassung oder roher XML das PDF des Lieferanten; freigegebene Rechnungen bleiben ohne Recht „genehmigen“ stehen (`uebersprungen`). Alles oder nichts: Lässt sich ein Dokument nicht löschen, 409 `{message}` mit seiner ID, nichts ist gelöscht *(nur Admin)* |
 | `DELETE` | `/{id}` | Dokument löschen *(nur Admin)* |
 | `GET` | `/{dokumentId}/download` | Dokument über seine ID herunterladen |
 
@@ -1223,7 +1223,7 @@ Gemeinsames Postfach. Jeder sieht nur Mails aus Postfächern, die für ihn freig
 | `GET` | `/{id:[0-9]+}` | Einzelne Mail. `htmlBody` kommt ohne eingebettete Bilder (`<img src="cid:…">`, `util/EingebetteteBilderEntfernen`); sie stehen wie jeder Anhang in `attachments` (mit `inline` und `contentId`) |
 | `GET` | `/{emailId}/thread` | Ganzer Verlauf zu einer Mail. `htmlBody` je Mail wie bei der Einzelmail ohne eingebettete Bilder (Entwürfe unverändert); nur eingebettete Bilder ohne Text → Klartext |
 | `POST` | `/admin/backfill-attachment-filenames` | Kodierte Anhang-Dateinamen reparieren *(nur Admin)* |
-| `POST` | `/admin/backfill-xml-to-pdf` | Nachlauf E-Rechnung: Belege, die noch die XML anzeigen, bekommen die PDF aus derselben Mail oder eine Lesefassung; bei alten PDF+XML-Paaren wird die XML als Original vermerkt. Blockweise, wiederholbar *(nur Admin)* |
+| `POST` | `/admin/backfill-xml-to-pdf` | Nachlauf E-Rechnung: Belege, die noch die XML anzeigen, bekommen die PDF aus derselben Mail oder eine Lesefassung; bei alten PDF+XML-Paaren wird die XML als Original vermerkt; alte `urn:`-Dokumentnummern werden aus der XML berichtigt. Blockweise, wiederholbar *(nur Admin)* |
 | `POST` | `/{id}/assign/projekt/{projektId}` | Mail einem Projekt zuordnen |
 | `POST` | `/{id}/assign/anfrage/{anfrageId}` | Mail einer Anfrage zuordnen |
 | `POST` | `/{id}/assign/lieferant/{lieferantId}` | Mail einem Lieferanten zuordnen |

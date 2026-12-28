@@ -13,6 +13,7 @@ import org.example.kalkulationsprogramm.domain.EmailAttachment;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
+import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.service.LieferantDokumentDateiService;
 import org.example.kalkulationsprogramm.service.erechnung.AnhangPaarung.Anhang;
 import org.springframework.data.domain.PageRequest;
@@ -34,8 +35,13 @@ import lombok.extern.slf4j.Slf4j;
  * <li><b>Alte PDF+XML-Paare:</b> Die XML hängt als Mail-Anhang am Beleg, ist aber noch nicht als
  * Original-XML vermerkt. Sie wird nachgetragen, wenn die Datei auf der Platte liegt – erst dann
  * bietet die Oberfläche den XML-Download an.</li>
+ * <li><b>Alte Nummern:</b> Früher wurde bei CII-XML die Profilkennung ({@code urn:…}) als
+ * Dokumentnummer gespeichert. Sie wird durch die Rechnungsnummer aus der Original-XML ersetzt –
+ * auch bei bezahlten und genehmigten Rechnungen, denn die Profilkennung war nie eine
+ * Rechnungsnummer. Ohne lesbare XML bleibt der Beleg, wie er ist.</li>
  * </ol>
- * Geschäftsdaten werden nie angefasst, und nichts wird neu ausgelesen (kein KI-Aufruf).
+ * An den Geschäftsdaten ändert sich nur diese Nummer; Beträge, Freigabe und Zahlstatus bleiben.
+ * Kein KI-Aufruf.
  */
 @Service
 @Slf4j
@@ -43,16 +49,22 @@ public class ERechnungNachlauf {
 
     static final int BLOCK = 50;
 
+    /** Spaltenlänge von {@code lieferant_geschaeftsdokument.dokument_nummer}. */
+    private static final int MAX_NUMMER_ZEICHEN = 50;
+
     private final LieferantDokumentRepository dokumentRepository;
+    private final LieferantGeschaeftsdokumentRepository geschaeftsdokumentRepository;
     private final EmailAttachmentRepository anhangRepository;
     private final LieferantDokumentDateiService dokumentDateiService;
     private final ERechnungBelegDateien belegDateien;
     private final TransactionTemplate transaktion;
 
     public ERechnungNachlauf(LieferantDokumentRepository dokumentRepository,
+            LieferantGeschaeftsdokumentRepository geschaeftsdokumentRepository,
             EmailAttachmentRepository anhangRepository, LieferantDokumentDateiService dokumentDateiService,
             ERechnungBelegDateien belegDateien, PlatformTransactionManager transactionManager) {
         this.dokumentRepository = dokumentRepository;
+        this.geschaeftsdokumentRepository = geschaeftsdokumentRepository;
         this.anhangRepository = anhangRepository;
         this.dokumentDateiService = dokumentDateiService;
         this.belegDateien = belegDateien;
@@ -68,8 +80,12 @@ public class ERechnungNachlauf {
                 id -> stelleDokumentUm(id, anhangPfad));
         int vermerkt = inBloecken(nachId -> anhangRepository.findIdsXmlAnhaengeOhneVermerk(nachId, PageRequest.of(0, BLOCK)),
                 this::vermerkeXml);
-        log.info("Nachlauf E-Rechnung: {} Belege zeigen jetzt ein PDF, bei {} wurde die XML vermerkt",
-                aufPdf, vermerkt);
+        // Zuletzt, damit auch Belege dabei sind, deren XML gerade erst vermerkt wurde
+        int berichtigt = inBloecken(
+                nachId -> dokumentRepository.findIdsMitProfilkennungAlsNummer(nachId, PageRequest.of(0, BLOCK)),
+                this::berichtigeNummer);
+        log.info("Nachlauf E-Rechnung: {} Belege zeigen jetzt ein PDF, bei {} wurde die XML vermerkt, "
+                + "bei {} die Dokumentnummer berichtigt", aufPdf, vermerkt, berichtigt);
         return aufPdf;
     }
 
@@ -161,7 +177,7 @@ public class ERechnungNachlauf {
         }
         String nummer = dokument.getGeschaeftsdaten() != null ? dokument.getGeschaeftsdaten().getDokumentNummer()
                 : null;
-        if (nummer == null || nummer.isBlank()) {
+        if (nummer == null || nummer.isBlank() || AnhangPaarung.istProfilkennung(nummer)) {
             nummer = AnhangPaarung.rechnungsnummer(anhangPfad.apply(xmlAnhang));
         }
         Anhang treffer = AnhangPaarung.findePdfZurNummer(nummer, kandidaten, kandidaten.size() == 1 && xmlAnzahl == 1);
@@ -181,6 +197,26 @@ public class ERechnungNachlauf {
             return false;
         }
         dokumentRepository.save(dokument);
+        return true;
+    }
+
+    /** Ersetzt die Profilkennung durch die Rechnungsnummer aus der Original-XML. */
+    private boolean berichtigeNummer(Long dokumentId) {
+        LieferantDokument dokument = dokumentRepository.findById(dokumentId).orElse(null);
+        if (dokument == null || dokument.getGeschaeftsdaten() == null) {
+            return false;
+        }
+        String alt = dokument.getGeschaeftsdaten().getDokumentNummer();
+        String neu = dokumentDateiService.findeOriginalXml(dokument).map(AnhangPaarung::rechnungsnummer).orElse(null);
+        if (!AnhangPaarung.istProfilkennung(alt) || neu == null || AnhangPaarung.istProfilkennung(neu)
+                || neu.length() > MAX_NUMMER_ZEICHEN) {
+            return false;
+        }
+        if (geschaeftsdokumentRepository.ersetzeDokumentNummer(dokumentId, alt, neu) == 0) {
+            return false;
+        }
+        // Je Beleg nachvollziehbar, aber ohne die Nummer (DSGVO)
+        log.info("Nachlauf E-Rechnung: Dokumentnummer von Dokument {} berichtigt", dokumentId);
         return true;
     }
 

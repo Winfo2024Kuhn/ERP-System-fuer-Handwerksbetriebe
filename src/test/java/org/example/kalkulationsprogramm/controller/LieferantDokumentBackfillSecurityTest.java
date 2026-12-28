@@ -65,6 +65,8 @@ class LieferantDokumentBackfillSecurityTest {
     @MockitoBean
     private DatensatzLockService dokumentLockService;
     @MockitoBean
+    private org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien belegDateien;
+    @MockitoBean
     private org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService zugriffService;
     @MockitoBean
     private org.example.kalkulationsprogramm.service.LieferantDokumentDateiService dokumentDateiService;
