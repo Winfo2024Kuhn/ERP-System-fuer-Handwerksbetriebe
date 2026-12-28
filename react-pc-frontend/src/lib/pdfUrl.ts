@@ -8,12 +8,11 @@
  */
 export function isPdfUrl(url: string): boolean {
     // Query-String/Hash strippen, damit Endungen + Pfade unabhängig von Parametern matchen
-    // (Beispiel: /api/.../mahnung-vorschau?stufe=ZAHLUNGSERINNERUNG)
+    // (Beispiel: /api/buchhaltung/auswertung/monat/pdf?jahr=2026&monat=11)
     const path = url.toLowerCase().split('?')[0].split('#')[0];
     return path.includes('.pdf') ||
         path.includes('/dokumente/') ||
         path.includes('/attachments/') ||
         path.includes('/download') ||
-        path.endsWith('/pdf') ||
-        path.includes('vorschau');
+        path.endsWith('/pdf');
 }

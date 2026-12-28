@@ -30,6 +30,7 @@ public final class UeberweisungsPruefung {
     public static final String NICHT_GENEHMIGT = "Noch nicht genehmigt";
     public static final String ANDERE_ZAHLUNGSART = "Wird per Lastschrift, Vorauskasse oder Karte bezahlt";
     public static final String BETRAG_FEHLT = "Betrag fehlt";
+    // react-pc-frontend/src/features/offenePosten/bankWeg.ts vergleicht die folgenden vier Texte wörtlich – nur zusammen ändern.
     public static final String MEHRERE_OHNE_STANDARD = "Mehrere Bankverbindungen – bitte eine als Standard festlegen";
     public static final String KEINE_VERBINDUNG = "Keine Bankverbindung beim Lieferanten";
     public static final String DEAKTIVIERT = "Rechnung nennt eine deaktivierte Bankverbindung";

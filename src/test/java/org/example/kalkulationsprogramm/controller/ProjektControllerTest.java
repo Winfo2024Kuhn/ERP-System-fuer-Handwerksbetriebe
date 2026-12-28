@@ -344,6 +344,26 @@ class ProjektControllerTest {
         }
 
         @Test
+        void offenePostenNennenMahnungPerPostUndDruckdatum() throws Exception {
+                var brief = new org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument();
+                brief.setId(78L);
+                brief.setGespeicherterDateiname("mahnung-78.pdf");
+                brief.setPerPost(true);
+                brief.setGedrucktAm(java.time.LocalDate.of(2026, 12, 28));
+                var perMail = new org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument();
+                perMail.setId(79L);
+                perMail.setGespeicherterDateiname("mahnung-79.pdf");
+                when(dateiSpeicherService.holeBezahlteRechnungen()).thenReturn(java.util.List.of(brief, perMail));
+
+                mockMvc.perform(get("/api/projekte/offene-posten/bezahlt"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$[0].perPost").value(true))
+                                .andExpect(jsonPath("$[0].gedrucktAm").value("2026-12-28"))
+                                .andExpect(jsonPath("$[1].perPost").value(false))
+                                .andExpect(jsonPath("$[1].gedrucktAm").value((Object) null));
+        }
+
+        @Test
         void stornierteRechnungZuruecknehmenGibt400MitMeldung() throws Exception {
                 doThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST,
                                 "Diese Rechnung wurde storniert und bleibt deshalb erledigt."))

@@ -437,7 +437,7 @@ Für jeden Controller sind sowohl Happy-Path- als auch Sicherheitstests erforder
 | **EmailController** | `EmailControllerTest.java` (+ `…SecurityTest`) | GET /api/email/from-addresses, GET /api/email/dokument-absender | 4 (+ 5 Läufe) |
 | **EmailKiController** | `EmailKiControllerTest.java` (+ `EmailKiEndpunkteSecurityTest`) | POST /api/email/beautify, POST /api/email/ki-antworten | 14 (+ 9 Läufe) |
 | **AusgangsGeschaeftsDokumentController** | `AusgangsGeschaeftsDokumentControllerTest.java` | Erstellen, Buchen, Aktualisieren | 59 Läufe (57 Testmethoden, eine davon mit 3 ungültigen IDs) |
-| **AusgangsDokumentPdfController** | `AusgangsDokumentPdfControllerTest.java` | PDF speichern (Stand), Rückfall-PDF, Mahn-Vorschau | 11 |
+| **AusgangsDokumentPdfController** | `AusgangsDokumentPdfControllerTest.java` | PDF speichern (Stand), Rückfall-PDF | 7 |
 | **MietabrechnungController** | `controller/miete/MietabrechnungControllerTest.java` | Abrechnung erstellen/exportieren | 3 |
 | **MietobjektController** | `controller/miete/MietobjektControllerTest.java` | CRUD Mietobjekte + Parteien | 12 |
 | **KostenVerteilungController** | `controller/miete/KostenVerteilungControllerTest.java` | CRUD + Vorjahres-Kopie | 17 |

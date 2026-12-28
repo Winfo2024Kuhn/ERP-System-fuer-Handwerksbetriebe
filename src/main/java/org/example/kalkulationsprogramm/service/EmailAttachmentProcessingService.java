@@ -9,6 +9,7 @@ import org.example.kalkulationsprogramm.service.beleg.DoppelSuche;
 import org.example.kalkulationsprogramm.service.erechnung.AnhangPaarung;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungNachlauf;
+import org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern;
 import org.example.kalkulationsprogramm.service.preisuebernahme.PreisUebernahmeNachBelegSpeichern;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
@@ -57,9 +58,9 @@ public class EmailAttachmentProcessingService {
     private final ERechnungBelegDateien belegDateien;
     private final ERechnungNachlauf eRechnungNachlauf;
     private final PreisUebernahmeNachBelegSpeichern preisUebernahme;
+    private final BankverbindungNachBelegSpeichern bankverbindung;
 
-    // Self-injection für transactional proxy calls auf eigene Methoden
-    // Setter-Injection um zirkuläre Abhängigkeit zu vermeiden
+    // Self-Injection für transaktionale Aufrufe eigener Methoden (per Setter, sonst zirkulär)
     @Setter(onMethod_ = { @Autowired, @Lazy })
     private EmailAttachmentProcessingService self;
 
@@ -83,10 +84,8 @@ public class EmailAttachmentProcessingService {
             log.warn("Email {} hat keine Lieferant-Zuordnung", email.getId());
             return 0;
         }
-        // Nur eingehende Post ist ein Beleg. Ausgehende Mails an einen Lieferanten
-        // (z.B. unsere eigenen Angebote oder Rechnungen aus einem Projekt heraus)
-        // dürfen NIE als Eingangsrechnung angelegt werden – das wäre falsche
-        // Buchhaltung und kostet unnötig KI-Analysen.
+        // Nur eingehende Post ist ein Beleg. Ausgehende Mails an einen Lieferanten (z.B. eigene Angebote)
+        // dürfen NIE als Eingangsrechnung angelegt werden – falsche Buchhaltung und unnötige KI-Kosten.
         if (freshEmail.getDirection() != EmailDirection.IN) {
             log.info("Email {} ist ausgehend – keine Beleg-Verarbeitung (nur eingehende Post ist ein Beleg)",
                     email.getId());
@@ -279,9 +278,8 @@ public class EmailAttachmentProcessingService {
             return false;
         }
 
-        // 1. Analyse durchführen (InMemory, noch keine DB-Erstellung)
-        // Das verhindert, dass leere Dokumente im Frontend auftauchen während die
-        // Analyse läuft. Metadaten kommen aus der Metadaten-Datei (XML bei einem Paar).
+        // 1. Analyse nur im Speicher, damit während der Analyse keine leeren Dokumente auftauchen.
+        // Metadaten kommen aus der Metadaten-Datei (XML bei einem Paar).
         LieferantGeschaeftsdokument geschaeftsdaten = dokumentAnalyseService.analyzeAndReturnData(metaPath, metaFilename);
 
         // 2. Lieferant laden (Referenz)
@@ -357,9 +355,7 @@ public class EmailAttachmentProcessingService {
             dokument.setGeschaeftsdaten(geschaeftsdaten);
             geschaeftsdaten.setDokument(dokument);
         } else {
-            // Sollte eigentlich nicht passieren da analyzeAndReturnData Fehler-Objekte
-            // liefert,
-            // aber als Fallback erstellen wir ein leeres Fail-Objekt
+            // Rückfall: analyzeAndReturnData liefert sonst selbst ein Fehler-Objekt
             LieferantGeschaeftsdokument empty = new LieferantGeschaeftsdokument();
             empty.setDokument(dokument);
             empty.setManuellePruefungErforderlich(true);
@@ -372,19 +368,15 @@ public class EmailAttachmentProcessingService {
         // ihre ID (@MapsId) haben – die Positionen brauchen sie.
         dokument = lieferantDokumentRepository.saveAndFlush(dokument);
 
-        // Ausgelesene Positionen speichern (Angebot, AB, Rechnung …). Formulare/SONSTIG
-        // bekommen keine – das entscheidet der PositionService am Typ. Bewusst in derselben
-        // Transaktion: die Positionen verweisen auf das noch nicht festgeschriebene Dokument.
-        // Ausreißer der KI kürzt ersetzePositionen auf die Spaltengrenzen.
+        // Ausgelesene Positionen speichern (Formulare/SONSTIG bekommen keine, siehe PositionService). Bewusst in
+        // derselben Transaktion: sie verweisen auf das noch nicht festgeschriebene Dokument.
         if (geschaeftsdaten != null) {
             positionService.ersetzePositionen(dokument.getGeschaeftsdaten(), dokument.getTyp(),
                     geschaeftsdaten.getAusgelesenePositionen());
             // Preise aus Rechnung/Angebot/AB – geschrieben nach dem Commit dieser Mail-Transaktion.
             preisUebernahme.meldeAn(dokument, geschaeftsdaten);
-        }
-
-        // Beleg ist da -> passende Bestellung suchen (Vorgänger und Nachfolger)
-        if (geschaeftsdaten != null) {
+            bankverbindung.meldeAn(dokument, geschaeftsdaten.getGelesenesBankkonto());
+            // Beleg ist da -> passende Bestellung suchen (Vorgänger und Nachfolger)
             belegZuordnungService.ordneEin(dokument);
         }
 

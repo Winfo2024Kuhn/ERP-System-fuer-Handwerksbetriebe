@@ -1,134 +1,22 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { RefreshCw, FileText, AlertTriangle, Building2, ArrowUpRight, Clock, BadgeAlert, Wallet, CheckCircle2 } from 'lucide-react';
 import { PageLayout } from '../components/layout/PageLayout';
-import type { OffenerPosten, Mahnstufe } from '../types';
+import type { OffenerPosten } from '../types';
 import EingangsrechnungenTab from '../components/EingangsrechnungenTab';
 import DocumentPreviewModal, { type PreviewDoc } from '../components/DocumentPreviewModal';
 import { scrolleMittigInDenBlick } from '../lib/scrollInDenBlick';
 import { useHakenSpeichern } from '../hooks/useHakenSpeichern';
-import { cn } from '../lib/utils';
-import { InfoAbschnitt, InfoButton } from '../components/ui/info-button';
 import { useToast } from '../components/ui/toast';
 import { leseFehlermeldung } from '../lib/apiFehler';
-
-
-// Mahnstufe labels
-const MAHNSTUFE_LABELS: Record<Mahnstufe, string> = {
-    ZAHLUNGSERINNERUNG: 'Zahlungserinnerung',
-    ERSTE_MAHNUNG: '1. Mahnung',
-    ZWEITE_MAHNUNG: '2. Mahnung'
-};
-
-// Format euro amount
-const formatEuro = (value: number | undefined | null): string => {
-    if (value == null || !Number.isFinite(value)) return '–';
-    return new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
-};
-
-// Format date to German locale
-const formatDate = (isoText: string | undefined | null): string => {
-    if (!isoText) return '–';
-    const date = new Date(isoText);
-    return Number.isNaN(date.getTime()) ? '–' : date.toLocaleDateString('de-DE');
-};
-
-// Calculate days until due date and status
-const beschreibeFaelligkeit = (isoText: string | undefined | null): {
-    label: string;
-    className: string;
-    diffTage: number | null
-} => {
-    if (!isoText) return { label: '', className: '', diffTage: null };
-    const datum = new Date(isoText);
-    if (Number.isNaN(datum.getTime())) return { label: '', className: '', diffTage: null };
-
-    const heute = new Date();
-    heute.setHours(0, 0, 0, 0);
-    datum.setHours(0, 0, 0, 0);
-
-    const diffTage = Math.ceil((datum.getTime() - heute.getTime()) / (1000 * 60 * 60 * 24));
-
-    if (diffTage > 0) {
-        return { label: `noch ${diffTage} Tage`, className: 'text-slate-500', diffTage };
-    }
-    if (diffTage === 0) {
-        return { label: 'Heute fällig', className: 'text-amber-600 font-semibold', diffTage };
-    }
-    return { label: `Überfällig seit ${Math.abs(diffTage)} Tagen`, className: 'text-red-600 font-semibold', diffTage };
-};
-
-/** Erklärt, was der Haken „Bezahlt“ am Projekt auslöst (AusgangsGeschaeftsDokumentService). */
-function BezahltInfo() {
-    return <InfoButton titel="Haken „Bezahlt“">
-        <InfoAbschnitt titel="Was passiert im Hintergrund?">
-            <p>Die Rechnung wird als bezahlt gespeichert und verschwindet aus den offenen Posten (über „Bezahlte anzeigen“ siehst du sie weiter). Danach prüft das Programm das ganze Projekt: Sind alle Rechnungen geschrieben und gebucht, ist keine mehr offen und deckt das bezahlte Geld den Auftragspreis, gilt das Projekt als bezahlt und wird automatisch beendet.</p>
-        </InfoAbschnitt>
-        <InfoAbschnitt titel="Was bewirkt das?">
-            <p>Die Rechnung selbst (Betrag, PDF) ändert sich nicht, und der Kunde bekommt nichts geschickt. Hast du das Projekt von Hand beendet oder wieder geöffnet, bleibt es dabei.</p>
-        </InfoAbschnitt>
-    </InfoButton>;
-}
-
-/** Erklärt den Schalter „Bezahlte anzeigen“ und was das Herausnehmen des Hakens bewirkt. */
-function BezahlteAnzeigenInfo() {
-    return <InfoButton titel="Bezahlte anzeigen">
-        <InfoAbschnitt titel="Was passiert im Hintergrund?">
-            <p>Zeigt zusätzlich die Kundenrechnungen der letzten 12 Monate, die schon als bezahlt markiert sind. Stornierte Rechnungen erscheinen hier nicht.</p>
-        </InfoAbschnitt>
-        <InfoAbschnitt titel="Was bewirkt das?">
-            <p>Nimmst du den Haken „Bezahlt“ heraus, ist die Rechnung wieder offen: Sie steht wieder in den offenen Posten, kann wieder gemahnt werden, und ein Projekt, das dadurch nicht mehr voll bezahlt ist, gilt wieder als offen. Die Rechnung selbst und ihre Nummer bleiben unverändert.</p>
-        </InfoAbschnitt>
-    </InfoButton>;
-}
-
-/**
- * Was der Kunde noch zahlen muss: der offene Betrag nach Gutschriften. Kennt der
- * Server ihn nicht (ältere Antwort, Mahnung), gilt der Rechnungsbetrag.
- */
-function offenerBetragVon(posten: OffenerPosten): number | undefined {
-    const betrag = posten.offenerBetrag ?? posten.rechnungsbetrag;
-    return betrag != null && Number.isFinite(betrag) ? betrag : undefined;
-}
-
-// Group invoices with their reminders
-interface InvoiceWithReminders {
-    invoice: OffenerPosten;
-    mahnungen: OffenerPosten[];
-}
-
-/** Ordnet Mahnungen ihrer Rechnung zu; Rechnungen neueste zuerst, Mahnungen in Versandreihenfolge. */
-function gruppiereRechnungen(items: OffenerPosten[]): InvoiceWithReminders[] {
-    const childrenByParent = new Map<number, OffenerPosten[]>();
-    const invoices: OffenerPosten[] = [];
-
-    items.forEach(doc => {
-        if (doc.mahnung && doc.referenzDokumentId) {
-            const list = childrenByParent.get(doc.referenzDokumentId) || [];
-            list.push(doc);
-            childrenByParent.set(doc.referenzDokumentId, list);
-        } else {
-            invoices.push(doc);
-        }
-    });
-
-    invoices.sort((a, b) => {
-        const dateA = a.rechnungsdatum ? new Date(a.rechnungsdatum).getTime() : 0;
-        const dateB = b.rechnungsdatum ? new Date(b.rechnungsdatum).getTime() : 0;
-        return dateB - dateA;
-    });
-
-    return invoices.map(invoice => ({
-        invoice,
-        mahnungen: (childrenByParent.get(invoice.id) || []).sort((a, b) => {
-            const dateA = a.uploadDatum ? new Date(a.uploadDatum).getTime() : 0;
-            const dateB = b.uploadDatum ? new Date(b.uploadDatum).getTime() : 0;
-            return dateA - dateB;
-        })
-    }));
-}
+import { formatEuro } from '../features/offenePosten/eingangsrechnung';
+import { BezahltInfo, BezahlteAnzeigenInfo } from '../features/offenePosten/ausgang/AusgangInfos';
+import { AusgangsrechnungZeile } from '../features/offenePosten/ausgang/AusgangsrechnungZeile';
+import { ZumDruckenHinweis } from '../features/offenePosten/ausgang/ZumDruckenHinweis';
+import { gruppiereRechnungen, offenerBetragVon, zumDruckenAnzahl, type RechnungMitMahnungen } from '../features/offenePosten/ausgang/ausgangsrechnung';
+import { useMahnungDruck } from '../features/offenePosten/ausgang/useMahnungDruck';
 
 export default function OffenePostenEditor() {
     const toast = useToast();
@@ -240,11 +128,14 @@ export default function OffenePostenEditor() {
     }, [showBezahlt, loadBezahlte]);
 
     // Nach einem Haken beide Listen neu laden, damit die Rechnung in die richtige Liste wandert.
+    const ladeAlles = useCallback(async () => {
+        await Promise.all([loadData(), showBezahlt ? loadBezahlte() : Promise.resolve()]);
+    }, [loadData, loadBezahlte, showBezahlt]);
     const neuLaden = useCallback(async () => {
         setLoading(true);
         setError(null);
-        await Promise.all([loadData(), showBezahlt ? loadBezahlte() : Promise.resolve()]);
-    }, [loadData, loadBezahlte, showBezahlt]);
+        await ladeAlles();
+    }, [ladeAlles]);
 
     // Group invoices with their reminders – nur die offenen zählen für Summen und Kennzahlen.
     const groupedInvoices = useMemo(() => gruppiereRechnungen(items), [items]);
@@ -305,177 +196,19 @@ export default function OffenePostenEditor() {
         else toast.success('Als bezahlt markiert. Über „Bezahlte anzeigen“ kannst du den Haken wieder herausnehmen.', 6000);
     };
 
-    const navigate = useNavigate();
-
-    // Render invoice row
-    const renderInvoiceRow = (item: InvoiceWithReminders, erledigt = false) => {
-        const { invoice } = item;
-        // Bei bezahlten Rechnungen sind Mahnungen und Fälligkeit erledigt.
-        const mahnungen = erledigt ? [] : item.mahnungen;
-        const faelligInfo = erledigt
-            ? { label: 'Bezahlt', className: 'text-slate-400', diffTage: null }
-            : beschreibeFaelligkeit(invoice.faelligkeitsdatum);
-        const tageBis = faelligInfo.diffTage;
-        const tageBisText = tageBis != null ? (tageBis > 0 ? `+${tageBis}` : `${tageBis}`) : '–';
-        const letzteMahnung = mahnungen.length > 0 ? mahnungen[mahnungen.length - 1] : null;
-
-        return (
-            <React.Fragment key={invoice.id}>
-                {/* Main invoice row */}
-                <tr
-                    data-dokument-id={invoice.id}
-                    data-bezahlt={erledigt || undefined}
-                    aria-busy={bezahltWirdGespeichert.has(invoice.id) || undefined}
-                    className={cn(
-                        'align-top transition-all',
-                        erledigt ? 'bg-slate-50/70 text-slate-500 hover:bg-slate-100/70'
-                            : mahnungen.length > 0 ? 'border-l-4 border-amber-300 bg-white hover:bg-rose-50/30' : 'bg-white hover:bg-slate-50/80',
-                    )}
-                >
-                    {/* Projekt */}
-                    <td className="px-4 py-3 text-sm">
-                        {invoice.projektId ? (
-                            <button
-                                onClick={() => navigate(`/projekte?projektId=${invoice.projektId}`)}
-                                className="block min-w-[7rem] max-w-[16rem] text-left text-rose-600 hover:text-rose-800 hover:underline font-medium transition-colors [overflow-wrap:anywhere]"
-                            >
-                                {invoice.projektAuftragsnummer || '–'}
-                            </button>
-                        ) : (
-                            <span className="block min-w-[7rem] max-w-[16rem] text-slate-400 [overflow-wrap:anywhere]">{invoice.projektAuftragsnummer || '–'}</span>
-                        )}
-                    </td>
-                    {/* Kunde */}
-                    <td className="px-4 py-3 text-sm text-slate-600">{invoice.projektKunde || '–'}</td>
-                    {/* Rechnungsnummer */}
-                    <td className="px-4 py-3 text-sm text-slate-900">
-                        <div className="flex items-center gap-2">
-                            <span className="block min-w-[9rem] max-w-[16rem] [overflow-wrap:anywhere]">{invoice.rechnungsnummer || '–'}</span>
-                            {letzteMahnung && (
-                                <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700">
-                                    {MAHNSTUFE_LABELS[letzteMahnung.mahnstufe!] || 'Mahnung'}
-                                </span>
-                            )}
-                        </div>
-                    </td>
-                    {/* Rechnungsdatum */}
-                    <td className="px-4 py-3 text-sm text-slate-600 whitespace-nowrap">{formatDate(invoice.rechnungsdatum)}</td>
-                    {/* Versandt */}
-                    <td className="px-4 py-3 text-sm text-slate-600 whitespace-nowrap">{formatDate(invoice.emailVersandDatum)}</td>
-                    {/* Fällig */}
-                    <td className="px-4 py-3 text-sm text-slate-600 whitespace-nowrap">{formatDate(invoice.faelligkeitsdatum)}</td>
-                    {/* Tage */}
-                    <td className={`px-4 py-3 text-sm ${faelligInfo.className}`} title={faelligInfo.label}>
-                        {tageBisText}
-                    </td>
-                    {/* Betrag */}
-                    <td className={cn('px-4 py-3 text-right text-sm font-semibold whitespace-nowrap', erledigt ? 'text-slate-500' : 'text-slate-900')}>
-                        {(() => {
-                            const offen = offenerBetragVon(invoice);
-                            const gutschrift = invoice.gutgeschrieben ?? 0;
-                            return (
-                                <>
-                                    {offen != null ? `${formatEuro(offen)} €` : '–'}
-                                    {gutschrift > 0 && invoice.rechnungsbetrag != null && (
-                                        <span className="block text-xs font-normal text-slate-500">
-                                            Rechnung {formatEuro(invoice.rechnungsbetrag)} € · Gutschrift −{formatEuro(gutschrift)} €
-                                        </span>
-                                    )}
-                                </>
-                            );
-                        })()}
-                    </td>
-                    {/* Dokument */}
-                    <td className="px-4 py-3 text-center">
-                        {invoice.url ? (
-                            <button
-                                onClick={() => {
-                                    setPreviewDoc({ url: invoice.url!, title: invoice.rechnungsnummer || 'Rechnung' });
-                                }}
-                                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-rose-200 hover:text-rose-600"
-                                title="Rechnung ansehen"
-                            >
-                                <FileText className="w-5 h-5" />
-                            </button>
-                        ) : (
-                            <span className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-dashed border-slate-200 text-slate-300">
-                                <FileText className="w-5 h-5" />
-                            </span>
-                        )}
-                    </td>
-                    {/* Bezahlt */}
-                    <td className="px-4 py-3 text-center">
-                        <label
-                            title={bezahltWirdGespeichert.has(invoice.id) ? 'Wird gespeichert …' : undefined}
-                            className={cn(
-                                'inline-flex items-center gap-2 text-sm font-medium',
-                                erledigt ? 'text-slate-500' : 'text-slate-600',
-                                bezahltWirdGespeichert.has(invoice.id) ? 'cursor-wait opacity-60' : 'cursor-pointer'
-                            )}
-                        >
-                            <input
-                                type="checkbox"
-                                checked={invoice.bezahlt}
-                                disabled={bezahltWirdGespeichert.has(invoice.id)}
-                                onChange={() => toggleBezahlt(invoice.id, invoice.bezahlt)}
-                                className="h-4 w-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
-                            />
-                            Bezahlt
-                        </label>
-                    </td>
-                </tr>
-
-                {/* Mahnung rows */}
-                {mahnungen.map(mahnung => {
-                    const mahnungInfo = beschreibeFaelligkeit(mahnung.faelligkeitsdatum);
-                    const mahnungTageBis = mahnungInfo.diffTage;
-                    const mahnungTageBisText = mahnungTageBis != null ? (mahnungTageBis > 0 ? `+${mahnungTageBis}` : `${mahnungTageBis}`) : '–';
-
-                    return (
-                        <tr key={mahnung.id} className="bg-amber-50 align-top border-l-4 border-amber-200 hover:bg-amber-100">
-                            <td className="px-4 py-3 text-sm text-amber-700">
-                                <div className="flex items-center gap-2">
-                                    <span className="text-lg leading-none text-amber-500">↳</span>
-                                    <span className="font-semibold">{MAHNSTUFE_LABELS[mahnung.mahnstufe!] || 'Mahnung'}</span>
-                                </div>
-                            </td>
-                            <td className="px-4 py-3 text-sm text-slate-500">–</td>
-                            <td className="px-4 py-3 text-sm text-slate-900">
-                                <div className="flex items-center gap-2">
-                                    <span className="block min-w-[9rem] max-w-[16rem] [overflow-wrap:anywhere]">{mahnung.rechnungsnummer || '–'}</span>
-                                </div>
-                            </td>
-                            <td className="px-4 py-3 text-sm text-slate-600 whitespace-nowrap">{formatDate(mahnung.rechnungsdatum)}</td>
-                            <td className="px-4 py-3 text-sm text-slate-600 whitespace-nowrap">{formatDate(mahnung.emailVersandDatum)}</td>
-                            <td className="px-4 py-3 text-sm text-slate-600 whitespace-nowrap">{formatDate(mahnung.faelligkeitsdatum)}</td>
-                            <td className={`px-4 py-3 text-sm ${mahnungInfo.className}`} title={mahnungInfo.label}>
-                                {mahnungTageBisText}
-                            </td>
-                            <td className="px-4 py-3 text-right text-sm font-semibold text-slate-900 whitespace-nowrap">
-                                {mahnung.rechnungsbetrag != null ? `${formatEuro(mahnung.rechnungsbetrag)} €` : '–'}
-                            </td>
-                            <td className="px-4 py-3 text-center">
-                                {mahnung.url ? (
-                                    <button
-                                        onClick={() => setPreviewDoc({ url: mahnung.url!, title: MAHNSTUFE_LABELS[mahnung.mahnstufe!] || 'Mahnung' })}
-                                        className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-amber-200 bg-white text-amber-600 transition hover:border-amber-300 hover:text-amber-700"
-                                        title="Mahnung öffnen"
-                                    >
-                                        <FileText className="w-5 h-5" />
-                                    </button>
-                                ) : (
-                                    <span className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-dashed border-slate-200 text-slate-300">
-                                        <FileText className="w-5 h-5" />
-                                    </span>
-                                )}
-                            </td>
-                            <td className="px-4 py-3 text-center text-sm text-slate-400">–</td>
-                        </tr>
-                    );
-                })}
-            </React.Fragment>
-        );
-    };
+    const drucken = useMahnungDruck(ladeAlles);
+    const zumDrucken = zumDruckenAnzahl(groupedInvoices);
+    const zeile = (gruppe: RechnungMitMahnungen, erledigt = false) => (
+        <AusgangsrechnungZeile
+            key={gruppe.invoice.id}
+            gruppe={gruppe}
+            erledigt={erledigt}
+            inArbeit={bezahltWirdGespeichert.has(gruppe.invoice.id)}
+            onBezahlt={toggleBezahlt}
+            onVorschau={(url, title) => setPreviewDoc({ url, title })}
+            drucken={drucken}
+        />
+    );
 
     return (
         <PageLayout
@@ -569,8 +302,9 @@ export default function OffenePostenEditor() {
                     </div>
 
                     {/* Controls – wie bei den Eingangsrechnungen */}
-                    <div className="flex items-center justify-end gap-1 mb-3 animate-fadeInUp delay-1">
-                        <label className="flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
+                    <div className="flex items-center gap-1 mb-3 animate-fadeInUp delay-1">
+                        <ZumDruckenHinweis anzahl={zumDrucken} />
+                        <label className="ml-auto flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
                             <input
                                 type="checkbox"
                                 checked={showBezahlt}
@@ -606,16 +340,16 @@ export default function OffenePostenEditor() {
                                     <table className="w-full">
                                         <thead>
                                             <tr className="bg-slate-50 border-b border-slate-200">
-                                                <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Projekt</th>
-                                                <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Kunde</th>
-                                                <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Rechnungsnr.</th>
-                                                <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Datum</th>
-                                                <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Versandt</th>
-                                                <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Fällig</th>
-                                                <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Tage</th>
-                                                <th className="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Betrag</th>
-                                                <th className="px-4 py-2.5 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Dokument</th>
-                                                <th className="px-4 py-2.5 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                                <th className="px-2 py-2.5 2xl:px-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Projekt</th>
+                                                <th className="px-2 py-2.5 2xl:px-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Kunde</th>
+                                                <th className="px-2 py-2.5 2xl:px-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Rechnungsnr.</th>
+                                                <th className="px-2 py-2.5 2xl:px-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Datum</th>
+                                                <th className="px-2 py-2.5 2xl:px-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Versandt</th>
+                                                <th className="px-2 py-2.5 2xl:px-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Fällig</th>
+                                                <th className="px-2 py-2.5 2xl:px-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Tage</th>
+                                                <th className="px-2 py-2.5 2xl:px-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Betrag</th>
+                                                <th className="px-2 py-2.5 2xl:px-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Dokument</th>
+                                                <th className="px-2 py-2.5 2xl:px-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
                                                     <span className="inline-flex items-center gap-1">
                                                         Status
                                                         <BezahltInfo />
@@ -630,7 +364,7 @@ export default function OffenePostenEditor() {
                                                         Keine offenen Rechnungen vorhanden
                                                     </td>
                                                 </tr>
-                                            ) : groupedInvoices.map(gruppe => renderInvoiceRow(gruppe))}
+                                            ) : groupedInvoices.map(gruppe => zeile(gruppe))}
                                         </tbody>
                                         {bezahlteGruppen.length > 0 && (
                                             <tbody className="divide-y divide-slate-100 border-t-2 border-slate-200" aria-label="Bezahlte Rechnungen">
@@ -642,7 +376,7 @@ export default function OffenePostenEditor() {
                                                         </span>
                                                     </th>
                                                 </tr>
-                                                {bezahlteGruppen.map(gruppe => renderInvoiceRow(gruppe, true))}
+                                                {bezahlteGruppen.map(gruppe => zeile(gruppe, true))}
                                             </tbody>
                                         )}
                                     </table>
@@ -664,5 +398,3 @@ export default function OffenePostenEditor() {
         </PageLayout>
     );
 }
-
-

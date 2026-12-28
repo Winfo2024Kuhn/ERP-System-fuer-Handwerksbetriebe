@@ -45,6 +45,8 @@ interface AnalyzeResponse {
     skontoTage?: number
     skontoProzent?: number
     nettoTage?: number
+    /** Konto von der Rechnung, geht unverändert mit in den Import. */
+    bankkonto?: { iban: string; bic: string | null; kontoinhaber: string | null; quelle: 'KI' | 'ZUGFERD' | 'XRECHNUNG' } | null
 }
 
 interface MultiInvoiceResponse {

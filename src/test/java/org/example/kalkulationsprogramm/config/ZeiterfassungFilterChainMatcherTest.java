@@ -99,6 +99,7 @@ class ZeiterfassungFilterChainMatcherTest {
         assertThat(nutztMobileFilterkette("/api/admin/lieferanten/1/reprocess-attachments")).isFalse();
         assertThat(nutztMobileFilterkette("/api/auth/me")).isFalse();
         assertThat(nutztMobileFilterkette("/api/mahnwesen/lauf")).isFalse();
+        assertThat(nutztMobileFilterkette("/api/mahnwesen/mahnungen/1/gedruckt")).isFalse();
         assertThat(nutztMobileFilterkette("/api/emails/admin/backfill")).isFalse();
         assertThat(nutztMobileFilterkette("/api/verrechnungslohn/uebernehmen")).isFalse();
         // Buchhaltung: Nur der /mobile-Subpath nutzt die mobile Token-Prüfung.

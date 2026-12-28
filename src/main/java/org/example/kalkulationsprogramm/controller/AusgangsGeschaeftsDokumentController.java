@@ -49,7 +49,7 @@ import lombok.RequiredArgsConstructor;
  * Client — sonst könnte jeder einen fremden Namen ins Protokoll schreiben.
  * Die IP-Adresse liefert aus demselben Grund der {@code ClientIpResolver} (über
  * {@link AusgangsDokumentAnfrageHilfe}). Storno und „Neue Rechnung aus Storno“ liegen im
- * {@link AusgangsDokumentStornoController}, PDF-Ablage und Mahn-Vorschau im
+ * {@link AusgangsDokumentStornoController}, die PDF-Ablage im
  * {@link AusgangsDokumentPdfController}.</p>
  */
 @RestController

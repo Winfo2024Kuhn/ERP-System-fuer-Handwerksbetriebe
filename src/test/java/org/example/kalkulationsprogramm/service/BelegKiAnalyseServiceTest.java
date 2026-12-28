@@ -91,7 +91,8 @@ class BelegKiAnalyseServiceTest {
         // beim Scannen tatsächlich gespeichert wird.
         setField("belegKette", new BelegKette(lieferantDokumentRepository, new DoppelSuche(lieferantGeschaeftsdokumentRepository),
                 new ScanDokumentAnlage(lieferantDokumentRepository, lieferantGeschaeftsdokumentRepository,
-                        org.mockito.Mockito.mock(LieferantVorauskasseAutoAssigner.class), objectMapper),
+                        org.mockito.Mockito.mock(LieferantVorauskasseAutoAssigner.class),
+                        org.mockito.Mockito.mock(org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern.class), objectMapper),
                 org.mockito.Mockito.mock(ScanDokumentEntfernung.class), org.mockito.Mockito.mock(ScanDokumentSperren.class),
                 org.mockito.Mockito.mock(BelegKostenUmzug.class),
                 org.mockito.Mockito.mock(BelegZuordnungService.class), auditService));

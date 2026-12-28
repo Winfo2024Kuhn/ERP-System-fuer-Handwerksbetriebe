@@ -51,7 +51,8 @@ import jakarta.persistence.EntityManager;
  */
 @DataJpaTest
 @Import({ DokumentAnalyseService.class, LieferantDokumentAbgleich.class,
-        org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungAbgleich.class, RechnungsVorschlagService.class, KettenVorschlagService.class,
+        org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungAbgleich.class,
+        org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern.class, RechnungsVorschlagService.class, KettenVorschlagService.class,
         BelegZuordnungService.class, BelegKiAnalyseService.class, SystemSettingsService.class,
         org.example.kalkulationsprogramm.service.beleg.BelegKette.class,
         org.example.kalkulationsprogramm.service.beleg.ScanDokumentAnlage.class,

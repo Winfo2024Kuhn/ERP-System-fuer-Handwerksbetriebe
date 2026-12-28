@@ -119,6 +119,8 @@ class LieferantenControllerTest {
   @MockitoBean
   private org.example.kalkulationsprogramm.service.LieferantStandardKostenstelleAutoAssigner standardKostenstelleAutoAssigner;
   @MockitoBean
+  private org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern bankverbindungNachBelegSpeichern;
+  @MockitoBean
   private org.example.kalkulationsprogramm.service.SystemSettingsService systemSettingsService;
   @MockitoBean
   private org.example.kalkulationsprogramm.service.LieferantDokumentSucheService dokumentSucheService;

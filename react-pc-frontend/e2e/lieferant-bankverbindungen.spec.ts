@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
-import { stubbeOffeneArtikelnummern } from './hilfen/api';
+import { stubbeFinanzenSichtbarkeit, stubbeOffeneArtikelnummern } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
 /**
@@ -147,4 +147,33 @@ test('Bankverbindung von Hand anlegen: IBAN wird geprüft, bevor gespeichert wir
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('listitem', { name: 'DE89 3704 0044 0532 0130 00' })).toBeVisible();
     await expect(reiter(page)).toHaveText(/Bankdaten\s*1/);
+});
+
+test('Offene Posten: „Bankverbindung prüfen“ führt von der Rechnung zu den Bankdaten des Lieferanten', async ({ page }, testInfo) => {
+    const rechnung = {
+        id: 11, dokumentId: 21, lieferantId: LIEFERANT_ID, lieferantName: 'Musterstahl GmbH', dokumentNummer: 'ER-2026-011',
+        dokumentDatum: '2026-12-01', zahlungsziel: '2099-12-31', betragNetto: 1000, betragBrutto: 1190, bezahlt: false, bezahltAm: null,
+        bereitsGezahlt: false, zahlungsart: null, dateiname: 'er-011.pdf', pdfUrl: '/api/dokumente/er-011.pdf', ueberfaellig: false,
+        genehmigt: true, darfGenehmigen: true, skontoTage: null, skontoProzent: null, nettoTage: null, skontoFrist: null,
+        skontoVerbleibendeTage: null, skontoAbgelaufen: false, tatsaechlichGezahlt: null, mitSkonto: false,
+        fehlendeAngaben: ['Neue Bankverbindung – bitte beim Lieferanten telefonisch prüfen'],
+        ueberweisungSperrgrund: 'Bankverbindung noch nicht bestätigt',
+    };
+    const ohneKonto = {
+        ...rechnung, id: 12, dokumentNummer: 'ER-2026-012', lieferantId: 43, lieferantName: 'Muster Metallhandel KG',
+        fehlendeAngaben: [], ueberweisungSperrgrund: 'Keine Bankverbindung beim Lieferanten',
+    };
+    await stubbeLieferant(page, [BESTAETIGT, NEU_AUS_RECHNUNG]);
+    await stubbeOffeneArtikelnummern(page);
+    await page.route('**/api/offene-posten/eingang**', route => json(route, [rechnung, ohneKonto]));
+    await stubbeFinanzenSichtbarkeit(page);
+    await page.goto('/offeneposten?tab=eingang');
+
+    await expect(page.getByRole('link', { name: 'Bankverbindung hinterlegen (Muster Metallhandel KG)' })).toBeVisible();
+    const link = page.getByRole('link', { name: 'Bankverbindung prüfen (Musterstahl GmbH)' });
+    await designPruefung(page, testInfo, 'eingangsrechnung-bankverbindung-pruefen', { primaerAktion: link });
+
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`lieferantId=${LIEFERANT_ID}&tab=bankverbindungen`));
+    await expect(page.getByText('DE02 1203 0000 0000 2020 51')).toBeVisible();
 });

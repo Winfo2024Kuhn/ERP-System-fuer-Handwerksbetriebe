@@ -3,14 +3,10 @@ package org.example.kalkulationsprogramm.controller;
 import java.util.Map;
 
 import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
-import org.example.kalkulationsprogramm.domain.Mahnstufe;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
-import org.example.kalkulationsprogramm.service.AutoMahnVersandService;
 import org.example.kalkulationsprogramm.service.dokumentstand.DokumentStandService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.core.Authentication;
@@ -19,15 +15,14 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import lombok.RequiredArgsConstructor;
 
 /**
- * PDF-Endpunkte der Ausgangsdokumente: exportiertes PDF ablegen (samt Stand festhalten),
- * alter Rückfall-Endpunkt für gespeicherte PDFs und die Mahn-Vorschau. Aus dem
+ * PDF-Endpunkte der Ausgangsdokumente: exportiertes PDF ablegen (samt Stand festhalten) und
+ * alter Rückfall-Endpunkt für gespeicherte PDFs. Aus dem
  * {@link AusgangsGeschaeftsDokumentController} ausgelagert (Issue #438); Pfade, Rechte und
  * Antworten sind unverändert.
  */
@@ -39,29 +34,7 @@ public class AusgangsDokumentPdfController {
     private static final Logger log = LoggerFactory.getLogger(AusgangsDokumentPdfController.class);
 
     private final AusgangsGeschaeftsDokumentService service;
-    private final AutoMahnVersandService autoMahnVersandService;
     private final DokumentStandService standService;
-
-    /**
-     * Reine Vorschau: rendert die Mahn-PDF einer beliebigen Stufe ohne irgendetwas
-     * zu persistieren oder zu versenden. Wird vom DokumentUebersichtEditor benutzt,
-     * damit der Sachbearbeiter pro Rechnung kontrollieren kann, wie eine
-     * Zahlungserinnerung / 1. / 2. Mahnung konkret aussehen würde — bevor das
-     * automatische Mahnverfahren überhaupt scharf geschaltet wird.
-     */
-    @GetMapping("/{id}/mahnung-vorschau")
-    public ResponseEntity<byte[]> mahnungVorschau(@PathVariable Long id, @RequestParam("stufe") Mahnstufe stufe) {
-        try {
-            byte[] pdf = autoMahnVersandService.generiereVorschauPdfFuerAusgangsRechnung(id, stufe);
-            return ResponseEntity.ok()
-                    .contentType(MediaType.APPLICATION_PDF)
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=mahn-vorschau-" + id + ".pdf")
-                    .body(pdf);
-        } catch (IllegalArgumentException e) {
-            log.warn("Mahn-Vorschau fuer Dokument {} fehlgeschlagen: {}", id, e.getMessage());
-            return ResponseEntity.notFound().build();
-        }
-    }
 
     /**
      * PDF für ein gebuchtes Dokument speichern.
