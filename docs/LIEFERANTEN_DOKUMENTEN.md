@@ -53,7 +53,7 @@ Eine XML-E-Rechnung (XRechnung, CII oder UBL) ist immer das maßgebliche Origina
 - **XML + PDF = ein Beleg.** Welche PDF zur XML gehört, entscheidet `AnhangPaarung`: Rechnungsnummer im PDF-Dateinamen, sonst Rechnungsnummer im Text der ersten drei PDF-Seiten (nur wenn genau eine PDF passt), sonst genau eine PDF und eine XML in der Mail.
 - **PDF kommt später** (weitere Mail oder Upload im Import-Fenster) zu einem Beleg desselben Lieferanten mit derselben Dokumentnummer und `lesefassung = true`: Das PDF wird die Anzeige-Datei, `lesefassung` wird `false`, die erzeugte Lesefassungs-Datei wird gelöscht. XML und Geschäftsdaten bleiben.
 - **XML kommt später** (weitere Mail oder Upload im Import-Fenster) zu einem Beleg desselben Lieferanten mit derselben Dokumentnummer, der noch keine Original-XML hat: Die XML wird am vorhandenen Beleg als Original vermerkt (`originalXmlDateiname`) und ist herunterladbar. Das angezeigte PDF bleibt, `lesefassung` bleibt `false`, die Geschäftsdaten werden **nicht** überschrieben (sie können schon bearbeitet sein), es entsteht kein zweiter Beleg. Im Import-Fenster gilt das nur am PC und nur, wenn die XML wirklich die E-Rechnung mit dieser Nummer ist; ein Mobil-Scan bekommt bei vorhandener Nummer derselben Art immer 409. Hat der Beleg schon eine XML, bleibt es ein Doppel.
-- **Doppelte Belege zusammenführen** (`ERechnungBelegDateien`, jeweils direkt vor dem Löschen des Doppels). `DELETE /api/lieferant-dokumente/duplicates` ruft `uebernimmVomDoppel` auf, der Aufräumlauf `LieferantDokumentDuplikatService` `uebernimmVonInhaltsgleichem`, weil er gleiche Datei oder gleichen Inhalt schon nachgewiesen hat.
+- **Doppelte Belege zusammenführen:** Welcher Beleg bleibt und was er übernimmt, entscheidet für beide Wege nur `service/lieferantduplikat/DoppelZusammenfuehrung` (Regeln in [ADMIN_ENDPUNKTE.md](ADMIN_ENDPUNKTE.md), Abschnitt 4). Ist genau ein Beleg von Hand gepflegt, bleibt dieser; sind es mehrere, bleibt die Gruppe unangetastet. Verknüpfungen, von Hand gelöste Paare und Mail-Anhänge gehen über. Für die Dateien ruft sie direkt vor dem Löschen `ERechnungBelegDateien` auf: bei gleicher Nummer (`DELETE /api/lieferant-dokumente/duplicates`, `NummernDoppelBereinigung`) `uebernimmVomDoppel`, im Aufräumlauf `LieferantDokumentDuplikatService` `uebernimmVonInhaltsgleichem`, weil er gleiche Datei oder gleichen Inhalt schon nachgewiesen hat. Nur der Aufräumlauf übernimmt auch den Mail-Anhang als Anzeige (`attachment`), wenn der bleibende Beleg keinen hat. Bei gleicher Nummer sind es verschiedene Dateien, und der fremde Anhang würde die eigene Datei verdrängen.
   - Nur bei `uebernimmVomDoppel`: Haben die Belege verschiedene Arten **und** verschiedene Dateien, sind es zwei Papiere. Dann geht nichts über und keine Datei wird gelöscht.
   - Zeigt der bleibende Beleg eine rohe XML ohne Vermerk, wird sie zuerst als seine Original-XML vermerkt. Hat er danach noch keine Original-XML, übernimmt er die des Doppels; hat er eine, bleibt seine.
   - Zeigen beide dieselbe Datei, bleibt sie liegen; `lesefassung` gilt, wenn es bei einem der beiden gesetzt war.
@@ -301,7 +301,7 @@ Die Rechnungsdaten einer genehmigten Rechnung oder Gutschrift ändert nur, wer �
 | Nummer, Datum, Netto, Brutto, MwSt-Satz, Zahlungsziel (auch in Tagen), Skonto, Belegtyp, Lieferant, Bankverbindung der Rechnung; Zahlungsart, solange die Rechnung offen ist | „Bezahlt“, Bezahlt am, gezahlter Betrag, Liefertermin, Bestell- und Referenznummer, Projekt- und Kostenstellen-Zuordnung; Zahlungsart, wenn die Rechnung als bezahlt gespeichert wird |
 
 - Abgelehnt wird nur eine echte Änderung (100 = 100,00, leer = nicht gesetzt); der Dialog schickt immer alle Felder mit. Den MwSt-Satz leitet der Dialog aus Netto und Brutto ab: Sind beide da und unverändert, zählt er nicht.
-- **Neu auslesen** einer freigegebenen Rechnung: ohne Recht 403. Die Admin-Läufe „alle Dokumente neu auslesen“ und „Doppel löschen“ überspringen sie ohne Recht (`uebersprungen`).
+- **Neu auslesen** einer freigegebenen Rechnung: ohne Recht 403. Der Admin-Lauf „alle Dokumente neu auslesen“ überspringt sie ohne Recht (`uebersprungen`). „Doppel löschen“ löscht sie nie: Der freigegebene Beleg bleibt immer. Sind mehrere Belege einer Gruppe von Hand gepflegt, bleibt die ganze Gruppe stehen.
 - **Andere Datei mit derselben Nummer** (z. B. nachgereichte E-Rechnung): Beim Einlesen bekommt ein vorhandener Beleg sonst die genaueren Werte aus der E-Rechnung. Eine freigegebene Rechnung bleibt dabei immer unverändert.
 - **Höchstbetrag:** Ohne „Rechnungen genehmigen“ lässt sich in der Sammelüberweisung höchstens der Rechnungsbetrag überweisen und als bezahlt markieren (400 „Der Betrag darf nicht höher sein als der Rechnungsbetrag.“).
 - **Bekannte Grenze:** Speichert jemand ohne „Rechnungen genehmigen“ die Rechnung als bezahlt, ändert dabei die Zahlungsart und nimmt „Bezahlt“ danach zurück, ist aus einer Lastschrift eine Überweisung geworden. Betrag und bestätigtes Konto bleiben geschützt.
@@ -433,7 +433,7 @@ In Offene Posten › Eingangsrechnungen zeigen die Spalten „Fällig“, „Sko
 | `POST` | `/process-assigned-emails` | Anhänge aller Lieferanten-E-Mails verarbeiten (Admin) |
 | `POST` | `/process-email/{emailId}` | Anhänge einer E-Mail verarbeiten (Admin) |
 | `POST` | `/lieferant/{lieferantId}/process-emails` | Anhänge der E-Mails eines Lieferanten verarbeiten (Admin) |
-| `GET` / `DELETE` | `/duplicates` | Doppelte Dokumente auflisten / entfernen: gleicher Lieferant, gleiche Dokumentart, gleiche Nummer (Admin) |
+| `GET` / `DELETE` | `/duplicates` | Doppelte Dokumente ansehen / löschen: gleicher Lieferant, gleiche Dokumentart, gleiche Nummer. Ein von Hand gepflegtes Dokument bleibt, bei mehreren gepflegten bleibt die Gruppe stehen und wird gemeldet (Admin, `LieferantDoppelController`) |
 
 ### 10.2 Weitere Endpunkte
 
@@ -480,4 +480,6 @@ Die Endpunkte der Bestellübersicht (`/api/bestellungen-uebersicht/...`) stehen 
 | `LieferantDokumentPositionService` | Positionen auslesen und zuordnen |
 | `LieferantStandardKostenstelleAutoAssigner` | Rechnung automatisch der Standard-Kostenstelle des Lieferanten zuordnen |
 | `LieferantVorauskasseAutoAssigner` | Rechnungen von Lieferanten mit „Zahlung im Voraus“ als bezahlt markieren |
-| `LieferantDokumentDuplikatService` | Doppelte Dokumente finden und zusammenführen |
+| `LieferantDokumentDuplikatService` | Aufräumlauf beim Start: Dokumente mit gleicher Datei oder gleichem Inhalt |
+| `service/lieferantduplikat/NummernDoppelBereinigung` | Dokumente mit gleicher Nummer ansehen und löschen (`/duplicates`) |
+| `service/lieferantduplikat/DoppelZusammenfuehrung` | Für beide: welches Dokument bleibt und was es übernimmt |

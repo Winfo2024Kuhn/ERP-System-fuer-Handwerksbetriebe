@@ -3,11 +3,17 @@ package org.example.kalkulationsprogramm.repository;
 import org.example.kalkulationsprogramm.domain.LieferantBankverbindung;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
+
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -233,7 +239,8 @@ public interface LieferantGeschaeftsdokumentRepository extends JpaRepository<Lie
          * und eine Rechnung mit derselben Nummer sind zwei Papiere. Profilkennungen ({@code urn:…}) und
          * leere Nummern sagen nichts über das Papier und zählen nie als Doppel, ebenso Belege ohne Art.
          * Zeilen: {@code [id, dokumentNummer, lieferantId, lieferantenname, typ]}, je Gruppe das
-         * älteste (kleinste ID) zuerst – es wird behalten, die anderen werden gelöscht.
+         * älteste (kleinste ID) zuerst. Welcher Beleg bleibt, entscheidet
+         * {@code service/lieferantduplikat/DoppelZusammenfuehrung}.
          */
         @NativeQuery("SELECT gd.id, gd.dokument_nummer, d.lieferant_id, l.lieferantenname, d.typ " +
                         "FROM lieferant_geschaeftsdokument gd " +
@@ -252,6 +259,21 @@ public interface LieferantGeschaeftsdokumentRepository extends JpaRepository<Lie
                         ") " +
                         "ORDER BY d.lieferant_id, d.typ, gd.dokument_nummer, gd.id")
         java.util.List<Object[]> findAllDuplicates();
+
+        /**
+         * Sperrt die Geschäftsdaten (bezahlt, freigegeben, Nummer) vor dem Löschen von Doppeln, nach ID
+         * sortiert gegen Deadlocks. Die Geschäftsdaten sind bewusst die Wurzel: Mit {@code JOIN FETCH} vom
+         * Dokument aus sperrt PostgreSQL nur das Dokument. Wartet höchstens {@link #SPERRE_WARTEN_MS} ms auf
+         * eine andere Speicherung, sonst {@code PessimisticLockingFailureException}. Danach gilt der neue
+         * Stand, aber nur, wenn die Belege in dieser Transaktion noch nicht geladen waren.
+         */
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = SPERRE_WARTEN_MS))
+        @Query("SELECT gd FROM LieferantGeschaeftsdokument gd WHERE gd.id IN :ids ORDER BY gd.id")
+        List<LieferantGeschaeftsdokument> sperreZumBereinigen(@Param("ids") Collection<Long> ids);
+
+        /** Höchstens so lange (ms) wartet {@link #sperreZumBereinigen} auf gesperrte Belege. */
+        String SPERRE_WARTEN_MS = "5000";
 
         /** Sätze, die als Prozent (7) statt als Anteil (0,07) gespeichert sind (Issue #577). */
         @Query("SELECT DISTINCT gd.mwstSatz FROM LieferantGeschaeftsdokument gd WHERE gd.mwstSatz >= 1")

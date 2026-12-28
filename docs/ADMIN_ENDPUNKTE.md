@@ -29,7 +29,7 @@ Platzhalter in `{...}` (z. B. `{lieferantId}`) durch die echte ID ersetzen.
 | Was | Adresse | Wer |
 | --- | --- | --- |
 | Status Microsoft/Amazon/Apple-Rechnungsabruf | `http://localhost:8080/api/admin/vendor-invoices/status` | nur Admin |
-| Doppelte Lieferanten-Dokumente anzeigen (zeigt, was die Bereinigung löschen würde) | `http://localhost:8080/api/lieferant-dokumente/duplicates` | nur Admin |
+| Doppelte Lieferanten-Dokumente anzeigen (zeigt je Gruppe, was das Löschen tun würde und welche Gruppen von Hand zu prüfen sind; ändert nichts) | `http://localhost:8080/api/lieferant-dokumente/duplicates` | nur Admin |
 | Spam-Auswertung der letzten 30 Tage (Zahlen: von Hand korrigiert, automatisch aussortiert, KI-Prüfungen, offene „Vielleicht Spam“; `?tage=1…365`) | `http://localhost:8080/api/emails/spam-auswertung` | nur Admin |
 | Ist die KI-Mailzuordnung (Gemini) an? | `http://localhost:8080/api/email-ki/status` | angemeldet |
 | Kassenbuch-Protokoll auf Veränderungen prüfen | `http://localhost:8080/api/buchhaltung/kassenbuch/pruefung` | Abteilungsrecht „Belege sehen“ |
@@ -175,20 +175,52 @@ await fetch('/api/email-ki/classify-and-assign/{emailId}',{method:'POST',headers
 ### Doppelte Dokumente löschen (nur Admin, endgültig)
 Ein Doppel ist ein Dokument mit gleichem Lieferanten, gleicher Dokumentart und gleicher Nummer.
 Lieferschein und Rechnung mit derselben Nummer sind keine Doppel, ebenso wenig Dokumente ohne
-Nummer oder mit der Profilkennung `urn:…` statt einer Nummer. Je Gruppe bleibt das älteste, der
-Rest wird gelöscht. Die Mail-Anhänge der gelöschten hängen danach am bleibenden Dokument und
-werden nicht neu ausgelesen. Fehlt ihm die Original-XML der E-Rechnung, übernimmt es die des
-Doppels. Zeigt es nur eine Lesefassung oder die rohe XML und ein Doppel das PDF des Lieferanten,
-zeigt es danach das PDF – außer die Datei fehlt auf der Platte. Von den Dateien wird nur eine
-nicht mehr gebrauchte Lesefassung gelöscht, nie eine Original-XML oder ein PDF des Lieferanten.
-**Alles oder nichts:** Lässt sich ein Doppel nicht löschen (z. B. weil eine Reklamation daran
-hängt), kommt 409 mit der ID dieses Dokuments, und es wurde nichts gelöscht.
+Nummer oder mit der Profilkennung `urn:…` statt einer Nummer.
+
+**Welches Dokument bleibt?** Es gelten dieselben Regeln wie beim automatischen Aufräumen (unten):
+- Genau eins ist von Hand gepflegt: Dieses bleibt, auch wenn es das jüngere ist. Von Hand gepflegt
+  heißt: bezahlt, freigegeben, Lagerbestellung, einem Projekt oder einer Kostenstelle zugeordnet,
+  aus einem gescannten Beleg oder mit Reklamation. Das zählt auch, wenn das Programm es selbst
+  gesetzt hat (z. B. Standard-Kostenstelle des Lieferanten, Zahlung im Voraus).
+- Keins ist gepflegt: Ein sichtbares bleibt vor einem ausgeblendeten, eine bestimmte Dokumentart vor
+  „Sonstiges“, eins mit Mail-Anhang vor einem ohne. Ist alles gleich, bleibt das älteste.
+- Mehrere sind gepflegt: Die ganze Gruppe bleibt stehen, wie sie ist. Sie steht in der Antwort mit
+  `vonHandPruefen: true`, den IDs (`dokumentIds`) und dem Grund. Bitte selbst klären.
+
+Ein freigegebenes Dokument ist damit immer gepflegt und bleibt. Als zweites Netz prüft das Löschen
+zusätzlich das Recht „Rechnungen genehmigen“; im Normalfall greift das nie.
+
+**Was geht über?** Das bleibende Dokument übernimmt die Verknüpfungen der gelöschten zu anderen
+Dokumenten, von Hand gelöste Verknüpfungen bleiben gelöst. Auch die Mail-Anhänge hängen danach am
+bleibenden Dokument und werden nicht neu ausgelesen. Fehlt ihm die Original-XML der E-Rechnung,
+übernimmt es die des Doppels. Zeigt es nur eine Lesefassung oder die rohe XML und ein Doppel das PDF
+des Lieferanten, zeigt es danach das PDF, außer die Datei fehlt auf der Platte. Hat es schon ein
+eigenes PDF, bleibt dieses die Anzeige. Von den Dateien wird nur eine nicht mehr gebrauchte
+Lesefassung gelöscht, nie eine Original-XML oder ein PDF des Lieferanten.
+
+**Alles oder nichts:** Lässt sich ein Doppel nicht löschen, zum Beispiel weil noch andere Daten daran
+hängen, kommt `409` mit der ID dieses Dokuments, und es wurde nichts gelöscht. Eine Reklamation führt
+nicht dazu: Das reklamierte Dokument gilt als von Hand gepflegt und bleibt.
+
+**Arbeitet gerade jemand an einem der Dokumente?** Speichert die Buchhaltung ein Doppel im selben
+Moment als bezahlt oder freigegeben, wartet das Löschen darauf und entscheidet nach dem neuen Stand.
+Dauert das länger als 5 Sekunden, kommt `409` „… wird gerade bearbeitet …“, und es wurde nichts
+gelöscht. Dann einfach noch einmal starten.
+
+Im Log steht je bereinigter Gruppe, welche ID blieb und welche gelöscht wurden
+(`Duplikat-Bereinigung: Beleg … bleibt, gelöscht: […]`).
+
 **Bei Altbestand vorher „E-Rechnungen nachziehen“ (Abschnitt 3) laufen lassen**, damit die XML
 an jedem Beleg vermerkt ist und alte `urn:`-Nummern berichtigt sind.
-**Nicht übernommen werden** „Bezahlt“, Freigabe, Projekt-Zuordnung und Verknüpfungen des
-gelöschten Dokuments. Ist nur das jüngere bezahlt, steht die Rechnung danach wieder als offen da
-und könnte ein zweites Mal überwiesen werden. Solche Paare vorher von Hand klären.
-**Vorher mit der GET-Adresse aus Abschnitt 1 prüfen, was weg kommt.**
+
+**Nicht übernommen werden** und mit dem Doppel weg sind:
+- von Hand korrigierte Rechnungsdaten eines Doppels, das sonst nicht gepflegt ist (z. B. Betrag,
+  Zahlungsziel, Bestellnummer)
+- seine ausgelesenen Artikelpositionen samt Werkstoff und Charge. Fehlen sie dem bleibenden Dokument,
+  dort neu auslesen.
+
+**Vorher mit der GET-Adresse aus Abschnitt 1 prüfen, was weg kommt.** Die Vorschau zeigt genau das,
+was das Löschen tut, solange sich dazwischen nichts ändert.
 ```js
 await fetch('/api/lieferant-dokumente/duplicates',{method:'DELETE',headers:{'X-XSRF-TOKEN':document.cookie.match(/XSRF-TOKEN=([^;]+)/)[1]}}).then(r=>r.json())
 ```
@@ -247,12 +279,10 @@ await fetch('/api/admin/lieferanten/{lieferantId}/reprocess-attachments',{method
 ### Doppelte Lieferanten-Dokumente (läuft automatisch, kein Endpoint)
 Beim Start löscht `LieferantDokumentDuplikatBackfillRunner` Dokumente, die beim selben
 Lieferanten dieselbe gespeicherte Datei zeigen oder deren Mail-Anhang Byte für Byte
-gleich ist (z. B. die Widerrufsbelehrung in jeder Mail); je Gruppe bleibt eins. Es übernimmt
-Verknüpfungen, Mail-Anhänge und, wenn es selbst keine hat, die Original-XML des Doppels
-(Regeln wie beim Löschen von Hand oben, auch für PDF und Lesefassung).
+gleich ist (z. B. die Widerrufsbelehrung in jeder Mail); je Gruppe bleibt eins. Welches bleibt und
+was es übernimmt, steht oben unter „Doppelte Dokumente löschen“.
 Neue Mails schicken einen schon bekannten Anhang gar nicht erst an die KI.
-Gruppen, in denen mehrere Exemplare von Hand gepflegt sind (Projekt-Zuordnung, Beleg,
-Reklamation, bezahlt, freigegeben, Lagerbestellung), bleiben stehen und erscheinen im
+Gruppen, in denen mehrere Exemplare von Hand gepflegt sind, bleiben stehen und erscheinen im
 Log unter `[Duplikate] Gruppe … übersprungen` – dann bei jedem Start erneut, bis sie von
 Hand bereinigt sind. Erledigt ist der Lauf, wenn in den System-Einstellungen
 `lieferant.duplikate.version` = `2` steht.
@@ -325,4 +355,4 @@ await fetch('/api/zeitverwaltung/saldo-cache/warmup',{method:'POST',headers:{'X-
 | `401` | Nicht angemeldet: erst im ERP einloggen |
 | `403` | Angemeldet, aber kein Admin bzw. Recht fehlt, oder CSRF-Token fehlt (Seite neu laden und nochmal) |
 | `404` | Gibt es nicht, oder man darf es nicht sehen (Mail, Dokument, Lieferant) |
-| `409` | Derselbe Lauf läuft gerade schon |
+| `409` | Derselbe Lauf läuft gerade schon. Beim Löschen doppelter Dokumente: Das genannte Dokument lässt sich nicht löschen, oder jemand bearbeitet gerade eins davon. Es wurde nichts gelöscht |

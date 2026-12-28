@@ -103,11 +103,7 @@ class LieferantDokumentEinzelzugriffSecurityTest {
     @MockitoBean
     private EmailAttachmentProcessingService emailAttachmentProcessingService;
     @MockitoBean
-    private EmailAttachmentRepository emailAttachmentRepository;
-    @MockitoBean
     private DatensatzLockService dokumentLockService;
-    @MockitoBean
-    private org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien belegDateien;
     @MockitoBean
     private LieferantDokumentDateiService dokumentDateiService;
     @MockitoBean
