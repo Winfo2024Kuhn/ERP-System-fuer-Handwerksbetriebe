@@ -1247,7 +1247,7 @@ Gemeinsames Postfach. Jeder sieht nur Mails aus Postfächern, die für ihn freig
 | `GET` | `/sent` | Ordner Gesendet |
 | `GET` | `/starred` | Markierte Mails |
 | `GET` | `/{id:[0-9]+}` | Einzelne Mail. `htmlBody` kommt ohne eingebettete Bilder (`<img src="cid:…">`, `util/EingebetteteBilderEntfernen`); sie stehen wie jeder Anhang in `attachments` (mit `inline` und `contentId`) |
-| `GET` | `/{emailId}/thread` | Ganzer Verlauf zu einer Mail. `htmlBody` je Mail wie bei der Einzelmail ohne eingebettete Bilder (Entwürfe unverändert); nur eingebettete Bilder ohne Text → Klartext |
+| `GET` | `/{emailId}/thread` | Ganzer Verlauf zu einer Mail. `htmlBody` je Mail wie bei der Einzelmail ohne eingebettete Bilder (Entwürfe unverändert); nur eingebettete Bilder ohne Text → Klartext. `fromAnzeigename` je Mail: Name, unter dem wir sie verschickt haben; nur bei `direction` = `OUT`, sonst (Eingang, Entwurf, ohne Namen verschickt, ältere Mails) `null`. `fromAddress` bleibt die reine Adresse |
 | `POST` | `/admin/backfill-attachment-filenames` | Kodierte Anhang-Dateinamen reparieren *(nur Admin)* |
 | `POST` | `/admin/backfill-xml-to-pdf` | Nachlauf E-Rechnung: Belege, die noch die XML anzeigen, bekommen die PDF aus derselben Mail oder eine Lesefassung; bei alten PDF+XML-Paaren wird die XML als Original vermerkt; alte `urn:`-Dokumentnummern werden aus der XML berichtigt. Blockweise, wiederholbar *(nur Admin)* |
 | `POST` | `/{id}/assign/projekt/{projektId}` | Mail einem Projekt zuordnen |

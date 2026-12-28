@@ -67,7 +67,10 @@ class EmailServiceInlineVersandTest {
         MimeMultipart mixed = (MimeMultipart) mail.getContent();
         assertThat(mixed.getContentType()).startsWith("multipart/mixed");
         assertThat(mixed.getCount()).isEqualTo(1);
-        MimeMultipart related = (MimeMultipart) mixed.getBodyPart(0).getContent();
+        MimeMultipart alternative = (MimeMultipart) mixed.getBodyPart(0).getContent();
+        assertThat(alternative.getContentType()).startsWith("multipart/alternative");
+        assertThat(alternative.getBodyPart(0).getContent()).isEqualTo("Bis bald");
+        MimeMultipart related = (MimeMultipart) alternative.getBodyPart(1).getContent();
         assertThat(related.getContentType()).startsWith("multipart/related");
         assertThat(related.getCount()).isEqualTo(2);
         assertThat((String) related.getBodyPart(0).getContent()).contains("Bis bald", "cid:logo");

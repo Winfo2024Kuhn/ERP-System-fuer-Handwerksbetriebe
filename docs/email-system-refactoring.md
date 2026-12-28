@@ -34,7 +34,7 @@ Jede Mail wird **einmal** gespeichert (Tabelle `email`, eindeutig über die `mes
 
 | Entity | Wichtige Felder | Zweck |
 |---|---|---|
-| `Email` | `messageId`, `fromAddress`, `senderDomain`, `recipient`, `cc`, `replyToAddress`, `subject`, `body`/`htmlBody`/`rawBody`, `sentAt`, `direction` (`IN`/`OUT`), `isRead`, `isStarred`, `deletedAt` (= im Papierkorb), `parentEmail`/`replies` (Verlauf) | Eine Nachricht |
+| `Email` | `messageId`, `fromAddress`, `fromAnzeigename`, `senderDomain`, `recipient`, `cc`, `replyToAddress`, `subject`, `body`/`htmlBody`/`rawBody`, `sentAt`, `direction` (`IN`/`OUT`), `isRead`, `isStarred`, `deletedAt` (= im Papierkorb), `parentEmail`/`replies` (Verlauf) | Eine Nachricht |
 | | `zuordnungTyp` (`PROJEKT`, `ANFRAGE`, `LIEFERANT`, `STEUERBERATER`, `KEINE`) + FKs `projekt`, `anfrage`, `lieferant`, `steuerberater` | Zuordnung, genau eine; ein Lieferant kann zusätzlich zu Projekt/Anfrage verknüpft sein |
 | | `einordnung` (Kategorie Posteingang/Newsletter/Spam, Quelle, Belege, `eingeordnetAm`), `inquiryScore`, `isPotentialInquiry` | Spam-/Newsletter-Einordnung (nur der Einordnungs-Kern schreibt sie) und Anfrage-Erkennung |
 | | `zustellStatus` (`OFFEN`/`UNZUSTELLBAR`), `zustellFehler` | Rückläufer eigener Mails |
@@ -124,6 +124,10 @@ Ausgehende Mails bekommen den Lieferanten über die Empfängeradresse (`EmailLie
 | Bestätigungscode der digitalen Freigabe | Hauptpostfach (ohne Kopie im E-Mail-Center) |
 
 Versendet wird per SMTP über SSL. Ein Postfach ohne eigene Zugangsdaten sendet über das Konto des Hauptpostfachs mit seiner eigenen Adresse. Die gesendete Mail wird im Programm gespeichert (`AusgangsmailService`, mit Zuordnung, Postfach und Anhängen) und per IMAP in den „Gesendet“-Ordner des Anbieters kopiert (`SentMailArchiver`, Systemeinstellung `mail.sent-kopie.aktiv`, Standard an).
+
+**Aufbau jeder verschickten Mail** (`org.example.email.MailAufbau`, für alle Versandwege gleich): `multipart/mixed` > `multipart/alternative` > [`text/plain`, `multipart/related` > (`text/html`, Inline-Bilder)], Anhänge an `mixed`. Die Textfassung baut `MailTextfassung` aus dem HTML: Absätze, Listen und Tabellenzeilen in eigenen Zeilen, Links als „Linktext: Ziel“ (Webadresse, E-Mail-Adresse oder Telefonnummer, `MailLinkziel`), ohne Stile, Verstecktes (`display:none`) und Bildquellen; von Bildern bleibt nur die Bildbeschreibung. Besteht die Mail nur aus Bildern, steht dort ein kurzer Hinweis. Neue Versandwege nutzen diesen Baustein.
+
+**Absendername:** Der beim Versand verwendete Name wird mitgespeichert (`Email.fromAnzeigename`, bereinigt über `AbsenderAnzeigename`) und im Verlauf bei gesendeten Mails geliefert – E-Mail-Center, automatische Mails zu Anfragen, Mahnungen, Auftragsbestätigung. Mails aus dem Lieferanten-Reiter gehen ohne Namen raus, dort bleibt das Feld leer. Bei eingehenden Mails liefert der Verlauf den Namen nicht: Er ist fremde Eingabe und könnte täuschen. Ältere Mails wurden nicht nachgetragen.
 
 Grenzen: Anhänge höchstens 15 MB je Datei und 25 MB zusammen. Entwürfe speichert das Programm automatisch und löscht sie beim Senden.
 

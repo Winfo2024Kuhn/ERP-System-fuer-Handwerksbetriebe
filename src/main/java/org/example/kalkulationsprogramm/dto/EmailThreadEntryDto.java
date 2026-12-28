@@ -14,6 +14,11 @@ public class EmailThreadEntryDto {
     private Long id;
     private String subject;
     private String fromAddress;
+    /**
+     * Name, unter dem wir die Mail verschickt haben; nur bei direction "OUT", sonst immer null. Der Name einer
+     * eingehenden Mail ist fremde Eingabe und könnte eine andere Firma vortäuschen.
+     */
+    private String fromAnzeigename;
     private String recipient;
     private String cc;
     /** Reply-To-Kopfzeile des Absenders; Antworten gehen dorthin statt an fromAddress. */

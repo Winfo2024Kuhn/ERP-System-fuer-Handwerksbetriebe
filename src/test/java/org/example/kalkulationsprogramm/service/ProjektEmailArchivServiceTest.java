@@ -20,6 +20,9 @@ import static org.mockito.Mockito.when;
 
 class ProjektEmailArchivServiceTest
 {
+    private static final ProjektEmailArchivService.Absender ABSENDER =
+            new ProjektEmailArchivService.Absender("firma@example.org", "Musterbau\tGmbH");
+
     @TempDir
     Path tempDir;
 
@@ -36,7 +39,7 @@ class ProjektEmailArchivServiceTest
         Projekt projekt = new Projekt();
 
         service.archiviereVersandteEmail(projekt,
-                "max.mustermann@example.org", "firma@example.org",
+                "max.mustermann@example.org", ABSENDER,
                 "Zahlungserinnerung RE-1", "<p>Text</p>", "<msg-1>",
                 pdf, "Mahnung.pdf");
 
@@ -47,6 +50,8 @@ class ProjektEmailArchivServiceTest
         assertThat(gespeichert.getDirection()).isEqualTo(EmailDirection.OUT);
         assertThat(gespeichert.getRecipient()).isEqualTo("max.mustermann@example.org");
         assertThat(gespeichert.getMessageId()).isEqualTo("<msg-1>");
+        assertThat(gespeichert.getFromAddress()).isEqualTo("firma@example.org");
+        assertThat(gespeichert.getFromAnzeigename()).isEqualTo("Musterbau GmbH");
         assertThat(gespeichert.getAttachments()).hasSize(1);
         var anhang = gespeichert.getAttachments().getFirst();
         assertThat(anhang.getEmail()).isSameAs(gespeichert);
@@ -68,7 +73,7 @@ class ProjektEmailArchivServiceTest
         Files.write(pdf, new byte[] { 1 });
 
         assertThatThrownBy(() -> service.archiviereVersandteEmail(new Projekt(),
-                "max.mustermann@example.org", "firma@example.org", "Betreff",
+                "max.mustermann@example.org", ABSENDER, "Betreff",
                 "<p>Text</p>", "<msg-2>", pdf, "Mahnung.pdf"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("nicht archiviert");
@@ -92,7 +97,7 @@ class ProjektEmailArchivServiceTest
         Files.write(widerruf, new byte[] { 3, 4, 5 });
 
         Email gespeichert = service.archiviereVersandteEmail(new Projekt(),
-                "max.mustermann@example.org", "firma@example.org", "AB", "<p>Text</p>", "<msg-3>",
+                "max.mustermann@example.org", ABSENDER, "AB", "<p>Text</p>", "<msg-3>",
                 java.util.List.of(new ProjektEmailArchivService.PdfAnhang(ab, "Auftragsbestaetigung_1.pdf"),
                         new ProjektEmailArchivService.PdfAnhang(widerruf, "../Widerruf:Stand.pdf")));
 
@@ -112,7 +117,7 @@ class ProjektEmailArchivServiceTest
         Files.write(ab, new byte[] { 1 });
 
         assertThatThrownBy(() -> service.archiviereVersandteEmail(new Projekt(),
-                "max.mustermann@example.org", "firma@example.org", "AB", "<p>Text</p>", "<msg-4>",
+                "max.mustermann@example.org", ABSENDER, "AB", "<p>Text</p>", "<msg-4>",
                 java.util.List.of(new ProjektEmailArchivService.PdfAnhang(ab, "AB.pdf"),
                         new ProjektEmailArchivService.PdfAnhang(tempDir.resolve("fehlt.pdf"), "W.pdf"))))
                 .isInstanceOf(IllegalStateException.class);
@@ -129,11 +134,11 @@ class ProjektEmailArchivServiceTest
         ProjektEmailArchivService service =
                 new ProjektEmailArchivService(mock(EmailRepository.class), tempDir.toString());
 
-        assertThatThrownBy(() -> service.archiviereVersandteEmail(new Projekt(), "a", "b", "c", "d", "e",
+        assertThatThrownBy(() -> service.archiviereVersandteEmail(new Projekt(), "a", ABSENDER, "c", "d", "e",
                 java.util.List.of())).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> service.archiviereVersandteEmail(new Projekt(), "a", "b", "c", "d", "e",
+        assertThatThrownBy(() -> service.archiviereVersandteEmail(new Projekt(), "a", ABSENDER, "c", "d", "e",
                 (java.util.List<ProjektEmailArchivService.PdfAnhang>) null)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> service.archiviereVersandteEmail(new Projekt(), "a", "b", "c", "d", "e",
+        assertThatThrownBy(() -> service.archiviereVersandteEmail(new Projekt(), "a", ABSENDER, "c", "d", "e",
                 java.util.List.of(new ProjektEmailArchivService.PdfAnhang(null, "x.pdf"))))
                 .isInstanceOf(IllegalArgumentException.class);
     }

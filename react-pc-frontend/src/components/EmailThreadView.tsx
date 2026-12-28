@@ -2,7 +2,7 @@ import React from 'react';
 import type { ReplyMode } from '../features/email/emailCenterModel';
 import { DraftThreadBubble } from '../features/email/thread/DraftThreadBubble';
 import { EmailThreadBubble } from '../features/email/thread/EmailThreadBubble';
-import { formatDateLabel, getDayString, isWiederholtesSignaturLogo } from '../features/email/thread/threadFormat';
+import { absenderName, formatDateLabel, getDayString, isWiederholtesSignaturLogo } from '../features/email/thread/threadFormat';
 import type { EmailThread, EmailThreadEntry } from '../features/email/thread/threadTypes';
 
 export type { EmailThread, EmailThreadEntry, ThreadAttachment } from '../features/email/thread/threadTypes';
@@ -69,7 +69,8 @@ export function EmailThreadView({ thread, onPreview, onReply, canReplyAll, onOpe
             {regularEmails.map((entry, idx) => {
                 const prev = idx > 0 ? regularEmails[idx - 1] : null;
                 const showDaySeparator = !prev || getDayString(entry.sentAt) !== getDayString(prev.sentAt);
-                const showAvatar = !prev || prev.fromAddress !== entry.fromAddress || prev.direction !== entry.direction;
+                const showAvatar = !prev || prev.fromAddress !== entry.fromAddress || prev.direction !== entry.direction
+                    || absenderName(prev) !== absenderName(entry);
                 const isLast = idx === regularEmails.length - 1 && draftEntries.length === 0;
 
                 return (

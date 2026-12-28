@@ -93,6 +93,8 @@ class LieferantEmailVersandServiceTest {
         verify(emailRepository, atLeastOnce()).save(gespeichert.capture());
         Email email = gespeichert.getValue();
         assertThat(email.getMessageId()).isEqualTo("<id-1@example.com>");
+        // Dieser Weg verschickt ohne Anzeigenamen, also wird auch keiner erfunden.
+        assertThat(email.getFromAnzeigename()).isNull();
         assertThat(email.getBody()).contains("Hallo");
         assertThat(email.getAttachments()).singleElement().satisfies(a -> {
             assertThat(a.getOriginalFilename()).isEqualTo("Angebot_1_.pdf");

@@ -2,6 +2,7 @@ package org.example.kalkulationsprogramm.service.mail;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.function.Supplier;
 
 import org.example.email.EmailService;
 import org.example.kalkulationsprogramm.domain.Anfrage;
@@ -10,6 +11,7 @@ import org.example.kalkulationsprogramm.domain.EmailDirection;
 import org.example.kalkulationsprogramm.service.EmailOutboundPersistenceService;
 import org.example.kalkulationsprogramm.service.EmailSignatureService;
 import org.example.kalkulationsprogramm.service.SystemSettingsService;
+import org.example.kalkulationsprogramm.service.einordnung.AbsenderAnzeigename;
 import org.example.kalkulationsprogramm.util.EmailHtmlSanitizer;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
@@ -73,9 +75,10 @@ public class AnfrageMailVersand {
             }
             String html = emailSignatureService.appendSystemSignatureIfConfigured(mail.html());
             String absender = systemSettingsService.getMailFromAddress();
-            String messageId = smtp(mail.zeitlimit())
+            String absenderName = systemSettingsService.getMailAbsenderName();
+            String messageId = smtp(absenderName, mail.zeitlimit())
                     .sendEmailAndReturnMessageId(mail.empfaenger(), null, absender, mail.betreff(), html, null, null);
-            legeAb(anfrage, mail, absender, html, messageId);
+            legeAb(anfrage, messageId, () -> ausgangsmail(anfrage, mail, absender, absenderName, html, messageId));
             log.info("Mail zu Anfrage {} verschickt", anfrage.getId());
             return true;
         } catch (Exception e) {
@@ -85,9 +88,8 @@ public class AnfrageMailVersand {
         }
     }
 
-    private EmailService smtp(Duration zeitlimit) {
-        EmailService smtp = versandFabrik.ausSystemEinstellungen()
-                .mitAbsenderName(systemSettingsService.getMailAbsenderName());
+    private EmailService smtp(String absenderName, Duration zeitlimit) {
+        EmailService smtp = versandFabrik.ausSystemEinstellungen().mitAbsenderName(absenderName);
         return zeitlimit == null ? smtp : smtp.mitZeitlimit(zeitlimit);
     }
 
@@ -96,8 +98,10 @@ public class AnfrageMailVersand {
      * Anbieter (T-Online) legen per SMTP verschickte Mails nicht in „Gesendet“ ab, der IMAP-Abruf holt sie also nicht
      * nach. Doppelte Einträge verhindert der eindeutige Index auf der Message-ID. Fehler werden nach dem letzten
      * Versuch nur protokolliert, denn die Mail ist schon beim Empfänger.
+     *
+     * @param ausgangsmail baut den Eintrag je Versuch neu, damit kein halb gespeicherter wiederverwendet wird
      */
-    private void legeAb(Anfrage anfrage, Mail mail, String absender, String html, String messageId) {
+    private void legeAb(Anfrage anfrage, String messageId, Supplier<Email> ausgangsmail) {
         if (messageId == null || messageId.isBlank()) {
             log.error("Mail zu Anfrage {} ohne Message-ID, kein Eintrag im Verlauf möglich", anfrage.getId());
             return;
@@ -105,7 +109,7 @@ public class AnfrageMailVersand {
         for (int versuch = 1; versuch <= MAX_SPEICHER_VERSUCHE; versuch++) {
             try {
                 if (!outboundPersistenceService.existsByMessageId(messageId)) {
-                    outboundPersistenceService.speichereOutEmail(ausgangsmail(anfrage, mail, absender, html, messageId));
+                    outboundPersistenceService.speichereOutEmail(ausgangsmail.get());
                 }
                 return;
             } catch (DataIntegrityViolationException e) {
@@ -129,12 +133,14 @@ public class AnfrageMailVersand {
         }
     }
 
-    private static Email ausgangsmail(Anfrage anfrage, Mail mail, String absender, String html, String messageId) {
+    private static Email ausgangsmail(Anfrage anfrage, Mail mail, String absender, String absenderName, String html,
+            String messageId) {
         Email email = new Email();
         email.assignToAnfrage(anfrage);
         email.setMessageId(messageId);
         email.setDirection(EmailDirection.OUT);
         email.setFromAddress(absender);
+        email.setFromAnzeigename(AbsenderAnzeigename.bereinige(absenderName));
         email.setRecipient(mail.empfaenger());
         email.setSubject(mail.betreff());
         email.setHtmlBody(html);

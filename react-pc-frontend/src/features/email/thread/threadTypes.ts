@@ -13,6 +13,8 @@ export interface EmailThreadEntry {
     id: number;
     subject?: string;
     fromAddress?: string;
+    /** Absendername, mit dem eine eigene Mail rausging. Nur bei direction 'OUT', bei älteren Mails null. */
+    fromAnzeigename?: string | null;
     recipient?: string;
     cc?: string;
     /** Reply-To-Kopfzeile: Antworten gehen dorthin statt an fromAddress. */

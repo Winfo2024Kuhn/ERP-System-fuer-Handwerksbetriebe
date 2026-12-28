@@ -23,6 +23,7 @@ import org.example.kalkulationsprogramm.repository.EmailRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
+import org.example.kalkulationsprogramm.service.einordnung.AbsenderAnzeigename;
 import org.example.kalkulationsprogramm.service.mail.AnhangDateityp;
 import org.example.kalkulationsprogramm.service.mail.VersandAnhang;
 import org.example.kalkulationsprogramm.util.EmailHtmlSanitizer;
@@ -84,12 +85,14 @@ public class AusgangsmailService {
     /**
      * Alles, was zu einer verschickten Mail gespeichert wird.
      *
+     * @param absenderName beim Versand verwendeter Anzeigename; {@code null}, wenn ohne Namen verschickt
      * @param antwortAuf Original-Mail bei einer Antwort; liefert die Zuordnung, wenn keine
      *                   angegeben ist
      */
     public record Ausgangsmail(
             String messageId,
             String absender,
+            String absenderName,
             EmailAbsender postfach,
             String empfaenger,
             String cc,
@@ -111,6 +114,7 @@ public class AusgangsmailService {
         Email email = new Email();
         email.setMessageId(mail.messageId());
         email.setFromAddress(mail.absender());
+        email.setFromAnzeigename(AbsenderAnzeigename.bereinige(mail.absenderName()));
         email.setRecipient(mail.empfaenger());
         email.setCc(mail.cc());
         email.setSubject(mail.betreff());

@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 
 import org.example.kalkulationsprogramm.domain.Email;
 import org.example.kalkulationsprogramm.domain.EmailAttachment;
+import org.example.kalkulationsprogramm.domain.EmailDirection;
 import org.example.kalkulationsprogramm.domain.EmailDraft;
 import org.example.kalkulationsprogramm.dto.EmailThreadDto;
 import org.example.kalkulationsprogramm.dto.EmailThreadEntryDto;
@@ -311,6 +312,7 @@ public class EmailThreadService {
         dto.setId(email.getId());
         dto.setSubject(email.getSubject());
         dto.setFromAddress(email.getFromAddress());
+        dto.setFromAnzeigename(email.getDirection() == EmailDirection.OUT ? email.getFromAnzeigename() : null);
         dto.setRecipient(email.getRecipient());
         dto.setCc(email.getCc());
         dto.setReplyToAddress(email.getReplyToAddress());

@@ -80,6 +80,9 @@ org.example.kalkulationsprogramm/
 
 org.example.email/
 ├── EmailService.java        # E-Mail-Versand und -Empfang (inkl. Gesendet-Kopie)
+├── MailAufbau.java          # Aufbau jeder HTML-Mail: Textfassung + HTML + Inline-Bilder, Anhänge
+├── MailTextfassung.java     # Lesbare Textfassung (text/plain) aus dem HTML
+├── MailLinkziel.java        # Linkziel in der Textfassung (Web, E-Mail, Telefon)
 ├── EingebetteteBilder.java  # Im HTML eingebettete Bilder vor dem Versand als Inline-Anhang
 └── ListFolders.java         # IMAP-Ordner-Auflistung
 ```

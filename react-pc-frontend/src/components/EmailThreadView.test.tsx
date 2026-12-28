@@ -358,3 +358,19 @@ describe('EmailThreadView – Allen antworten und CC', () => {
         expect(screen.queryByRole('button', { name: /Allen antworten/i })).not.toBeInTheDocument();
     });
 });
+
+describe('EmailThreadView – Absender eigener Mails', () => {
+    /** Drei eigene Mails von derselben Adresse: zwei mit Namen A, danach eine mit Namen B. */
+    it('nennt den Absender neu, wenn sich nur der Name ändert, sonst einmal je Block', () => {
+        const eigene = (id: number, fromAnzeigename: string) => ({
+            id, fromAnzeigename, fromAddress: 'info@example.com', sentAt: `2026-03-10T0${id}:00:00`,
+            direction: 'OUT' as const, snippet: `Text ${id}`, attachments: [],
+        });
+        render(<EmailThreadView thread={{
+            rootEmailId: 1, focusedEmailId: 99,
+            emails: [eigene(1, 'Firma Mustermann'), eigene(2, 'Firma Mustermann'), eigene(3, 'Max Mustermann')],
+        }} />);
+        expect(screen.getAllByText('Firma Mustermann')).toHaveLength(1);
+        expect(screen.getAllByText('Max Mustermann')).toHaveLength(1);
+    });
+});

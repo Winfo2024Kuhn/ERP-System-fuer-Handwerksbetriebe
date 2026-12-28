@@ -15,6 +15,7 @@ import org.example.kalkulationsprogramm.domain.EmailAttachment;
 import org.example.kalkulationsprogramm.domain.EmailDirection;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
+import org.example.kalkulationsprogramm.service.einordnung.AbsenderAnzeigename;
 import org.example.kalkulationsprogramm.util.EmailHtmlSanitizer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -56,7 +57,7 @@ public class ProjektEmailArchivService
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Email archiviereVersandteEmail(Projekt projekt,
             String empfaenger,
-            String absender,
+            Absender absender,
             String subject,
             String htmlBody,
             String messageId,
@@ -68,26 +69,32 @@ public class ProjektEmailArchivService
                 List.of(new PdfAnhang(pdfQuelle, dateiname)));
     }
 
+    /** Absender, wie er beim Versand verwendet wurde. {@code name} ist {@code null}, wenn ohne Anzeigenamen verschickt. */
+    public record Absender(String adresse, String name)
+    {
+    }
+
     /** Ein PDF-Anhang der archivierten Mail: Quelldatei und angezeigter Dateiname. */
     public record PdfAnhang(Path quelle, String dateiname)
     {
     }
 
     /**
-     * Wie {@link #archiviereVersandteEmail(Projekt, String, String, String, String, String, Path, String)},
+     * Wie {@link #archiviereVersandteEmail(Projekt, String, Absender, String, String, String, Path, String)},
      * aber mit mehreren PDF-Anhängen (z. B. Auftragsbestätigung und Widerrufsbelehrung). Schlägt
      * ein Anhang fehl, werden alle bereits kopierten Dateien wieder entfernt.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Email archiviereVersandteEmail(Projekt projekt,
             String empfaenger,
-            String absender,
+            Absender absender,
             String subject,
             String htmlBody,
             String messageId,
             List<PdfAnhang> anhaenge)
     {
         Objects.requireNonNull(projekt, "Projekt fehlt");
+        Objects.requireNonNull(absender, "Absender fehlt");
         if (anhaenge == null || anhaenge.isEmpty() || anhaenge.stream().anyMatch(a -> a == null || a.quelle() == null))
         {
             throw new IllegalArgumentException("PDF-Quelle fehlt");
@@ -100,7 +107,8 @@ public class ProjektEmailArchivService
 
             Email email = new Email();
             email.assignToProjekt(projekt);
-            email.setFromAddress(absender);
+            email.setFromAddress(absender.adresse());
+            email.setFromAnzeigename(AbsenderAnzeigename.bereinige(absender.name()));
             email.extractSenderDomain();
             email.setRecipient(empfaenger);
             email.setSubject(subject);

@@ -83,7 +83,8 @@ public class Email {
     /**
      * Anzeigename des Absenders aus dem From-Kopf ({@code "Max Mustermann" <max@example.com>}), bereinigt
      * und gekürzt über {@code service.einordnung.AbsenderAnzeigename} (V467). Fremde Eingabe: nur als Text
-     * verwenden. Grundlage der Prüfung auf gefälschte Absendernamen.
+     * verwenden. Grundlage der Prüfung auf gefälschte Absendernamen. Bei Mails, die das ERP selbst verschickt,
+     * der dabei verwendete Name ({@code null}, wenn ohne Namen verschickt).
      */
     @Column(name = "from_anzeigename", length = 200)
     private String fromAnzeigename;

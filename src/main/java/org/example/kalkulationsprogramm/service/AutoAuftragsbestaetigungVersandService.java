@@ -216,7 +216,8 @@ public class AutoAuftragsbestaetigungVersandService
             // versendeNachAnnahme-Tx waehrenddessen einen Write-Lock auf der
             // AB-Zeile. So schlaeft der Retry, ohne Row-Locks zu halten (die
             // Tx-Connection bleibt belegt — bewusster, seltener Trade-off).
-            archiviereAlsProjektEmail(ab, empfaenger, absender,
+            archiviereAlsProjektEmail(ab, empfaenger,
+                    new ProjektEmailArchivService.Absender(absender, konto.fromName()),
                     content.subject(), htmlMitSignatur, messageId, archivAnhaenge);
             markiereAlsVersendet(ab);
             merkeVerschickteBelehrung(freigabe, belehrung);
@@ -285,16 +286,18 @@ public class AutoAuftragsbestaetigungVersandService
      * <p>Paketsichtbar, damit der Unit-Test die Retry-Logik direkt pruefen
      * kann, ohne den vollen Versand-Pfad (PDF + echter SMTP) aufzubauen.</p>
      */
-    void archiviereAlsProjektEmail(AusgangsGeschaeftsDokument ab, String empfaenger, String absender,
-            String subject, String htmlBody, String messageId, Path pdf, String dateiname)
+    void archiviereAlsProjektEmail(AusgangsGeschaeftsDokument ab, String empfaenger,
+            ProjektEmailArchivService.Absender absender, String subject, String htmlBody, String messageId,
+            Path pdf, String dateiname)
     {
         archiviereAlsProjektEmail(ab, empfaenger, absender, subject, htmlBody, messageId,
                 List.of(new ProjektEmailArchivService.PdfAnhang(pdf, dateiname)));
     }
 
     /** Wie oben, mit mehreren PDF-Anhängen (AB und Widerrufsbelehrung). */
-    void archiviereAlsProjektEmail(AusgangsGeschaeftsDokument ab, String empfaenger, String absender,
-            String subject, String htmlBody, String messageId, List<ProjektEmailArchivService.PdfAnhang> anhaenge)
+    void archiviereAlsProjektEmail(AusgangsGeschaeftsDokument ab, String empfaenger,
+            ProjektEmailArchivService.Absender absender, String subject, String htmlBody, String messageId,
+            List<ProjektEmailArchivService.PdfAnhang> anhaenge)
     {
         if (ab.getProjekt() == null)
         {
