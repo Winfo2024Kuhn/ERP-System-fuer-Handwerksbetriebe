@@ -17,6 +17,7 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.example.kalkulationsprogramm.dto.BankkontoDto;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto.MultiInvoiceAnalyzeResponse;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
+import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfungSperreRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
@@ -56,7 +57,8 @@ class DokumentAnalyseBankkontoVorschauTest {
                 new TransactionTemplate(mock(PlatformTransactionManager.class)),
                 new LieferantDokumentDateiService(ordner.toString(), ordner.toString(),
                         ordner.resolve("attachments").toString(),
-                        ordner.resolve("attachments").resolve("lieferanten").toString()),
+                        ordner.resolve("attachments").resolve("lieferanten").toString(),
+                        mock(EmailAttachmentRepository.class)),
                 mock(BankverbindungAbgleich.class)));
         lenient().when(zugferd.extract(any(), any())).thenReturn(new ZugferdDaten());
     }
