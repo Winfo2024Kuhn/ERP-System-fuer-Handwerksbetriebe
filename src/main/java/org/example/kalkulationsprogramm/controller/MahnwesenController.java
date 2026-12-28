@@ -2,10 +2,13 @@ package org.example.kalkulationsprogramm.controller;
 
 import java.util.Map;
 
+import org.example.kalkulationsprogramm.dto.mahnwesen.MahnungDruckDto;
 import org.example.kalkulationsprogramm.service.AutoMahnVersandService;
 import org.example.kalkulationsprogramm.service.AutoMahnVersandService.MahnlaufErgebnis;
+import org.example.kalkulationsprogramm.service.mahnwesen.MahnungDruckService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -13,13 +16,12 @@ import org.springframework.web.bind.annotation.RestController;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Manueller Einstieg ins automatische Mahnverfahren. Der eigentliche Versand
- * laeuft taeglich per Cron ({@link AutoMahnVersandService}); dieser Endpoint
- * stoesst denselben Lauf sofort an — zum Testen nach Konfigurationsaenderungen
- * und fuer den Fall "ich will nicht bis morgen frueh warten".
+ * Mahnwesen: Mahn-Lauf von Hand starten und Mahnungen ohne E-Mail-Adresse drucken.
  *
- * <p>Nur fuer Admins freigeschaltet (SecurityConfig), weil der Lauf echte
- * E-Mails an Kunden verschickt.</p>
+ * <p>Der Lauf geht taeglich per Cron ({@link AutoMahnVersandService}); {@code /lauf} stoesst
+ * denselben Lauf sofort an. Nur fuer Admins (SecurityConfig), weil er echte E-Mails an Kunden
+ * verschickt. Drucken darf jeder im Buero, der Finanzen sehen darf
+ * ({@code FinanzenZugriffInterceptor}) — wie beim Bezahlt-Haken.</p>
  */
 @RestController
 @RequestMapping("/api/mahnwesen")
@@ -27,6 +29,7 @@ import lombok.RequiredArgsConstructor;
 public class MahnwesenController
 {
     private final AutoMahnVersandService autoMahnVersandService;
+    private final MahnungDruckService druckService;
 
     /**
      * Startet den Mahn-Lauf sofort und meldet zurueck, wie viele
@@ -55,6 +58,23 @@ public class MahnwesenController
     }
 
     /**
+     * Baut einen noch nicht gedruckten Brief neu (heutiges Datum, Frist, Anschrift, offener Betrag) und liefert
+     * die Adresse der PDF. Setzt kein Druckdatum.
+     */
+    @PostMapping("/mahnungen/{id}/druck-vorbereiten")
+    public MahnungDruckDto druckVorbereiten(@PathVariable Long id)
+    {
+        return druckService.druckVorbereiten(id);
+    }
+
+    /** Merkt sich heute als Druckdatum; ein zweiter Aufruf aendert nichts. */
+    @PostMapping("/mahnungen/{id}/gedruckt")
+    public MahnungDruckDto gedruckt(@PathVariable Long id)
+    {
+        return druckService.alsGedrucktMerken(id);
+    }
+
+    /**
      * Unterscheidet bewusst "nichts war faellig" von "es gab Fehler" — sonst
      * wuerde ein Lauf, bei dem jede faellige Rechnung mit einer Exception
      * abbricht, dem Admin faelschlich Entwarnung melden.
@@ -62,7 +82,7 @@ public class MahnwesenController
     private static String ausgefuehrtMessage(MahnlaufErgebnis ergebnis)
     {
         StringBuilder sb = new StringBuilder();
-        if (ergebnis.versendet() == 0 && ergebnis.fehlgeschlagen() == 0)
+        if (ergebnis.versendet() == 0 && ergebnis.zumDrucken() == 0 && ergebnis.fehlgeschlagen() == 0)
         {
             return "Lauf abgeschlossen — aktuell war keine Rechnung für eine "
                     + "Zahlungserinnerung oder Mahnung fällig.";
@@ -71,6 +91,13 @@ public class MahnwesenController
         {
             sb.append(ergebnis.versendet())
               .append(" Zahlungserinnerung(en)/Mahnung(en) wurden per E-Mail an die Kunden verschickt.");
+        }
+        if (ergebnis.zumDrucken() > 0)
+        {
+            if (sb.length() > 0) sb.append(" ");
+            sb.append(ergebnis.zumDrucken())
+              .append(" Mahnung(en) liegen unter Offene Posten zum Drucken bereit, ")
+              .append("weil keine E-Mail-Adresse hinterlegt ist.");
         }
         if (ergebnis.fehlgeschlagen() > 0)
         {
@@ -88,6 +115,7 @@ public class MahnwesenController
                 "success", success,
                 "status", ergebnis.status().name(),
                 "versendet", ergebnis.versendet(),
+                "zumDrucken", ergebnis.zumDrucken(),
                 "fehlgeschlagen", ergebnis.fehlgeschlagen(),
                 "message", message);
     }

@@ -29,6 +29,7 @@ public final class EingangsrechnungPruefhinweise {
     static final String ZAHLUNGSZIEL_FEHLT = "Zahlungsziel fehlt";
     static final String ZAHLUNGSZIEL_NICHT_NACH_DATUM = "Zahlungsziel liegt nicht nach dem Rechnungsdatum";
     static final String WERTE_UNSICHER = "Automatisch gelesene Werte unsicher";
+    // react-pc-frontend/src/features/offenePosten/bankWeg.ts vergleicht die folgenden zwei Texte wörtlich – nur zusammen ändern.
     static final String NEUE_BANKVERBINDUNG = "Neue Bankverbindung – bitte beim Lieferanten telefonisch prüfen";
     static final String DEAKTIVIERTE_BANKVERBINDUNG =
             "Rechnung nennt eine deaktivierte Bankverbindung – bitte beim Lieferanten prüfen";

@@ -74,6 +74,16 @@ describe('DokumentUebersichtEditor', () => {
         vi.unstubAllGlobals();
     });
 
+    it('bietet an Rechnungen keine Mahn-Vorschau mehr an', async () => {
+        render(<ToastProvider><DokumentUebersichtEditor /></ToastProvider>);
+
+        const zeile = (await screen.findByText('2026/01/00001')).closest('tr')!;
+        expect(screen.getAllByRole('columnheader').map(kopf => kopf.textContent)).toEqual(
+            ['Typ', 'Dok.-Nr.', 'Datum', 'Kunde', 'Projekt', 'Brutto', 'Status', 'Öffnen']);
+        expect(within(zeile).getAllByRole('cell')).toHaveLength(8);
+        expect(within(zeile).getAllByRole('button')).toHaveLength(1);
+    });
+
     it('öffnet den Dokument-Editor ohne noopener, damit sich der Tab selbst schließen kann', async () => {
         const openMock = vi.fn();
         vi.stubGlobal('open', openMock);

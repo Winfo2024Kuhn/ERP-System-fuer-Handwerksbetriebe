@@ -234,8 +234,10 @@ denselben Sperrgründen wie die Vorschau geprüft: schon bezahlte, unbekannte, n
 - **Doppelte IDs** in der Auswahl zählen einmal; die Reihenfolge der Vorschau folgt der Auswahl.
 - **Glocke:** Typ `BANKVERBINDUNG_NEU`, Titel „Neue Bankverbindung bei <Lieferant>“, Untertitel „IBAN endet auf 2051 –
   bitte beim Lieferanten telefonisch prüfen“, nur für Mitarbeiter mit dem Recht „Rechnungen genehmigen“.
-- **Nicht abgeglichen** werden Rechnungen, die von Hand über „Dokument hochladen“ mit eingegebenen Daten
-  (`LieferantDokumentImportService`) oder als Scanner-Beleg (`service/beleg/BelegKette`) entstehen – dort liest niemand
-  eine IBAN aus.
+- **Alle Wege gleichen ab:** Analyse und Neu-Auslesen, E-Mail-Anhang (`EmailAttachmentProcessingService`), „Dokument
+  hochladen“ (`LieferantDokumentImportService`) und Scanner-Beleg (`service/beleg/ScanDokumentAnlage`). Beim Hochladen
+  wandert das Konto über den Browser (`bankkonto` in Analyse-Antwort und Import): nur ein Vorschlag, unbekannte Quelle
+  oder „HAND“ zählt als KI, neue IBANs bleiben unbestätigt.
+- **Ältere Rechnungen** ohne Verweis bekommen ihn nur durch erneutes Auslesen.
 
 Die XSD `src/main/resources/sepa/pain.001.001.09.xsd` stammt unverändert von iso20022.org (siehe `THIRD-PARTY-LICENSES.md`).

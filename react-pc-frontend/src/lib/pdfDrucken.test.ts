@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { druckePdfAusUrl, istPdfBlob, oeffneDruckFenster } from './pdfDrucken';
+import { druckePdfAusUrl, druckePdfUndWarte, istPdfBlob, oeffneDruckFenster } from './pdfDrucken';
 
 const pdf = (inhalt = '%PDF-1.7 Inhalt') => new Blob([inhalt], { type: 'application/pdf' });
 
@@ -144,5 +144,98 @@ describe('druckePdfAusUrl', () => {
         vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, blob: async () => pdf('<html></html>') }));
         await expect(druckePdfAusUrl('/x')).rejects.toThrow('Die Datei ist kein lesbares PDF und kann nicht gedruckt werden.');
         expect(druckFrame()).toBeNull();
+    });
+});
+
+describe('druckePdfUndWarte', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:http://localhost/warte');
+        vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, blob: async () => pdf() }));
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+        document.body.querySelectorAll('iframe').forEach((f) => f.remove());
+    });
+
+    /** Startet den Druck und wartet, bis das iframe da ist. */
+    async function starte() {
+        const stand = { fertig: false, fehler: '' };
+        void druckePdfUndWarte('/api/mahnung.pdf').then(() => { stand.fertig = true; }, (err: Error) => { stand.fehler = err.message; });
+        await vi.waitFor(() => expect(druckFrame()).not.toBeNull());
+        return stand;
+    }
+
+    it('ist erst fertig, wenn der Druckdialog zu ist und das Fenster den Fokus zurückhat', async () => {
+        const fokus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+        const stand = await starte();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(stand.fertig).toBe(false);
+
+        laden(druckFrame() as HTMLIFrameElement);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(stand.fertig).toBe(false);
+
+        fokus.mockReturnValue(true);
+        window.dispatchEvent(new Event('focus'));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(stand.fertig).toBe(true);
+    });
+
+    it('merkt auch ohne focus-Ereignis, dass der Dialog zu ist (Fokus bleibt im Druckfenster)', async () => {
+        const fokus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+        const stand = await starte();
+        laden(druckFrame() as HTMLIFrameElement);
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(stand.fertig).toBe(false);
+
+        fokus.mockReturnValue(true);
+        await vi.advanceTimersByTimeAsync(500);
+        expect(stand.fertig).toBe(true);
+        expect(vi.getTimerCount()).toBe(1); // Nur noch die Aufräumfrist des Druckfensters.
+    });
+
+    it('ist nach afterprint fertig, auch wenn das schon während print() kam', async () => {
+        vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+        const stand = await starte();
+        const frame = druckFrame() as HTMLIFrameElement;
+        const win = frame.contentWindow as Window;
+        laden(frame, () => { win.dispatchEvent(new Event('afterprint')); });
+        await vi.advanceTimersByTimeAsync(500);
+        expect(stand).toEqual({ fertig: true, fehler: '' });
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('wartet höchstens eine Minute, wenn der Fokus nie zurückkommt, und räumt Listener und Timer auf', async () => {
+        vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+        const dazu = vi.spyOn(window, 'addEventListener');
+        const stand = await starte();
+        laden(druckFrame() as HTMLIFrameElement);
+        await vi.advanceTimersByTimeAsync(55_000);
+        expect(stand.fertig).toBe(false);
+
+        await vi.advanceTimersByTimeAsync(6_000);
+        expect(stand.fertig).toBe(true);
+        expect(vi.getTimerCount()).toBe(1); // Nur noch die Aufräumfrist des Druckfensters.
+        const optionen = dazu.mock.calls.find(([name]) => name === 'focus')?.[2] as AddEventListenerOptions;
+        expect(optionen.signal?.aborted).toBe(true);
+    });
+
+    it('meldet, wenn der Browser das Drucken verweigert', async () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const stand = await starte();
+        laden(druckFrame() as HTMLIFrameElement, () => { throw new Error('blockiert'); });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(stand.fehler).toBe('Der Druckdialog konnte nicht geöffnet werden.');
+    });
+
+    it('wartet nicht ewig, wenn das PDF im Druckfenster nie lädt', async () => {
+        const stand = await starte();
+        await vi.advanceTimersByTimeAsync(20_000);
+        expect(stand.fehler).toBe('Der Druckdialog konnte nicht geöffnet werden.');
     });
 });

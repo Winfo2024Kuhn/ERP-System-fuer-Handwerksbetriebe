@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
@@ -75,4 +75,20 @@ it('zeigt ein hochgeladenes PDF weiter als PDF-Vorschau', async () => {
  fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [new File(['%PDF'], 'lieferschein.pdf', { type: 'application/pdf' })] } })
  expect(await screen.findByText('Prüfen & Speichern')).toBeVisible()
  expect(container.querySelector('iframe')).not.toBeNull()
+})
+it('schickt das gelesene Bankkonto unverändert mit in den Import', async () => {
+ const bankkonto = { iban: 'DE02120300000000202051', bic: null, kontoinhaber: 'Max Mustermann', quelle: 'KI' }
+ let metadata: Record<string, unknown> | undefined
+ vi.mocked(fetch).mockImplementation(async (url, options) => {
+  if (String(url).includes('/import')) metadata = JSON.parse(await new Promise<string>((resolve) => {
+   const leser = new FileReader()
+   leser.onload = () => resolve(String(leser.result))
+   leser.readAsText((options?.body as FormData).get('metadata') as Blob)
+  }))
+  return new Response(JSON.stringify(String(url).includes('/analyze') ? [{ pageRange: '1', analyzeResponse: { dokumentTyp: 'RECHNUNG', bankkonto } }] : []), { status: 200 })
+ })
+ const { container } = render(<MemoryRouter initialEntries={['/lieferanten/1']}><ToastProvider><Routes><Route path="/lieferanten/:lieferantId" element={<LieferantLieferscheinePage />} /></Routes></ToastProvider></MemoryRouter>)
+ fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [new File(['%PDF'], 'beleg.pdf', { type: 'application/pdf' })] } })
+ await userEvent.setup().click(await screen.findByRole('button', { name: /Speichern/ }))
+ await waitFor(() => expect(metadata).toMatchObject({ bankkonto }))
 })

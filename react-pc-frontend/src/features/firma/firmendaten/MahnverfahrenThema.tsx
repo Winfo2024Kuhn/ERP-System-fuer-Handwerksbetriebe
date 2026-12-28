@@ -18,11 +18,11 @@ export function MahnverfahrenThema({ entwurf }: { entwurf: FirmaEntwurfSteuerung
             info={(
                 <HintergrundInfo
                     titel="Automatisches Mahnverfahren"
-                    hintergrund="Das Programm verschickt Zahlungserinnerung sowie 1. und 2. Mahnung von selbst per E-Mail an den Kunden. Jeder Schritt geht erst raus, wenn seit dem vorherigen Schritt die eingestellten Tage vergangen sind."
-                    wirkung="Ausgeschaltet geht keine Mahnung von selbst raus. Die Tage bleiben eingetragen."
+                    hintergrund="Das Programm verschickt Zahlungserinnerung sowie 1. und 2. Mahnung von selbst per E-Mail an den Kunden. Hat der Kunde keine E-Mail-Adresse, legt es den Brief unter Offene Posten zum Drucken an. Jeder Schritt geht erst raus, wenn seit dem vorherigen Schritt die eingestellten Tage vergangen sind, bei Briefen ab dem Druckdatum."
+                    wirkung="Ausgeschaltet geht keine Mahnung von selbst raus und es wird kein Brief angelegt. Die Tage bleiben eingetragen."
                 />
             )}
-            satz="Erinnert deine Kunden per E-Mail, wenn eine Rechnung überfällig ist."
+            satz="Erinnert deine Kunden an überfällige Rechnungen: per E-Mail oder, wenn keine Adresse da ist, per Brief zum Drucken."
             aktion={<Schalter an={firma.mahnverfahrenAktiv || false} onChange={mahnverfahrenAktiv => aendern({ mahnverfahrenAktiv })} beschriftung="Automatisch mahnen" />}
             entwurf={entwurf}
         >

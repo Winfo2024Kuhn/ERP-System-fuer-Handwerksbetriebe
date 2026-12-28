@@ -1,5 +1,6 @@
 package org.example.kalkulationsprogramm.repository;
 
+import org.example.kalkulationsprogramm.domain.LieferantBankverbindung;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -260,6 +261,13 @@ public interface LieferantGeschaeftsdokumentRepository extends JpaRepository<Lie
         @Modifying
         @Query("UPDATE LieferantGeschaeftsdokument gd SET gd.mwstSatz = :neu WHERE gd.mwstSatz = :alt")
         int ersetzeMwstSatz(@Param("alt") java.math.BigDecimal alt, @Param("neu") java.math.BigDecimal neu);
+
+    /** Setzt nur den Verweis auf die Bankverbindung und nur, wenn noch keiner da ist. */
+    @Modifying
+    @Query("UPDATE LieferantGeschaeftsdokument g SET g.bankverbindung = :bankverbindung "
+            + "WHERE g.id = :id AND g.bankverbindung IS NULL")
+    int setzeBankverbindungWennLeer(@Param("id") Long id,
+            @Param("bankverbindung") LieferantBankverbindung bankverbindung);
 
         /**
          * Ersetzt nur die Dokumentnummer und nur, wenn noch die alte dasteht. Kein Speichern der

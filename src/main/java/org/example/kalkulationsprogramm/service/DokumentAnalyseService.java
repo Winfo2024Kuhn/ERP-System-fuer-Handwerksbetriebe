@@ -40,6 +40,7 @@ import org.example.kalkulationsprogramm.service.erechnung.ERechnungZahlungsbedin
 import org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungAbgleich;
 import org.example.kalkulationsprogramm.domain.BankverbindungQuelle;
 import org.example.kalkulationsprogramm.domain.GelesenesBankkonto;
+import org.example.kalkulationsprogramm.dto.BankkontoDto;
 import org.example.kalkulationsprogramm.service.ki.KiAnbieterFehler;
 import org.example.kalkulationsprogramm.service.ki.KiAnfrage;
 import org.example.kalkulationsprogramm.service.ki.KiDienst;
@@ -560,6 +561,13 @@ public class DokumentAnalyseService {
                             .build());
                 }
             }
+            // Eine einzelne ZUGFeRD-Rechnung: Das Konto aus der eingebetteten XML ist genau, die KI kann sich verlesen.
+            if (results.size() == 1 && results.getFirst().getAnalyzeResponse() != null) {
+                var ausXml = versucheZugferdExtraktionFuerPreview(dateiPfad, originalFilename);
+                if (ausXml != null && ausXml.getBankkonto() != null) {
+                    results.getFirst().getAnalyzeResponse().setBankkonto(ausXml.getBankkonto());
+                }
+            }
 
             return results;
 
@@ -753,6 +761,11 @@ public class DokumentAnalyseService {
         }
     }
 
+    private static GelesenesBankkonto bankkonto(ERechnungBankverbindung konto, BankverbindungQuelle quelle) {
+        return konto == null ? null
+                : GelesenesBankkonto.vonWennIban(konto.iban(), konto.bic(), konto.kontoinhaber(), quelle);
+    }
+
     /**
      * ZUGFeRD-Extraktion die ein DTO zurückgibt (für Preview).
      */
@@ -795,6 +808,7 @@ public class DokumentAnalyseService {
                     .bereitsGezahlt(zugferd.getBereitsGezahlt())
                     .aiConfidence(1.0)
                     .analyseQuelle("ZUGFeRD")
+                    .bankkonto(BankkontoDto.von(bankkonto(zugferd.getBankverbindung(), BankverbindungQuelle.ZUGFERD)))
                     .build();
 
         } catch (Exception e) {
@@ -846,6 +860,8 @@ public class DokumentAnalyseService {
                     .skontoProzent(skonto.map(ERechnungSkonto::prozent).orElse(null))
                     .aiConfidence(1.0)
                     .analyseQuelle("XML")
+                    .bankkonto(BankkontoDto.von(bankkonto(ERechnungBankverbindung.ausXml(xmlContent).orElse(null),
+                            BankverbindungQuelle.XRECHNUNG)))
                     .build();
 
         } catch (Exception e) {
@@ -1008,6 +1024,8 @@ public class DokumentAnalyseService {
             }
 
             builder.analyseQuelle("KI");
+            builder.bankkonto(BankkontoDto.von(GelesenesBankkonto.vonWennIban(textOderNull(json, "iban"),
+                    textOderNull(json, "bic"), textOderNull(json, "kontoinhaber"), BankverbindungQuelle.KI)));
 
             builder.aiRawJson(jsonResponse);
             return builder.build();
@@ -1440,11 +1458,7 @@ public class DokumentAnalyseService {
             // Bereits bezahlt (z.B. Amazon, Vorauskasse): nicht mehr in Offene Posten zeigen
             // Das echte Zahldatum liefert die ZUGFeRD-Rechnung nicht; bezahltAm = Rechnungsdatum.
             gd.markiereAutomatischBezahltWenn(zugferd.getBereitsGezahlt(), LocalDate.now());
-            if (zugferd.getBankverbindung() != null) {
-                var konto = zugferd.getBankverbindung();
-                gd.setGelesenesBankkonto(GelesenesBankkonto.vonWennIban(konto.iban(), konto.bic(),
-                        konto.kontoinhaber(), BankverbindungQuelle.ZUGFERD));
-            }
+            gd.setGelesenesBankkonto(bankkonto(zugferd.getBankverbindung(), BankverbindungQuelle.ZUGFERD));
 
             // Dokumenttyp aus ZUGFeRD-Daten
             if (zugferd.getGeschaeftsdokumentart() != null) {
@@ -1570,9 +1584,8 @@ public class DokumentAnalyseService {
                 }
             });
 
-            ERechnungBankverbindung.ausXml(xmlContent).ifPresent(konto -> ziel.setGelesenesBankkonto(
-                    GelesenesBankkonto.vonWennIban(konto.iban(), konto.bic(), konto.kontoinhaber(),
-                            BankverbindungQuelle.XRECHNUNG)));
+            ziel.setGelesenesBankkonto(bankkonto(ERechnungBankverbindung.ausXml(xmlContent).orElse(null),
+                    BankverbindungQuelle.XRECHNUNG));
 
             // Dokumenttyp aus XML-Inhalt bestimmen (TypeCode per extractXmlValue, unterstützt Namespace-Prefixe)
             LieferantDokumentTyp xmlTyp = LieferantDokumentTyp.RECHNUNG;

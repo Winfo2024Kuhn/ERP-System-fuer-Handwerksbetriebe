@@ -466,4 +466,4 @@ Unabhängig davon:
 | `ZugferdErstellService` | ZUGFeRD-PDF erstellen (nur Rechnungen, Gutschrift und Storno, nie aus einem Entwurf) |
 | `ZugferdExtractorService` | ZUGFeRD-Daten aus PDFs extrahieren |
 | `DokumentAnalyseService` | Analyse von Lieferanten-Dokumenten (ZUGFeRD → XML → KI) |
-| `AutoMahnVersandService` | Automatische Zahlungserinnerungen und Mahnungen |
+| `AutoMahnVersandService` | Automatische Zahlungserinnerungen und Mahnungen, ohne E-Mail-Adresse zum Drucken (`service/mahnwesen/`) |

@@ -17,15 +17,17 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp;
+import org.example.kalkulationsprogramm.domain.Firmeninformation;
 import org.example.kalkulationsprogramm.domain.Mahnstufe;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Textbaustein;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
 import org.example.kalkulationsprogramm.repository.FirmeninformationRepository;
-import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.RechnungDto;
 import org.example.kalkulationsprogramm.service.leistungsdatum.Leistungszeitraum;
+import org.example.kalkulationsprogramm.service.mahnwesen.MahnungAngaben;
+import org.example.kalkulationsprogramm.service.mahnwesen.MahnungPdfBau;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -47,13 +49,12 @@ class AutoVersandLeistungsdatumTest {
 
     @Mock private AusgangsGeschaeftsDokumentRepository dokumentRepository;
     @Mock private FirmeninformationRepository firmaRepository;
-    @Mock private ProjektDokumentRepository projektDokumentRepository;
     @Mock private FormularTemplateService formularTemplateService;
     @Mock private FormularTextbausteinDefaultService textbausteinDefaults;
     @Mock private RechnungPdfService rechnungPdfService;
 
     @InjectMocks private AutoAuftragsbestaetigungVersandService abVersand;
-    @InjectMocks private AutoMahnVersandService mahnVersand;
+    @InjectMocks private MahnungPdfBau mahnungPdf;
 
     private static AusgangsGeschaeftsDokument dokument(AusgangsGeschaeftsDokumentTyp typ, LocalDate von, LocalDate bis) {
         AusgangsGeschaeftsDokument d = new AusgangsGeschaeftsDokument();
@@ -93,11 +94,11 @@ class AutoVersandLeistungsdatumTest {
         offen.setBruttoBetrag(BigDecimal.TEN);
         offen.setFaelligkeitsdatum(LocalDate.of(2026, 12, 1));
         offen.setProjekt(new Projekt());
-        when(projektDokumentRepository.findById(23L)).thenReturn(Optional.of(offen));
         when(dokumentRepository.findByDokumentNummer("DOK-7")).thenReturn(Optional.ofNullable(rechnung));
         vorlageMitBaustein("1. Mahnung");
         when(rechnungPdfService.generatePdfBytes(any())).thenReturn(new byte[] { 1 });
-        mahnVersand.generiereVorschauPdf(23L, Mahnstufe.ERSTE_MAHNUNG);
+        mahnungPdf.pdf(mahnungPdf.entwurf(MahnungAngaben.fuer(offen, Mahnstufe.ERSTE_MAHNUNG,
+                new Firmeninformation(), LocalDate.of(2026, 12, 20))));
         ArgumentCaptor<RechnungDto> pdf = ArgumentCaptor.forClass(RechnungDto.class);
         verify(rechnungPdfService).generatePdfBytes(pdf.capture());
         return pdf.getValue();

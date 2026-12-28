@@ -1,14 +1,18 @@
 package org.example.kalkulationsprogramm.service.beleg;
 
 import org.example.kalkulationsprogramm.domain.Beleg;
+import org.example.kalkulationsprogramm.domain.BankverbindungQuelle;
+import org.example.kalkulationsprogramm.domain.GelesenesBankkonto;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
+import org.example.kalkulationsprogramm.dto.BankkontoDto;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.service.LieferantVorauskasseAutoAssigner;
+import org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,13 +38,14 @@ class ScanDokumentAnlageTest {
     @Mock private LieferantDokumentRepository dokumente;
     @Mock private LieferantGeschaeftsdokumentRepository geschaeftsdaten;
     @Mock private LieferantVorauskasseAutoAssigner vorauskasse;
+    @Mock private BankverbindungNachBelegSpeichern bankverbindung;
 
     private final ObjectMapper objectMapper = JsonMapper.builderWithJackson2Defaults().findAndAddModules().build();
     private ScanDokumentAnlage anlage;
 
     @BeforeEach
     void setUp() {
-        anlage = new ScanDokumentAnlage(dokumente, geschaeftsdaten, vorauskasse, objectMapper);
+        anlage = new ScanDokumentAnlage(dokumente, geschaeftsdaten, vorauskasse, bankverbindung, objectMapper);
         lenient().when(dokumente.save(any(LieferantDokument.class))).thenAnswer(i -> i.getArgument(0));
     }
 
@@ -125,5 +130,17 @@ class ScanDokumentAnlageTest {
         assertThat(anlage.gespeicherteKiAuslesung(beleg)).isNull();
         beleg.setKiExtraktionJson("{\"referenzNummer\":\"LS-31000555\",\"unbekanntesFeld\":1}");
         assertThat(anlage.gespeicherteKiAuslesung(beleg).getReferenzNummer()).isEqualTo("LS-31000555");
+    }
+
+    @Test
+    void bankkontoDerGesichertenAuslesungWirdZumAbgleichAngemeldet() throws Exception {
+        Beleg beleg = beleg(LieferantDokumentTyp.RECHNUNG);
+        beleg.setKiExtraktionJson(objectMapper.writeValueAsString(LieferantDokumentDto.AnalyzeResponse.builder()
+                .bankkonto(new BankkontoDto("DE02120300000000202051", null, "Max Mustermann", "ZUGFERD")).build()));
+
+        LieferantDokument dokument = legeAn(beleg, anlage.gespeicherteKiAuslesung(beleg));
+
+        verify(bankverbindung).meldeAn(dokument, new GelesenesBankkonto(
+                "DE02120300000000202051", null, "Max Mustermann", BankverbindungQuelle.ZUGFERD));
     }
 }

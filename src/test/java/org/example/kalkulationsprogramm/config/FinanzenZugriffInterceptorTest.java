@@ -112,6 +112,7 @@ class FinanzenZugriffInterceptorTest {
                 "/api/offene-posten/eingang", "/api/offene-posten/eingang/3/bezahlt",
                 "/api/projekte/offene-posten", "/api/projekte/offene-posten/bezahlt",
                 "/api/projekte/dokumente/7/bezahlt",
+                "/api/mahnwesen/mahnungen/7/druck-vorbereiten", "/api/mahnwesen/mahnungen/7/gedruckt",
                 "/api/projekte/umsatz/statistiken", "/api/projekte/umsatz/lieferanten-performance",
                 "/api/rechnungsuebersicht/ausgang", "/api/rechnungsuebersicht/merge-pdf",
                 "/api/buchhaltung/belege", "/api/buchhaltung/belege/4", "/api/buchhaltung/kassenbuch",

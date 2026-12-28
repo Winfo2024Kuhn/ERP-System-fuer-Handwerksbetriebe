@@ -20,8 +20,10 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Gleicht die IBAN einer eingelesenen Eingangsrechnung (ZUGFeRD, XRechnung, KI) mit den Bankverbindungen
- * ihres Lieferanten ab (Issue #546). Läuft in der Transaktion der Dokument-Analyse, nachdem Lieferant und
- * Belegtyp feststehen.
+ * ihres Lieferanten ab (Issue #546). Läuft in der Transaktion des Aufrufers, nachdem Lieferant und Belegtyp
+ * feststehen; der Aufrufer speichert die Geschäftsdaten danach. Direkt ruft ihn nur Analyse/Neu-Auslesen auf. Wer
+ * einen neuen Beleg anlegt (E-Mail-Anhang, Hochladen von Hand, Scan), meldet ihn über
+ * {@link BankverbindungNachBelegSpeichern} an.
  *
  * <ul>
  * <li>ungültige IBAN (Prüfziffer) oder die eigene IBAN aus den Firmendaten → nichts;</li>
@@ -80,11 +82,12 @@ public class BankverbindungAbgleich {
                 .map(IbanPruefung::normalisiere).orElse(null);
     }
 
+    /** Ohne Steuerzeichen (PostgreSQL lehnt NUL ab) und auf die Spaltenlänge gekürzt. */
     private static String kontoinhaber(String roh) {
-        if (roh == null || roh.isBlank()) {
+        String wert = roh == null ? "" : roh.replaceAll("\\p{Cntrl}", " ").strip();
+        if (wert.isEmpty()) {
             return null;
         }
-        String wert = roh.strip();
         return wert.length() > LieferantBankverbindungEingabe.MAX_TEXT
                 ? wert.substring(0, LieferantBankverbindungEingabe.MAX_TEXT) : wert;
     }

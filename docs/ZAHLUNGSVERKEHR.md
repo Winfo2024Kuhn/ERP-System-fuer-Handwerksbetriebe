@@ -30,6 +30,8 @@ Der Zahlungsstatus einer Ausgangsrechnung steht **nicht** am Geschäftsdokument 
 | `systemGeneriert` | `boolean` | `true` = automatisch beim Buchen angelegt (nur diese werden automatisch gemahnt) |
 | `mahnstufe` | `Mahnstufe` | Nur bei Mahnungen gesetzt |
 | `referenzDokument` | FK | Bei Mahnungen: Verweis auf die Original-Rechnung |
+| `perPost` | `boolean` | `true` = Mahnung an einen Kunden ohne E-Mail-Adresse, wird gedruckt und per Post verschickt |
+| `gedrucktAm` | `LocalDate` | Tag des ersten Drucks einer Mahnung per Post, leer = noch nicht gedruckt |
 
 ### 1.2 Bezahlt markieren
 
@@ -68,7 +70,7 @@ Wird eine Rechnung **storniert**, wird ihr Offener Posten automatisch als bezahl
 **Ansicht „Ausgangsrechnungen“:**
 - Kacheln: **Offene Summe**, **Rechnungen**, **Überfällig**, **Mit Mahnung**
 - Spalten: Projekt, Kunde, Rechnungsnr., Datum, Versandt, Fällig, Tage („noch X Tage“, „Heute fällig“, „Überfällig seit X Tagen“), Betrag, Dokument, Status („Bezahlt“)
-- Mahnungen stehen eingerückt unter der jeweiligen Rechnung
+- Mahnungen stehen eingerückt unter der jeweiligen Rechnung; ohne E-Mail-Adresse des Kunden zum Drucken und Verschicken per Post (siehe 5.4)
 - Knopf **„Neu laden“**
 
 ### 3.2 Rechnungen nacherfassen (derzeit ohne Oberfläche)
@@ -102,6 +104,8 @@ Lieferantenrechnungen (`LieferantGeschaeftsdokument`) verwalten den Zahlungsstat
 | `bereitsGezahlt` | Nur Hinweis: automatisch als bezahlt erkannt (KI, ZUGFeRD, Lieferant mit „Zahlung im Voraus“). Dabei wird immer auch `bezahlt` gesetzt (`bezahltAm` = Rechnungsdatum, falls leer). Haken „Bezahlt“ von Hand raus setzt beide zurück. Ob eine Rechnung in den Offenen Posten steht, entscheidet nur `bezahlt`. Altbestand (Migration V456): Rechnungen, die vorher nur automatisch als „bereits gezahlt“ erkannt waren, haben jetzt den Haken; ihr „Bezahlt am“ ist das Rechnungsdatum (so auch im Steuerberater-Export). Eine Neu-Analyse oder ein erneuter Vorauskasse-Lauf ändert den Zahlstatus eines bestehenden Dokuments nicht |
 | `zahlungsart` | Z. B. Vorauskasse, SEPA-Lastschrift, Kreditkarte, PayPal, Überweisung |
 | `genehmigt` | Freigabe durch eine berechtigte Abteilung |
+
+**Bankverbindung von der Rechnung:** Nennt eine eingelesene Rechnung eine IBAN (ZUGFeRD, XRechnung, KI – per E-Mail, von Hand hochgeladen oder gescannt), landet sie unbestätigt beim Lieferanten, und die Rechnung verweist darauf. Bei neuen Belegen läuft das direkt nach dem Speichern: Scheitert es, bleibt der Beleg vollständig, nur ohne Bankverbindung. Ein schon gesetzter Verweis wird nicht überschrieben. Bekommt ein gescannter Beleg einen anderen Lieferanten oder wird aus der Gutschrift eine Rechnung, wird erneut abgeglichen. Vor dem Überweisen bestätigt jemand mit dem Recht „Rechnungen genehmigen“ das Konto.
 
 **Ansicht „Eingangsrechnungen“:** Spalten Lieferant, Rechnungsnr., Datum, Fällig, Skonto („noch X Tage“, „abgelaufen“, „✓ genutzt“), Netto, Brutto, Dokument, Genehmigt, Status. Mit **„Bezahlte anzeigen“** werden auch bezahlte Rechnungen eingeblendet.
 
@@ -173,7 +177,7 @@ Vorlagen & Stammdaten → Administration → **Firma** → Reiter „Firmendaten
 | **Tage nach der 1. Mahnung** | Abstand 1. Mahnung → 2. Mahnung | 7 |
 | **Neues Zahlungsziel auf der Mahnung (Tage)** | So viele Tage bekommt der Kunde auf jeder Mahnung | 7 |
 
-Für den Versand braucht jede Stufe eine aktive E-Mail-Vorlage (Kommunikation → E-Mail → E-Mail Vorlagen).
+Für den Versand per E-Mail braucht jede Stufe eine aktive E-Mail-Vorlage (Kommunikation → E-Mail → E-Mail Vorlagen). Eine Mahnung per Post braucht keine.
 
 ### 5.3 Ablauf (`AutoMahnVersandService`)
 
@@ -185,29 +189,38 @@ Rechnung offen, systemGeneriert, mit Fälligkeitsdatum und Projekt
    ├─[X Tage nach Fälligkeit]────────────► ZAHLUNGSERINNERUNG
    │                                         (referenzDokument → Original-Rechnung)
    │
-   ├─[Y Tage nach Versand der Erinnerung]─► ERSTE_MAHNUNG
+   ├─[Y Tage nach Versand/Druck der Erinnerung]─► ERSTE_MAHNUNG
    │
-   └─[Z Tage nach Versand der 1. Mahnung]─► ZWEITE_MAHNUNG
+   └─[Z Tage nach Versand/Druck der 1. Mahnung]─► ZWEITE_MAHNUNG
 ```
 
 Pro Stufe passiert:
 1. Mahn-PDF erzeugen – **ohne Leistungspositionen**, nur mit Verweis auf die offene Rechnung und einem neuen Zahlungsziel (heute + eingestellte Tage)
-2. E-Mail an die erste E-Mail-Adresse des Kunden senden (ohne Adresse wird die Rechnung übersprungen)
-3. Mahnung als `ProjektGeschaeftsdokument` (`geschaeftsdokumentart = "Mahnung"`, `mahnstufe`, `referenzDokument`) speichern und die Mail im Projekt archivieren
+2. Mahnung als `ProjektGeschaeftsdokument` (`geschaeftsdokumentart = "Mahnung"`, `mahnstufe`, `referenzDokument`) speichern
+3. Hat der Kunde eine E-Mail-Adresse: Mail an die erste Adresse senden, `emailVersandDatum` setzen und die Mail im Projekt archivieren
+4. Hat er keine: nichts verschicken. Die Mahnung liegt mit `perPost = true` zum Drucken unter der Rechnung (5.4)
 
 Regeln:
 - Es wird immer nur die nächste fehlende Stufe verschickt – auch bei lange überfälligen Rechnungen folgen die Stufen nie im Tagesabstand aufeinander (Mindestabstand 1 Tag).
 - Gemahnt werden nur Rechnungen, die mit dem Programm geschrieben wurden; nacherfasste Rechnungen nicht.
 - Rechnung, Teil-, Abschlags- und Schlussrechnung sind mahnfähig.
-- Ein Lauf kann nicht doppelt laufen; ein Admin kann ihn sofort starten mit `POST /api/mahnwesen/lauf` (Antwort nennt Anzahl versendeter und fehlgeschlagener Mahnungen).
+- Ein Lauf kann nicht doppelt laufen; ein Admin kann ihn sofort starten mit `POST /api/mahnwesen/lauf` (Antwort nennt getrennt, wie viele Mahnungen per E-Mail verschickt wurden, zum Drucken bereitliegen und fehlgeschlagen sind).
+- Rechnungen ohne Kunden am Projekt werden übersprungen.
 
-### 5.4 Anzeige
+### 5.4 Mahnung ohne E-Mail-Adresse: drucken und per Post
+
+- **Eskalation:** Solange eine Mahnung per Post nicht gedruckt ist (`gedrucktAm` leer), folgt keine höhere Stufe. Danach zählt der Abstand ab dem Druckdatum. Liegen mehrere Mahnungen derselben Stufe vor, gilt das späteste Datum; ein ungedruckter Brief hält immer an.
+- **Druck vorbereiten** (`POST /api/mahnwesen/mahnungen/{id}/druck-vorbereiten`): Solange der Brief nicht gedruckt ist, wird die PDF bei jedem Aufruf neu erzeugt, auch mehrmals am selben Tag – mit heutigem Datum, neuer Zahlungsfrist, aktueller Anschrift und dem aktuell offenen Betrag. Die Nummer bleibt. Die neue PDF hat eine neue Adresse (`url`), die alte Datei wird erst nach dem Speichern gelöscht. Ist die Rechnung bezahlt oder nach Gutschriften nichts mehr offen, kommt `400`. Ein schon gedruckter Brief bleibt unverändert.
+- **Gedruckt** (`POST /api/mahnwesen/mahnungen/{id}/gedruckt`): setzt das Druckdatum auf heute. Ein zweiter Druck ändert weder Datum noch PDF.
+- **E-Mail-Adresse später eingetragen:** Die nächste Stufe geht per E-Mail. Ein schon abgelegter Brief bleibt ein Brief und muss gedruckt werden, sonst folgt keine Stufe.
+- Drucken darf jeder im Büro, der Finanzen & Controlling sehen darf (wie beim Bezahlt-Haken).
+
+### 5.5 Anzeige
 
 - **Offene Posten**: Mahnungen eingerückt unter der Rechnung, Kachel „Mit Mahnung“, Kennzeichnung der letzten Mahnstufe
 - **Projekt → Geschäftsdokumente**: Mahnungen als virtuelle Einträge (`ZAHLUNGSERINNERUNG`, `ERSTE_MAHNUNG`, `ZWEITE_MAHNUNG`) unter der Rechnung
-- PDF-Vorschau einer Stufe: `GET /api/ausgangs-dokumente/{id}/mahnung-vorschau?stufe=ZAHLUNGSERINNERUNG`
 
-### 5.5 Dokumenttypen für Mahnungen
+### 5.6 Dokumenttypen für Mahnungen
 
 Im `Dokumenttyp`-Enum (u. a. für Textbausteine) sind Mahnungen als eigene Typen abgebildet:
 
@@ -302,7 +315,8 @@ Beim endgültigen Drucken, PDF-Export oder E-Mail-Versand wird das Rechnungsdatu
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `POST` | `/api/mahnwesen/lauf` | Mahnlauf sofort starten (nur Admins) |
-| `GET` | `/api/ausgangs-dokumente/{id}/mahnung-vorschau?stufe=…` | PDF-Vorschau einer Mahnstufe |
+| `POST` | `/api/mahnwesen/mahnungen/{id}/druck-vorbereiten` | Mahnung per Post neu erzeugen (solange ungedruckt), liefert die PDF-Adresse |
+| `POST` | `/api/mahnwesen/mahnungen/{id}/gedruckt` | Druckdatum merken |
 
 ---
 
@@ -323,4 +337,7 @@ Beim endgültigen Drucken, PDF-Export oder E-Mail-Versand wird das Rechnungsdatu
 | `AusgangsGeschaeftsDokumentService` | Offene Posten beim Buchen anlegen, bei Storno als bezahlt markieren |
 | `ProjektpreisService` | Auftragspreis und Projekt-Bezahlt-Status aus Dokumenten und Offenen Posten |
 | `DateiSpeicherService` | Offene Posten lesen, bezahlt setzen |
-| `AutoMahnVersandService` | Tägliches automatisches Mahnverfahren |
+| `AutoMahnVersandService` | Tägliches automatisches Mahnverfahren: Lauf und E-Mail-Versand |
+| `service/mahnwesen/Mahnfolge` | Welche Mahnstufe wann folgt |
+| `service/mahnwesen/MahnungPdfBau` | Mahn-PDF für Lauf und Druck |
+| `service/mahnwesen/MahnungDruckService` | Mahnung per Post drucken |

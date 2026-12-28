@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -18,16 +20,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import org.example.kalkulationsprogramm.domain.BankverbindungQuelle;
+import org.example.kalkulationsprogramm.domain.GelesenesBankkonto;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
-import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
+import org.example.kalkulationsprogramm.domain.Lieferanten;
+import org.example.kalkulationsprogramm.dto.BankkontoDto;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
+import org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -54,6 +60,8 @@ class LieferantDokumentImportServiceTest {
     LieferantStandardKostenstelleAutoAssigner kostenstelle;
     @Mock
     AnmeldeCodes anmeldeCodes;
+    @Mock
+    BankverbindungNachBelegSpeichern bankverbindung;
     @InjectMocks
     LieferantDokumentImportService service;
 
@@ -166,6 +174,32 @@ class LieferantDokumentImportServiceTest {
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode().value()).isEqualTo(500));
         verify(dokumentRepository, never()).save(any());
+    }
+
+    private LieferantDokument importiereMit(BankkontoDto konto) throws Exception {
+        when(belegDateien.speichereUpload(7L, pdf)).thenReturn(
+                new ERechnungBelegDateien.Upload("Rechnung.pdf", "uuid.pdf", null, false, null, null));
+        when(dokumentRepository.save(any())).thenAnswer(a -> a.getArgument(0));
+        when(geschaeftsdokumentRepository.saveAndFlush(any())).thenAnswer(a -> a.getArgument(0));
+        var request = new LieferantDokumentDto.ImportRequest();
+        request.setBankkonto(konto);
+        return service.importiere(lieferant(), LieferantDokumentTyp.RECHNUNG, pdf, request, null);
+    }
+
+    @Test
+    void importMeldetBankkontoNachDemSpeichernAn() throws Exception {
+        var dokument = importiereMit(new BankkontoDto("DE02120300000000202051", null, "Muster Stahl KG", "ZUGFERD"));
+
+        var reihenfolge = inOrder(geschaeftsdokumentRepository, bankverbindung);
+        reihenfolge.verify(geschaeftsdokumentRepository).saveAndFlush(any());
+        reihenfolge.verify(bankverbindung).meldeAn(dokument, new GelesenesBankkonto(
+                "DE02120300000000202051", null, "Muster Stahl KG", BankverbindungQuelle.ZUGFERD));
+    }
+
+    @Test
+    void importOhneBankkontoLaeuftNormalWeiter() throws Exception {
+        assertThat(importiereMit(null).getGeschaeftsdaten()).isNotNull();
+        verify(bankverbindung).meldeAn(any(), isNull());
     }
 
     private static Lieferanten lieferant() {

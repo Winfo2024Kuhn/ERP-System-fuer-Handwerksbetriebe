@@ -52,6 +52,14 @@ public class ProjektGeschaeftsdokument extends ProjektDokument
     @Column(name = "gutgeschrieben", nullable = false, precision = 38, scale = 2)
     private BigDecimal gutgeschrieben = BigDecimal.ZERO;
 
+    /** Mahnung an einen Kunden ohne E-Mail-Adresse: wird gedruckt und per Post verschickt (V483). */
+    @Column(name = "per_post", nullable = false)
+    private boolean perPost = false;
+
+    /** Tag des ersten Drucks einer {@link #perPost}-Mahnung; {@code null} = noch nicht gedruckt. */
+    @Column(name = "gedruckt_am")
+    private LocalDate gedrucktAm;
+
     /** Was der Kunde noch schuldet: Rechnungsbetrag minus Gutschriften; null ohne Betrag. */
     public BigDecimal getOffenerBetrag() {
         if (bruttoBetrag == null) {

@@ -3,6 +3,7 @@ import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import OffenePostenEditor from './OffenePostenEditor';
+import { ConfirmProvider } from '../components/ui/confirm-dialog';
 import { ToastProvider } from '../components/ui/toast';
 import type { OffenerPosten } from '../types';
 
@@ -24,7 +25,7 @@ const offeneRechnung: OffenerPosten = {
 };
 
 const zeigeSeite = () => render(
-    <ToastProvider><MemoryRouter><OffenePostenEditor /></MemoryRouter></ToastProvider>
+    <ToastProvider><ConfirmProvider><MemoryRouter><OffenePostenEditor /></MemoryRouter></ConfirmProvider></ToastProvider>
 );
 
 /** Liefert die Liste per GET; der PATCH auf den Bezahlt-Haken antwortet wie übergeben. */

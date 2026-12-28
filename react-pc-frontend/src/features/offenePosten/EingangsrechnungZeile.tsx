@@ -3,6 +3,7 @@ import { cn } from '../../lib/utils';
 import { zahlungsartLabel } from '../../lib/zahlungsart';
 import { ERechnungHinweis } from '../lieferanten/dokumente/ERechnungHinweis';
 import { BittePruefenSchild, PruefGruende } from './BittePruefen';
+import { BankWegHinweis } from './BankWegHinweis';
 import { ZeilenSchild } from './ZeilenSchild';
 import { GezahltAnzeige } from './bezahlt/GezahltAnzeige';
 import { AuswahlHaken } from './sammelueberweisung/AuswahlHaken';
@@ -81,6 +82,7 @@ export function EingangsrechnungZeile({
                     {gruende.length > 0 && <BittePruefenSchild />}
                 </div>
                 <PruefGruende gruende={gruende} />
+                <BankWegHinweis item={item} />
                 <ERechnungHinweis
                     originalXmlUrl={item.originalXmlUrl}
                     lesefassung={item.lesefassung}

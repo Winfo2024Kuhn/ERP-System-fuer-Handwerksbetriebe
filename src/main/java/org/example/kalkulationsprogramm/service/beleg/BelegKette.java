@@ -167,6 +167,7 @@ public class BelegKette {
         }
         if (lieferantNeu || artNeu) {
             ScanDokumentEntfernung.loeseKette(dokument);
+            anlage.gleicheBankkontoErneutAb(beleg, dokument);
         }
         if (lieferantNeu || artNeu || nummerNeu) {
             zuordnung.ordneEin(dokument);
