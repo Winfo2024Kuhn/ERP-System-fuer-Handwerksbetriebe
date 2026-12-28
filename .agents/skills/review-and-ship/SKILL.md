@@ -35,8 +35,7 @@ Es laufen oft **mehrere Claude-Instanzen parallel** im selben Repo. Du darfst de
 **Ausnahme – Frontend-Build-Artefakte:** Wenn du Frontend-Code geändert und `npm run build` laufen lassen hast, darfst (und sollst) du die daraus entstehenden statischen Assets mit committen, damit der User sie nicht auf einem anderen Rechner neu bauen muss:
 
 - `src/main/resources/static/index.html`
-- `src/main/resources/static/assets/index-*.js`
-- `src/main/resources/static/assets/index-*.css`
+- `src/main/resources/static/assets/` – neue Dateien **und Löschungen** (der PC-Build räumt die Dateien früherer Builds selbst weg)
 - analoge Dateien aus dem Mobile-Build, falls Mobile betroffen war
 
 Diese gelten als „deine eigenen Änderungen", solange sie aus deinem Build entstanden sind.
@@ -154,7 +153,7 @@ git status
 # Kein "git add .", kein "git add -A". Pfade explizit angeben:
 git add <pfad/zu/eigener/datei1> <pfad/zu/eigener/datei2> ...
 # Falls Frontend gebaut wurde, zusätzlich die Build-Artefakte:
-git add src/main/resources/static/index.html src/main/resources/static/assets/index-*.js src/main/resources/static/assets/index-*.css
+git add src/main/resources/static/index.html src/main/resources/static/assets
 # Gegencheck: alles im Stage muss aus deiner eigenen Änderungsliste stammen.
 git diff --staged --name-only
 git commit -m "$(cat <<'EOF'
@@ -211,4 +210,4 @@ Push: origin/<branch>
 - **Du wartest nicht** – während der Reviewer arbeitet, kompilierst und testest du.
 - **Jede Fix-Runde startet einen neuen Review-Lauf** – nicht nur einmal reviewen.
 - **Tests grün-fummeln ist verboten.** Root Cause finden, dann fixen.
-- **Nur eigene Dateien stagen** (parallele Sessions!) – Frontend-Build-Artefakte (`static/index.html`, `static/assets/index-*.js|css`) dürfen mit, damit der User auf anderem Rechner kein `npm run build` mehr braucht.
+- **Nur eigene Dateien stagen** (parallele Sessions!) – Frontend-Build-Artefakte (`static/index.html`, `static/assets/` samt Löschungen) dürfen mit, damit der User auf anderem Rechner kein `npm run build` mehr braucht.

@@ -136,11 +136,6 @@ previewConfig.json
 /.codex/hooks.json
 /.codex/hooks/
 
-# Lokale Alt-Builds; die aktuellen, von static/index.html referenzierten Assets
-# werden weiterhin zusammen mit Frontend-Änderungen eingecheckt.
-/src/main/resources/static/assets/index-BD0n02sF.css
-/src/main/resources/static/assets/index-kgi4Icbh.js
-
 # Unter macOS/Linux von Windows-UNC-Pfadtests erzeugtes lokales Verzeichnis.
 /\\\\server\\share/
 

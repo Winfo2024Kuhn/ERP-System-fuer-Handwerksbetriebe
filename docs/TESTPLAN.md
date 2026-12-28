@@ -629,7 +629,7 @@ Damit neue Tests effizient geschrieben werden können:
 
 ## 9. Coverage-Ziele
 
-Die Abdeckung wird gemessen, aber nicht erzwungen: `./mvnw test` schreibt mit JaCoCo einen Bericht nach `target/site/jacoco`, `npm run test:coverage` erzeugt den Vitest-Bericht. Es gibt **keine Schwellwerte** (kein JaCoCo-`check`, keine Vitest-Thresholds) und keinen Coverage-Job in der CI. Aktuelle Prozentwerte sind deshalb nicht hinterlegt; die früheren Schätzungen (März 2026) sind veraltet.
+Die Abdeckung wird gemessen, aber nicht erzwungen: `./mvnw test` schreibt mit JaCoCo einen Bericht nach `target/site/jacoco` (gezielte Läufe mit `-Dtest=…` nur mit `-Djacoco.skip=false`), `npm run test:coverage` erzeugt den Vitest-Bericht. Es gibt **keine Schwellwerte** (kein JaCoCo-`check`, keine Vitest-Thresholds) und keinen Coverage-Job in der CI. Aktuelle Prozentwerte sind deshalb nicht hinterlegt; die früheren Schätzungen (März 2026) sind veraltet.
 
 | Schicht | Ziel Phase 1–2 | Ziel Phase 3–4 | Endziel |
 |---|---|---|---|

@@ -295,7 +295,10 @@ selbst korrigieren.
      pushen und im Thread kurz antworten, was geändert wurde. Hält man einen Kommentar für falsch,
      nicht still ignorieren, sondern im Thread begründen und dem Nutzer vorlegen.
    - **Merge-Konflikt:** Branch mit `origin/main` zusammenführen (im App-Worktree über
-     `mcp__ccd_host__sync_with_base_branch`), Konflikte lösen, bei Asset-Konflikten neu bauen.
+     `mcp__ccd_host__sync_with_base_branch`), Konflikte lösen. Konflikte unter `static/` nie von Hand:
+     erst die Quellen lösen, dann (im laufenden Merge) `git checkout MERGE_HEAD -- src/main/resources/static`,
+     jedes Frontend neu bauen, das der Branch geändert hat (im Zweifel beide), und
+     `git add src/main/resources/static` (die Builds löschen übrig gebliebene alte Dateien).
 3. **Nach dem Merge:** Issue-Status prüfen (`review-and-ship` Phase 4d), dann aufräumen
    (siehe „Aufräumen“).
 

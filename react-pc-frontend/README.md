@@ -24,7 +24,7 @@ Der Dev-Server leitet `/api` an das Backend weiter. Das Ziel steht in `vite.conf
 
 ## Build-Ausgabe
 
-`npm run build` schreibt nach `src/main/resources/static/` im Hauptordner. Diese Dateien sind eingecheckt: Nach Änderungen an der Oberfläche bauen und den Build mitcommitten, sonst zeigt `./mvnw spring-boot:run` den alten Stand. Der Build leert den Ordner nicht (`emptyOutDir: false`), dort liegt u. a. auch die Handy-App. Das Docker-Image baut beide Oberflächen beim Bauen selbst neu.
+`npm run build` schreibt nach `src/main/resources/static/` im Hauptordner. Diese Dateien sind eingecheckt: Nach Änderungen an der Oberfläche bauen und den Build mitcommitten, sonst zeigt `./mvnw spring-boot:run` den alten Stand. Der Build löscht unter `assets/` die Dateien früherer Builds (`vite/alteBuildDateien.ts`), diese Löschungen gehören mit in den Commit. Alles andere im Ordner bleibt stehen, dort liegt u. a. auch die Handy-App. Das Docker-Image baut beide Oberflächen beim Bauen selbst neu.
 
 ## Aufbau
 

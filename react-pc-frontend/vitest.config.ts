@@ -9,7 +9,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/setupTests.ts',
     css: false,
-    include: ['src/**/*.{test,spec}.{ts,tsx}'],
+    include: ['src/**/*.{test,spec}.{ts,tsx}', 'vite/**/*.test.ts'],
     testTimeout: 20000,
     // Aufrufverlauf aller Mocks vor jedem Test leeren (Implementierungen bleiben). Sonst finden
     // calls.find()/toHaveBeenCalledTimes bei gemischter Reihenfolge Aufrufe früherer Tests.
