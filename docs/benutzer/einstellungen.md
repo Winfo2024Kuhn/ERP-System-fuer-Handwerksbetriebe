@@ -45,7 +45,7 @@ Unter **Einstellungen → Abteilungen & Rechte → Abteilungen**:
 - **Umbenennen:** Stift neben der Abteilung. Nur der Name ändert sich; Mitarbeiter, Arbeitsgänge und Rechte bleiben zugeordnet.
 - **Löschen:** Papierkorb. Das geht erst, wenn kein Mitarbeiter (auch kein ausgeschiedener) und kein Arbeitsgang mehr zur Abteilung gehört; sonst sagt das Programm, was noch zugeordnet ist. Mit der Abteilung verschwinden ihre Rechte und ihre Freigaben für E-Mail-Postfächer.
 
-Welcher Mitarbeiter zu welcher Abteilung gehört, legt man beim Mitarbeiter fest. Die Arbeitsgänge einer Abteilung pflegt der Admin unter **Vorlagen & Stammdaten → Arbeitsgänge**; diese Seite sehen nur Admins, und nur Admins dürfen Arbeitsgänge und Stundensätze anlegen, ändern oder löschen. Was eine Stunde kosten muss, rechnet dort der Knopf „Was muss meine Stunde kosten?“ aus, siehe [Stundensatz ausrechnen](stundensatz-rechner.md). Die Auswahl der Arbeitsgänge beim Stempeln und in der Zeiterfassung sehen weiterhin alle.
+Welcher Mitarbeiter zu welcher Abteilung gehört, legt ein Admin beim Mitarbeiter fest. Die Arbeitsgänge einer Abteilung pflegt der Admin unter **Vorlagen & Stammdaten → Arbeitsgänge**; diese Seite sehen nur Admins, und nur Admins dürfen Arbeitsgänge und Stundensätze anlegen, ändern oder löschen. Was eine Stunde kosten muss, rechnet dort der Knopf „Was muss meine Stunde kosten?“ aus, siehe [Stundensatz ausrechnen](stundensatz-rechner.md). Die Auswahl der Arbeitsgänge beim Stempeln und in der Zeiterfassung sehen weiterhin alle.
 
 ## Rechte pro Abteilung
 
@@ -64,7 +64,7 @@ Die Rechte wirken über den Mitarbeiter, mit dem ein Benutzer verknüpft ist. Ei
 
 „Darf „Finanzen & Controlling“ sehen“ steuert, wer den Bereich **Finanzen & Controlling** bekommt (Offene Posten, Rechnungen, Belege & Kasse, Mietabrechnung, Erfolgsanalyse, Kostenstellen): Ohne Haken verschwindet er am PC und in der Handy-Ansicht aus dem Menü, und ruft jemand eine dieser Seiten direkt auf, steht dort „Finanzen & Controlling ist für deinen Zugang ausgeblendet.“ Admins und der Geschäftsführer sehen den Bereich immer. Lohnbeträge sieht man damit noch nicht.
 
-„Darf Löhne & Lohnabrechnungen sehen“ gibt einer Abteilung die Löhne frei: Lohnabrechnungen, Stundenlöhne und Monatslöhne in den Mitarbeiter-Stammdaten, den Stundenlohn-Verlauf und die Lohnkosten in der Erfolgsanalyse. Wer den Haken hat, kann Löhne auch ändern. Admins und der Geschäftsführer sehen Löhne immer; in der Handy-App sind Löhne nie sichtbar. Mehr dazu unter [Mitarbeiter & Lohn](mitarbeiter-lohn.md).
+„Darf Löhne & Lohnabrechnungen sehen“ gibt einer Abteilung die Löhne frei: Lohnabrechnungen, Stundenlöhne und Monatslöhne in den Mitarbeiter-Stammdaten, den Stundenlohn-Verlauf und die Lohnkosten in der Erfolgsanalyse. Ändern können Löhne und Lohnabrechnungen nur Admins. Admins und der Geschäftsführer sehen Löhne immer; in der Handy-App sind Löhne nie sichtbar. Mehr dazu unter [Mitarbeiter & Lohn](mitarbeiter-lohn.md).
 
 ## Ablageort für Zeichnungen und Tabellen
 

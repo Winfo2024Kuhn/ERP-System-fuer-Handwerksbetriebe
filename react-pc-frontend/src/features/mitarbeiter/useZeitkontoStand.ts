@@ -7,8 +7,6 @@ interface Anlass {
     bearbeitenOffen: boolean;
     arbeitszeitOffen: boolean;
     mitarbeiterId: number | undefined;
-    /** Zeitkonten pflegen nur Admins; für alle anderen wird nichts geladen. */
-    istAdmin: boolean;
 }
 
 /**
@@ -17,7 +15,7 @@ interface Anlass {
  * sobald beide Dialoge zu sind.
  */
 export function useZeitkontoStand(anlass: Anlass) {
-    const { bearbeitenOffen, arbeitszeitOffen, mitarbeiterId, istAdmin } = anlass;
+    const { bearbeitenOffen, arbeitszeitOffen, mitarbeiterId } = anlass;
     const toast = useToast();
     const [status, setStatus] = useState<ZeitkontoStatus | null>(null);
     const [modelle, setModelle] = useState<Zeitkontenmodell[]>([]);
@@ -42,11 +40,10 @@ export function useZeitkontoStand(anlass: Anlass) {
     const [vorher, setVorher] = useState(anlass);
     if (vorher.bearbeitenOffen !== bearbeitenOffen
         || vorher.arbeitszeitOffen !== arbeitszeitOffen
-        || vorher.mitarbeiterId !== mitarbeiterId
-        || vorher.istAdmin !== istAdmin) {
-        setVorher({ bearbeitenOffen, arbeitszeitOffen, mitarbeiterId, istAdmin });
+        || vorher.mitarbeiterId !== mitarbeiterId) {
+        setVorher({ bearbeitenOffen, arbeitszeitOffen, mitarbeiterId });
         if (bearbeitenOffen && mitarbeiterId) {
-            if (istAdmin) setLaedt(true);
+            setLaedt(true);
         } else if (!bearbeitenOffen && !arbeitszeitOffen) {
             setStatus(null);
         }
@@ -54,8 +51,8 @@ export function useZeitkontoStand(anlass: Anlass) {
 
     // Nur beim Öffnen oder für einen anderen Mitarbeiter erneut laden.
     useEffect(() => {
-        if (bearbeitenOffen && mitarbeiterId && istAdmin) void laden(mitarbeiterId);
-    }, [bearbeitenOffen, arbeitszeitOffen, mitarbeiterId, istAdmin, laden]);
+        if (bearbeitenOffen && mitarbeiterId) void laden(mitarbeiterId);
+    }, [bearbeitenOffen, arbeitszeitOffen, mitarbeiterId, laden]);
 
     return { status, setStatus, modelle, laedt };
 }

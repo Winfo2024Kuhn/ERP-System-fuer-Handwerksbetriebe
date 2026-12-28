@@ -23,14 +23,14 @@ const MAX = {
     jahresUrlaub: 30, stundenlohn: null, hatAnmeldeCode: false, istGeschaeftsfuehrer: false,
 };
 
-async function stubbe(page: Page, zusatz: Partial<Stand> = {}) {
+async function stubbe(page: Page, zusatz: Partial<Stand> = {}, admin = true) {
     const puts: { mitarbeiterId: number; jahr: number; tage: number | null }[] = [];
     let stand: Stand = { jahr: new Date().getFullYear(), tage: 4, berechnet: 4, manuell: false, verfallsdatum: `${new Date().getFullYear()}-03-31`, ...zusatz };
     await page.route('**/api/**', async (route) => {
         const anfrage = route.request();
         const pfad = new URL(anfrage.url()).pathname;
         if (pfad === '/api/auth/me') {
-            return json(route, { id: 1, displayName: 'Max Mustermann', username: 'max', active: true, roles: ['ADMIN'], admin: true, requiresInitialSetup: false });
+            return json(route, { id: 1, displayName: 'Max Mustermann', username: 'max', active: true, roles: [admin ? 'ADMIN' : 'USER'], admin, requiresInitialSetup: false });
         }
         if (pfad === '/api/notifications/summary') return json(route, { totalCount: 0, categories: [], recentItems: [] });
         if (pfad === '/api/mitarbeiter/seite') return json(route, listenSeite([MAX], anfrage.url()));
@@ -78,6 +78,20 @@ test('Resturlaub aus dem Vorjahr von Hand festlegen und zurücknehmen', async ({
     await expect(feld).toHaveValue('4');
     expect(puts.map(p => p.tage)).toEqual([2.5, null]);
     expect(puts.every(p => p.mitarbeiterId === 7)).toBe(true);
+});
+
+test('Ohne Admin-Recht ist der Resturlaub nur zu sehen', async ({ page }, info) => {
+    await stubbe(page, { tage: 2.5, manuell: true }, false);
+    await page.goto('/mitarbeiter');
+    await page.getByText('Mustermann', { exact: true }).click();
+
+    const rest = page.getByText('2,5 Tage', { exact: true });
+    await expect(rest).toBeVisible();
+    await expect(page.getByText(/Ändern können das nur Admins\./)).toHaveCount(1);
+    await expect(page.getByRole('textbox', { name: 'Resturlaub aus dem Vorjahr in Tagen' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Wieder ausrechnen lassen/ })).toHaveCount(0);
+    await rest.scrollIntoViewIfNeeded();
+    await designPruefung(page, info, 'mitarbeiter-resturlaub-nur-ansehen');
 });
 
 test('Urlaubsanspruch im Eintrittsjahr mit Grund und Info-Button', async ({ page }, info) => {

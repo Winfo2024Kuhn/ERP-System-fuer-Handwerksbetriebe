@@ -78,7 +78,7 @@ public class Abteilung {
     private Boolean darfFinanzenSehen = false;
 
     /**
-     * Mitarbeiter dieser Abteilung sehen und ändern Löhne wie Admins und die Geschäftsführung
+     * Mitarbeiter dieser Abteilung sehen Löhne wie Admins und die Geschäftsführung (ändern nur Admins)
      * (Lohnabrechnungen, Lohnfelder und Stundenlohn-Verlauf der Mitarbeiter, Lohnkosten der
      * Erfolgsanalyse) – Prüfung nur über {@code service.lohn.LohnZugriff}. Lohn-Stammdaten der Firma und
      * BG-Bescheide bleiben Admin-Sache.

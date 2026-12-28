@@ -4,9 +4,8 @@ import { lohnartOderStandard, pruefeLohnart, type Lohnart } from './lohnartEntwu
 import { pruefeProduktiveStunden } from './produktiveStunden';
 
 /**
- * Lohnfelder des Mitarbeiters. Nur wer das Lohn-Recht hat, sieht und ändert sie; der Server
- * liefert sie anderen leer. Deshalb schickt das Formular sie ohne Lohn-Recht
- * gar nicht mit, damit leere Felder nie wie „löschen“ aussehen.
+ * Lohnfelder des Mitarbeiters. Im Formular stehen sie als Text. Zum Speichern fallen sie erst ganz weg
+ * (`ohneLohnFelder`) und kommen dann nur geprüft als Zahlen dazu (`lohnWerteFuerSpeichern`).
  */
 export const LOHN_FELDER = [
     'stundenlohn', 'festerMonatslohn', 'monatslohnAktuell', 'kalkulatorischerLohnMonat', 'geldwertVorteilMonat',
@@ -44,7 +43,7 @@ export interface LohnWerte {
     keineVerkaufbarenStunden: boolean;
 }
 
-/** Prüft alle Lohnfelder vor dem Speichern (nur mit Lohn-Recht) und wandelt sie in Zahlen um. */
+/** Prüft alle Lohnfelder vor dem Speichern und wandelt sie in Zahlen um. */
 export function lohnWerteFuerSpeichern(e: LohnEntwurf): { ok: true; werte: LohnWerte } | { ok: false; meldung: string } {
     const geschaeftsfuehrer = !!e.istGeschaeftsfuehrer;
     const lohn = pruefeLohnart({

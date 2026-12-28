@@ -43,7 +43,7 @@ public class MitarbeiterErstellenDto {
     private BigDecimal produktiveStundenProWoche;
     /**
      * {@code true}, wenn das Formular die Lohnfelder wirklich mitschickt. Fehlt es oder ist es
-     * {@code false}, bleiben die Lohnfelder beim Speichern unverändert (z. B. Recht noch nicht geladen).
+     * {@code false}, bleiben die Lohnfelder beim Speichern unverändert.
      */
     private Boolean mitLohnfeldern;
 }

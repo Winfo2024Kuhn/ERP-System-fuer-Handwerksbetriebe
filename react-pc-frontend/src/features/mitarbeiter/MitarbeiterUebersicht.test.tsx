@@ -15,10 +15,10 @@ const stand = (teil: Partial<MitarbeiterSeiteStand> = {}): MitarbeiterSeiteStand
     setzeSeite: vi.fn(), setzeSuche: vi.fn(), setzeFilter: vi.fn(), filterZuruecksetzen: vi.fn(), neuLaden: vi.fn(), ...teil,
 });
 
-function zeichne(s: MitarbeiterSeiteStand) {
+function zeichne(s: MitarbeiterSeiteStand, darfAendern = true) {
     const onOeffnen = vi.fn();
     const onNeu = vi.fn();
-    const ergebnis = render(<MitarbeiterUebersicht liste={s} abteilungen={abteilungen} onNeu={onNeu} onOeffnen={onOeffnen} />);
+    const ergebnis = render(<MitarbeiterUebersicht liste={s} abteilungen={abteilungen} darfAendern={darfAendern} onNeu={onNeu} onOeffnen={onOeffnen} />);
     return { onOeffnen, onNeu, ...ergebnis };
 }
 
@@ -94,6 +94,17 @@ describe('MitarbeiterUebersicht', () => {
         expect(screen.getAllByRole('button', { name: 'Neuer Mitarbeiter' })).toHaveLength(1);
         await userEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
         expect(s.filterZuruecksetzen).toHaveBeenCalled();
+    });
+
+    it('bietet ohne Admin-Recht nirgends „Neuer Mitarbeiter“ an', () => {
+        const { unmount } = zeichne(stand(), false);
+        expect(screen.queryByRole('button', { name: 'Neuer Mitarbeiter' })).toBeNull();
+        unmount();
+
+        zeichne(stand({ eintraege: [], gesamt: 0, seite: 0 }), false);
+        expect(screen.getByText('Noch keine Mitarbeiter')).toBeVisible();
+        expect(screen.getByText('Neue Mitarbeiter legt ein Admin an.')).toBeVisible();
+        expect(screen.queryByRole('button', { name: 'Neuer Mitarbeiter' })).toBeNull();
     });
 
     it('bietet ohne aktive, aber mit nicht aktiven Mitarbeitern „Nicht aktive anzeigen“ an', async () => {

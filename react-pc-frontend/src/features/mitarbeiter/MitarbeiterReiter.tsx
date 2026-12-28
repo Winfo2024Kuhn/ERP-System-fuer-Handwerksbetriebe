@@ -21,6 +21,8 @@ interface Props {
     mitarbeiter: Mitarbeiter;
     /** Admin, Geschäftsführer oder Abteilung mit „Darf Löhne & Lohnabrechnungen sehen“ (`GET /api/lohnabrechnungen/berechtigung`). */
     darfLohnSehen: boolean;
+    /** Dokumente, Notizen, Lohnabrechnungen und Stundenlohn ändern nur Admins; alle anderen sehen sie an. */
+    darfAendern: boolean;
     aktiv: MitarbeiterReiterId;
     onAktiv: (reiter: MitarbeiterReiterId) => void;
     dokumente: MitarbeiterDokumenteDaten;
@@ -31,7 +33,7 @@ interface Props {
 }
 
 /** Reiterleiste und Inhalt der Mitarbeiter-Detailansicht. */
-export function MitarbeiterReiter({ mitarbeiter, darfLohnSehen, aktiv, onAktiv, dokumente, notizen, lohnabrechnungen, onStundenlohnGeaendert }: Props) {
+export function MitarbeiterReiter({ mitarbeiter, darfLohnSehen, darfAendern, aktiv, onAktiv, dokumente, notizen, lohnabrechnungen, onStundenlohnGeaendert }: Props) {
     const erlaubt = (recht: Recht) => recht === 'alle' || darfLohnSehen;
     return (
         <>
@@ -60,14 +62,14 @@ export function MitarbeiterReiter({ mitarbeiter, darfLohnSehen, aktiv, onAktiv, 
             </div>
 
             {aktiv === 'dokumente' && (
-                <DokumenteReiter dokumente={dokumente.dokumente} onHochladen={datei => void dokumente.hochladen(mitarbeiter.id, datei)} />
+                <DokumenteReiter dokumente={dokumente.dokumente} darfAendern={darfAendern} onHochladen={datei => void dokumente.hochladen(mitarbeiter.id, datei)} />
             )}
-            {aktiv === 'notizen' && <NotizenReiter mitarbeiterId={mitarbeiter.id} daten={notizen} />}
+            {aktiv === 'notizen' && <NotizenReiter mitarbeiterId={mitarbeiter.id} daten={notizen} darfAendern={darfAendern} />}
             {aktiv === 'lohnabrechnungen' && darfLohnSehen && (
-                <LohnabrechnungenReiter daten={lohnabrechnungen} mitarbeiter={{ id: mitarbeiter.id, name: `${mitarbeiter.vorname} ${mitarbeiter.nachname}`.trim() }} />
+                <LohnabrechnungenReiter daten={lohnabrechnungen} darfAendern={darfAendern} mitarbeiter={{ id: mitarbeiter.id, name: `${mitarbeiter.vorname} ${mitarbeiter.nachname}`.trim() }} />
             )}
             {aktiv === 'stundenlohn' && darfLohnSehen && (
-                <StundenlohnHistorieList mitarbeiterId={mitarbeiter.id} onChange={onStundenlohnGeaendert} />
+                <StundenlohnHistorieList mitarbeiterId={mitarbeiter.id} darfAendern={darfAendern} onChange={onStundenlohnGeaendert} />
             )}
         </>
     );

@@ -214,7 +214,7 @@ class MitarbeiterControllerTest {
         @DisplayName("Erstellt Mitarbeiter und gibt 200 zurück")
         void erstelltMitarbeiterErfolgreich() throws Exception {
             MitarbeiterDto result = buildMitarbeiterDto(1L, "Max", "Muster");
-            given(service.save(isNull(), any(MitarbeiterErstellenDto.class), any(MitarbeiterService.Rechte.class))).willReturn(result);
+            given(service.save(isNull(), any(MitarbeiterErstellenDto.class))).willReturn(result);
 
             MitarbeiterErstellenDto dto = new MitarbeiterErstellenDto();
             dto.setVorname("Max");
@@ -233,7 +233,7 @@ class MitarbeiterControllerTest {
         void sqlInjectionImVornameWirdIgnoriert() throws Exception {
             String sqlInject = "'; DROP TABLE mitarbeiter; --";
             MitarbeiterDto result = buildMitarbeiterDto(1L, sqlInject, "Test");
-            given(service.save(isNull(), any(MitarbeiterErstellenDto.class), any(MitarbeiterService.Rechte.class))).willReturn(result);
+            given(service.save(isNull(), any(MitarbeiterErstellenDto.class))).willReturn(result);
 
             MitarbeiterErstellenDto dto = new MitarbeiterErstellenDto();
             dto.setVorname(sqlInject);
@@ -250,7 +250,7 @@ class MitarbeiterControllerTest {
         void xssImNamenWirdIgnoriert() throws Exception {
             String xss = "<script>alert('XSS')</script>";
             MitarbeiterDto result = buildMitarbeiterDto(1L, xss, "Test");
-            given(service.save(isNull(), any(MitarbeiterErstellenDto.class), any(MitarbeiterService.Rechte.class))).willReturn(result);
+            given(service.save(isNull(), any(MitarbeiterErstellenDto.class))).willReturn(result);
 
             MitarbeiterErstellenDto dto = new MitarbeiterErstellenDto();
             dto.setVorname(xss);
@@ -267,7 +267,7 @@ class MitarbeiterControllerTest {
         void ueberlangerVornameWirdAkzeptiert() throws Exception {
             String lang = "A".repeat(10001);
             MitarbeiterDto result = buildMitarbeiterDto(1L, lang, "Test");
-            given(service.save(isNull(), any(MitarbeiterErstellenDto.class), any(MitarbeiterService.Rechte.class))).willReturn(result);
+            given(service.save(isNull(), any(MitarbeiterErstellenDto.class))).willReturn(result);
 
             MitarbeiterErstellenDto dto = new MitarbeiterErstellenDto();
             dto.setVorname(lang);
@@ -297,7 +297,7 @@ class MitarbeiterControllerTest {
         @DisplayName("Aktualisiert Mitarbeiter erfolgreich")
         void aktualisiertMitarbeiterErfolgreich() throws Exception {
             MitarbeiterDto result = buildMitarbeiterDto(1L, "Max", "Müller");
-            given(service.save(eq(1L), any(MitarbeiterErstellenDto.class), any(MitarbeiterService.Rechte.class))).willReturn(result);
+            given(service.save(eq(1L), any(MitarbeiterErstellenDto.class))).willReturn(result);
 
             MitarbeiterErstellenDto dto = new MitarbeiterErstellenDto();
             dto.setVorname("Max");
@@ -458,12 +458,11 @@ class MitarbeiterControllerTest {
         }
 
         @Test
-        @DisplayName("Nicht-Admins bekommen keine Lohnbeträge (Liste, Einzelansicht, Speichern)")
+        @DisplayName("Nicht-Admins bekommen keine Lohnbeträge (Liste, Einzelansicht)")
         void nichtAdminSiehtKeinenLohn() throws Exception {
             var benutzer = anmeldung(false);
             given(service.list()).willReturn(List.of(mitLohn()));
             given(service.findById(1L)).willReturn(Optional.of(mitLohn()));
-            given(service.save(eq(1L), any(MitarbeiterErstellenDto.class), any(MitarbeiterService.Rechte.class))).willReturn(mitLohn());
 
             for (var anfrage : List.of(get("/api/mitarbeiter").principal(benutzer),
                     get("/api/mitarbeiter/1").principal(benutzer))) {
@@ -476,11 +475,6 @@ class MitarbeiterControllerTest {
                         .andExpect(jsonPath("$..produktiveStundenProWoche").value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.nullValue())))
                         .andExpect(jsonPath("$..vorname").value(org.hamcrest.Matchers.hasItem("Max")));
             }
-            mockMvc.perform(put("/api/mitarbeiter/1").principal(benutzer).contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"vorname\":\"Max\",\"nachname\":\"Mustermann\",\"stundenlohn\":99}"))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.stundenlohn").doesNotExist());
-            org.mockito.Mockito.verify(service).save(eq(1L), any(MitarbeiterErstellenDto.class), eq(MitarbeiterService.Rechte.KEINE));
         }
 
         @Test
@@ -489,7 +483,7 @@ class MitarbeiterControllerTest {
             var admin = anmeldung(true);
             given(lohnZugriff.darfLohnSehen(admin)).willReturn(true);
             given(service.findById(1L)).willReturn(Optional.of(mitLohn()));
-            given(service.save(eq(1L), any(MitarbeiterErstellenDto.class), any(MitarbeiterService.Rechte.class))).willReturn(mitLohn());
+            given(service.save(eq(1L), any(MitarbeiterErstellenDto.class))).willReturn(mitLohn());
 
             mockMvc.perform(get("/api/mitarbeiter/1").principal(admin))
                     .andExpect(jsonPath("$.stundenlohn").value(18.50))
@@ -498,7 +492,7 @@ class MitarbeiterControllerTest {
             mockMvc.perform(put("/api/mitarbeiter/1").principal(admin).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"vorname\":\"Max\",\"nachname\":\"Mustermann\"}"))
                     .andExpect(status().isOk());
-            org.mockito.Mockito.verify(service).save(eq(1L), any(MitarbeiterErstellenDto.class), eq(MitarbeiterService.Rechte.ADMIN));
+            org.mockito.Mockito.verify(service).save(eq(1L), any(MitarbeiterErstellenDto.class));
         }
     }
 
@@ -507,22 +501,17 @@ class MitarbeiterControllerTest {
     class AbteilungMitLohnrecht {
 
         @Test
-        @DisplayName("sieht und speichert Lohnfelder")
-        void siehtUndSpeichertLohn() throws Exception {
+        @DisplayName("sieht Lohnfelder")
+        void siehtLohn() throws Exception {
             var buchhaltung = anmeldung(false);
             given(lohnZugriff.darfLohnSehen(buchhaltung)).willReturn(true);
             MitarbeiterDto anderer = buildMitarbeiterDto(1L, "Max", "Mustermann");
             anderer.setStundenlohn(new java.math.BigDecimal("18.50"));
             given(service.findById(1L)).willReturn(Optional.of(anderer));
-            given(service.save(eq(1L), any(MitarbeiterErstellenDto.class), any(MitarbeiterService.Rechte.class))).willReturn(anderer);
 
             mockMvc.perform(get("/api/mitarbeiter/1").principal(buchhaltung))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.stundenlohn").value(18.50));
-            mockMvc.perform(put("/api/mitarbeiter/1").principal(buchhaltung).contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"vorname\":\"Max\",\"nachname\":\"Mustermann\",\"stundenlohn\":19}"))
-                    .andExpect(status().isOk());
-            org.mockito.Mockito.verify(service).save(eq(1L), any(MitarbeiterErstellenDto.class), eq(new MitarbeiterService.Rechte(false, true)));
         }
     }
 

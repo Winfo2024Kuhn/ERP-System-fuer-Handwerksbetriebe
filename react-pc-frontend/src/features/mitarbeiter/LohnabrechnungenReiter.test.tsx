@@ -21,12 +21,25 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
-const zeichne = (d: LohnabrechnungenDaten) => render(<ToastProvider><LohnabrechnungenReiter daten={d} mitarbeiter={MAX} /></ToastProvider>);
+const zeichne = (d: LohnabrechnungenDaten, darfAendern = true) => render(<ToastProvider><LohnabrechnungenReiter daten={d} mitarbeiter={MAX} darfAendern={darfAendern} /></ToastProvider>);
 
 describe('LohnabrechnungenReiter', () => {
     it('erklärt eine leere Liste und wie man nachträgt', () => {
         zeichne(daten([]));
         expect(screen.getByText('Lohnabrechnungen kommen automatisch aus den E-Mails des Steuerberaters. Fehlt eine, kannst du sie hier nachtragen.')).toBeVisible();
+    });
+
+    it('zeigt ohne Admin-Recht alles zum Ansehen, aber kein Nachtragen und keinen Stift', () => {
+        const { unmount } = zeichne(daten([abrechnung({ anzahlFassungen: 2 })]), false);
+        expect(screen.getByRole('button', { name: 'PDF ansehen' })).toBeVisible();
+        expect(screen.getByRole('link', { name: 'PDF herunterladen' })).toBeVisible();
+        expect(screen.getByText('2 frühere Fassungen')).toBeVisible();
+        expect(screen.queryByRole('button', { name: 'Lohnabrechnung nachtragen' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Lohnabrechnung bearbeiten' })).toBeNull();
+        unmount();
+
+        zeichne(daten([]), false);
+        expect(screen.getByText('Lohnabrechnungen kommen automatisch aus den E-Mails des Steuerberaters. Fehlt eine, kann ein Admin sie nachtragen.')).toBeVisible();
     });
 
     it('zeigt Ansehen und Herunterladen nur bei Abrechnungen mit PDF und kennzeichnet von Hand nachgetragene', () => {

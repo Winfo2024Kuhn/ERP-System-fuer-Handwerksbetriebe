@@ -9,8 +9,7 @@ import MitarbeiterEditor from './MitarbeiterEditor';
 const auth = vi.hoisted(() => ({ isAdmin: true, user: null as null | { mitarbeiter?: { id: number } } }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => auth }));
 // Recht „Zeiterfassung sehen“: true = ja, false = nein, null = wird noch geprüft.
-const zeiterfassung = vi.hoisted(() => ({ darf: true as boolean | null }));
-vi.mock('../features/zeiterfassung/useZeiterfassungSichtbarkeit', () => ({ useZeiterfassungSichtbarkeit: () => zeiterfassung.darf }));
+vi.mock('../features/zeiterfassung/useZeiterfassungSichtbarkeit', () => ({ useZeiterfassungSichtbarkeit: () => true }));
 
 const MITARBEITER = {
     id: 42, vorname: 'Max', nachname: 'Mustermann', strasse: null, plz: null, ort: null,
@@ -82,7 +81,7 @@ describe('MitarbeiterEditor Task 8 – atomare Arbeitszeit', () => {
         global.fetch = fetchMock as unknown as typeof fetch;
     });
 
-    afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); auth.isAdmin = true; auth.user = null; zeiterfassung.darf = true; });
+    afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); auth.isAdmin = true; auth.user = null; });
 
     it('zeigt die fehlende Einrichtung, erstellt eine Vorschau und speichert nur über den Wechsel-Endpunkt', async () => {
         const user = userEvent.setup();
@@ -218,7 +217,7 @@ describe('MitarbeiterEditor Task 8 – atomare Arbeitszeit', () => {
         auth.user = { mitarbeiter: { id: 7 } };
         const { unmount } = renderEditor();
         await user.click(await screen.findByText('Mustermann', { exact: true }));
-        await screen.findByRole('button', { name: 'Bearbeiten' });
+        await screen.findByText('Du kannst hier nur ansehen. Ändern können das nur Admins.');
         expect(screen.queryByRole('button', { name: /Code erstellen/ })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /QR-Code/ })).not.toBeInTheDocument();
         unmount();
@@ -228,23 +227,4 @@ describe('MitarbeiterEditor Task 8 – atomare Arbeitszeit', () => {
         await user.click(await screen.findByText('Mustermann', { exact: true }));
         expect(await screen.findByRole('button', { name: /Code erstellen/ })).toBeVisible();
     });
-
-    it.each([[true], [false]])('blendet Arbeitszeit und Zeitkonto ohne Admin aus, lädt nichts und speichert den Rest (Zeiterfassungs-Recht: %s)', async (darf) => {
-        const user = userEvent.setup();
-        auth.isAdmin = false;
-        zeiterfassung.darf = darf;
-        renderEditor();
-        await user.click(await screen.findByText('Mustermann', { exact: true }));
-        await user.click(screen.getByRole('button', { name: 'Bearbeiten' }));
-        expect(await screen.findByText('Mitarbeiter ist im System aktiv und kann sich anmelden')).toBeVisible();
-        expect(screen.queryByText('Arbeitszeit erfassen')).not.toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /Arbeitszeit (bearbeiten|einrichten|ausschalten)/ })).not.toBeInTheDocument();
-
-        await user.click(screen.getByRole('button', { name: 'Speichern' }));
-        expect(await screen.findByText('Mitarbeiter gespeichert.')).toBeVisible();
-        expect(requests.some(request => request.url === '/api/mitarbeiter/42' && request.init?.method === 'PUT')).toBe(true);
-        expect(requests.filter(request => /zeitkonten/.test(request.url))).toHaveLength(0);
-        expect(screen.queryByText(/Arbeitszeit.* konnten? nicht geladen werden/)).not.toBeInTheDocument();
-    });
-
 });

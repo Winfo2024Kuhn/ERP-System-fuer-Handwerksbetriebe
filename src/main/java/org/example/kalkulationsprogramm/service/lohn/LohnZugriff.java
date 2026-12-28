@@ -23,8 +23,9 @@ import lombok.RequiredArgsConstructor;
  * zugeordnete Mitarbeiter ist aktiv, ein Mensch (kein System-Mitarbeiter) und in mindestens einer
  * Abteilung mit {@code darfLohnSehen}. Die eine Lohnregel des Programms: Lohnabrechnungen
  * ({@code /api/lohnabrechnungen/**}) und Stundenlohn-Verlauf (beides über {@code LohnZugriffRegel}),
- * Lohnfelder der Mitarbeiter-Stammdaten (lesen und speichern, {@code MitarbeiterController}), Lohnkosten der Erfolgsanalyse und
- * {@code GET /api/lohnabrechnungen/berechtigung}. Nur für Admins bleiben die Lohn-Stammdaten der Firma
+ * Lohnfelder der Mitarbeiter-Stammdaten ({@code MitarbeiterController}), Lohnkosten der Erfolgsanalyse und
+ * {@code GET /api/lohnabrechnungen/berechtigung}. Sie erlaubt nur das Ansehen: Ändern dürfen Löhne und
+ * Lohnabrechnungen nur Admins ({@code NurAdminAmPc}). Ebenso nur für Admins sind die Lohn-Stammdaten der Firma
  * (schreibende {@code /api/lohn-stammdaten/**}) und die BG-Bescheide ({@code /api/firma/**}).</p>
  *
  * <p>Läuft auch in der Security-Filterkette (ohne offene Session der Datenbank), deshalb eine

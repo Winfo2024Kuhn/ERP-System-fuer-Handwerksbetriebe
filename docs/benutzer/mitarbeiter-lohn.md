@@ -1,6 +1,6 @@
 # Lohn beim Mitarbeiter, Minijob-Grenze und Ehegattengehalt
 
-Der Lohn einer Person wird an genau einer Stelle eingestellt: beim Mitarbeiter unter **Vorlagen & Stammdaten → Mitarbeiter**, „Bearbeiten“, Bereich **Lohn**. Der [Stundensatz-Rechner](stundensatz-rechner.md) und die Ehegattengehalt-Automatik im Kassenbuch nehmen den Betrag von dort.
+Der Lohn einer Person wird an genau einer Stelle eingestellt, und nur von einem Admin: beim Mitarbeiter unter **Vorlagen & Stammdaten → Mitarbeiter**, „Bearbeiten“, Bereich **Lohn**. Der [Stundensatz-Rechner](stundensatz-rechner.md) und die Ehegattengehalt-Automatik im Kassenbuch nehmen den Betrag von dort.
 
 **Mitarbeiter finden:** Die Übersicht zeigt 24 Mitarbeiter je Seite, sortiert nach Nachname. Darunter steht zum Beispiel „Seite 2 von 3 · 57 Mitarbeiter“, mit „Zurück“ und „Weiter“ blättert man. Das Suchfeld sucht nach Name oder E-Mail über alle Mitarbeiter.
 
@@ -8,11 +8,13 @@ Der Lohn einer Person wird an genau einer Stelle eingestellt: beim Mitarbeiter u
 
 Seite, Suche und Filter stehen in der Adresse, ein Lesezeichen oder der Zurück-Knopf führt also genau dorthin.
 
-**Wer sieht den Lohn?** Für alle Lohndaten gilt eine Regel: Admins, Geschäftsführer und Mitarbeiter einer Abteilung mit dem Häkchen „Löhne & Lohnabrechnungen sehen“ (Einstellungen → Abteilungen & Rechte, Standard aus). Sie sehen und ändern Lohnbeträge und den Stundenlohn-Verlauf und sehen die Lohnabrechnungen eines Mitarbeiters (Reiter „Lohnabrechnungen“) und die Löhne in der Erfolgsanalyse. Andere Benutzer sehen die Mitarbeiter ohne Beträge; speichern sie einen Mitarbeiter, bleibt der Lohn unverändert. Die Lohn-Stammdaten unter Firma (Krankenkassen, SV-Sätze, Gewerke, Minijob-Grenzen), den Haken „Geschäftsführer“ und die Abteilungen eines Mitarbeiters ändern nur Admins. Alle anderen sehen beides im Fenster „Bearbeiten“ nur gesperrt; beim Darüberfahren steht „Nur Administratoren können das ändern.“ Solange das Programm beim Öffnen noch prüft, ob jemand Löhne sehen darf, ist „Speichern“ kurz gesperrt. Die Handy-App zeigt nie Lohnbeträge.
+**Wer sieht den Lohn?** Für alle Lohndaten gilt eine Regel: Admins, Geschäftsführer und Mitarbeiter einer Abteilung mit dem Häkchen „Löhne & Lohnabrechnungen sehen“ (Einstellungen → Abteilungen & Rechte, Standard aus). Sie sehen Lohnbeträge, den Stundenlohn-Verlauf und die Lohnabrechnungen eines Mitarbeiters und die Löhne in der Erfolgsanalyse. Andere Benutzer sehen die Mitarbeiter ohne Beträge. Die Handy-App zeigt nie Lohnbeträge.
+
+**Wer ändert Mitarbeiter?** Nur Admins legen Mitarbeiter an, ändern oder löschen sie, laden Dokumente hoch, schreiben Notizen und tragen Löhne und Lohnabrechnungen ein. Alle anderen sehen Stammdaten, Dokumente und Notizen nur an. Beim Mitarbeiter steht dann „Du kannst hier nur ansehen. Ändern können das nur Admins.“ Auch die Lohn-Stammdaten unter Firma ändern nur Admins.
 
 ## Lohnabrechnung von Hand nachtragen
 
-Lohnabrechnungen kommen normalerweise automatisch aus den E-Mails des Steuerberaters. Fehlt eine, trägt man sie beim Mitarbeiter im Reiter **Lohnabrechnungen** mit „Lohnabrechnung nachtragen“ nach. Links stehen Mitarbeiter, Monat und Jahr (vorbelegt ist der Vormonat, künftige Monate gehen nicht) und der Bruttolohn, rechts liegt die PDF.
+Lohnabrechnungen kommen normalerweise automatisch aus den E-Mails des Steuerberaters. Fehlt eine, trägt ein Admin sie beim Mitarbeiter im Reiter **Lohnabrechnungen** mit „Lohnabrechnung nachtragen“ nach. Links stehen Mitarbeiter, Monat und Jahr (vorbelegt ist der Vormonat, künftige Monate gehen nicht) und der Bruttolohn, rechts liegt die PDF.
 
 **PDF ablegen:** Die PDF einfach irgendwo auf das Fenster ziehen oder „PDF auswählen“ drücken. Das darf auch die Sammel-PDF vom Steuerberater mit allen Mitarbeitern sein, bis 20 MB. Zum Auslesen geht die PDF an die KI (siehe unten). Die PDF ist freiwillig; ohne PDF schreibt man den Bruttolohn von Hand ab.
 
@@ -24,7 +26,7 @@ Arbeitgeberanteil und Berufsgenossenschaft rechnet das Programm selbst dazu. Der
 
 ## Lohnabrechnung korrigieren
 
-Jede Zeile im Reiter **Lohnabrechnungen** hat einen Stift, auch Zeilen ohne PDF. Er öffnet dasselbe Fenster unter „Lohnabrechnung bearbeiten“. Ändern lassen sich nur der Bruttolohn und die PDF; Mitarbeiter, Monat und Jahr bleiben gleich. Ist eine Abrechnung beim falschen Mitarbeiter oder im falschen Monat gelandet, legt man sie dort neu an. Löschen geht hier nicht.
+Jede Zeile im Reiter **Lohnabrechnungen** hat für Admins einen Stift, auch Zeilen ohne PDF. Er öffnet dasselbe Fenster unter „Lohnabrechnung bearbeiten“. Ändern lassen sich nur der Bruttolohn und die PDF; Mitarbeiter, Monat und Jahr bleiben gleich. Ist eine Abrechnung beim falschen Mitarbeiter oder im falschen Monat gelandet, legt man sie dort neu an. Löschen geht hier nicht.
 
 Die bisherige PDF steht rechts. „PDF ersetzen“ öffnet die Ablage für eine neue PDF; sie wird wie beim Nachtragen von der KI gelesen, die Seiten lassen sich wählen. Gelöscht wird dabei nichts: Die bisherige PDF und der bisherige Bruttolohn bleiben als frühere Fassung gespeichert. Ändert sich der Bruttolohn, ist der Nettolohn danach leer, der alte steht in der früheren Fassung. „Bisherige PDF behalten“ bricht das Ersetzen ab. Solange nichts geändert ist, bleibt „Lohnabrechnung speichern“ gesperrt.
 
@@ -44,7 +46,7 @@ Schickt der Steuerberater eine PDF mit den Abrechnungen aller Mitarbeiter, geht 
 
 Ohne KI-Schlüssel kommt nur eine leere Zeile; dann trägt man alles selbst ein.
 
-Die Erfolgsanalyse (Finanzen & Controlling → Erfolgsanalyse) listet unter den Kennzahlen, welche Lohnabrechnungen fehlen, mit Monat und Namen. „Nachtragen“ öffnet dasselbe Fenster mit Mitarbeiter und Monat schon eingetragen. „Kein Lohn in diesem Monat“ nimmt den Eintrag aus der Liste, zum Beispiel bei unbezahltem Urlaub; mit „Rückgängig“ in der Meldung kommt er zurück. Hat ein vergangenes Jahr gar keine Lohnabrechnung, steht dort nur ein Satz und der Knopf „Lohnabrechnung nachtragen“.
+Die Erfolgsanalyse (Finanzen & Controlling → Erfolgsanalyse) listet unter den Kennzahlen, welche Lohnabrechnungen fehlen, mit Monat und Namen. Eintragen können sie nur Admins: „Nachtragen“ öffnet dasselbe Fenster mit Mitarbeiter und Monat schon eingetragen. „Kein Lohn in diesem Monat“ nimmt den Eintrag aus der Liste, zum Beispiel bei unbezahltem Urlaub; mit „Rückgängig“ in der Meldung kommt er zurück. Hat ein vergangenes Jahr gar keine Lohnabrechnung, steht dort nur ein Satz und der Knopf „Lohnabrechnung nachtragen“.
 
 ## Produktive Stunden des Geschäftsführers
 

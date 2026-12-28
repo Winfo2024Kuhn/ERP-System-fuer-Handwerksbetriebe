@@ -18,7 +18,15 @@ interface StundenlohnEintrag {
     bemerkung?: string;
 }
 
-export function StundenlohnHistorieList({ mitarbeiterId, onChange }: { mitarbeiterId: number; onChange?: () => void }) {
+interface Props {
+    mitarbeiterId: number;
+    /** Einträge anlegen, ändern und löschen nur Admins; ansehen darf jeder mit Lohn-Recht. */
+    darfAendern: boolean;
+    onChange?: () => void;
+}
+
+/** Reiter „Stundenlohn-Verlauf“ am Mitarbeiter: ab wann welcher Stundenlohn gilt. */
+export function StundenlohnHistorieList({ mitarbeiterId, darfAendern, onChange }: Props) {
     const toast = useToast();
     const confirmDialog = useConfirm();
     const showError = toast.error;
@@ -115,15 +123,17 @@ export function StundenlohnHistorieList({ mitarbeiterId, onChange }: { mitarbeit
                 <div>
                     <h3 className="text-base font-semibold text-slate-900">Stundenlohn-Verlauf</h3>
                     <p className="text-sm text-slate-500">
-                        Trage hier ein, ab wann ein neuer Stundenlohn gilt. Alte Zeitbuchungen werden weiterhin mit dem damaligen Stundenlohn bewertet.
+                        {darfAendern ? 'Trage hier ein, ab wann ein neuer Stundenlohn gilt.' : 'Hier steht, ab wann welcher Stundenlohn gilt.'} Alte Zeitbuchungen werden weiterhin mit dem damaligen Stundenlohn bewertet.
                     </p>
                 </div>
-                <Button
-                    onClick={() => setEditing({ stundenlohn: '', gueltigAb: heute })}
-                    className="bg-rose-600 text-white hover:bg-rose-700"
-                >
-                    <Plus className="w-4 h-4 mr-2" />Neuer Eintrag
-                </Button>
+                {darfAendern && (
+                    <Button
+                        onClick={() => setEditing({ stundenlohn: '', gueltigAb: heute })}
+                        className="bg-rose-600 text-white hover:bg-rose-700"
+                    >
+                        <Plus className="w-4 h-4 mr-2" />Neuer Eintrag
+                    </Button>
+                )}
             </div>
 
             {aktuellEintrag && (
@@ -148,26 +158,28 @@ export function StundenlohnHistorieList({ mitarbeiterId, onChange }: { mitarbeit
                             <th className="text-left px-4 py-2 font-semibold">Gültig ab</th>
                             <th className="text-right px-4 py-2 font-semibold">Stundenlohn</th>
                             <th className="text-left px-4 py-2 font-semibold">Bemerkung</th>
-                            <th className="text-right px-4 py-2 font-semibold">Aktionen</th>
+                            {darfAendern && <th className="text-right px-4 py-2 font-semibold">Aktionen</th>}
                         </tr>
                     </thead>
                     <tbody>
                         {loading && (
-                            <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-400">Lädt...</td></tr>
+                            <tr><td colSpan={darfAendern ? 4 : 3} className="px-4 py-6 text-center text-slate-400">Lädt...</td></tr>
                         )}
                         {!loading && eintraege.map(e => (
                             <tr key={e.id} className="border-t border-slate-100 hover:bg-slate-50">
                                 <td className="px-4 py-2 font-medium text-slate-900">{e.gueltigAb}</td>
                                 <td className="px-4 py-2 text-right tabular-nums">{Number(e.stundenlohn).toLocaleString('de-DE', { minimumFractionDigits: 2 })} €</td>
                                 <td className="px-4 py-2 text-slate-500 max-w-md truncate">{e.bemerkung ?? '—'}</td>
-                                <td className="px-4 py-2 text-right">
-                                    <Button variant="ghost" size="sm" onClick={() => setEditing({ ...e, stundenlohn: formatDecimalInput(Number(e.stundenlohn)) })}><Edit2 className="w-4 h-4" /></Button>
-                                    <Button variant="ghost" size="sm" onClick={() => e.id && remove(e.id)} className="text-red-600 hover:text-red-700"><Trash2 className="w-4 h-4" /></Button>
-                                </td>
+                                {darfAendern && (
+                                    <td className="px-4 py-2 text-right">
+                                        <Button variant="ghost" size="sm" aria-label="Stundenlohn bearbeiten" title="Stundenlohn bearbeiten" onClick={() => setEditing({ ...e, stundenlohn: formatDecimalInput(Number(e.stundenlohn)) })}><Edit2 className="w-4 h-4" /></Button>
+                                        <Button variant="ghost" size="sm" aria-label="Stundenlohn löschen" title="Stundenlohn löschen" onClick={() => e.id && remove(e.id)} className="text-red-600 hover:text-red-700"><Trash2 className="w-4 h-4" /></Button>
+                                    </td>
+                                )}
                             </tr>
                         ))}
                         {!loading && eintraege.length === 0 && (
-                            <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-400">Noch keine Stundenlöhne erfasst.</td></tr>
+                            <tr><td colSpan={darfAendern ? 4 : 3} className="px-4 py-6 text-center text-slate-400">Noch keine Stundenlöhne erfasst.</td></tr>
                         )}
                     </tbody>
                 </table>

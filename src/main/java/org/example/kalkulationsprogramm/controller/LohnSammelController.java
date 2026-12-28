@@ -2,6 +2,7 @@ package org.example.kalkulationsprogramm.controller;
 
 import java.util.List;
 
+import org.example.kalkulationsprogramm.config.NurAdminAmPc;
 import org.example.kalkulationsprogramm.dto.LohnSammelVorschlagDto;
 import org.example.kalkulationsprogramm.dto.LohnabrechnungDto;
 import org.example.kalkulationsprogramm.service.lohn.LohnSammelAblage;
@@ -20,8 +21,9 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * „Sammel-PDF zuordnen“: alle Lohnabrechnungen einer Sammel-PDF vom Steuerberater auf einmal ablegen.
- * Rechte wie alle {@code /api/lohnabrechnungen/**} (Admin oder Geschäftsführung, in der SecurityConfig).
+ * Nur für Admins ({@link NurAdminAmPc}), auch Endpunkte, die später dazukommen.
  */
+@NurAdminAmPc(LohnabrechnungController.NUR_ADMINS)
 @RestController
 @RequestMapping("/api/lohnabrechnungen/sammel")
 @RequiredArgsConstructor

@@ -27,11 +27,11 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-function zeichne(eintraege: FehlendeLohnabrechnung[] | null, keineImJahr: boolean | null = false) {
+function zeichne(eintraege: FehlendeLohnabrechnung[] | null, keineImJahr: boolean | null = false, darfAendern = true) {
     const onGeaendert = vi.fn();
     const ergebnis = render(
         <ToastProvider>
-            <FehlendeLohnabrechnungen eintraege={eintraege} keineImJahr={keineImJahr} jahr={2026} onGeaendert={onGeaendert} />
+            <FehlendeLohnabrechnungen eintraege={eintraege} keineImJahr={keineImJahr} jahr={2026} darfAendern={darfAendern} onGeaendert={onGeaendert} />
         </ToastProvider>,
     );
     return { ...ergebnis, onGeaendert };
@@ -63,6 +63,25 @@ describe('FehlendeLohnabrechnungen', () => {
         expect(await screen.findByText(/ab seinem Eintritt für jeden abgelaufenen Monat eine Lohnabrechnung mit Bruttolohn erwartet/)).toBeVisible();
         expect(screen.getByText(/„Kein Lohn in diesem Monat“ nimmt den Eintrag aus der Liste, zum Beispiel bei unbezahltem Urlaub/)).toBeVisible();
         expect(screen.getByText(/Fehlt bei einem Mitarbeiter das Eintrittsdatum, wird er ab Januar erwartet\. Trag das Eintrittsdatum beim Mitarbeiter ein, dann verschwinden die Monate davor\. Der Inhaber wird nicht erwartet\./)).toBeVisible();
+    });
+
+    it('listet ohne Admin-Recht nur auf, was fehlt, und sagt, wer nachträgt', async () => {
+        zeichne([MAERZ], false, false);
+        expect(zeilen()[0]).toHaveTextContent('März 2026 · Max Mustermann');
+        expect(within(zeilen()[0]).queryByRole('button')).toBeNull();
+        expect(screen.getByText('Lohnabrechnungen nachtragen können nur Admins.')).toBeVisible();
+
+        await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: Fehlende Lohnabrechnungen' }));
+        expect(await screen.findByText(/Solange eine Abrechnung fehlt, fehlt dieser Lohn in den Ausgaben/)).toBeVisible();
+        expect(screen.queryByText(/Mit „Nachtragen“ trägst du/)).toBeNull();
+        expect(screen.queryByText(/Trag das Eintrittsdatum/)).toBeNull();
+    });
+
+    it('bietet ohne Admin-Recht auch bei einem Jahr ganz ohne Abrechnungen kein Nachtragen an', () => {
+        zeichne([], true, false);
+        expect(hinweis()).toHaveTextContent('Für 2026 sind keine Lohnabrechnungen hinterlegt.');
+        expect(within(hinweis()).queryByRole('button')).toBeNull();
+        expect(screen.getByText('Lohnabrechnungen nachtragen können nur Admins.')).toBeVisible();
     });
 
     it('zeigt bei vielen Einträgen erst fünf und klappt den Rest auf', async () => {

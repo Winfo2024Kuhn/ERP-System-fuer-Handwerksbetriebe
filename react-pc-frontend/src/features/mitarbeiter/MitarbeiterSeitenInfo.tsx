@@ -45,11 +45,13 @@ interface Props {
     darfLohnSehen: boolean;
     /** Recht „Zeiterfassung sehen“ (null = wird geprüft). */
     darfZeiterfassung: boolean | null;
+    /** Resturlaub festlegen und Mitarbeiter löschen nur Admins. */
+    darfAendern: boolean;
     onLoeschen: () => void;
 }
 
 /** Rechte Spalte der Detailansicht: Persönliches, Kontakt, Qualifikation, Konditionen, Löschen. */
-export function MitarbeiterSeitenInfo({ mitarbeiter: m, darfLohnSehen, darfZeiterfassung, onLoeschen }: Props) {
+export function MitarbeiterSeitenInfo({ mitarbeiter: m, darfLohnSehen, darfZeiterfassung, darfAendern, onLoeschen }: Props) {
     const konditionLohn = lohnAnzeige(m);
     return (
         <div className="space-y-6">
@@ -93,21 +95,23 @@ export function MitarbeiterSeitenInfo({ mitarbeiter: m, darfLohnSehen, darfZeite
                     {/* Urlaubsdaten sind Zeiterfassung: nur mit diesem Recht; die Geschäftsführung führt kein Urlaubskonto. */}
                     {darfZeiterfassung === true && !m.istGeschaeftsfuehrer && (
                         <div className="pl-7">
-                            <ResturlaubUebertrag key={m.id} mitarbeiterId={m.id} />
+                            <ResturlaubUebertrag key={m.id} mitarbeiterId={m.id} darfAendern={darfAendern} />
                         </div>
                     )}
                 </div>
             </Abschnitt>
 
-            <div className="pt-6 border-t border-slate-100">
-                <Button
-                    variant="ghost"
-                    className="w-full text-red-600 hover:text-red-700 hover:bg-red-50 justify-start"
-                    onClick={onLoeschen}
-                >
-                    <Trash2 className="w-4 h-4 mr-2" /> Mitarbeiter löschen
-                </Button>
-            </div>
+            {darfAendern && (
+                <div className="pt-6 border-t border-slate-100">
+                    <Button
+                        variant="ghost"
+                        className="w-full text-red-600 hover:text-red-700 hover:bg-red-50 justify-start"
+                        onClick={onLoeschen}
+                    >
+                        <Trash2 className="w-4 h-4 mr-2" /> Mitarbeiter löschen
+                    </Button>
+                </div>
+            )}
         </div>
     );
 }

@@ -9,8 +9,15 @@ const zeitpunkt = (wert: string) => {
     return `${d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })} ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`;
 };
 
-/** Reiter „Notizen“ am Mitarbeiter: Liste, Löschen und der Dialog „Neue Notiz erstellen“. */
-export function NotizenReiter({ mitarbeiterId, daten }: { mitarbeiterId: number; daten: MitarbeiterNotizenDaten }) {
+interface Props {
+    mitarbeiterId: number;
+    daten: MitarbeiterNotizenDaten;
+    /** Anlegen und löschen nur Admins; ansehen darf jeder. */
+    darfAendern: boolean;
+}
+
+/** Reiter „Notizen“ am Mitarbeiter: Liste, für Admins auch Löschen und der Dialog „Neue Notiz“. */
+export function NotizenReiter({ mitarbeiterId, daten, darfAendern }: Props) {
     const { notizen, entwurf, setEntwurf, anlegen, loeschen } = daten;
     const [dialogOffen, setDialogOffen] = useState(false);
 
@@ -25,9 +32,11 @@ export function NotizenReiter({ mitarbeiterId, daten }: { mitarbeiterId: number;
                     <StickyNote className="w-5 h-5 text-rose-600" />
                     Notizen
                 </h3>
-                <Button onClick={() => setDialogOffen(true)} className="bg-rose-600 text-white hover:bg-rose-700">
-                    <Plus className="w-4 h-4 mr-2" /> Neue Notiz
-                </Button>
+                {darfAendern && (
+                    <Button onClick={() => setDialogOffen(true)} className="bg-rose-600 text-white hover:bg-rose-700">
+                        <Plus className="w-4 h-4 mr-2" /> Neue Notiz
+                    </Button>
+                )}
             </div>
 
             {notizen.length === 0 ? (
@@ -41,15 +50,17 @@ export function NotizenReiter({ mitarbeiterId, daten }: { mitarbeiterId: number;
                         <div key={notiz.id} className="p-4 bg-white border border-slate-200 rounded-lg shadow-sm relative group">
                             <div className="flex justify-between items-start mb-2">
                                 <p className="text-xs text-slate-500">{zeitpunkt(notiz.erstelltAm)}</p>
-                                <button
-                                    type="button"
-                                    onClick={() => void loeschen(notiz.id, mitarbeiterId)}
-                                    aria-label="Notiz löschen"
-                                    title="Notiz löschen"
-                                    className="text-slate-400 hover:text-rose-600 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
-                                >
-                                    <Trash2 className="w-4 h-4" />
-                                </button>
+                                {darfAendern && (
+                                    <button
+                                        type="button"
+                                        onClick={() => void loeschen(notiz.id, mitarbeiterId)}
+                                        aria-label="Notiz löschen"
+                                        title="Notiz löschen"
+                                        className="text-slate-400 hover:text-rose-600 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+                                    >
+                                        <Trash2 className="w-4 h-4" />
+                                    </button>
+                                )}
                             </div>
                             <p className="text-slate-800 whitespace-pre-wrap text-sm break-words">{notiz.inhalt}</p>
                         </div>

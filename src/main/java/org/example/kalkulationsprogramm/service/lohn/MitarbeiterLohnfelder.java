@@ -5,12 +5,13 @@ import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterDto;
 import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterErstellenDto;
 
 /**
- * Lohnfelder eines Mitarbeiters: Sie sieht und ändert nur, wen {@code LohnZugriff} durchlässt (Admin,
- * Geschäftsführung, Abteilung mit „Löhne sehen“; docs/benutzer/mitarbeiter-lohn.md). Die Handy-App nie.
+ * Lohnfelder eines Mitarbeiters: Sie sieht nur, wen {@code LohnZugriff} durchlässt (Admin,
+ * Geschäftsführung, Abteilung mit „Löhne sehen“; docs/benutzer/mitarbeiter-lohn.md), die Handy-App nie.
+ * Ändern dürfen sie nur Admins.
  * Dazu zählen Stundenlohn, Lohnart mit festem Monatslohn, „keine verkaufbaren Stunden“, das
  * Geschäftsführer-Kennzeichen mit kalkulatorischem Lohn und geldwertem Vorteil sowie die produktiven
- * Stunden pro Woche. Rein, ohne Spring; {@code MitarbeiterService} überträgt die Felder nur mit
- * Lohn-Recht, {@code MitarbeiterController} leert sie in Antworten an alle anderen.
+ * Stunden pro Woche. Rein, ohne Spring; {@code MitarbeiterService} überträgt die Felder beim
+ * Speichern, {@code MitarbeiterController} leert sie in Antworten an alle ohne Lohn-Recht.
  */
 public final class MitarbeiterLohnfelder {
 
@@ -20,17 +21,12 @@ public final class MitarbeiterLohnfelder {
     /**
      * Überträgt alle Lohnfelder aus dem Formular und prüft sie. Erst nach der Beschäftigungsart
      * aufrufen: die Minijob-Grenze hängt davon ab.
-     *
-     * @param admin nur ein Admin ändert den Geschäftsführer-Haken (er gibt Lohn-, Finanzen- und
-     *              Zeiterfassungs-Rechte); sonst gilt der gespeicherte Wert
      */
-    public static void uebernehme(MitarbeiterErstellenDto dto, Mitarbeiter entity, boolean admin) {
+    public static void uebernehme(MitarbeiterErstellenDto dto, Mitarbeiter entity) {
         entity.setStundenlohn(dto.getStundenlohn());
         MitarbeiterLohnartPruefung.uebernehme(dto, entity);
 
-        boolean geschaeftsfuehrer = admin
-                ? Boolean.TRUE.equals(dto.getIstGeschaeftsfuehrer())
-                : Boolean.TRUE.equals(entity.getIstGeschaeftsfuehrer());
+        boolean geschaeftsfuehrer = Boolean.TRUE.equals(dto.getIstGeschaeftsfuehrer());
         entity.setIstGeschaeftsfuehrer(geschaeftsfuehrer);
         if (geschaeftsfuehrer) {
             pruefeGeschaeftsfuehrer(dto);

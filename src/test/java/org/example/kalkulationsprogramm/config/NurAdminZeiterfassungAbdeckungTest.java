@@ -2,9 +2,10 @@ package org.example.kalkulationsprogramm.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.example.kalkulationsprogramm.config.NurAdminEndpunkte.anmelden;
+import static org.example.kalkulationsprogramm.config.NurAdminEndpunkte.endpunkte;
+import static org.example.kalkulationsprogramm.config.NurAdminEndpunkte.freiOhneAdmin;
 
-import java.lang.reflect.Method;
-import java.util.ArrayList;
 import java.util.List;
 
 import org.example.kalkulationsprogramm.controller.DatevExportController;
@@ -12,6 +13,7 @@ import org.example.kalkulationsprogramm.controller.DatevKonfigurationController;
 import org.example.kalkulationsprogramm.controller.FeiertagController;
 import org.example.kalkulationsprogramm.controller.MonatsabschlussController;
 import org.example.kalkulationsprogramm.controller.MonatsabschlussUebersichtController;
+import org.example.kalkulationsprogramm.controller.UrlaubUebertragController;
 import org.example.kalkulationsprogramm.controller.ZeitberichtController;
 import org.example.kalkulationsprogramm.controller.ZeitkontenmodellController;
 import org.example.kalkulationsprogramm.controller.ZeitkontoController;
@@ -20,12 +22,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
-import org.springframework.core.annotation.AnnotatedElementUtils;
-import org.springframework.http.HttpStatus;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -83,37 +80,10 @@ class NurAdminZeiterfassungAbdeckungTest {
                 "ZeitkontoKorrekturController.getAuditHistorie", "ZeitkontoKorrekturController.getSumme");
     }
 
-    /** Alle Endpunkte, die ohne Admin-Rolle durchkommen; die übrigen müssen mit 403 sagen, dass das nur Admins dürfen. */
-    private List<String> freiOhneAdmin(List<Class<?>> controller) {
-        anmelden("max@example.com", "ROLE_USER");
-        List<String> frei = new ArrayList<>();
-        for (HandlerMethod endpunkt : endpunkte(controller)) {
-            try {
-                interceptor.preHandle(null, null, endpunkt);
-                frei.add(endpunkt.getMethod().getDeclaringClass().getSimpleName() + "." + endpunkt.getMethod().getName());
-            } catch (ResponseStatusException e) {
-                assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-                assertThat(e.getReason()).contains("nur Admins");
-            }
-        }
-        return frei;
-    }
-
-    private static List<HandlerMethod> endpunkte(List<Class<?>> controllerKlassen) {
-        List<HandlerMethod> ergebnis = new ArrayList<>();
-        for (Class<?> controller : controllerKlassen) {
-            Object bean = Mockito.mock(controller);
-            for (Method methode : controller.getDeclaredMethods()) {
-                if (AnnotatedElementUtils.hasAnnotation(methode, RequestMapping.class)) {
-                    ergebnis.add(new HandlerMethod(bean, methode));
-                }
-            }
-        }
-        return ergebnis;
-    }
-
-    private static void anmelden(Object principal, String rolle) {
-        SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
-                principal, null, AuthorityUtils.createAuthorityList(rolle)));
+    @Test
+    @DisplayName("Resturlaub aus dem Vorjahr legen nur Admins fest, ansehen dürfen ihn alle mit Zeiterfassungs-Recht")
+    void resturlaubOhneAdminNurLesen() {
+        assertThat(freiOhneAdmin(List.of(UrlaubUebertragController.class)))
+                .containsExactly("UrlaubUebertragController.laden");
     }
 }

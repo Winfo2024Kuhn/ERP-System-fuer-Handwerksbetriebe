@@ -4,8 +4,8 @@ import { listenSeite, stubbeZeiterfassungSichtbarkeit } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
 /**
- * Mitarbeiter-Detailansicht: Lohn unter „Konditionen“ und „Stundenlohn-Verlauf“ sieht nur ein Admin,
- * den Reiter „Lohnabrechnungen“ jeder mit Lohnrecht (Admin, Geschäftsführer; laut /api/lohnabrechnungen/berechtigung).
+ * Mitarbeiter-Detailansicht: Lohn, Lohnabrechnungen und „Stundenlohn-Verlauf“ sieht nur, wer das Lohnrecht hat
+ * (laut /api/lohnabrechnungen/berechtigung). Wer nichts ändern darf: `mitarbeiter-nur-ansehen.spec.ts`.
  * Kein Backend: alle /api-Routen gestubbt. Nur Dummy-Daten (Max Mustermann).
  */
 
@@ -81,7 +81,7 @@ test('Nicht-Admin sieht weder Lohn noch Lohn-Reiter und lädt keine Lohnabrechnu
     await expect(page.getByText('Keine Dokumente vorhanden')).toBeVisible();
     expect(geladen.filter(p => p !== '/api/lohnabrechnungen/berechtigung')
         .some(p => p.includes('lohnabrechnungen') || p.includes('stundenlohn-historie'))).toBe(false);
-    await designPruefung(page, info, 'mitarbeiter-detail-ohne-lohn', { primaerAktion: page.getByRole('button', { name: 'Bearbeiten', exact: true }) });
+    await designPruefung(page, info, 'mitarbeiter-detail-ohne-lohn', { primaerAktion: page.getByRole('button', { name: 'Zurück', exact: true }) });
 });
 
 test('Geschäftsführer oder Abteilung mit Lohn-Recht sieht Lohnabrechnungen und den Stundenlohn-Verlauf', async ({ page }) => {

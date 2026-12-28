@@ -24,8 +24,6 @@ import { useMitarbeiterSeite } from '../features/mitarbeiter/useMitarbeiterSeite
 import { useZeitkonto } from '../features/mitarbeiter/useZeitkonto';
 import type { ZeitkontoStatus } from '../types/zeitkonto';
 
-const LOHN_RECHT_WIRD_GEPRUEFT = 'Das Recht für Lohndaten wird noch geprüft. Bitte kurz warten.';
-
 /**
  * Seite „Mitarbeiter“: setzt nur Übersicht, Detailansicht, Dialoge und Hooks zusammen.
  * Teile und Logik liegen in `features/mitarbeiter/`; dort erweitern, nicht hier.
@@ -48,9 +46,8 @@ export default function MitarbeiterEditor() {
     const [fokusFeld, setFokusFeld] = useState<string | null>(null);
     const dokumente = useMitarbeiterDokumente();
     const notizen = useMitarbeiterNotizen();
-    // null = wird noch geprüft: dann nicht speichern, sonst gingen die Lohnfelder ohne „mitLohnfeldern“ raus.
-    const lohnRecht = useDarfLohnSehen();
-    const darfLohnSehen = lohnRecht === true;
+    // Löhne ansehen (null = wird noch geprüft). Ändern ist überall Admin-Sache (`isAdmin`).
+    const darfLohnSehen = useDarfLohnSehen() === true;
     const lohnabrechnungen = useLohnabrechnungen(activeTab === 'lohnabrechnungen', darfLohnSehen, selectedMitarbeiter);
     // Mit dem Anmelde-Code meldet man sich in der Handy-App als dieser Mitarbeiter an:
     // nur Admins und der Mitarbeiter selbst sehen QR-Code und Code.
@@ -65,7 +62,6 @@ export default function MitarbeiterEditor() {
         bearbeitenOffen: isDialogOpen,
         setBearbeitenOffen: setIsDialogOpen,
         mitarbeiterId: formData.id,
-        istAdmin: isAdmin,
         onStatus: (status: ZeitkontoStatus) => {
             setFormData(prev => ({ ...prev, fuehrtZeitkonto: status.fuehrtZeitkonto }));
             aendereMitarbeiter(status.mitarbeiterId, { fuehrtZeitkonto: status.fuehrtZeitkonto });
@@ -90,17 +86,17 @@ export default function MitarbeiterEditor() {
         setIsDialogOpen(true);
     };
 
-    // Link aus dem Stundensatz-Rechner: Person öffnen, Bearbeiten-Dialog auf, Feld anspringen.
+    // Link aus dem Stundensatz-Rechner: Person öffnen; für Admins auch Bearbeiten-Dialog auf, Feld anspringen.
     useMitarbeiterAusLink((m, feld) => {
         oeffneMitarbeiter(m);
+        if (!isAdmin) return;
         setFokusFeld(feld);
         oeffneDialog(mitarbeiterEntwurf(m));
     });
 
     const handleSave = async () => {
-        if (lohnRecht === null) return;
         try {
-            const payload = mitarbeiterPayload(formData, darfLohnSehen);
+            const payload = mitarbeiterPayload(formData);
             const res = await fetch(formData.id ? `${MITARBEITER_API}/${formData.id}` : MITARBEITER_API, {
                 method: formData.id ? 'PUT' : 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -116,8 +112,7 @@ export default function MitarbeiterEditor() {
             if (!formData.id) {
                 setSelectedMitarbeiter(mitAktuellemZeitkonto);
                 setView('DETAIL');
-                if (isAdmin) toast.info('Mitarbeiter gespeichert. Die Arbeitszeit kannst du jetzt bewusst einrichten.');
-                else toast.success('Mitarbeiter gespeichert.');
+                toast.info('Mitarbeiter gespeichert. Die Arbeitszeit kannst du jetzt bewusst einrichten.');
             } else {
                 toast.success('Mitarbeiter gespeichert.');
             }
@@ -154,9 +149,6 @@ export default function MitarbeiterEditor() {
                 formular={formData}
                 onChange={teil => setFormData(f => ({ ...f, ...teil }))}
                 abteilungen={abteilungen}
-                darfLohnSehen={darfLohnSehen}
-                istAdmin={isAdmin}
-                speichernGesperrt={lohnRecht === null ? LOHN_RECHT_WIRD_GEPRUEFT : null}
                 zeitkonto={zeitkonto}
                 fokusFeld={fokusFeld}
                 onFokusGesetzt={() => setFokusFeld(null)}
@@ -165,13 +157,15 @@ export default function MitarbeiterEditor() {
             <QrCodeDialog mitarbeiter={selectedMitarbeiter} code={anmeldeCode} />
 
             {view === 'LIST' || !selectedMitarbeiter ? (
-                <MitarbeiterUebersicht liste={liste} abteilungen={abteilungen} onNeu={() => oeffneDialog({})} onOeffnen={oeffneMitarbeiter} />
+                <MitarbeiterUebersicht liste={liste} abteilungen={abteilungen} darfAendern={isAdmin}
+                    onNeu={() => oeffneDialog({})} onOeffnen={oeffneMitarbeiter} />
             ) : (
                 <DetailLayout
                     header={
                         <MitarbeiterDetailKopf
                             mitarbeiter={selectedMitarbeiter}
                             darfAnmeldeCodeSehen={darfAnmeldeCodeSehen}
+                            darfAendern={isAdmin}
                             codeWirdErstellt={anmeldeCode.erstellt}
                             onQrCode={() => anmeldeCode.setOffen(true)}
                             onCodeErstellen={() => void anmeldeCode.erstellen()}
@@ -183,6 +177,7 @@ export default function MitarbeiterEditor() {
                         <MitarbeiterReiter
                             mitarbeiter={selectedMitarbeiter}
                             darfLohnSehen={darfLohnSehen}
+                            darfAendern={isAdmin}
                             aktiv={activeTab}
                             onAktiv={setActiveTab}
                             dokumente={dokumente}
@@ -196,6 +191,7 @@ export default function MitarbeiterEditor() {
                             mitarbeiter={selectedMitarbeiter}
                             darfLohnSehen={darfLohnSehen}
                             darfZeiterfassung={darfZeiterfassung}
+                            darfAendern={isAdmin}
                             onLoeschen={() => void handleDelete(selectedMitarbeiter.id)}
                         />
                     }

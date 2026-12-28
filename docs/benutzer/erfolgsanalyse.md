@@ -14,7 +14,7 @@ Oben stehen „Bleibt übrig“, „Umsatz (netto)“ und „Ausgaben“, darunt
 - **Umsatz (netto):** alle Kundenrechnungen, die gebucht oder verschickt sind. Jede zählt mit ihrem Nettobetrag im Monat des Rechnungsdatums, auch wenn sie noch nicht bezahlt ist. Gutschriften ziehen ab. Wird eine Rechnung storniert, zieht die Stornorechnung den Betrag im Monat des Stornos wieder ab. Die Summe eines Monats ist dieselbe wie die „Gesamtsumme“ in der [Rechnungsübersicht](rechnungen.md#wo-sehe-ich-alle-rechnungen) für diesen Monat. Welche Rechnungen noch nicht bezahlt sind, steht unter „Offene Posten“. Das „i“ am Diagramm „Entwicklung: Umsatz und was übrig bleibt“ erklärt das ebenfalls; die Linien dort zeigen den Umsatz netto.
 - **Top 10 Kunden:** zusammengerechnet aus Rechnungen fertiger Projekte und Rechnungen ohne Projekt. Spalte „Umsatz (netto)“, danach ist die Liste zuerst sortiert. „Ergebnis laut Nachkalkulation“ zieht vom Nettopreis der fertigen Projekte die gebuchten Stunden mal Stundensatz und das Material ab, gerechnet wie das „Ergebnis“ [im Projekt](projekte.md#was-zeigt-ein-projekt). Es zählt immer das ganze Projekt, auch wenn nur ein Monat gewählt ist. Das ist ein kalkulierter Wert und lässt sich nicht zu „Bleibt übrig“ dazurechnen.
 - **Löhne** sieht nur, wer Löhne sehen darf (Admin, Geschäftsführer oder Abteilung mit „Darf Löhne & Lohnabrechnungen sehen“). Alle anderen sehen „Nur mit Recht auf Löhne sichtbar“; „Bleibt übrig“ und „Ausgaben“ fehlen dann ebenfalls.
-- Fehlen Lohnabrechnungen, steht darunter eine Liste zum Nachtragen (siehe [Mitarbeiter & Lohn](mitarbeiter-lohn.md)).
+- Fehlen Lohnabrechnungen, steht darunter eine Liste; nachtragen kann nur ein Admin (siehe [Mitarbeiter & Lohn](mitarbeiter-lohn.md)).
 
 ## Feste Kosten ohne Rechnung
 

@@ -1581,7 +1581,7 @@ Liefert die Handy-App (PWA) aus, kein JSON. Ohne Anmeldung erreichbar.
 
 Die Büro-Endpunkte unter `/api/zeitverwaltung` liegen seit Issue #451 in fünf Controllern (vorher ein `ZeitverwaltungController`); Pfade, Rechte und Antworten sind unverändert. Alle hängen an der Zeiterfassungs-Sperre (`ZeiterfassungZugriffInterceptor`), außer `/feiertage/zwischen`.
 
-**Nur Admins am PC (`@NurAdminAmPc`, sonst `403 {message}`):** Feiertage, Zeitkonten, Zeitkontenmodelle, Stunden- und Urlaubskorrekturen (nur schreibend), Monatsabschlüsse samt Übersicht, Vergleichen, Sammelabschluss und DATEV sowie die Berichte. Das Recht „Zeiterfassung sehen“ reicht dafür nicht. Ausnahmen (`@AuchOhneAdminAmPc`): `GET /feiertage/zwischen`, `GET /monatsabschluesse/berechtigung` und `GET /monatsabschluesse/{mitarbeiterId}/{jahr}/{monat}` (Kalender und Buchungen brauchen die Monatssperre; Nicht-Admins bekommen `audit` leer). Für die Handy-App ändert sich nichts.
+**Nur Admins am PC (`@NurAdminAmPc`, sonst `403 {message}`):** Feiertage, Zeitkonten, Zeitkontenmodelle, Stunden- und Urlaubskorrekturen (nur schreibend), Resturlaub aus dem Vorjahr (nur schreibend), Monatsabschlüsse samt Übersicht, Vergleichen, Sammelabschluss und DATEV sowie die Berichte. Das Recht „Zeiterfassung sehen“ reicht dafür nicht. Ausnahmen (`@AuchOhneAdminAmPc`): `GET /feiertage/zwischen`, `GET /monatsabschluesse/berechtigung` und `GET /monatsabschluesse/{mitarbeiterId}/{jahr}/{monat}` (Kalender und Buchungen brauchen die Monatssperre; Nicht-Admins bekommen `audit` leer). Für die Handy-App ändert sich nichts.
 
 ### ZeitbuchungController
 
@@ -1755,29 +1755,31 @@ Antwort von `/steuerberater`: `{ jahr, monat, stundenart, zeilen[], alleFestgesc
 
 **Basis-URL:** `/api/mitarbeiter`
 
+Ansehen dürfen alle Angemeldeten (Stammdaten, Dokumente, Notizen). Ändern, hochladen und löschen dürfen nur Admins (`@NurAdminAmPc`), auch mit Lohnrecht; alle anderen bekommen `403 {message: "Mitarbeiter ändern nur Admins. Bitte melde dich bei einem Admin."}` und es wird nichts gespeichert. Ausnahme ist der eigene Anmelde-Code (nächster Absatz). Mit dem Handy-Code ist keiner dieser Schreibwege erreichbar (`MobileApiPolicy`).
+
 Den App-Anmeldecode eines Mitarbeiters sehen und erneuern nur Admins und der Mitarbeiter selbst (`/{id}/anmelde-code`, `/{id}/qr-code`). Im `MitarbeiterDto` steht er nie, nur `hatAnmeldeCode` (`true`, wenn ein gültiger Code existiert). Gespeichert ist er nur als Hash plus verschlüsselte Fassung (siehe `docs/MOBILE_TOKEN_SECURITY.md`, „Anmelde-Code“).
-Lohnbeträge (`stundenlohn`, `festerMonatslohn`, `monatslohnAktuell`, `kalkulatorischerLohnMonat`, `geldwertVorteilMonat`, `produktiveStundenProWoche`) sind nur mit Lohnrecht gefüllt (`LohnZugriff`: Admin, Geschäftsführung, Abteilung mit „Löhne sehen“; sonst `null`, im Handy-Profil `/api/zeiterfassung/mein/profil` immer `null`). Gespeichert werden Lohnfelder (dazu Lohnart und „keine verkaufbaren Stunden“) nur mit Lohnrecht **und** `mitLohnfeldern: true` im Request – sonst bleiben sie unverändert. Geschäftsführer-Kennzeichen und `abteilungIds` ändern nur Admins; bei allen anderen bleiben sie unverändert (bei Neuanlage: kein Geschäftsführer, keine Abteilung), ohne Fehlermeldung. Der Stundenlohn-Verlauf ist nur mit Lohnrecht erreichbar (sonst 403). `produktiveStundenProWoche` (0–80, nur bei Geschäftsführern, sonst `null`; 400 „Die Stunden pro Woche müssen zwischen 0 und 80 liegen.“) siehe `docs/stundensatz-rechner-api.md`, Fachregel 11.
+Lohnbeträge (`stundenlohn`, `festerMonatslohn`, `monatslohnAktuell`, `kalkulatorischerLohnMonat`, `geldwertVorteilMonat`, `produktiveStundenProWoche`) sind nur mit Lohnrecht gefüllt (`LohnZugriff`: Admin, Geschäftsführung, Abteilung mit „Löhne sehen“; sonst `null`, im Handy-Profil `/api/zeiterfassung/mein/profil` immer `null`). Gespeichert werden Lohnfelder (dazu Lohnart, „keine verkaufbaren Stunden“ und das Geschäftsführer-Kennzeichen) nur mit `mitLohnfeldern: true` im Request – sonst bleiben sie unverändert. `abteilungIds` ersetzt immer die bisherigen Abteilungen (leer oder ohne Angabe = keine). Der Stundenlohn-Verlauf ist nur mit Lohnrecht zu sehen (sonst 403). `produktiveStundenProWoche` (0–80, nur bei Geschäftsführern, sonst `null`; 400 „Die Stunden pro Woche müssen zwischen 0 und 80 liegen.“) siehe `docs/stundensatz-rechner-api.md`, Fachregel 11.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/` | Alle Mitarbeiter auf einmal (Auswahllisten; Reihenfolge nicht festgelegt) |
 | `GET` | `/seite?seite=0&groesse=24&suche=&abteilungId=&aktiv=` | Mitarbeiter-Übersicht in Seiten, Antwort `Seite` (siehe Legende). Ohne Filter dieselben Personen wie `GET /` (alle Menschen, auch ausgeschiedene), sortiert nach Nachname, Vorname (ohne Groß-/Kleinschreibung), dann `id`. `seite` ab 0 (negativ → 0), `groesse` Standard 24, 1–48 (Grenzen über `SeitenAnfrage`); `suche` getrimmt, höchstens 100 Zeichen (länger wird gekürzt), ohne Groß-/Kleinschreibung über Vorname, Nachname, „Vorname Nachname“ und E-Mail, leer = alle. `abteilungId` (optional): nur Personen, die (u. a.) dieser Abteilung angehören – wer mehreren Abteilungen angehört, erscheint bei jeder, aber nie doppelt; unbekannte ID → leere Seite (`gesamt` 0), `abteilungId` ≤ 0 → 400 `{message: "Ungültige Abteilung."}`. `aktiv` (optional): `true` = nur aktive, `false` = nur nicht aktive (ausgeschiedene), fehlt = alle; `MitarbeiterDto.aktiv` ist immer gefüllt. Alle Filter mit `suche` kombinierbar. Suche, Filter, Zählung (`gesamt`), Sortierung und Seitenschnitt in der Datenbank. Lohnfelder wie bei `GET /` verborgen. Für jeden Angemeldeten; 400 bei nicht-numerischem `seite`/`groesse`/`abteilungId` und bei `aktiv` ungleich `true`/`false` |
 | `GET` | `/{id}` | Einzelner Mitarbeiter |
-| `POST` | `/` | Mitarbeiter anlegen |
-| `PUT` | `/{id}` | Mitarbeiter ändern |
-| `DELETE` | `/{id}` | Mitarbeiter löschen |
-| `POST` | `/{id}/dokumente` | Dokument hochladen |
+| `POST` | `/` | Mitarbeiter anlegen *(nur Admin)* |
+| `PUT` | `/{id}` | Mitarbeiter ändern *(nur Admin)* |
+| `DELETE` | `/{id}` | Mitarbeiter löschen *(nur Admin)* |
+| `POST` | `/{id}/dokumente` | Dokument hochladen *(nur Admin)* |
 | `GET` | `/{id}/dokumente` | Dokumente des Mitarbeiters |
 | `GET` | `/{id}/anmelde-code` | App-Anmeldecode anzeigen: `{vorhanden, anzeigbar, code}` (`code` nur, wenn anzeigbar), `Cache-Control: no-store`. Kein Code: `{false, false, null}`; Code da, aber ohne/mit anderem Schlüssel nicht lesbar: `{true, false, null}`. Nur Admin oder der Mitarbeiter selbst (sonst 403 `{message}`), unbekannte ID oder System-Mitarbeiter 404 |
 | `POST` | `/{id}/anmelde-code` | Neuen App-Anmeldecode erzeugen; der alte meldet sofort niemanden mehr an (401). Antwort wie `GET` mit dem neuen Code; ohne Schlüssel einmalig `code` gefüllt bei `anzeigbar: false`. Rechte wie `GET` |
 | `GET` | `/{id}/qr-code?width=&height=` | QR-Code (PNG, `no-store`, Kante 100–1000 px) mit `<zeiterfassung.base-url>/zeiterfassung/#token=<code>` (Code im Fragment, geht beim Öffnen nicht an den Server). 404 ohne anzeigbaren Code, 403 ohne Recht |
 | `GET` | `/{id}/notizen` | Notizen |
-| `POST` | `/{id}/notizen` | Notiz anlegen |
-| `DELETE` | `/notizen/{notizId}` | Notiz löschen |
+| `POST` | `/{id}/notizen` | Notiz anlegen *(nur Admin)* |
+| `DELETE` | `/notizen/{notizId}` | Notiz löschen *(nur Admin)* |
 | `GET` | `/{id}/stundenlohn-historie` | Stundenlohn-Verlauf |
-| `POST` | `/{id}/stundenlohn-historie` | Stundenlohn-Eintrag anlegen |
-| `PUT` | `/stundenlohn-historie/{eintragId}` | Stundenlohn-Eintrag ändern |
-| `DELETE` | `/stundenlohn-historie/{eintragId}` | Stundenlohn-Eintrag löschen |
+| `POST` | `/{id}/stundenlohn-historie` | Stundenlohn-Eintrag anlegen *(nur Admin)* |
+| `PUT` | `/stundenlohn-historie/{eintragId}` | Stundenlohn-Eintrag ändern *(nur Admin)* |
+| `DELETE` | `/stundenlohn-historie/{eintragId}` | Stundenlohn-Eintrag löschen *(nur Admin)* |
 
 ### AbwesenheitController
 
@@ -1926,13 +1928,24 @@ Lesen dürfen alle Angemeldeten (der Mitarbeiter-Editor braucht die Listen), anl
 | `PUT` | `/minijob-grenzen/{id}` | Minijob-Grenze ändern |
 | `DELETE` | `/minijob-grenzen/{id}` | Minijob-Grenze löschen |
 
+### UrlaubUebertragController
+
+**Basis-URL:** keine eigene (volle Pfade in der Tabelle)
+
+Resturlaub aus dem Vorjahr (Mitarbeiter → Konditionen). Nur mit dem Recht „Zeiterfassung sehen“, nicht mit der Handy-App.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/api/urlaub/uebertrag?mitarbeiterId=&jahr=` | `{jahr, tage, berechnet, manuell, verfallsdatum, anspruch, anspruchArt, eintrittsdatum}`: `tage` gilt, `berechnet` ist der Wert des Programms, `manuell` = von Hand festgelegt. 400 ohne gültigen Mitarbeiter oder Jahr (2000–2100), 404 unbekannter Mitarbeiter |
+| `PUT` | `/api/urlaub/uebertrag` | Von Hand festlegen, JSON `{mitarbeiterId, jahr, tage}`; `tage: null` nimmt den Handwert zurück. Antwort wie `GET`. 400 außerhalb 0–365 oder keine ganzen/halben Tage, bei Geschäftsführern und wie bei `GET`; sonst 403 `{message: "Den Resturlaub aus dem Vorjahr ändern nur Admins. Bitte melde dich bei einem Admin."}` *(nur Admin)* |
+
 ### LohnabrechnungController
 
 **Basis-URL:** `/api/lohnabrechnungen`
 
 Lohnabrechnungen, die vom Steuerberater kommen oder von Hand nachgetragen werden.
 
-Alle Endpunkte nur für Admins und die Geschäftsführung (Lohndaten; sonst 401 bzw. 403). Geschäftsführung = der angemeldete Benutzer ist einem aktiven Mitarbeiter mit Haken „Geschäftsführer“ zugeordnet (`LohnZugriff`). Ausnahme: `GET /berechtigung` für jeden Angemeldeten. Abgelegt werden die Abrechnungen sonst serverseitig aus Steuerberater-Mails: Die KI liest je Abschnitt der Sammel-PDF einen Namen, und `LohnNamensAbgleich` ordnet ihn einem aktiven Mitarbeiter zu – dieselbe Regel wie bei `POST /sammel/vorschlag` (siehe dort). Passt der Name zu niemandem oder zu mehreren, wird der Abschnitt nicht abgelegt. Nur wenn die KI gar keine brauchbare Antwort liefert, wird die ganze PDF über den Dateinamen zugeordnet (`LohnNamensAbgleich.findeImDateinamen`): Der Nachname muss als ganzes Wort darin stehen („Mustermannsen“ ist nicht „Mustermann“, Umlaut-Schreibweisen wie „Mueller“ passen); passen mehrere aktive Mitarbeiter, muss auch der Vorname im Dateinamen stehen, sonst wird nichts abgelegt. Die Logs nennen dabei nur die Anhang-ID, nie Namen oder Dateinamen.
+Ansehen (alle `GET`) nur mit Lohnrecht (`LohnZugriff`: Admin, Geschäftsführung, Abteilung mit „Löhne sehen“; sonst 401 bzw. 403). Alles andere dürfen nur Admins (`@NurAdminAmPc`): nachtragen, korrigieren, löschen, „Kein Lohn“, Sammel-PDF und die KI-Vorschläge. Mit Lohnrecht, aber ohne Admin-Rolle kommt `403 {message: "Lohnabrechnungen ändern nur Admins. Bitte melde dich bei einem Admin."}`, die PDF geht dann auch nicht an die KI. Geschäftsführung = der angemeldete Benutzer ist einem aktiven Mitarbeiter mit Haken „Geschäftsführer“ zugeordnet (`LohnZugriff`). Ausnahme: `GET /berechtigung` für jeden Angemeldeten. Abgelegt werden die Abrechnungen sonst serverseitig aus Steuerberater-Mails: Die KI liest je Abschnitt der Sammel-PDF einen Namen, und `LohnNamensAbgleich` ordnet ihn einem aktiven Mitarbeiter zu – dieselbe Regel wie bei `POST /sammel/vorschlag` (siehe dort). Passt der Name zu niemandem oder zu mehreren, wird der Abschnitt nicht abgelegt. Nur wenn die KI gar keine brauchbare Antwort liefert, wird die ganze PDF über den Dateinamen zugeordnet (`LohnNamensAbgleich.findeImDateinamen`): Der Nachname muss als ganzes Wort darin stehen („Mustermannsen“ ist nicht „Mustermann“, Umlaut-Schreibweisen wie „Mueller“ passen); passen mehrere aktive Mitarbeiter, muss auch der Vorname im Dateinamen stehen, sonst wird nichts abgelegt. Die Logs nennen dabei nur die Anhang-ID, nie Namen oder Dateinamen.
 
 `LohnabrechnungDto` enthält `hatPdf` (`false` bei von Hand nachgetragenem Lohn ohne PDF; dann ist `downloadUrl` `null` und `/{id}/download` antwortet 404) und `status` (`VON_HAND` für von Hand nachgetragen, sonst `IMPORTIERT`, `ANALYSIERT` …) und `anzahlFassungen` (wie oft die Abrechnung schon geändert wurde, siehe `GET /{id}/fassungen`).
 
@@ -2761,6 +2774,7 @@ Alphabetisch, noch nicht alle Controller sind eingetragen. „Endpunkte“ zähl
 | 89 | `UrlaubsantragController` | `/api/langzeitkrankmeldungen`, `/api/urlaub` (ohne Klassen-Mapping) | 12 | 12 |
 | 89a | `MeinUrlaubController` | `/api/mein-urlaub` | 5 | 12 |
 | 89b | `UrlaubsrueckzugController` | `/api/urlaub/antraege` | 3 | 12 |
+| 89c | `UrlaubUebertragController` | `/api/urlaub/uebertrag` (ohne Klassen-Mapping) | 2 | 12 |
 | 90 | `UtilsController` | `/api/utils` | 1 | 8 |
 | 91 | `VendorInvoiceController` | `/api/admin/vendor-invoices` | 4 | 7 |
 | 92 | `VerrechnungslohnController` | `/api/verrechnungslohn` | 7 | 10 |

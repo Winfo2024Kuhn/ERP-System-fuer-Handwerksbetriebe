@@ -1,14 +1,16 @@
 package org.example.kalkulationsprogramm.controller;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
@@ -37,10 +39,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * Lohnrecht der Abteilung (Nutzerentscheid 08.12.2026): Den Stundenlohn-Verlauf (lesen und ändern)
- * entscheidet {@link LohnZugriff} – also auch eine Abteilung mit „Löhne sehen“, ohne das Recht 403.
- * Die Lohn-Stammdaten unter Firma (Krankenkassen, SV-Sätze, Gewerke, Minijob-Grenzen) ändern
- * weiterhin nur Admins. Dummy-Daten.
+ * Lohnrecht der Abteilung: Den Stundenlohn-Verlauf lesen darf, wen {@link LohnZugriff} durchlässt – also auch eine
+ * Abteilung mit „Löhne sehen“, ohne das Recht 403. Ändern dürfen ihn wie die Lohn-Stammdaten unter Firma
+ * (Krankenkassen, SV-Sätze, Gewerke, Minijob-Grenzen) nur Admins. Dummy-Daten.
  */
 @WebMvcTest(controllers = { MitarbeiterController.class, LohnStammdatenController.class })
 @Import({ SecurityConfig.class, LohnRechtAbteilungSecurityTest.Filters.class })
@@ -71,14 +72,21 @@ class LohnRechtAbteilungSecurityTest {
 
     @Test
     @WithMockUser
-    void mitLohnrechtDerAbteilungStundenlohnVerlaufLesenUndAendern() throws Exception {
+    void mitLohnrechtDerAbteilungStundenlohnVerlaufNurLesen() throws Exception {
         given(lohnZugriff.darfLohnSehen(any())).willReturn(true);
-        given(service.listStundenloehne(anyLong())).willReturn(List.of());
+        given(service.listStundenloehne(1L)).willReturn(List.of());
 
         mvc.perform(get("/api/mitarbeiter/1/stundenlohn-historie")).andExpect(status().isOk());
-        mvc.perform(post("/api/mitarbeiter/1/stundenlohn-historie").with(csrf())
-                .contentType(MediaType.APPLICATION_JSON).content(LOHN)).andExpect(status().isOk());
-        mvc.perform(delete("/api/mitarbeiter/stundenlohn-historie/2").with(csrf())).andExpect(status().isNoContent());
+        for (var anfrage : List.of(
+                post("/api/mitarbeiter/1/stundenlohn-historie").contentType(MediaType.APPLICATION_JSON).content(LOHN),
+                put("/api/mitarbeiter/stundenlohn-historie/2").contentType(MediaType.APPLICATION_JSON).content(LOHN),
+                delete("/api/mitarbeiter/stundenlohn-historie/2"))) {
+            mvc.perform(anfrage.with(csrf())).andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.message")
+                            .value("Mitarbeiter ändern nur Admins. Bitte melde dich bei einem Admin."));
+        }
+        verify(service).listStundenloehne(1L);
+        verifyNoMoreInteractions(service);
     }
 
     @Test

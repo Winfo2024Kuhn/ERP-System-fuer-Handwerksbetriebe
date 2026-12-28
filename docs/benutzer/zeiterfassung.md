@@ -83,7 +83,7 @@ Stunden und Urlaubstage korrigieren nur Admins, egal was unter „Zeiten nachtr�
 3. „Datum“, Anzahl und Vorzeichen (+ oder −).
 4. „Begründung“ eintragen (Pflicht) und „Speichern“.
 
-Stunden-Korrekturen zählen im Monat des Datums, Urlaubs-Korrekturen im Jahr des Datums. Den Rest aus dem Vorjahr überträgt das Programm selbst; einen abweichenden Wert trägt man beim Mitarbeiter ein (siehe [Arbeitszeit, Urlaub & Feiertage](arbeitszeit-urlaub-feiertage.md)). Korrekturen werden nicht gelöscht, sondern über den Papierkorb mit Grund storniert.
+Stunden-Korrekturen zählen im Monat des Datums, Urlaubs-Korrekturen im Jahr des Datums. Den Rest aus dem Vorjahr überträgt das Programm selbst; einen abweichenden Wert trägt ein Admin beim Mitarbeiter ein (siehe [Arbeitszeit, Urlaub & Feiertage](arbeitszeit-urlaub-feiertage.md)). Korrekturen werden nicht gelöscht, sondern über den Papierkorb mit Grund storniert.
 
 Alle anderen sehen dort „Korrekturen ansehen“: dieselbe Liste, ohne „Neue Korrektur“ und ohne Papierkorb.
 

@@ -24,20 +24,27 @@ export function LadeFehler({ text, onNochmal, onFilterZuruecksetzen }: {
     );
 }
 
+interface LeerProps {
+    liste: MitarbeiterSeiteStand;
+    abteilungen: Abteilung[];
+    darfAendern: boolean;
+    onNeu: () => void;
+}
+
 /**
  * Leere Übersicht in drei Fällen: gefiltert ohne Treffer (Filter zurücksetzen), Standardansicht ohne aktive,
- * aber mit nicht aktiven Mitarbeitern (nicht aktive anzeigen) und noch gar keine Mitarbeiter (anlegen).
+ * aber mit nicht aktiven Mitarbeitern (nicht aktive anzeigen) und noch gar keine Mitarbeiter (anlegen, nur Admins).
  */
-export function Leer({ liste, abteilungen, onNeu }: { liste: MitarbeiterSeiteStand; abteilungen: Abteilung[]; onNeu: () => void }) {
+export function Leer(props: LeerProps) {
     return (
         <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-slate-200 bg-slate-50 py-12 text-center">
             <Users aria-hidden className="h-10 w-10 text-slate-400" />
-            <LeerInhalt liste={liste} abteilungen={abteilungen} onNeu={onNeu} />
+            <LeerInhalt {...props} />
         </div>
     );
 }
 
-function LeerInhalt({ liste, abteilungen, onNeu }: { liste: MitarbeiterSeiteStand; abteilungen: Abteilung[]; onNeu: () => void }) {
+function LeerInhalt({ liste, abteilungen, darfAendern, onNeu }: LeerProps) {
     if (liste.filterGesetzt) {
         return (
             <>
@@ -59,7 +66,9 @@ function LeerInhalt({ liste, abteilungen, onNeu }: { liste: MitarbeiterSeiteStan
     return (
         <>
             <p className="font-medium text-slate-800">Noch keine Mitarbeiter</p>
-            <Button variant="outline" size="sm" onClick={onNeu}><Plus aria-hidden className="h-4 w-4" />Neuer Mitarbeiter</Button>
+            {darfAendern
+                ? <Button variant="outline" size="sm" onClick={onNeu}><Plus aria-hidden className="h-4 w-4" />Neuer Mitarbeiter</Button>
+                : <p className="text-sm text-slate-600">Neue Mitarbeiter legt ein Admin an.</p>}
         </>
     );
 }

@@ -9,11 +9,13 @@ const datum = (wert: string) => new Date(wert).toLocaleDateString('de-DE', { day
 
 interface Props {
     dokumente: MitarbeiterDokument[];
+    /** Hochladen nur Admins; ansehen darf jeder. */
+    darfAendern: boolean;
     onHochladen: (datei: File) => void;
 }
 
 /** Reiter „Dokumente“ am Mitarbeiter: Liste, Hochladen, Vorschau (Bilder im ImageViewer, sonst DocumentPreviewModal). */
-export function DokumenteReiter({ dokumente, onHochladen }: Props) {
+export function DokumenteReiter({ dokumente, darfAendern, onHochladen }: Props) {
     const [vorschau, setVorschau] = useState<MitarbeiterDokument | null>(null);
     const bilder = dokumente.filter(d => istBild(d) && d.url);
 
@@ -29,20 +31,22 @@ export function DokumenteReiter({ dokumente, onHochladen }: Props) {
                     <FileText className="w-5 h-5 text-rose-600" />
                     Dokumente
                 </h3>
-                <div className="relative">
-                    <input
-                        type="file"
-                        id="file-upload"
-                        className="hidden"
-                        onChange={dateiGewaehlt}
-                    />
-                    <label
-                        htmlFor="file-upload"
-                        className="flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md cursor-pointer transition-colors font-medium text-sm"
-                    >
-                        <Upload className="w-4 h-4" /> Datei hochladen
-                    </label>
-                </div>
+                {darfAendern && (
+                    <div className="relative">
+                        <input
+                            type="file"
+                            id="file-upload"
+                            className="hidden"
+                            onChange={dateiGewaehlt}
+                        />
+                        <label
+                            htmlFor="file-upload"
+                            className="flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md cursor-pointer transition-colors font-medium text-sm"
+                        >
+                            <Upload className="w-4 h-4" /> Datei hochladen
+                        </label>
+                    </div>
+                )}
             </div>
 
             {dokumente.length === 0 ? (
