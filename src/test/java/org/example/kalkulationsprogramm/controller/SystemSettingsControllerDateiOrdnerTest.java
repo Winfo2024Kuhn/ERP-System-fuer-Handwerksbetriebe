@@ -72,6 +72,24 @@ class SystemSettingsControllerDateiOrdnerTest {
     }
 
     @Test
+    void getDateiOrdner_meldetWindowsServer() throws Exception {
+        when(dateiOrdnerService.laeuftUnterWindows()).thenReturn(true);
+
+        mockMvc.perform(get("/api/settings/datei-ordner"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.windowsServer").value(true));
+    }
+
+    @Test
+    void getDateiOrdner_meldetWennDerServerNichtUnterWindowsLaeuft() throws Exception {
+        when(dateiOrdnerService.laeuftUnterWindows()).thenReturn(false);
+
+        mockMvc.perform(get("/api/settings/datei-ordner"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.windowsServer").value(false));
+    }
+
+    @Test
     void putDateiOrdner_erfolgLiefert200() throws Exception {
         when(dateiOrdnerService.speichereOrdner("C:\\Zeichnungen", ""))
                 .thenReturn(TestResult.success("Datei-Ordner gespeichert."));

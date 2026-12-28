@@ -6,7 +6,8 @@ import { designPruefung } from './hilfen/design';
  * Einstellungen -> Dateien: Hilfsprogramm zum direkten Öffnen von Excel-,
  * HiCAD- und Tenado-Dateien einrichten – Windows per Download, Mac per
  * Terminal-Befehl mit Einmal-Link. Dazu die Ordner-Freigabe aus dem ERP-Paket,
- * deren Adresse sich mit einem Klick übernehmen lässt.
+ * deren Adresse sich mit einem Klick übernehmen lässt, und der Hinweis auf
+ * diesen Dienst, wenn der Server ohne Windows läuft und er nicht an ist.
  * Kein Backend: alle /api-Routen sind gestubbt. Nur Dummy-Daten (DSGVO).
  */
 
@@ -20,6 +21,7 @@ async function stubbe(
     page: Page,
     networkUrl = '\\\\server\\zeichnungen',
     freigabe: { adresse: string; pfad: string } | null = null,
+    windowsServer = freigabe === null,
 ): Promise<string[]> {
     const downloadAufrufe: string[] = [];
     await page.route('**/api/**', async (route) => {
@@ -32,11 +34,12 @@ async function stubbe(
         if (pfad === '/api/settings/datei-ordner') {
             if (route.request().method() === 'PUT') return json(route, {});
             return json(route, {
-                pfad: freigabe?.pfad ?? 'C:\\Zeichnungen',
+                pfad: freigabe?.pfad ?? (windowsServer ? 'C:\\Zeichnungen' : '/app/uploads/CADdrawings'),
                 networkUrl,
                 konfiguriert: true,
                 containerFreigabe: freigabe?.adresse ?? null,
                 containerFreigabePfad: freigabe?.pfad ?? null,
+                windowsServer,
             });
         }
         if (pfad === '/api/openfile-launcher/einrichtung/mac/befehl') {
@@ -158,7 +161,7 @@ test('Ordner-Freigabe des ERP: Adresse übernehmen und speichern, Windows-Anleit
     const hinweis = page.getByRole('region', { name: 'Ordner-Freigabe des ERP ist eingeschaltet' });
     await expect(hinweis).toContainText(freigabe);
     await expect(page.getByRole('button', { name: 'So gibst du den Ordner im Netzwerk frei' })).toHaveCount(0);
-    await expect(page.getByLabel('Ordner auf diesem Rechner')).toHaveValue(freigabePfad);
+    await expect(page.getByLabel('Ordner auf dem Server')).toHaveValue(freigabePfad);
     await expect(hinweis.getByText('So würden die Links ins Leere zeigen', { exact: false })).toHaveCount(0);
     const eintragen = hinweis.getByRole('button', { name: 'Diese Adresse eintragen' });
     await designPruefung(page, info, 'einstellungen-dateien-container-freigabe', { primaerAktion: eintragen });
@@ -199,4 +202,44 @@ test('Ordner-Freigabe des ERP: Adresse übernehmen und speichern, Windows-Anleit
     await expect(page.getByText('Benutzer und Passwort für den Ordner stecken schon in der Einrichtung', { exact: false })).toBeVisible();
     await expect(launcherErstSpeichern).toHaveCount(0);
     await expect(page.getByText('Die Datei löscht sich nach der Einrichtung selbst', { exact: false })).toBeVisible();
+});
+
+test('Server ohne Windows und ohne Freigabe-Dienst: ruhiger Hinweis statt Windows-Anleitung', async ({ page }, info) => {
+    await stubbe(page, '', null, false);
+    await page.goto('/einstellungen#dateien');
+
+    const pfadFeld = page.getByLabel('Ordner auf dem Server');
+    await expect(pfadFeld).toHaveValue('/app/uploads/CADdrawings');
+    await expect(pfadFeld).toHaveAttribute('placeholder', '/app/uploads/CADdrawings');
+    const hinweis = page.getByRole('region', { name: 'Ordner-Freigabe für Kollegen (optional)' });
+    await expect(hinweis).toBeInViewport({ ratio: 1 });
+    await expect(hinweis).toContainText('Einschalten kann den Dienst, wer euren Server betreut.');
+    await expect(hinweis).toContainText('Ist der Ordner bei euch schon anders freigegeben, trag oben diese Adresse ein.');
+    await expect(page.getByRole('button', { name: 'So gibst du den Ordner im Netzwerk frei' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Oder: Ordner automatisch freigeben' })).toHaveCount(0);
+    await designPruefung(page, info, 'einstellungen-dateien-freigabe-dienst');
+
+    const infoKnopf = hinweis.getByRole('button', { name: 'Mehr zu: Ordner-Freigabe für Kollegen' });
+    await infoKnopf.click();
+    const erklaerung = page.getByRole('dialog', { name: 'Ordner-Freigabe für Kollegen' });
+    await expect(erklaerung).toContainText('Er meldet dem Programm seine Adresse von selbst.');
+    await designPruefung(page, info, 'einstellungen-dateien-freigabe-dienst-info');
+    expect(await erklaerung.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(erklaerung).toHaveCount(0);
+    await expect(infoKnopf).toBeFocused();
+
+    // Ordner geändert: gespeichert werden nur Ordner und Adresse, der Hinweis bleibt.
+    await pfadFeld.fill('/app/uploads/Zeichnungen');
+    const speichern = page.waitForRequest((req) => req.method() === 'PUT' && new URL(req.url()).pathname === '/api/settings/datei-ordner');
+    await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+    expect((await speichern).postDataJSON()).toEqual({ pfad: '/app/uploads/Zeichnungen', networkUrl: '' });
+    await expect(page.getByText('Alles gespeichert')).toBeVisible();
+    await expect(hinweis).toBeVisible();
+
+    // Steht oben schon eine Adresse, drängt der Hinweis den Dienst nicht auf.
+    await page.getByLabel('Netzwerk-Adresse für Kollegen (optional)').fill('\\\\server\\zeichnungen');
+    await expect(hinweis).toContainText('Passt sie, brauchst du hier nichts zu tun.');
+    await expect(hinweis).not.toContainText('Du brauchst sie nur');
+    await designPruefung(page, info, 'einstellungen-dateien-freigabe-dienst-adresse-da');
 });

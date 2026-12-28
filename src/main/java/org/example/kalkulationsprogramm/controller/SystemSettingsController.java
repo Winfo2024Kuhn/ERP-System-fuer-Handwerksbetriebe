@@ -195,7 +195,8 @@ public class SystemSettingsController {
                 settingsService.isDateiOrdnerConfigured(),
                 // Nur die Adresse - Benutzer und Passwort bekommt allein die Einrichtung des Hilfsprogramms
                 containerFreigabe.adresse().orElse(null),
-                containerFreigabe.ordnerAufDemServer().orElse(null)));
+                containerFreigabe.ordnerAufDemServer().orElse(null),
+                dateiOrdnerService.laeuftUnterWindows()));
     }
 
     @PutMapping("/datei-ordner")
@@ -242,10 +243,12 @@ public class SystemSettingsController {
     record FunnelSpamFilterRequest(boolean aktiv) {}
     /**
      * {@code containerFreigabe}: Adresse der Ordner-Freigabe aus dem Docker-Paket, {@code null} ohne;
-     * {@code containerFreigabePfad}: der dazu passende Ordner auf dem Server.
+     * {@code containerFreigabePfad}: der dazu passende Ordner auf dem Server;
+     * {@code windowsServer}: ob das Backend unter Windows läuft. Nur dann kann
+     * {@code POST /datei-ordner/freigeben} den Ordner freigeben (im Docker-Paket also nie).
      */
     record DateiOrdnerResponse(String pfad, String networkUrl, boolean konfiguriert, String containerFreigabe,
-            String containerFreigabePfad) {}
+            String containerFreigabePfad, boolean windowsServer) {}
     record DateiOrdnerRequest(String pfad, String networkUrl) {}
     record DateiOrdnerTestRequest(String pfad) {}
 }

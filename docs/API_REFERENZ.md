@@ -2481,10 +2481,10 @@ Ganzer Pfad `/api/settings/**` nur für Admins.
 | `POST` | `/gemini/test` | KI-Zugang testen *(nur Admin)* |
 | `GET` | `/anfrage-funnel-spamfilter` | Spamfilter für das Anfrageformular der Website *(nur Admin)* |
 | `PUT` | `/anfrage-funnel-spamfilter` | Spamfilter speichern *(nur Admin)* |
-| `GET` | `/datei-ordner` | Gemeinsamer Datei-Ordner (Zeichnungen, Excel …) *(nur Admin)* |
+| `GET` | `/datei-ordner` | Gemeinsamer Datei-Ordner (Zeichnungen, Excel …): `pfad`, `networkUrl`, `konfiguriert`, `containerFreigabe` und `containerFreigabePfad` (Ordner-Freigabe aus dem Docker-Paket, sonst `null`), `windowsServer` (`true`, wenn das Backend unter Windows läuft) *(nur Admin)* |
 | `PUT` | `/datei-ordner` | Datei-Ordner speichern *(nur Admin)* |
 | `POST` | `/datei-ordner/test` | Ordner prüfen (anlegen, Schreibrechte) *(nur Admin)* |
-| `POST` | `/datei-ordner/freigeben` | Gespeicherten Ordner im Netzwerk freigeben *(nur Admin)* |
+| `POST` | `/datei-ordner/freigeben` | Gespeicherten Ordner im Netzwerk freigeben. Geht nur, wenn `windowsServer` `true` ist, sonst `success: false` mit Hinweis *(nur Admin)* |
 
 ### NummernEinstellungenController
 

@@ -10,5 +10,11 @@ import org.example.kalkulationsprogramm.service.SystemSettingsService.TestResult
  */
 public interface SmbShareRunner {
 
+    /**
+     * Ob die automatische Freigabe hier möglich ist, also das Backend unter Windows läuft
+     * (im Docker-Paket nie). Einzige Quelle für diese Frage.
+     */
+    boolean verfuegbar();
+
     TestResult freigeben(Path ordner, String shareName);
 }

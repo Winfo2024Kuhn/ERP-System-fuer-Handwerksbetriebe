@@ -52,6 +52,31 @@ class DateiOrdnerServiceTest {
     }
 
     @Test
+    void pruefeOrdner_nenntUnterWindowsWindowsBeispiele() {
+        when(smbShareRunner.verfuegbar()).thenReturn(true);
+        TestResult result = service.pruefeOrdner("zeichnungen/ordner");
+        assertThat(result.success()).isFalse();
+        assertThat(result.message()).isEqualTo(
+                "Bitte einen vollständigen Pfad angeben (z. B. C:\\Zeichnungen, Z:\\Zeichnungen oder \\\\server\\ordner).");
+    }
+
+    @Test
+    void pruefeOrdner_nenntAusserhalbVonWindowsEinenServerPfad() {
+        when(smbShareRunner.verfuegbar()).thenReturn(false);
+        TestResult result = service.pruefeOrdner("zeichnungen/ordner");
+        assertThat(result.success()).isFalse();
+        assertThat(result.message()).isEqualTo(
+                "Bitte einen vollständigen Pfad auf dem Server angeben (z. B. /app/uploads/CADdrawings).");
+    }
+
+    @Test
+    void laeuftUnterWindows_kommtVomFreigabeDienst() {
+        when(smbShareRunner.verfuegbar()).thenReturn(true, false);
+        assertThat(service.laeuftUnterWindows()).isTrue();
+        assertThat(service.laeuftUnterWindows()).isFalse();
+    }
+
+    @Test
     void pruefeOrdner_ueberlangerPfadWirdAbgelehnt() {
         TestResult result = service.pruefeOrdner("C:\\" + "a".repeat(600));
         assertThat(result.success()).isFalse();

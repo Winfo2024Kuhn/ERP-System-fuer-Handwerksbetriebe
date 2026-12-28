@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.service;
 
 import java.nio.file.Path;
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
 import org.example.kalkulationsprogramm.service.SystemSettingsService.TestResult;
@@ -22,8 +23,18 @@ public class WindowsSmbShareRunner implements SmbShareRunner {
     private static final long TIMEOUT_SEKUNDEN = 120;
 
     @Override
+    public boolean verfuegbar() {
+        return istWindows(System.getProperty("os.name"));
+    }
+
+    /** Prüft den Anfang des Namens: „Darwin“ enthält ebenfalls „win“. */
+    static boolean istWindows(String osName) {
+        return osName != null && osName.toLowerCase(Locale.ROOT).startsWith("windows");
+    }
+
+    @Override
     public TestResult freigeben(Path ordner, String shareName) {
-        if (!System.getProperty("os.name", "").toLowerCase().contains("win")) {
+        if (!verfuegbar()) {
             return TestResult.failure("Die automatische Freigabe funktioniert nur unter Windows.");
         }
         try {
