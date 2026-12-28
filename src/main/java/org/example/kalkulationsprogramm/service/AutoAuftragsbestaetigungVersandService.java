@@ -274,7 +274,7 @@ public class AutoAuftragsbestaetigungVersandService
      * waere die Mail im ERP unsichtbar: der IMAP-Sent-Poll ist kein
      * Sicherheitsnetz, T-Online legt SMTP-versendete Mails nicht zuverlaessig
      * in INBOX.Sent ab (in Produktion nachgewiesen, siehe
-     * {@link AnfrageBestaetigungVersandService}).
+     * {@link org.example.kalkulationsprogramm.service.mail.AnfrageMailVersand}).
      *
      * <p>Bei Lock-/Commit-Konflikten wird bis zu {@value #MAX_ARCHIV_VERSUCHE}-mal
      * wiederholt (die Archivierung laeuft in REQUIRES_NEW, ein gescheiterter

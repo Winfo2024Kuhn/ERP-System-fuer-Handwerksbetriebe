@@ -368,6 +368,8 @@ Gezählt wird nach Anlegedatum. Weil übernommene Anfragen gelöscht werden, ste
 |---|---|---|
 | `POST` | `/api/internal/anfrage` | Eingang vom Webseiten-Formular (Multipart: Teil `anfrage` als JSON, Teil `bilder` optional; oder reines JSON) |
 
+Zugang zu einer Anfrage freigeben, verlängern und entziehen (`/api/anfragen/{id}/zugang`): siehe [ANFRAGE_ZUGANG.md](ANFRAGE_ZUGANG.md).
+
 ### 10.7 Suchoptionen
 
 Die Suche unterstützt:

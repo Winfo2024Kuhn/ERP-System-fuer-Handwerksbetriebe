@@ -158,6 +158,7 @@ fi
 
 # Werte aus einer .env (z. B. Website-Schlüssel) dürfen hier nicht greifen.
 unset WEBSITE_INTERNAL_API_KEY WEBSITE_BEITRAEGE_BASE_URL WEBSITE_BEITRAEGE_API_TOKEN \
+      ANFRAGE_ZUGANG_BASE_URL ANFRAGE_ZUGANG_API_KEY ANFRAGE_ZUGANG_STICHWORT \
       PUSH_VAPID_PUBLIC_KEY PUSH_VAPID_PRIVATE_KEY CF_ACCESS_ENABLED
 # Verbindung zur Kopie über SPRING_DATASOURCE_*: Umgebungsvariablen schlagen eine
 # application-local.properties im Checkout, sonst liefe das Backend still gegen die
@@ -192,6 +193,9 @@ argumente=(
     --website.internal-api.key=
     --website.beitraege.base-url=
     --website.beitraege.api-token=
+    --anfrage.zugang.base-url=
+    --anfrage.zugang.api-key=
+    --anfrage.zugang.stichwort=
     --push.vapid.public-key=
     --push.vapid.private-key=
 )

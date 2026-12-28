@@ -1,6 +1,5 @@
 package org.example.kalkulationsprogramm.service;
 
-import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Map;
@@ -10,10 +9,7 @@ import org.example.kalkulationsprogramm.service.terminkalender.AnfrageFristEinst
 import lombok.extern.slf4j.Slf4j;
 import org.example.email.EmailService;
 import org.example.kalkulationsprogramm.domain.Anfrage;
-import org.example.kalkulationsprogramm.domain.Email;
-import org.example.kalkulationsprogramm.domain.EmailDirection;
-import org.example.kalkulationsprogramm.service.mail.SentMailArchiver;
-import org.example.kalkulationsprogramm.util.EmailHtmlSanitizer;
+import org.example.kalkulationsprogramm.service.mail.AnfrageMailVersand;
 import org.springframework.stereotype.Service;
 
 /**
@@ -22,9 +18,8 @@ import org.springframework.stereotype.Service;
  * {@link AnfrageFunnelService#verarbeiteFunnelAnfrage}.
  *
  * <p>Architektur-Vorbild: {@link AutoAuftragsbestaetigungVersandService} —
- * gleicher Aufbau, gleicher Versand-Pfad (Template → Signatur → Absender →
- * SMTP). So bleibt das Verhalten konsistent zu allen anderen
- * System-generierten Mails.</p>
+ * gleicher Aufbau. Signatur, Versand und Ablage im Verlauf der Anfrage
+ * übernimmt {@link AnfrageMailVersand}.</p>
  *
  * <p><b>Fehlerverhalten:</b> Alle Exceptions werden geschluckt und geloggt. Die
  * Bestätigungsmail ist Komfort, kein harter Bestandteil der Funnel-Verarbeitung
@@ -48,11 +43,8 @@ public class AnfrageBestaetigungVersandService {
     private static final DateTimeFormatter DATUM_DE = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
     private final EmailTextTemplateService emailTextTemplateService;
-    private final EmailSignatureService emailSignatureService;
-    private final SystemSettingsService systemSettingsService;
-    private final SentMailArchiver sentMailArchiver;
-    private final EmailOutboundPersistenceService outboundPersistenceService;
     private final AnfrageAntwortFrist antwortFrist;
+    private final AnfrageMailVersand mailVersand;
 
     /**
      * Versendet eine Bestätigungsmail an den ersten in der Anfrage hinterlegten
@@ -83,147 +75,15 @@ public class AnfrageBestaetigungVersandService {
                 return false;
             }
 
-            if (!systemSettingsService.isSmtpConfigured()) {
-                log.warn("Anfrage-Bestaetigung uebersprungen: SMTP ist nicht konfiguriert");
-                return false;
-            }
-
-            String htmlMitSignatur = emailSignatureService
-                    .appendSystemSignatureIfConfigured(content.htmlBody());
-            String absender = systemSettingsService.getMailFromAddress();
-
-            EmailService emailService = baueEmailService();
-            String messageId = emailService.sendEmailAndReturnMessageId(
-                    empfaenger,
-                    null,
-                    absender,
-                    content.subject(),
-                    htmlMitSignatur,
-                    null,
-                    null);
-
-            persistiereAusgangsEmail(anfrage, empfaenger, absender,
-                    content.subject(), htmlMitSignatur, messageId);
-
-            // Bewusst ohne Empfaenger-Adresse geloggt (DSGVO) — die anfrageId
-            // reicht, um die Mail im E-Mail-Center wiederzufinden.
-            log.info("Anfrage-Bestaetigung versendet (anfrageId={})", anfrage.getId());
-            return true;
+            return mailVersand.versende(anfrage, new AnfrageMailVersand.Mail(empfaenger, content.subject(),
+                    content.htmlBody()).alsAutomatischeBestaetigung());
         } catch (Exception e) {
             // Bewusst Exception-fangen: die Funnel-Persistenz darf nicht
-            // scheitern, nur weil SMTP/Template/Signatur kurz aerger machen.
+            // scheitern, nur weil die Vorlage kurz aerger macht.
             log.error("Anfrage-Bestaetigung fuer Anfrage {} fehlgeschlagen: {}",
                     anfrage.getId(), e.getMessage(), e);
             return false;
         }
-    }
-
-    /**
-     * Anzahl der Speicherversuche fuer die OUT-Email. Der IMAP-Import-Job
-     * schreibt alle 60s in dieselbe email-Tabelle — kollidiert unser Insert
-     * mit dessen Locks (in Produktion beobachtet: Lock wait timeout nach 50s,
-     * anfrageId=146), probieren wir es nach kurzer Pause erneut, statt den
-     * Eintrag zu verlieren.
-     */
-    private static final int MAX_SPEICHER_VERSUCHE = 3;
-
-    /**
-     * Basis-Pause zwischen den Speicherversuchen (waechst linear pro Versuch).
-     * Paketsichtbar, damit Unit-Tests sie auf 0 setzen koennen und nicht echt
-     * schlafen muessen.
-     */
-    long retryPauseMillis = 2_000L;
-
-    /**
-     * Persistiert die gerade per SMTP versandte Bestaetigung als OUT-Email und
-     * ordnet sie direkt der Anfrage zu — so taucht sie sofort im E-Mail-Center
-     * der Anfrage auf.
-     *
-     * <p><b>Wichtig:</b> Dieser DB-Eintrag ist die einzige verlaessliche
-     * Persistenz. Der IMAP-Sent-Poll ist KEIN Sicherheitsnetz — T-Online legt
-     * per SMTP versendete Mails nicht zuverlaessig in INBOX.Sent ab (in
-     * Produktion nachgewiesen: Bestaetigungen der Anfragen 139 und 146 wurden
-     * nie nachimportiert). Deshalb wird der Insert bei Lock-/Commit-Konflikten
-     * bis zu {@value #MAX_SPEICHER_VERSUCHE}-mal wiederholt. Die Dedup ueber
-     * den Unique-Index auf {@code messageId} verhindert Duplikate, falls der
-     * Sent-Poll die Mail doch importiert.</p>
-     *
-     * <p>Fehler werden nach dem letzten Versuch geschluckt — die SMTP-Mail ist
-     * an dieser Stelle bereits raus; ein DB-Problem darf den Funnel-Flow nicht
-     * kippen.</p>
-     */
-    private void persistiereAusgangsEmail(Anfrage anfrage, String empfaenger, String absender,
-                                          String subject, String htmlBody, String messageId) {
-        if (messageId == null || messageId.isBlank()) {
-            log.error("Anfrage-Bestaetigung ohne Message-ID — kein DB-Eintrag moeglich (anfrageId={})",
-                    anfrage.getId());
-            return;
-        }
-        for (int versuch = 1; versuch <= MAX_SPEICHER_VERSUCHE; versuch++) {
-            try {
-                if (outboundPersistenceService.existsByMessageId(messageId)) {
-                    return;
-                }
-                Email email = new Email();
-                email.assignToAnfrage(anfrage);
-                email.setMessageId(messageId);
-                email.setDirection(EmailDirection.OUT);
-                email.setFromAddress(absender);
-                email.setRecipient(empfaenger);
-                email.setSubject(subject);
-                email.setHtmlBody(htmlBody);
-                email.setBody(EmailHtmlSanitizer.htmlToPlainText(htmlBody));
-                email.setSentAt(LocalDateTime.now());
-                email.setRead(true);
-                // Sperrt das Löschen der Anfrage nicht – siehe AnfrageLoeschService.loescheAnfrage.
-                email.setAutomatischeBestaetigung(true);
-                // Rein lokaler Ausgangsdatensatz: kein IMAP-Ordner und keine
-                // serverseitige Sent-Kopie. Der Gesendet-Filter nutzt direction=OUT.
-                outboundPersistenceService.speichereOutEmail(email);
-                return;
-            } catch (org.springframework.dao.DataIntegrityViolationException race) {
-                // Race-Ausgang: eine parallele Quelle (z.B. Sent-Poll) hat die
-                // Mail zwischen existsByMessageId-Check und save persistiert.
-                // Der Unique-Constraint auf messageId hat den Doppel-Insert
-                // verhindert — kein Fehler im fachlichen Sinn.
-                log.info("Anfrage-Bestaetigung bereits anderweitig persistiert (race) — anfrageId={}, messageId={}",
-                        anfrage.getId(), messageId);
-                return;
-            } catch (Exception e) {
-                // Lock-Timeout, Deadlock, UnexpectedRollback der REQUIRES_NEW-Tx …
-                // — alles Kandidaten fuer einen Retry. Wir laufen hier in einem
-                // Hintergrund-Thread (afterCommit + TaskExecutor), die Pause
-                // blockiert also keinen Web-Request.
-                if (versuch == MAX_SPEICHER_VERSUCHE) {
-                    log.error("Konnte Anfrage-Bestaetigung nach {} Versuchen nicht in email-Tabelle persistieren "
-                                    + "(anfrageId={}, messageId={}): {}",
-                            versuch, anfrage.getId(), messageId, e.getMessage(), e);
-                    return;
-                }
-                log.warn("Anfrage-Bestaetigung speichern fehlgeschlagen (Versuch {}/{}, anfrageId={}): {} — neuer Versuch in {}ms",
-                        versuch, MAX_SPEICHER_VERSUCHE, anfrage.getId(), e.getMessage(), retryPauseMillis * versuch);
-                try {
-                    Thread.sleep(retryPauseMillis * versuch);
-                } catch (InterruptedException ie) {
-                    Thread.currentThread().interrupt();
-                    return;
-                }
-            }
-        }
-    }
-
-    /**
-     * Paketsichtbar, damit der Unit-Test einen Mock-EmailService injecten kann
-     * ohne echten SMTP-Connect zu versuchen.
-     */
-    EmailService baueEmailService() {
-        return new EmailService(
-                systemSettingsService.getSmtpHost(),
-                systemSettingsService.getSmtpPort(),
-                systemSettingsService.getSmtpUsername(),
-                systemSettingsService.getSmtpPassword())
-                .mitAbsenderName(systemSettingsService.getMailAbsenderName())
-                .mitSentKopie(sentMailArchiver);
     }
 
     private static String ersterEmpfaenger(Anfrage anfrage) {

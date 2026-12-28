@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Calendar, Edit2, FileText, MapPin, Trash2, User } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { InfoAbschnitt, InfoButton } from '../../components/ui/info-button';
@@ -6,14 +7,20 @@ import { PreisKennzahlen } from '../../components/vorgangKopf/PreisKennzahlen';
 import { VorgangKopfKarte, type KopfZeile } from '../../components/vorgangKopf/VorgangKopfKarte';
 import { anfrageNummern } from '../../lib/anfrageNummern';
 import type { AnfrageDetail } from '../../types';
+import { useAnfrageZugang, type VerlaufGeaendert } from './zugang/useAnfrageZugang';
+import { ZugangAktion } from './zugang/ZugangAktion';
+import { zeigtStand } from './zugang/zugangRegeln';
+import { ZugangStand } from './zugang/ZugangStand';
 
 export interface AnfrageKopfProps {
     anfrage: Pick<AnfrageDetail,
         'id' | 'bauvorhaben' | 'anfragenummer' | 'anfragesnummer' | 'projektId' | 'kundenName'
-        | 'projektStrasse' | 'projektPlz' | 'projektOrt' | 'anlegedatum' | 'betrag' | 'betragNetto'>;
+        | 'projektStrasse' | 'projektPlz' | 'projektOrt' | 'anlegedatum' | 'betrag' | 'betragNetto' | 'kundenEmails'>;
     onBack: () => void;
     onEdit: () => void;
     onLoeschen: () => void;
+    /** Eine Aktion im Kopf hat eine Notiz und evtl. eine Mail an die Anfrage gehängt. */
+    onVerlaufGeaendert?: VerlaufGeaendert;
 }
 
 const SCHILD = 'px-2.5 py-0.5 rounded-full text-xs font-medium border';
@@ -38,8 +45,16 @@ function BetragInfo() {
     </InfoButton>;
 }
 
-/** Kopf der Anfrage-Detailseite: Titel, Anfrage-/Projektnummer, Betrag und Knöpfe. */
-export function AnfrageKopf({ anfrage, onBack, onEdit, onLoeschen }: AnfrageKopfProps) {
+/** Kopf der Anfrage-Detailseite: Titel, Anfrage-/Projektnummer, Betrag und Knöpfe. Je Anfrage eine eigene Instanz. */
+export function AnfrageKopf(props: AnfrageKopfProps) {
+    return <KopfEinerAnfrage key={props.anfrage.id} {...props} />;
+}
+
+function KopfEinerAnfrage({ anfrage, onBack, onEdit, onLoeschen, onVerlaufGeaendert }: AnfrageKopfProps) {
+    const grundId = useId();
+    const { zugang, ...zugangAktionen } = useAnfrageZugang(
+        anfrage.id, JSON.stringify([anfrage.bauvorhaben, anfrage.kundenEmails ?? []]), onVerlaufGeaendert);
+    const steuerung = zugang && { zugang, ...zugangAktionen };
     const adresse = [anfrage.projektStrasse, anfrage.projektPlz, anfrage.projektOrt].filter(Boolean).join(', ');
     const nummern = anfrageNummern(anfrage);
     const zeilen: KopfZeile[] = [];
@@ -69,6 +84,7 @@ export function AnfrageKopf({ anfrage, onBack, onEdit, onLoeschen }: AnfrageKopf
                     <Edit2 className="w-4 h-4 mr-2" /> Bearbeiten
                 </Button>
                 <BaustellenblattKnopf art="anfrage" id={anfrage.id} />
+                {steuerung && <ZugangAktion steuerung={steuerung} grundId={grundId} />}
                 <Button
                     variant="outline"
                     onClick={onLoeschen}
@@ -78,6 +94,7 @@ export function AnfrageKopf({ anfrage, onBack, onEdit, onLoeschen }: AnfrageKopf
                     <Trash2 className="w-4 h-4 mr-2" /> Löschen
                 </Button>
             </>}
+            fuss={steuerung && zeigtStand(steuerung.zugang) && <ZugangStand steuerung={steuerung} grundId={grundId} />}
         />
     );
 }

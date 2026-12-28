@@ -23,6 +23,8 @@ interface VorgangKopfKarteProps {
     kennzahlen: ReactNode;
     /** Knopfblock rechts (Bearbeiten, Baustellenblatt …). */
     aktionen: ReactNode;
+    /** Zeile unter allem über die ganze Breite, nur wenn es etwas zu zeigen gibt. */
+    fuss?: ReactNode;
 }
 
 /**
@@ -31,16 +33,18 @@ interface VorgangKopfKarteProps {
  * geprüft in e2e/projekt-detail-layout.spec.ts und e2e/anfrage-layout.spec.ts:
  * - `flex-wrap` statt starrer Zeile: bei wenig Platz rutschen zuerst die Kennzahlen unter den Titel,
  *   nie der Knopfblock aus der Karte; Kennzahlen `shrink-0`, nicht `flex-1`.
+ * - Der Titelblock behält 24rem: Kommt ein vierter Knopf dazu, rutscht auf 14 Zoll der Knopfblock in die
+ *   nächste Zeile, statt den Titel so schmal zu drücken, dass Wörter mitten durchreißen.
  * - `min-w-0` am Titelblock, an der `<h1>` und an jedem Zeilenwert: `break-words` senkt die
  *   Mindestbreite eines Flex-Items nicht, ohne `min-w-0` sprengt ein langes Wort die Karte.
  * - `shrink-0` an den Zeilen-Symbolen, sonst quetscht langer Text sie platt.
  * - `ml-auto` am Knopfblock: sonst fällt er beim Umbruch an den linken Kartenrand.
  */
-export function VorgangKopfKarte({ onBack, symbol: Symbol, titel, schilder, zeilen, kennzahlen, aktionen }: VorgangKopfKarteProps) {
+export function VorgangKopfKarte({ onBack, symbol: Symbol, titel, schilder, zeilen, kennzahlen, aktionen, fuss }: VorgangKopfKarteProps) {
     return (
         <Card className="p-6">
             <div className="flex flex-wrap items-start gap-4">
-                <div className="flex items-start gap-4 flex-1 min-w-[18rem]">
+                <div className="flex items-start gap-4 flex-1 min-w-[24rem]">
                     <Button variant="ghost" size="sm" onClick={onBack} className="-ml-2 h-auto py-1 self-start" aria-label="Zurück zur Übersicht" title="Zurück zur Übersicht">
                         <ArrowLeft className="w-5 h-5" />
                     </Button>
@@ -70,6 +74,7 @@ export function VorgangKopfKarte({ onBack, symbol: Symbol, titel, schilder, zeil
                     {aktionen}
                 </div>
             </div>
+            {fuss && <div className="mt-4 border-t border-slate-200 pt-4">{fuss}</div>}
         </Card>
     );
 }

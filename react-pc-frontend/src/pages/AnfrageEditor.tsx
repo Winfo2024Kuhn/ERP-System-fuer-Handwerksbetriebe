@@ -752,6 +752,9 @@ const AnfrageDetailView: React.FC<AnfrageDetailViewProps> = ({ anfrage, onBack, 
         }
     };
 
+    /** Zählt Mails, die der Kopf verschickt hat; der Reiter „E-Mails“ lädt dann neu. */
+    const [mailStand, setMailStand] = useState(0);
+
     // Notizen State
     const [notizen, setNotizen] = useState<AnfrageNotiz[]>([]);
     const [showNotizModal, setShowNotizModal] = useState(false);
@@ -962,7 +965,12 @@ const AnfrageDetailView: React.FC<AnfrageDetailViewProps> = ({ anfrage, onBack, 
     const kundenEmails = anfrage.kundenEmails || [];
 
     const header = (
-        <AnfrageKopf anfrage={anfrage} onBack={onBack} onEdit={onEdit} onLoeschen={() => handleAnfrageDelete()} />
+        <AnfrageKopf anfrage={anfrage} onBack={onBack} onEdit={onEdit} onLoeschen={() => handleAnfrageDelete()}
+            onVerlaufGeaendert={({ mailVerschickt }) => {
+                void loadNotizen();
+                onRefresh();
+                if (mailVerschickt) setMailStand(n => n + 1);
+            }} />
     );
 
     // Main Content (Tabs + Tab Content)
@@ -1070,6 +1078,7 @@ const AnfrageDetailView: React.FC<AnfrageDetailViewProps> = ({ anfrage, onBack, 
             {/* Tab Content: E-Mails */}
             {activeTab === 'emails' && (
                 <EmailsTab
+                    key={mailStand}
                     bezug="anfrage"
                     bezugId={anfrage.id}
                     anfrageId={anfrage.id}

@@ -138,7 +138,8 @@ class MobileApiPolicyTest {
             "GET, /api/mein-urlaub", "GET, /api/mein-urlaub/vorschau", "POST, /api/mein-urlaub/antraege/abc/zurueckziehen",
             "GET, /api/urlaub/antraege/seite", "GET, /api/urlaub/antraege/rueckzuege", "PUT, /api/urlaub/antraege/42/rueckzug/genehmigen",
             "PUT, /api/urlaub/antraege/42/rueckzug/ablehnen", "GET, /api/email/abwesenheit/meine",
-            "POST, /api/email/abwesenheit/meine", "GET, /api/email/abwesenheit/benutzer", "POST, /api/email/abwesenheit/betrieb"
+            "POST, /api/email/abwesenheit/meine", "GET, /api/email/abwesenheit/benutzer", "POST, /api/email/abwesenheit/betrieb",
+            "GET, /api/anfragen/42/zugang", "POST, /api/anfragen/42/zugang", "POST, /api/anfragen/42/zugang/entziehen"
     })
     void verwaltungUndNichtFreigegebeneUnterpfadeBleibenVerboten(String method, String path) {
         assertThat(MobileApiPolicy.allows(method, path)).isFalse();

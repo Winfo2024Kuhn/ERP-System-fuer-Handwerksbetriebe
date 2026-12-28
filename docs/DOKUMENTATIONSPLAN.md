@@ -35,6 +35,7 @@ Stand: 12.10.2026. Neue Doku-Dateien hier und im Index eintragen.
 |----------|--------|
 | [BUSINESS_CASES.md](BUSINESS_CASES.md) | Geschäftsnutzen der Module |
 | [ANFRAGEWESEN.md](ANFRAGEWESEN.md) | Anfragen, Notizen und Bilder, Weg zum Projekt |
+| [ANFRAGE_ZUGANG.md](ANFRAGE_ZUGANG.md) | Zugang zu einer Anfrage freigeben (eigener Freigabe-Dienst, z. B. für eine Demo): Einrichtung und Schnittstelle |
 | [ANGEBOTSWESEN.md](ANGEBOTSWESEN.md) | Angebote als Geschäftsdokument (`ANGEBOT`, `NACHTRAGSANGEBOT`): Editor, Versand, digitale Annahme, automatische Auftragsbestätigung |
 | [RECHNUNGSWESEN.md](RECHNUNGSWESEN.md) | Ausgangsdokumente von Angebot bis Schlussrechnung, Nummernvergabe, PDF |
 | [DOKUMENTEN_LIFECYCLE.md](DOKUMENTEN_LIFECYCLE.md) | Lebenszyklus der Geschäftsdokumente (Eingang und Ausgang) |

@@ -98,7 +98,7 @@ export function vergissVerlaeufe(): void {
 }
 
 /** E-Mail-Schnittstelle und Mail an einen Lieferanten. */
-const AENDERT_VERLAEUFE = /^\/api\/(?:emails\/|lieferanten\/\d+\/emails$)/;
+const AENDERT_VERLAEUFE = /^\/api\/(?:emails\/|lieferanten\/\d+\/emails$|anfragen\/\d+\/zugang$)/;
 const NUR_KENNZEICHEN = /\/(?:mark-read|mark-all-read|toggle-star)$/;
 
 /**

@@ -46,6 +46,11 @@ services:
       APP_ADMIN_USER: ${APP_ADMIN_USER:-}
       APP_ADMIN_PASS: ${APP_ADMIN_PASS:-}
       WEBSITE_BEITRAEGE_API_TOKEN: ${WEBSITE_BEITRAEGE_API_TOKEN:-}
+      # Zugang zu einer Anfrage freigeben (eigener Dienst, docs/ANFRAGE_ZUGANG.md); leer = aus
+      ANFRAGE_ZUGANG_BASE_URL: ${ANFRAGE_ZUGANG_BASE_URL:-}
+      ANFRAGE_ZUGANG_API_KEY: ${ANFRAGE_ZUGANG_API_KEY:-}
+      ANFRAGE_ZUGANG_STICHWORT: ${ANFRAGE_ZUGANG_STICHWORT:-}
+      ANFRAGE_ZUGANG_BEZEICHNUNG: ${ANFRAGE_ZUGANG_BEZEICHNUNG:-Zugang}
       FREIGABE_PUBLIC_BASE_URL: ${FREIGABE_PUBLIC_BASE_URL:-}
       # Adresse im QR-Code der Handy-App; fürs echte Handy die LAN-Adresse dieses Rechners
       ZEITERFASSUNG_URL: ${ZEITERFASSUNG_URL:-http://localhost:8080}
