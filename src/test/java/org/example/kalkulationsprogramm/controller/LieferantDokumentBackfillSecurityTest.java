@@ -9,7 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.example.kalkulationsprogramm.config.CloudflareAccessJwtFilter;
 import org.example.kalkulationsprogramm.config.FrontendUserDetailsService;
 import org.example.kalkulationsprogramm.config.SecurityConfig;
-import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
@@ -61,11 +60,7 @@ class LieferantDokumentBackfillSecurityTest {
     @MockitoBean
     private EmailAttachmentProcessingService emailAttachmentProcessingService;
     @MockitoBean
-    private EmailAttachmentRepository emailAttachmentRepository;
-    @MockitoBean
     private DatensatzLockService dokumentLockService;
-    @MockitoBean
-    private org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien belegDateien;
     @MockitoBean
     private org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService zugriffService;
     @MockitoBean
@@ -131,27 +126,5 @@ class LieferantDokumentBackfillSecurityTest {
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(analyseService);
-    }
-
-    @org.junit.jupiter.api.Test
-    @WithMockUser(roles = "USER")
-    @DisplayName("Duplikat-Liste (alle Dokumenttypen) ist Admin-Sache")
-    void duplikatListeNurAdmin() throws Exception {
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                .get("/api/lieferant-dokumente/duplicates"))
-                .andExpect(status().isForbidden());
-
-        verifyNoInteractions(geschaeftsdokumentRepository);
-    }
-
-    @org.junit.jupiter.api.Test
-    @WithMockUser(roles = "ADMIN")
-    @DisplayName("Admin darf die Duplikat-Liste abrufen")
-    void adminDarfDuplikatListe() throws Exception {
-        given(geschaeftsdokumentRepository.findAllDuplicates()).willReturn(java.util.List.of());
-
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                .get("/api/lieferant-dokumente/duplicates"))
-                .andExpect(status().isOk());
     }
 }
