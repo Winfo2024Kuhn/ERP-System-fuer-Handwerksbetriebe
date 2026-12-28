@@ -2,6 +2,7 @@ package org.example.kalkulationsprogramm.controller;
 
 import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
+import org.example.kalkulationsprogramm.config.NurAdminAmPc;
 import org.example.kalkulationsprogramm.dto.LohnabrechnungDto;
 import org.example.kalkulationsprogramm.dto.Seite;
 import org.example.kalkulationsprogramm.dto.LohnabrechnungFassungDto;
@@ -27,13 +28,16 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * REST Controller für Lohnabrechnungen. Alle Endpunkte nur für Admins und die Geschäftsführung
- * ({@link LohnZugriff}, in der SecurityConfig), außer {@code GET /berechtigung}.
+ * REST Controller für Lohnabrechnungen. Ansehen dürfen sie nur Admins, die Geschäftsführung und
+ * Abteilungen mit „Löhne sehen“ ({@link LohnZugriff}, in der SecurityConfig), außer {@code GET /berechtigung}.
+ * Ändern dürfen sie nur Admins ({@link NurAdminAmPc}), dazu zählt auch der KI-Vorschlag fürs Nachtragen.
  */
 @RestController
 @RequestMapping("/api/lohnabrechnungen")
 @RequiredArgsConstructor
 public class LohnabrechnungController {
+
+    static final String NUR_ADMINS = "Lohnabrechnungen ändern nur Admins. Bitte melde dich bei einem Admin.";
 
     private final LohnabrechnungService lohnabrechnungService;
     private final LohnabrechnungNachtrag lohnabrechnungNachtrag;
@@ -52,7 +56,7 @@ public class LohnabrechnungController {
     }
 
     /**
-     * Darf der Angemeldete Lohndaten sehen (Admin oder Geschäftsführung)? Für jeden Angemeldeten,
+     * Darf der Angemeldete Lohndaten sehen ({@link LohnZugriff})? Für jeden Angemeldeten,
      * nie 403 – die Oberfläche blendet damit Lohn-Bereiche ein oder aus.
      */
     @GetMapping("/berechtigung")
@@ -65,6 +69,7 @@ public class LohnabrechnungController {
      * Meldungen in Handwerker-Sprache kommen. Mit {@code seiten} (z. B. {@code "3-4"}) werden aus einer
      * Sammel-PDF nur diese Seiten abgelegt. 201 mit der Abrechnung, 400/404/409 mit {@code message}.
      */
+    @NurAdminAmPc(NUR_ADMINS)
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<LohnabrechnungDto> nachtragen(
             @RequestParam(required = false) Long mitarbeiterId,
@@ -83,6 +88,7 @@ public class LohnabrechnungController {
      * Speichert nichts. 200 auch ohne KI oder bei KI-Fehlern (dann mit {@code hinweis}); 400/404 mit
      * {@code message}.
      */
+    @NurAdminAmPc(NUR_ADMINS)
     @PostMapping(value = "/vorschlag", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public LohnabrechnungVorschlagDto vorschlag(
             @RequestPart(name = "datei", required = false) MultipartFile datei,
@@ -98,6 +104,7 @@ public class LohnabrechnungController {
      * gesichert (mit dem angemeldeten Benutzer), nichts wird gelöscht. 200 mit der Abrechnung, 400/404 mit
      * {@code message}.
      */
+    @NurAdminAmPc(NUR_ADMINS)
     @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public LohnabrechnungDto bearbeiten(
             @PathVariable Long id,
@@ -121,8 +128,8 @@ public class LohnabrechnungController {
         return pdfAntwort(lohnabrechnungFassungen.pdf(fassungId));
     }
 
-
     /** Vermerk „Kein Lohn in diesem Monat“ setzen (idempotent). */
+    @NurAdminAmPc(NUR_ADMINS)
     @PutMapping("/kein-lohn")
     public ResponseEntity<Void> keinLohnSetzen(@RequestBody KeinLohnAnfrage anfrage) {
         keinLohnVermerk.setzen(anfrage.mitarbeiterId(), anfrage.jahr(), anfrage.monat());
@@ -130,6 +137,7 @@ public class LohnabrechnungController {
     }
 
     /** Vermerk „Kein Lohn in diesem Monat“ entfernen (idempotent). */
+    @NurAdminAmPc(NUR_ADMINS)
     @DeleteMapping("/kein-lohn")
     public ResponseEntity<Void> keinLohnEntfernen(@RequestParam Long mitarbeiterId, @RequestParam Integer jahr,
             @RequestParam Integer monat) {
@@ -195,6 +203,7 @@ public class LohnabrechnungController {
     /**
      * Löscht eine Lohnabrechnung.
      */
+    @NurAdminAmPc(NUR_ADMINS)
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         lohnabrechnungService.delete(id);

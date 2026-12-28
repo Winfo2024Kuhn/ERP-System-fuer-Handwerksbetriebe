@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.controller;
 import java.math.BigDecimal;
 
 import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
+import org.example.kalkulationsprogramm.config.NurAdminAmPc;
 import org.example.kalkulationsprogramm.service.UrlaubUebertragService;
 import org.example.kalkulationsprogramm.service.UrlaubUebertragService.Stand;
 import org.springframework.security.core.Authentication;
@@ -18,7 +19,8 @@ import lombok.RequiredArgsConstructor;
  * Resturlaub aus dem Vorjahr ansehen und von Hand festlegen (PC, Mitarbeiter-Bereich).
  *
  * <p>Liegt unter {@code /api/urlaub/**}: nur wer die Zeiterfassung sehen darf
- * ({@code ZeiterfassungZugriffInterceptor}). Die Handy-App erreicht den Endpunkt
+ * ({@code ZeiterfassungZugriffInterceptor}). Festlegen dürfen ihn nur Admins, wie die
+ * Urlaubskorrekturen ({@link ZeitkontoKorrekturController}). Die Handy-App erreicht den Endpunkt
  * nicht, er steht bewusst nicht in {@code MobileApiPolicy}.
  */
 @RestController
@@ -32,6 +34,7 @@ public class UrlaubUebertragController {
         return service.laden(mitarbeiterId, jahr);
     }
 
+    @NurAdminAmPc("Den Resturlaub aus dem Vorjahr ändern nur Admins. Bitte melde dich bei einem Admin.")
     @PutMapping("/api/urlaub/uebertrag")
     public Stand speichern(@RequestBody Eingabe eingabe, Authentication authentication) {
         Long profilId = authentication != null && authentication.getPrincipal() instanceof FrontendUserPrincipal p

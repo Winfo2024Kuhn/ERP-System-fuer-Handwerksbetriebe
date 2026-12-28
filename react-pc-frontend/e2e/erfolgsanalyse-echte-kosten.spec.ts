@@ -195,6 +195,19 @@ test('Erfolgsanalyse ohne Lohnzahlen: neutraler Hinweis statt Betrag, keine „B
     });
 });
 
+test('Mit Recht auf Löhne, aber ohne Admin: fehlende Lohnabrechnungen nur ansehen', async ({ page }, info) => {
+    await stubbeErfolgsanalyse(page, { admin: false, monate: ADMIN_MONATE, fehlend: FEHLEND });
+    await stubbeFinanzenSichtbarkeit(page);
+    await page.goto('/analyse');
+
+    await expect(lohnHinweis(page)).toContainText('Es fehlen 3 Lohnabrechnungen.');
+    await expect(lohnHinweis(page)).toContainText('Lohnabrechnungen nachtragen können nur Admins.');
+    await expect(lohnHinweis(page).getByRole('listitem')).toHaveCount(3);
+    await expect(lohnHinweis(page).getByRole('listitem').getByRole('button')).toHaveCount(0);
+    await lohnHinweis(page).scrollIntoViewIfNeeded();
+    await designPruefung(page, info, 'fehlende-lohnabrechnungen-nur-ansehen');
+});
+
 test('Fehlende Lohnabrechnung nachtragen: Liste wird kürzer, Löhne steigen, „Bleibt übrig“ sinkt', async ({ page }, info) => {
     const gesendet = await stubbeErfolgsanalyse(page, { admin: true, monate: ADMIN_MONATE, fehlend: FEHLEND });
     await stubbeFinanzenSichtbarkeit(page);

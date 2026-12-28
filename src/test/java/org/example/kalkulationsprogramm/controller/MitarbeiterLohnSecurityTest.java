@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Stundenlohn-Verlauf eines Mitarbeiters: Lohndaten, nur mit Lohnrecht ({@code LohnZugriff}: Admin,
- * Geschäftsführung, Abteilung mit „Löhne sehen“), lesen und ändern. Abteilungsfälle:
+ * Geschäftsführung, Abteilung mit „Löhne sehen“). Ändern: {@link MitarbeiterAendernSecurityTest}, Abteilungsfälle:
  * {@link LohnRechtAbteilungSecurityTest}.
  */
 @WebMvcTest(MitarbeiterController.class)

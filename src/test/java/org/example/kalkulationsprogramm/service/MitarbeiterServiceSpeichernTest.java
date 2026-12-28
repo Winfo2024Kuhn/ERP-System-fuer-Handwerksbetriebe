@@ -3,8 +3,6 @@ package org.example.kalkulationsprogramm.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -23,20 +21,16 @@ import org.example.kalkulationsprogramm.repository.MitarbeiterDokumentRepository
 import org.example.kalkulationsprogramm.repository.MitarbeiterNotizRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterStundenlohnRepository;
-import org.example.kalkulationsprogramm.service.MitarbeiterService.Rechte;
 import org.example.kalkulationsprogramm.service.lohn.MitarbeiterMonatslohn;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Wer beim Speichern eines Mitarbeiters was ändern darf (Review 08.12.2026):
- * Geschäftsführer-Haken und Abteilungen nur Admins – sonst könnte sich jemand selbst Lohn-, Finanzen-
- * oder Zeiterfassungs-Rechte geben. Lohnbeträge mit Lohnrecht, aber nur, wenn das Formular sie trägt.
+ * Speichern der Mitarbeiter-Stammdaten: Geschäftsführer-Haken und Abteilungen aus dem Formular, Lohnbeträge nur, wenn
+ * das Formular sie trägt. Dass nur Admins speichern, prüft {@code MitarbeiterAendernSecurityTest}.
  * Dummy-Daten: Max Mustermann.
  */
-class MitarbeiterServiceRechteTest {
-
-    private static final Rechte NUR_LOHN = new Rechte(false, true);
+class MitarbeiterServiceSpeichernTest {
 
     private MitarbeiterRepository repository;
     private AbteilungRepository abteilungen;
@@ -85,80 +79,24 @@ class MitarbeiterServiceRechteTest {
     }
 
     @Test
-    void lohnrechtOhneAdminKannSichNichtZumGeschaeftsfuehrerMachen() {
-        Mitarbeiter max = bestand();
-        MitarbeiterErstellenDto dto = formular();
-        dto.setIstGeschaeftsfuehrer(true);
-        dto.setKalkulatorischerLohnMonat(new BigDecimal("5000.00"));
-        dto.setStundenlohn(new BigDecimal("20.00"));
-
-        service.save(1L, dto, NUR_LOHN);
-
-        assertThat(max.getIstGeschaeftsfuehrer()).isFalse();
-        assertThat(max.getKalkulatorischerLohnMonat()).isNull();
-        assertThat(max.getStundenlohn()).isEqualByComparingTo("20.00");
-    }
-
-    @Test
-    void lohnrechtOhneAdminNimmtDemGeschaeftsfuehrerDenHakenNichtAberPflegtSeinenLohn() {
-        Mitarbeiter max = bestand();
-        max.setIstGeschaeftsfuehrer(true);
-        max.setKalkulatorischerLohnMonat(new BigDecimal("4000.00"));
-        MitarbeiterErstellenDto dto = formular();
-        dto.setIstGeschaeftsfuehrer(false);
-        dto.setKalkulatorischerLohnMonat(new BigDecimal("5000.00"));
-        dto.setProduktiveStundenProWoche(new BigDecimal("30"));
-
-        service.save(1L, dto, NUR_LOHN);
-
-        assertThat(max.getIstGeschaeftsfuehrer()).isTrue();
-        assertThat(max.getKalkulatorischerLohnMonat()).isEqualByComparingTo("5000.00");
-        assertThat(max.getProduktiveStundenProWoche()).isEqualByComparingTo("30");
-    }
-
-    @Test
-    void adminSetztDenGeschaeftsfuehrerHaken() {
+    void setztDenGeschaeftsfuehrerHaken() {
         Mitarbeiter max = bestand();
         MitarbeiterErstellenDto dto = formular();
         dto.setIstGeschaeftsfuehrer(true);
         dto.setKalkulatorischerLohnMonat(new BigDecimal("5000.00"));
 
-        service.save(1L, dto, Rechte.ADMIN);
+        service.save(1L, dto);
 
         assertThat(max.getIstGeschaeftsfuehrer()).isTrue();
     }
 
     @Test
-    void ohneAdminBleibenDieAbteilungenUnveraendert() {
-        Mitarbeiter max = bestand();
-        MitarbeiterErstellenDto dto = formular();
-        dto.setAbteilungIds(List.of(2L, 5L));
-
-        service.save(1L, dto, Rechte.KEINE);
-        assertThat(max.getAbteilungen()).containsExactly(werkstatt);
-
-        dto.setAbteilungIds(List.of());
-        service.save(1L, dto, NUR_LOHN);
-        assertThat(max.getAbteilungen()).containsExactly(werkstatt);
-        verify(abteilungen, never()).findById(5L);
-    }
-
-    @Test
-    void neuanlageOhneAdminUebernimmtKeineAbteilungen() {
-        MitarbeiterErstellenDto dto = formular();
-        dto.setAbteilungIds(List.of(5L));
-
-        assertThat(service.save(null, dto, NUR_LOHN).getAbteilungIds()).isNullOrEmpty();
-        verify(abteilungen, never()).findById(any());
-    }
-
-    @Test
-    void adminAendertAbteilungen() {
+    void aendertAbteilungen() {
         Mitarbeiter max = bestand();
         MitarbeiterErstellenDto dto = formular();
         dto.setAbteilungIds(List.of(5L));
 
-        service.save(1L, dto, Rechte.ADMIN);
+        service.save(1L, dto);
 
         assertThat(max.getAbteilungen()).containsExactly(buchhaltung);
     }
@@ -169,11 +107,11 @@ class MitarbeiterServiceRechteTest {
         MitarbeiterErstellenDto dto = formular();
         dto.setMitLohnfeldern(null);
 
-        service.save(1L, dto, Rechte.ADMIN);
+        service.save(1L, dto);
         assertThat(max.getStundenlohn()).isEqualByComparingTo("18.50");
 
         dto.setMitLohnfeldern(false);
-        service.save(1L, dto, NUR_LOHN);
+        service.save(1L, dto);
         assertThat(max.getStundenlohn()).isEqualByComparingTo("18.50");
     }
 }

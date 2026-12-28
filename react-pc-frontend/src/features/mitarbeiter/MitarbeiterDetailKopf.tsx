@@ -6,6 +6,8 @@ interface Props {
     mitarbeiter: Mitarbeiter;
     /** Nur Admins und der Mitarbeiter selbst sehen QR-Code und Code. */
     darfAnmeldeCodeSehen: boolean;
+    /** Mitarbeiter ändern nur Admins; alle anderen sehen statt „Bearbeiten“ den Hinweis. */
+    darfAendern: boolean;
     codeWirdErstellt: boolean;
     onQrCode: () => void;
     onCodeErstellen: () => void;
@@ -14,7 +16,7 @@ interface Props {
 }
 
 /** Seitenkopf der Mitarbeiter-Detailansicht mit QR-Code, Zurück und Bearbeiten. */
-export function MitarbeiterDetailKopf({ mitarbeiter, darfAnmeldeCodeSehen, codeWirdErstellt, onQrCode, onCodeErstellen, onZurueck, onBearbeiten }: Props) {
+export function MitarbeiterDetailKopf({ mitarbeiter, darfAnmeldeCodeSehen, darfAendern, codeWirdErstellt, onQrCode, onCodeErstellen, onZurueck, onBearbeiten }: Props) {
     return (
         <div className="flex flex-col md:flex-row justify-between gap-4 md:items-end mb-8">
             {/* min-w-0 + break-words (Task 12, zweiter Mechanismus): dieses div
@@ -32,6 +34,9 @@ export function MitarbeiterDetailKopf({ mitarbeiter, darfAnmeldeCodeSehen, codeW
                 <p className="text-slate-500 mt-1 break-words">
                     {mitarbeiter.abteilungNames || 'Keine Abteilung zugewiesen'}
                 </p>
+                {!darfAendern && (
+                    <p className="mt-1 text-sm text-slate-600">Du kannst hier nur ansehen. Ändern können das nur Admins.</p>
+                )}
             </div>
             <div className="flex gap-2 shrink-0">
                 {darfAnmeldeCodeSehen && mitarbeiter.hatAnmeldeCode && (
@@ -57,12 +62,14 @@ export function MitarbeiterDetailKopf({ mitarbeiter, darfAnmeldeCodeSehen, codeW
                 <Button variant="outline" onClick={onZurueck}>
                     <ArrowLeft className="w-4 h-4 mr-2" /> Zurück
                 </Button>
-                <Button
-                    className="bg-rose-600 text-white hover:bg-rose-700"
-                    onClick={onBearbeiten}
-                >
-                    <User className="w-4 h-4 mr-2" /> Bearbeiten
-                </Button>
+                {darfAendern && (
+                    <Button
+                        className="bg-rose-600 text-white hover:bg-rose-700"
+                        onClick={onBearbeiten}
+                    >
+                        <User className="w-4 h-4 mr-2" /> Bearbeiten
+                    </Button>
+                )}
             </div>
         </div>
     );

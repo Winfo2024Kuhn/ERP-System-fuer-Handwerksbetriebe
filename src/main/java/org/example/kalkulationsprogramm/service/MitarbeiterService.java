@@ -74,21 +74,14 @@ public class MitarbeiterService {
     }
 
     /**
-     * Was der Aufrufer beim Speichern ändern darf.
+     * Legt einen Mitarbeiter an ({@code id == null}) oder ändert ihn. Lohnfelder ({@link MitarbeiterLohnfelder}) nur,
+     * wenn das Formular sie trägt ({@code mitLohnfeldern}); fehlt das Feld, bleiben sie unverändert.
      *
-     * @param admin Geschäftsführer-Haken und Abteilungen (darüber hängen Lohn-, Finanzen- und
-     *              Zeiterfassungs-Rechte) ändert nur ein Admin; sonst bleiben sie unverändert, bei
-     *              Neuanlage leer
-     * @param lohn  Lohnrecht ({@code LohnZugriff}): überträgt die Lohnbeträge ({@link MitarbeiterLohnfelder}),
-     *              wenn das Formular sie trägt ({@code mitLohnfeldern})
+     * <p>Prüft selbst keine Rechte: Der {@code MitarbeiterController} lässt nur Admins speichern. Das muss so bleiben,
+     * denn am Geschäftsführer-Haken und an den Abteilungen hängen Lohn-, Finanzen- und Zeiterfassungs-Rechte.</p>
      */
-    public record Rechte(boolean admin, boolean lohn) {
-        public static final Rechte ADMIN = new Rechte(true, true);
-        public static final Rechte KEINE = new Rechte(false, false);
-    }
-
     @Transactional
-    public MitarbeiterDto save(Long id, MitarbeiterErstellenDto dto, Rechte rechte) {
+    public MitarbeiterDto save(Long id, MitarbeiterErstellenDto dto) {
         Mitarbeiter entity;
         if (id != null) {
             entity = repository.findById(id).orElseThrow(() -> new RuntimeException("Mitarbeiter nicht gefunden"));
@@ -141,17 +134,11 @@ public class MitarbeiterService {
             entity.setKrankenkasse(null);
         }
         entity.setKinderlos(Boolean.TRUE.equals(dto.getKinderlos()));
-        // Lohnfelder nur mit Lohn-Recht (LohnZugriff); erst nach der Beschaeftigungsart, die Minijob-Grenze
-        // haengt davon ab.
-        // Ohne mitLohnfeldern (Formular ohne Lohnfelder) bleiben sie unverändert statt null.
-        if (rechte.lohn() && Boolean.TRUE.equals(dto.getMitLohnfeldern())) {
-            MitarbeiterLohnfelder.uebernehme(dto, entity, rechte.admin());
+        // Erst nach der Beschaeftigungsart, die Minijob-Grenze haengt davon ab.
+        if (Boolean.TRUE.equals(dto.getMitLohnfeldern())) {
+            MitarbeiterLohnfelder.uebernehme(dto, entity);
         }
-
-        // Abteilungen zuweisen (N:M) – nur Admins, sonst könnte sich jemand Rechte einer Abteilung geben.
-        if (rechte.admin()) {
-            uebernehmeAbteilungen(dto, entity);
-        }
+        uebernehmeAbteilungen(dto, entity);
 
         Mitarbeiter gespeichert = repository.save(entity);
         ereignisse.publishEvent(SignaturAngabenGeaendert.mitarbeiter(gespeichert.getId()));

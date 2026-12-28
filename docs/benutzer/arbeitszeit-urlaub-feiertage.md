@@ -4,7 +4,9 @@ Damit die Zeiterfassung rechnen kann, braucht jeder Mitarbeiter eine Arbeitszeit
 
 ## Mitarbeiter für die Zeiterfassung einrichten
 
-1. **Vorlagen & Stammdaten → Mitarbeiter** → „Neu“.
+Das können nur Admins.
+
+1. **Vorlagen & Stammdaten → Mitarbeiter** → „Neuer Mitarbeiter“.
 2. Wichtig für die Zeiterfassung:
    - „Abteilung(en)“: bestimmt, welche Tätigkeiten der Mitarbeiter in der App sieht, und welche Rechte er hat.
    - „Eintrittsdatum“: ab hier zählt das Soll.
@@ -123,7 +125,7 @@ Ein neuer Urlaubsantrag wird gegen den Resturlaub geprüft: Tage bis zum Verfall
 
 Was am Jahresende übrig ist, nimmt das Programm von selbst ins neue Jahr mit (erstmals ins Jahr nach dem Update). Urlaub im neuen Jahr zählt zuerst gegen diesen Rest. Wie lange er gilt, steht unter **Einstellungen → Zeiterfassung → Resturlaub ins neue Jahr**: Voreingestellt ist die gesetzliche Regel, nach dem 31. März verfällt der nicht genommene Rest. Der Betrieb kann einen anderen Tag wählen oder „Resturlaub verfällt nicht“ einstellen. Ein Tag vor dem 31. März ist nur erlaubt, wenn der Tarifvertrag das vorsieht; das Programm fragt dann vor dem Speichern nach. Der Rest wird immer neu ausgerechnet: Wer im alten Jahr Urlaub nachträgt oder den Jahresurlaub ändert, ändert damit auch den Übertrag. Wurde im alten Jahr mehr genommen als da war, ist der Übertrag 0 – abgezogen wird nichts. Gesetzlich verfällt Resturlaub nur, wenn die Mitarbeiter vorher rechtzeitig darauf hingewiesen wurden; die Handy-App erinnert zwei Monate vor dem Verfallstag unter der Glocke.
 
-Stimmt der ausgerechnete Rest nicht (z. B. weil früher auf Papier geplant wurde), unter **Mitarbeiter → Konditionen → Resturlaub aus dem Vorjahr** den richtigen Wert eintragen. „Wieder ausrechnen lassen“ nimmt den Handwert zurück.
+Stimmt der ausgerechnete Rest nicht (z. B. weil früher auf Papier geplant wurde), unter **Mitarbeiter → Konditionen → Resturlaub aus dem Vorjahr** den richtigen Wert eintragen. „Wieder ausrechnen lassen“ nimmt den Handwert zurück. Beides können nur Admins; alle anderen sehen den Wert nur.
 
 ## Lange Krankheit
 

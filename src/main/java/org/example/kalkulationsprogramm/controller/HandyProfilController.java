@@ -13,7 +13,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * Eigenes Profil für die Handy-App: der Mitarbeiter aus der geprüften Anmeldung ({@link HandyAnmeldung}),
- * ohne Lohnbeträge (die sehen nur Admins) und ohne Anmelde-Code.
+ * ohne Lohnbeträge (die zeigt die Handy-App nie) und ohne Anmelde-Code.
  */
 @RestController
 @RequiredArgsConstructor

@@ -12,6 +12,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.Optional;
@@ -107,6 +108,24 @@ class MitarbeiterAnmeldeCodeSecurityTest {
         mvc.perform(post("/api/mitarbeiter/7/anmelde-code").with(user("max.mustermann")).with(csrf()))
                 .andExpect(status().isOk());
         mvc.perform(get("/api/mitarbeiter/7/qr-code").with(user("max.mustermann"))).andExpect(status().isOk());
+    }
+
+    /**
+     * Gewollte Ausnahme von „Mitarbeiter ändern nur Admins“: Den eigenen Code erneuert jeder selbst („Handy verloren“),
+     * deshalb kein {@code @NurAdminAmPc} an diesem Controller. Wer „selbst“ ist, prüft {@code AnmeldeCodeZugriffTest}.
+     */
+    @Test
+    void ohneAdminNurDenEigenenCodeErneuern() throws Exception {
+        given(zugriff.darfSehen(any(), eq(8L))).willReturn(false);
+
+        mvc.perform(post("/api/mitarbeiter/7/anmelde-code").with(user("max.mustermann")).with(csrf()))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/mitarbeiter/8/anmelde-code").with(user("max.mustermann")).with(csrf()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(MitarbeiterAnmeldeCodeController.KEIN_RECHT));
+
+        verify(codes).erneuere(eq(7L), any());
+        verify(codes, never()).erneuere(eq(8L), any());
     }
 
     @Test

@@ -29,7 +29,9 @@ function server(start: Stand, putAntwort?: { status: number; body: unknown }) {
     return { puts, fetcher };
 }
 
-const zeige = () => render(<ToastProvider><ResturlaubUebertrag mitarbeiterId={1} /></ToastProvider>);
+const zeige = (darfAendern = true) => render(
+    <ToastProvider><ResturlaubUebertrag mitarbeiterId={1} darfAendern={darfAendern} /></ToastProvider>,
+);
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -40,6 +42,16 @@ describe('ResturlaubUebertrag', () => {
         expect(await screen.findByText(/Vom Programm ausgerechnet\. Verfällt, wenn nicht bis 31\.03\.2026 genommen\./)).toBeVisible();
         expect(screen.getByRole('textbox', { name: 'Resturlaub aus dem Vorjahr in Tagen' })).toHaveValue('4,5');
         expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+        expect(screen.queryByRole('button', { name: /Wieder ausrechnen lassen/ })).toBeNull();
+    });
+
+    it('zeigt den Rest ohne Admin-Recht nur an', async () => {
+        server({ jahr: 2026, tage: 2.5, berechnet: 4, manuell: true, verfallsdatum: null });
+        zeige(false);
+        expect(await screen.findByText('2,5 Tage')).toBeVisible();
+        expect(screen.getByText(/Von Hand festgelegt\. Ausgerechnet wären 4 Tage\./)).toBeVisible();
+        expect(screen.queryByRole('textbox')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull();
         expect(screen.queryByRole('button', { name: /Wieder ausrechnen lassen/ })).toBeNull();
     });
 

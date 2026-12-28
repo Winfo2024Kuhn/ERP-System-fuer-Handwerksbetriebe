@@ -104,7 +104,7 @@ export function AbteilungsRechteKarte({ abteilung, onGespeichert }: AbteilungsRe
                             info={<FinanzenRechtInfo />} />
                         <RechtZeile {...recht('darfLohnSehen')}
                             titel="Darf Löhne & Lohnabrechnungen sehen"
-                            erklaerung="Sieht und bearbeitet Lohnabrechnungen, Stundenlöhne, Monatslöhne und die Lohnkosten."
+                            erklaerung="Sieht Lohnabrechnungen, Stundenlöhne, Monatslöhne und die Lohnkosten. Ändern können sie nur Admins."
                             info={<LohnRechtInfo />} />
                     </Gruppe>
                     <Gruppe icon={<Percent aria-hidden="true" className="h-4 w-4 text-slate-500" />} titel="Preise & Kostenstellen">

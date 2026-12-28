@@ -61,7 +61,7 @@ class MitarbeiterServiceLohnartTest {
         dto.setLohnart("MINIJOB_GRENZE");
         dto.setKeineVerkaufbarenStunden(true);
 
-        MitarbeiterDto antwort = service.save(null, dto, MitarbeiterService.Rechte.ADMIN);
+        MitarbeiterDto antwort = service.save(null, dto);
 
         assertThat(antwort.getLohnart()).isEqualTo("MINIJOB_GRENZE");
         assertThat(antwort.getFesterMonatslohn()).isNull();
@@ -71,7 +71,7 @@ class MitarbeiterServiceLohnartTest {
 
     @Test
     void ohneLohnartIstEsStundenlohn() {
-        MitarbeiterDto antwort = service.save(null, erika(), MitarbeiterService.Rechte.ADMIN);
+        MitarbeiterDto antwort = service.save(null, erika());
 
         assertThat(antwort.getLohnart()).isEqualTo("STUNDENLOHN");
         assertThat(antwort.getKeineVerkaufbarenStunden()).isFalse();
@@ -83,7 +83,7 @@ class MitarbeiterServiceLohnartTest {
         MitarbeiterErstellenDto dto = erika();
         dto.setLohnart("<script>alert(1)</script>");
 
-        assertThatThrownBy(() -> service.save(null, dto, MitarbeiterService.Rechte.ADMIN)).isInstanceOf(ResponseStatusException.class)
+        assertThatThrownBy(() -> service.save(null, dto)).isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Bitte eine gültige Lohnart wählen.");
         verify(repository, never()).save(any());
     }
@@ -94,7 +94,7 @@ class MitarbeiterServiceLohnartTest {
         dto.setBeschaeftigungsart("REGULAER");
         dto.setLohnart("MINIJOB_GRENZE");
 
-        assertThatThrownBy(() -> service.save(null, dto, MitarbeiterService.Rechte.ADMIN)).isInstanceOf(ResponseStatusException.class)
+        assertThatThrownBy(() -> service.save(null, dto)).isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Die Minijob-Grenze geht nur bei Beschäftigungsart Minijob.");
     }
 
@@ -109,7 +109,7 @@ class MitarbeiterServiceLohnartTest {
         dto.setLohnart("STUNDENLOHN");
         dto.setFesterMonatslohn(new BigDecimal("450.00"));
 
-        service.save(5L, dto, MitarbeiterService.Rechte.ADMIN);
+        service.save(5L, dto);
 
         assertThat(vorhanden.getLohnart()).isEqualTo(Lohnart.STUNDENLOHN);
         assertThat(vorhanden.getFesterMonatslohn()).isNull();

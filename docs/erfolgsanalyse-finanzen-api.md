@@ -40,19 +40,18 @@ Offen bleiben alles, was auch Projekt-Editor, Dokumente, Glocke, Handy-App oder 
 ## Recht „Löhne & Lohnabrechnungen“
 
 Spalte `abteilung.darf_lohn_sehen` (V462, Startwert `FALSE`). `LohnZugriff.darfLohnSehen` gilt damit auch für
-PC-Benutzer, deren Mitarbeiter (aktiv, Mensch) in einer Abteilung mit dem Recht ist. Es öffnet:
+PC-Benutzer, deren Mitarbeiter (aktiv, Mensch) in einer Abteilung mit dem Recht ist. Es öffnet nur das Ansehen:
 
-- `/api/lohnabrechnungen/**` (lesen, nachtragen, korrigieren, löschen, Sammel-PDF, „Kein Lohn“, Fassungen)
+- `GET /api/lohnabrechnungen/**` (Liste, PDF, Fassungen)
   und `GET /api/lohnabrechnungen/berechtigung` (`true`),
-- die Lohnfelder in `GET /api/mitarbeiter`, `/api/mitarbeiter/seite`, `/api/mitarbeiter/{id}` und das
-  Speichern dieser Felder über `POST`/`PUT /api/mitarbeiter` – nur wenn der Request `mitLohnfeldern: true`
-  trägt, sonst bleiben sie unverändert (Schutz, falls das Formular sie nicht geladen hat),
-- `/api/mitarbeiter/*/stundenlohn-historie` und `/api/mitarbeiter/stundenlohn-historie/**` (lesen und schreiben),
+- die Lohnfelder in `GET /api/mitarbeiter`, `/api/mitarbeiter/seite`, `/api/mitarbeiter/{id}`,
+- `GET /api/mitarbeiter/*/stundenlohn-historie`,
 - die Lohnkosten und fehlenden Lohnabrechnungen in `GET /api/projekte/umsatz/statistiken`.
 
-Nicht geöffnet (nur Admins): der Geschäftsführer-Haken und die Abteilungen eines Mitarbeiters (`abteilungIds`;
-ohne Admin bleiben beide beim Speichern unverändert, bei Neuanlage leer – sonst könnte man sich selbst Rechte
-geben), schreibende `/api/lohn-stammdaten/**` (Krankenkassen, SV-Sätze, Gewerke,
+Nicht geöffnet (nur Admins, sonst 403): alles, was Mitarbeiter, Löhne oder Lohnabrechnungen ändert, also die
+schreibenden `/api/mitarbeiter/**` und `/api/lohnabrechnungen/**` samt Sammel-PDF, KI-Vorschlag und „Kein Lohn“
+(auch damit sich niemand über Geschäftsführer-Haken oder Abteilungen selbst Rechte gibt), schreibende
+`/api/lohn-stammdaten/**` (Krankenkassen, SV-Sätze, Gewerke,
 Minijob-Grenzen; lesen dürfen alle Angemeldeten), BG-Beitragsbescheide unter `/api/firma/**`; Anmelde-Codes (nur Admin und der
 Mitarbeiter selbst). Die Handy-App (Profil `/api/zeiterfassung/mein/profil`) bekommt nie Lohnfelder.
 

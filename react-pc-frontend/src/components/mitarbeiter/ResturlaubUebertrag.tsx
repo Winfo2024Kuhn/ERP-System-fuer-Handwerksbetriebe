@@ -57,9 +57,10 @@ function UrlaubsanspruchInfo() {
  *
  * <p>Das Programm rechnet ihn selbst aus den gebuchten Urlaubstagen. Weicht er
  * ab (z. B. weil früher auf Papier geplant wurde), legt das Büro den Wert hier
- * fest; „Wieder ausrechnen lassen“ nimmt den Handwert zurück.</p>
+ * fest; „Wieder ausrechnen lassen“ nimmt den Handwert zurück. Ohne Admin-Recht
+ * (`darfAendern`) steht der Wert nur zum Ansehen da.</p>
  */
-export function ResturlaubUebertrag({ mitarbeiterId }: { mitarbeiterId: number }) {
+export function ResturlaubUebertrag({ mitarbeiterId, darfAendern }: { mitarbeiterId: number; darfAendern: boolean }) {
     const toast = useToast();
     const aktuellesJahr = new Date().getFullYear();
     const [jahr, setJahr] = useState(aktuellesJahr);
@@ -167,16 +168,20 @@ export function ResturlaubUebertrag({ mitarbeiterId }: { mitarbeiterId: number }
                 </div>
             ) : (
                 <>
-                    <div className="flex flex-wrap items-center gap-2">
-                        <DecimalInput aria-label="Resturlaub aus dem Vorjahr in Tagen" className="w-24" value={entwurf}
-                            onChange={setEntwurf} min={0} max={365} disabled={speichert} />
-                        <span className="text-sm text-slate-600">Tage</span>
-                        <Button size="sm" onClick={uebernehmen} disabled={!geaendert || speichert}
-                            title={!geaendert ? 'Keine Änderung zum Speichern.' : undefined}>
-                            {speichert && <Loader2 aria-hidden="true" className="w-4 h-4 motion-safe:animate-spin" />}
-                            Speichern
-                        </Button>
-                    </div>
+                    {darfAendern ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                            <DecimalInput aria-label="Resturlaub aus dem Vorjahr in Tagen" className="w-24" value={entwurf}
+                                onChange={setEntwurf} min={0} max={365} disabled={speichert} />
+                            <span className="text-sm text-slate-600">Tage</span>
+                            <Button size="sm" onClick={uebernehmen} disabled={!geaendert || speichert}
+                                title={!geaendert ? 'Keine Änderung zum Speichern.' : undefined}>
+                                {speichert && <Loader2 aria-hidden="true" className="w-4 h-4 motion-safe:animate-spin" />}
+                                Speichern
+                            </Button>
+                        </div>
+                    ) : (
+                        <p className="text-sm font-medium text-slate-900">{formatUrlaubstageMitEinheit(stand.tage)}</p>
+                    )}
                     <p className="text-xs text-slate-500">
                         {stand.manuell
                             ? `Von Hand festgelegt. Ausgerechnet wären ${formatUrlaubstageMitEinheit(stand.berechnet)}.`
@@ -186,7 +191,7 @@ export function ResturlaubUebertrag({ mitarbeiterId }: { mitarbeiterId: number }
                             ? `Verfällt, wenn nicht bis ${formatIsoDatumDe(stand.verfallsdatum)} genommen.`
                             : 'Verfällt nicht.'}
                     </p>
-                    {stand.manuell && (
+                    {darfAendern && stand.manuell && (
                         <Button variant="ghost" size="sm" onClick={() => void speichern(null)} disabled={speichert}>
                             <RotateCcw aria-hidden="true" className="w-4 h-4" />
                             Wieder ausrechnen lassen

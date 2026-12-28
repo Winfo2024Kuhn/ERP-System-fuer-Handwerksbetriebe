@@ -12,6 +12,8 @@ import type { MitarbeiterSeiteStand } from './useMitarbeiterSeite';
 interface Props {
     liste: MitarbeiterSeiteStand;
     abteilungen: Abteilung[];
+    /** Mitarbeiter anlegen nur Admins. */
+    darfAendern: boolean;
     onNeu: () => void;
     onOeffnen: (m: Mitarbeiter) => void;
 }
@@ -22,7 +24,7 @@ const RASTER = 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 g
  * Übersicht der Mitarbeiter als Karten, seitenweise (24 je Seite) mit Suche, Abteilung und Status beim Server.
  * Laden, Fehler und „nichts gefunden“ sehen verschieden aus; beim Blättern bleibt die alte Seite gedimmt stehen.
  */
-export function MitarbeiterUebersicht({ liste, abteilungen, onNeu, onOeffnen }: Props) {
+export function MitarbeiterUebersicht({ liste, abteilungen, darfAendern, onNeu, onOeffnen }: Props) {
     return (
         <div className="space-y-6">
             <div className="flex flex-col md:flex-row justify-between gap-4 md:items-end mb-8">
@@ -40,24 +42,26 @@ export function MitarbeiterUebersicht({ liste, abteilungen, onNeu, onOeffnen }: 
                 <div className="flex flex-wrap items-end gap-2">
                     <MitarbeiterFilter suche={liste.suche} abteilungId={liste.abteilungId} status={liste.status} abteilungen={abteilungen}
                         onSuche={liste.setzeSuche} onFilter={liste.setzeFilter} />
-                    <Button onClick={onNeu}>
-                        <Plus aria-hidden className="w-4 h-4" /> Neuer Mitarbeiter
-                    </Button>
+                    {darfAendern && (
+                        <Button onClick={onNeu}>
+                            <Plus aria-hidden className="w-4 h-4" /> Neuer Mitarbeiter
+                        </Button>
+                    )}
                 </div>
             </div>
-            <UebersichtInhalt liste={liste} abteilungen={abteilungen} onNeu={onNeu} onOeffnen={onOeffnen} />
+            <UebersichtInhalt liste={liste} abteilungen={abteilungen} darfAendern={darfAendern} onNeu={onNeu} onOeffnen={onOeffnen} />
         </div>
     );
 }
 
-function UebersichtInhalt({ liste, abteilungen, onNeu, onOeffnen }: Props) {
+function UebersichtInhalt({ liste, abteilungen, darfAendern, onNeu, onOeffnen }: Props) {
     if (liste.eintraege.length === 0) {
         if (liste.laedt || liste.prueftNichtAktive) return <PlatzhalterKarten />;
         if (liste.fehler) {
             return <LadeFehler text={liste.fehler} onNochmal={liste.neuLaden}
                 onFilterZuruecksetzen={liste.filterGesetzt ? liste.filterZuruecksetzen : undefined} />;
         }
-        return <Leer liste={liste} abteilungen={abteilungen} onNeu={onNeu} />;
+        return <Leer liste={liste} abteilungen={abteilungen} darfAendern={darfAendern} onNeu={onNeu} />;
     }
     return (
         <>

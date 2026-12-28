@@ -16,8 +16,8 @@ export function LohnRechtInfo() {
     return (
         <HintergrundInfo
             titel="Darf Löhne & Lohnabrechnungen sehen"
-            hintergrund="Mitarbeiter dieser Abteilung sehen und bearbeiten Löhne: Lohnabrechnungen, Stundenlöhne und Monatslöhne in den Mitarbeiter-Stammdaten und die Lohnkosten in der Erfolgsanalyse, auch ohne Admin zu sein."
-            wirkung="Sie können Löhne auch ändern. Admins und der Geschäftsführer sehen Löhne immer. In der Handy-App sind Löhne nie sichtbar. Ob jemand Geschäftsführer ist und zu welchen Abteilungen er gehört, ändern weiter nur Admins."
+            hintergrund="Mitarbeiter dieser Abteilung sehen Löhne: Lohnabrechnungen, Stundenlöhne und Monatslöhne in den Mitarbeiter-Stammdaten und die Lohnkosten in der Erfolgsanalyse, auch ohne Admin zu sein."
+            wirkung="Ändern können Löhne und Lohnabrechnungen nur Admins. Admins und der Geschäftsführer sehen Löhne immer. In der Handy-App sind Löhne nie sichtbar."
         />
     );
 }

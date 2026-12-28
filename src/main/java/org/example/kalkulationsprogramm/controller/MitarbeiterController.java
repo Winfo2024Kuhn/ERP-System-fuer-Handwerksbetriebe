@@ -6,8 +6,7 @@ import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterDokumentRespo
 import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterDto;
 import org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterErstellenDto;
 import org.example.kalkulationsprogramm.dto.Seite;
-import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
-import org.example.kalkulationsprogramm.domain.FrontendUserRole;
+import org.example.kalkulationsprogramm.config.NurAdminAmPc;
 import org.example.kalkulationsprogramm.service.MitarbeiterFilter;
 import org.example.kalkulationsprogramm.service.MitarbeiterSeiten;
 import org.example.kalkulationsprogramm.service.MitarbeiterService;
@@ -21,10 +20,18 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
+/**
+ * Mitarbeiter-Stammdaten, Dokumente, Notizen und Stundenlohn-Verlauf. Ansehen dürfen sie alle Angemeldeten, ändern am
+ * PC nur Admins ({@link NurAdminAmPc}). Lohnbeträge ({@link MitarbeiterLohnfelder}) bekommt nur, wen
+ * {@link LohnZugriff} durchlässt (Admin, Geschäftsführung, Abteilung mit „Löhne sehen“). Den Anmelde-Code enthält das
+ * DTO nie (nur {@code hatAnmeldeCode}); anzeigen und erneuern läuft über {@link MitarbeiterAnmeldeCodeController}.
+ */
 @RestController
 @RequestMapping("/api/mitarbeiter")
 @RequiredArgsConstructor
 public class MitarbeiterController {
+
+    private static final String NUR_ADMINS = "Mitarbeiter ändern nur Admins. Bitte melde dich bei einem Admin.";
 
     private final MitarbeiterService service;
     private final MitarbeiterSeiten mitarbeiterSeiten;
@@ -33,10 +40,7 @@ public class MitarbeiterController {
     /** Alle Mitarbeiter auf einmal – für Auswahllisten. Die Seite „Mitarbeiter“ nutzt {@code /seite}. */
     @GetMapping
     public ResponseEntity<List<MitarbeiterDto>> list(Authentication authentication) {
-        Zugang zugang = zugang(authentication);
-        List<MitarbeiterDto> liste = service.list();
-        liste.forEach(zugang::verbergeFremdes);
-        return ResponseEntity.ok(liste);
+        return ResponseEntity.ok(ohneFremdenLohn(service.list(), authentication));
     }
 
     /**
@@ -52,58 +56,41 @@ public class MitarbeiterController {
             @RequestParam(name = "abteilungId", required = false) Long abteilungId,
             @RequestParam(name = "aktiv", required = false) Boolean aktiv,
             Authentication authentication) {
-        Zugang zugang = zugang(authentication);
         MitarbeiterFilter filter = new MitarbeiterFilter(suche, abteilungId, aktiv);
         Seite<MitarbeiterDto> ergebnis = mitarbeiterSeiten.seite(seite, groesse, filter);
-        ergebnis.eintraege().forEach(zugang::verbergeFremdes);
+        ohneFremdenLohn(ergebnis.eintraege(), authentication);
         return ergebnis;
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<MitarbeiterDto> get(@PathVariable Long id, Authentication authentication) {
-        Zugang zugang = zugang(authentication);
         return service.findById(id)
-                .map(zugang::verbergeFremdes)
+                .map(dto -> ohneFremdenLohn(List.of(dto), authentication).getFirst())
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    /** Leert die Lohnbeträge, wenn der Angemeldete keine Löhne sehen darf. */
+    private List<MitarbeiterDto> ohneFremdenLohn(List<MitarbeiterDto> mitarbeiter, Authentication authentication) {
+        if (!lohnZugriff.darfLohnSehen(authentication)) {
+            mitarbeiter.forEach(MitarbeiterLohnfelder::verberge);
+        }
+        return mitarbeiter;
+    }
+
+    @NurAdminAmPc(NUR_ADMINS)
     @PostMapping
-    public ResponseEntity<MitarbeiterDto> create(@RequestBody MitarbeiterErstellenDto dto, Authentication authentication) {
-        Zugang zugang = zugang(authentication);
-        return ResponseEntity.ok(zugang.verbergeFremdes(service.save(null, dto, zugang.speicherRechte())));
+    public ResponseEntity<MitarbeiterDto> create(@RequestBody MitarbeiterErstellenDto dto) {
+        return ResponseEntity.ok(service.save(null, dto));
     }
 
+    @NurAdminAmPc(NUR_ADMINS)
     @PutMapping("/{id}")
-    public ResponseEntity<MitarbeiterDto> update(@PathVariable Long id, @RequestBody MitarbeiterErstellenDto dto,
-            Authentication authentication) {
-        Zugang zugang = zugang(authentication);
-        return ResponseEntity.ok(zugang.verbergeFremdes(service.save(id, dto, zugang.speicherRechte())));
+    public ResponseEntity<MitarbeiterDto> update(@PathVariable Long id, @RequestBody MitarbeiterErstellenDto dto) {
+        return ResponseEntity.ok(service.save(id, dto));
     }
 
-    /**
-     * Lohnbeträge ({@link MitarbeiterLohnfelder}) sieht und ändert nur, wen {@link LohnZugriff} durchlässt
-     * (Admin, Geschäftsführung, Abteilung mit „Löhne sehen“); ohne dieses Recht bleiben sie beim
-     * Speichern unverändert. Geschäftsführer-Haken und Abteilungen ändern nur Admins. Den Anmelde-Code
-     * enthält das DTO nie (nur {@code hatAnmeldeCode}); anzeigen und erneuern läuft über
-     * {@link MitarbeiterAnmeldeCodeController}.
-     */
-    private record Zugang(boolean admin, boolean mitLohn) {
-        MitarbeiterService.Rechte speicherRechte() {
-            return new MitarbeiterService.Rechte(admin, mitLohn);
-        }
-
-        MitarbeiterDto verbergeFremdes(MitarbeiterDto dto) {
-            return mitLohn ? dto : MitarbeiterLohnfelder.verberge(dto);
-        }
-    }
-
-    private Zugang zugang(Authentication authentication) {
-        boolean admin = authentication != null && authentication.getPrincipal() instanceof FrontendUserPrincipal p
-                && p.hasRole(FrontendUserRole.ADMIN);
-        return new Zugang(admin, lohnZugriff.darfLohnSehen(authentication));
-    }
-
+    @NurAdminAmPc(NUR_ADMINS)
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         try {
@@ -114,6 +101,7 @@ public class MitarbeiterController {
         }
     }
 
+    @NurAdminAmPc(NUR_ADMINS)
     @PostMapping(value = "/{id}/dokumente", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<MitarbeiterDokumentResponseDto> uploadDokument(@PathVariable Long id,
             @RequestParam("datei") MultipartFile datei,
@@ -134,12 +122,14 @@ public class MitarbeiterController {
         return ResponseEntity.ok(service.listNotizen(id));
     }
 
+    @NurAdminAmPc(NUR_ADMINS)
     @PostMapping("/{id}/notizen")
     public ResponseEntity<org.example.kalkulationsprogramm.dto.Mitarbeiter.MitarbeiterNotizDto> createNotiz(
             @PathVariable Long id, @RequestBody String inhalt) {
         return ResponseEntity.ok(service.createNotiz(id, inhalt));
     }
 
+    @NurAdminAmPc(NUR_ADMINS)
     @DeleteMapping("/notizen/{notizId}")
     public ResponseEntity<Void> deleteNotiz(@PathVariable Long notizId) {
         service.deleteNotiz(notizId);
@@ -154,6 +144,7 @@ public class MitarbeiterController {
         return ResponseEntity.ok(service.listStundenloehne(id));
     }
 
+    @NurAdminAmPc(NUR_ADMINS)
     @PostMapping("/{id}/stundenlohn-historie")
     public ResponseEntity<?> addStundenlohn(
             @PathVariable Long id,
@@ -165,6 +156,7 @@ public class MitarbeiterController {
         }
     }
 
+    @NurAdminAmPc(NUR_ADMINS)
     @PutMapping("/stundenlohn-historie/{eintragId}")
     public ResponseEntity<?> updateStundenlohn(
             @PathVariable Long eintragId,
@@ -176,6 +168,7 @@ public class MitarbeiterController {
         }
     }
 
+    @NurAdminAmPc(NUR_ADMINS)
     @DeleteMapping("/stundenlohn-historie/{eintragId}")
     public ResponseEntity<Void> deleteStundenlohn(@PathVariable Long eintragId) {
         service.deleteStundenlohn(eintragId);

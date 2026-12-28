@@ -7,8 +7,15 @@ import { VonHandMarke } from './VonHandMarke';
 
 const ICON_KNOPF = 'p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500';
 
-/** Eine Lohnabrechnung im Reiter: Monat, Beträge, Stift „bearbeiten“ und (mit PDF) Ansehen/Herunterladen. */
-export function LohnabrechnungZeile({ la, onVorschau, onBearbeiten }: { la: Lohnabrechnung; onVorschau: () => void; onBearbeiten: () => void }) {
+interface Props {
+    la: Lohnabrechnung;
+    onVorschau: () => void;
+    /** Nur für Admins gesetzt; ohne fehlt der Stift. */
+    onBearbeiten?: () => void;
+}
+
+/** Eine Lohnabrechnung im Reiter: Monat, Beträge, Stift „bearbeiten“ (nur Admins) und (mit PDF) Ansehen/Herunterladen. */
+export function LohnabrechnungZeile({ la, onVorschau, onBearbeiten }: Props) {
     return (
         // min-w-0 auch außen: Grid-Item von „grid gap-2“, sonst sprengt ein langer Dateiname die Spalte.
         <div className="flex items-center justify-between p-3 bg-white border border-slate-100 rounded-lg hover:border-rose-100 hover:shadow-sm transition-colors group min-w-0">
@@ -38,9 +45,11 @@ export function LohnabrechnungZeile({ la, onVorschau, onBearbeiten }: { la: Lohn
                 </div>
             </div>
             <div className="flex gap-2 shrink-0">
-                <button type="button" onClick={onBearbeiten} className={ICON_KNOPF} title="Lohnabrechnung bearbeiten" aria-label="Lohnabrechnung bearbeiten">
-                    <Pencil aria-hidden className="w-4 h-4" />
-                </button>
+                {onBearbeiten && (
+                    <button type="button" onClick={onBearbeiten} className={ICON_KNOPF} title="Lohnabrechnung bearbeiten" aria-label="Lohnabrechnung bearbeiten">
+                        <Pencil aria-hidden className="w-4 h-4" />
+                    </button>
+                )}
                 {la.hatPdf && la.downloadUrl && (
                     <>
                         <button type="button" onClick={onVorschau} className={ICON_KNOPF} title="PDF ansehen" aria-label="PDF ansehen">

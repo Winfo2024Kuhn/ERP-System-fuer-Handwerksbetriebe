@@ -5,16 +5,18 @@ import org.example.kalkulationsprogramm.config.FrontendUserDetailsService;
 import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
 import org.example.kalkulationsprogramm.config.MobilePrincipal;
 import org.example.kalkulationsprogramm.config.SecurityConfig;
+import org.example.kalkulationsprogramm.domain.Abteilung;
 import org.example.kalkulationsprogramm.domain.FrontendUserRole;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
+import org.example.kalkulationsprogramm.dto.LohnabrechnungDto;
 import org.example.kalkulationsprogramm.dto.Seite;
 import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository;
 import org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService;
 import org.example.kalkulationsprogramm.service.LohnabrechnungService;
 import org.example.kalkulationsprogramm.service.lohn.KeinLohnVermerk;
-import org.example.kalkulationsprogramm.service.lohn.LohnZugriff;
 import org.example.kalkulationsprogramm.service.lohn.LohnSammelAblage;
 import org.example.kalkulationsprogramm.service.lohn.LohnSammelVorschlag;
+import org.example.kalkulationsprogramm.service.lohn.LohnZugriff;
 import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungBearbeiten;
 import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungFassungen;
 import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungNachtrag;
@@ -22,6 +24,8 @@ import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungVorschlag;
 import org.example.kalkulationsprogramm.testsupport.SitzungsRechteImTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -45,9 +49,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -61,8 +67,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Lohnabrechnungen sind Lohndaten: alle Endpunkte nur für Admins und die Geschäftsführung
- * ({@link LohnZugriff}, hier echt). Nur „Darf ich Lohn sehen?“ beantwortet der Server jedem Angemeldeten.
+ * Lohnabrechnungen sind Lohndaten: ansehen dürfen sie nur Admins, die Geschäftsführung und Abteilungen mit
+ * „Löhne sehen“ ({@link LohnZugriff}, hier echt), ändern nur Admins. Nur „Darf ich Lohn sehen?“ beantwortet der Server jedem Angemeldeten.
  */
 @WebMvcTest({LohnabrechnungController.class, LohnSammelController.class})
 @Import({SecurityConfig.class, LohnZugriff.class, LohnabrechnungSecurityTest.Filters.class})
@@ -133,7 +139,7 @@ class LohnabrechnungSecurityTest {
         return new UsernamePasswordAuthenticationToken(p, null, p.getAuthorities());
     }
 
-    private void istMitarbeiter(boolean geschaeftsfuehrer) {
+    private Mitarbeiter istMitarbeiter(boolean geschaeftsfuehrer) {
         Mitarbeiter max = new Mitarbeiter();
         max.setId(3L);
         max.setVorname("Max");
@@ -141,6 +147,7 @@ class LohnabrechnungSecurityTest {
         max.setIstGeschaeftsfuehrer(geschaeftsfuehrer);
         max.setAktiv(true);
         when(angemeldeter.handelnderMitarbeiter(any())).thenReturn(Optional.of(max));
+        return max;
     }
 
     @Test
@@ -211,32 +218,53 @@ class LohnabrechnungSecurityTest {
                 .andExpect(status().isOk());
     }
 
-    @Test
-    void geschaeftsfuehrerDarf() throws Exception {
-        istMitarbeiter(true);
-        Authentication gf = pc(FrontendUserRole.USER);
+    /** Geschäftsführer ohne Admin-Rolle und Abteilung mit „Löhne sehen“: lesen ja, ändern nein. */
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void mitLohnrechtOhneAdminNurLesen(boolean geschaeftsfuehrer) throws Exception {
+        Mitarbeiter max = istMitarbeiter(geschaeftsfuehrer);
+        Abteilung buchhaltung = new Abteilung();
+        buchhaltung.setDarfLohnSehen(!geschaeftsfuehrer);
+        max.setAbteilungen(Set.of(buchhaltung));
+        when(service.findById(1L)).thenReturn(new LohnabrechnungDto());
 
-        mvc.perform(get("/api/lohnabrechnungen/jahre").with(authentication(gf))).andExpect(status().isOk());
-        mvc.perform(multipart(HttpMethod.PUT, "/api/lohnabrechnungen/1").param("bruttolohn", "3000")
-                .with(authentication(gf)).with(csrf())).andExpect(status().isOk());
+        int gesperrt = 0;
+        for (RequestBuilder anfrage : alleEndpunkte(authentication(pc(FrontendUserRole.USER)))) {
+            var antwort = mvc.perform(anfrage);
+            if ("GET".equals(antwort.andReturn().getRequest().getMethod())) {
+                // 404 nur, weil es zu den PDFs hier keine Datei gibt
+                assertThat(antwort.andReturn().getResponse().getStatus()).isIn(200, 404);
+            } else {
+                antwort.andExpect(status().isForbidden()).andExpect(jsonPath("$.message")
+                        .value("Lohnabrechnungen ändern nur Admins. Bitte melde dich bei einem Admin."));
+                gesperrt++;
+            }
+        }
+        assertThat(gesperrt).isEqualTo(8);
+        verify(service, never()).delete(any());
+        verifyNoInteractions(nachtrag, bearbeiten, vorschlag, keinLohn, sammelVorschlag, sammelAblage);
+    }
+
+    @Test
+    void adminDarfAendern() throws Exception {
+        RequestPostProcessor admin = authentication(pc(FrontendUserRole.ADMIN));
+
         mvc.perform(multipart("/api/lohnabrechnungen/vorschlag").file(PDF).param("mitarbeiterId", "1")
-                .with(authentication(gf)).with(csrf())).andExpect(status().isOk());
-        mvc.perform(put("/api/lohnabrechnungen/kein-lohn").with(authentication(gf)).with(csrf())
+                .with(admin).with(csrf())).andExpect(status().isOk());
+        mvc.perform(put("/api/lohnabrechnungen/kein-lohn").with(admin).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"mitarbeiterId\":1,\"jahr\":2026,\"monat\":3}"))
                 .andExpect(status().isNoContent());
-        mvc.perform(get("/api/lohnabrechnungen/1/fassungen").with(authentication(gf))).andExpect(status().isOk());
-        mvc.perform(multipart("/api/lohnabrechnungen/sammel/vorschlag").file(PDF)
-                .with(authentication(gf)).with(csrf())).andExpect(status().isOk());
+        mvc.perform(delete("/api/lohnabrechnungen/1").with(admin).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(multipart("/api/lohnabrechnungen/sammel/vorschlag").file(PDF).with(admin).with(csrf()))
+                .andExpect(status().isOk());
         mvc.perform(multipart("/api/lohnabrechnungen/sammel").file(PDF).param("jahr", "2026").param("monat", "3")
-                .param("zuordnungen", "[]").with(authentication(gf)).with(csrf())).andExpect(status().isCreated());
+                .param("zuordnungen", "[]").with(admin).with(csrf())).andExpect(status().isCreated());
     }
 
     @Test
     void geaendertVonIstDerAnzeigenameDesAngemeldeten() throws Exception {
-        istMitarbeiter(true);
-
         mvc.perform(multipart(HttpMethod.PUT, "/api/lohnabrechnungen/1").param("bruttolohn", "3000")
-                .with(authentication(pc(FrontendUserRole.USER))).with(csrf())).andExpect(status().isOk());
+                .with(authentication(pc(FrontendUserRole.ADMIN))).with(csrf())).andExpect(status().isOk());
 
         verify(bearbeiten).bearbeiten(eq(1L), any(), any(), any(), eq("Max Mustermann"));
     }

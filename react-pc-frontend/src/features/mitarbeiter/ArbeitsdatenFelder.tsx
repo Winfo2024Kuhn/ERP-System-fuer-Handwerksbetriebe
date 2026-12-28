@@ -5,7 +5,7 @@ import { DecimalInput } from '../../components/ui/decimal-input';
 import { Label } from '../../components/ui/label';
 import { Select } from '../../components/ui/select-custom';
 import { ArbeitszeitStatus } from './ArbeitszeitStatus';
-import { GeschaeftsfuehrerKarte, NUR_ADMINS } from './GeschaeftsfuehrerKarte';
+import { GeschaeftsfuehrerKarte } from './GeschaeftsfuehrerKarte';
 import { LohnartKarte } from './LohnartKarte';
 import type { MitarbeiterEntwurf } from './mitarbeiterEntwurf';
 import type { Abteilung } from './mitarbeiterTypen';
@@ -25,18 +25,14 @@ interface Props {
     formular: MitarbeiterEntwurf;
     onChange: (teil: MitarbeiterEntwurf) => void;
     abteilungen: Abteilung[];
-    /** Lohn-Recht: zeigt und speichert Lohnart, Lohn und Geschäftsführer-Angaben. */
-    darfLohnSehen: boolean;
-    /** Abteilungen und Geschäftsführer-Kennzeichen ändern nur Admins; andere sehen sie gesperrt. Arbeitszeit und Zeitkonto sehen nur Admins. */
-    istAdmin: boolean;
     zeitkonto: Zeitkonto;
     /** Feld, das beim Öffnen den Fokus bekommt (Link aus dem Stundensatz-Rechner). */
     fokusFeld: string | null;
     onFokusGesetzt: () => void;
 }
 
-/** Rechte Spalte des Bearbeiten-Dialogs: Zuordnung, Beschäftigung, Lohn (nur mit Lohn-Recht), Status und Arbeitszeit. */
-export function ArbeitsdatenFelder({ formular, onChange, abteilungen, darfLohnSehen, istAdmin, zeitkonto, fokusFeld, onFokusGesetzt }: Props) {
+/** Rechte Spalte des Bearbeiten-Dialogs: Zuordnung, Beschäftigung, Lohn, Status und Arbeitszeit. Nur Admins öffnen den Dialog. */
+export function ArbeitsdatenFelder({ formular, onChange, abteilungen, zeitkonto, fokusFeld, onFokusGesetzt }: Props) {
     const gewaehlt = formular.abteilungIds || [];
     return (
         <div className="space-y-6">
@@ -51,15 +47,13 @@ export function ArbeitsdatenFelder({ formular, onChange, abteilungen, darfLohnSe
                         {abteilungen.map(a => (
                             <label
                                 key={a.id}
-                                title={istAdmin ? undefined : NUR_ADMINS}
-                                className={`flex items-center gap-2 ${istAdmin ? 'cursor-pointer' : 'cursor-not-allowed opacity-70'} px-3 py-1.5 rounded-full border transition-colors text-sm ${gewaehlt.includes(a.id)
+                                className={`flex items-center gap-2 cursor-pointer px-3 py-1.5 rounded-full border transition-colors text-sm ${gewaehlt.includes(a.id)
                                     ? 'bg-rose-100 border-rose-300 text-rose-700'
                                     : 'bg-white border-slate-200 text-slate-600 hover:border-rose-200'
                                     }`}
                             >
                                 <input
                                     type="checkbox"
-                                    disabled={!istAdmin}
                                     checked={gewaehlt.includes(a.id)}
                                     onChange={(e) => onChange({
                                         abteilungIds: e.target.checked ? [...gewaehlt, a.id] : gewaehlt.filter(id => id !== a.id),
@@ -110,7 +104,7 @@ export function ArbeitsdatenFelder({ formular, onChange, abteilungen, darfLohnSe
 
             {/* Anstellungsart-Wizard (Beschäftigungsart, Krankenkasse, Kinder) */}
             <BeschaeftigungsWizard
-                grenzeZeigen={!(darfLohnSehen && formular.lohnart === 'MINIJOB_GRENZE')}
+                grenzeZeigen={formular.lohnart !== 'MINIJOB_GRENZE'}
                 value={{
                     beschaeftigungsart: formular.beschaeftigungsart ?? null,
                     krankenkasseId: formular.krankenkasseId ?? null,
@@ -123,19 +117,13 @@ export function ArbeitsdatenFelder({ formular, onChange, abteilungen, darfLohnSe
                 })}
             />
 
-            {/* Lohnkarten nur mit Lohn-Recht: der Server liefert Lohnfelder anderen leer. */}
-            {darfLohnSehen && (
-                <>
-                    <LohnartKarte formular={formular} onChange={onChange} />
-                    <GeschaeftsfuehrerKarte
-                        formular={formular}
-                        istAdmin={istAdmin}
-                        onChange={onChange}
-                        fokusProduktiveStunden={fokusFeld === PRODUKTIVE_STUNDEN_FELD}
-                        onFokusGesetzt={onFokusGesetzt}
-                    />
-                </>
-            )}
+            <LohnartKarte formular={formular} onChange={onChange} />
+            <GeschaeftsfuehrerKarte
+                formular={formular}
+                onChange={onChange}
+                fokusProduktiveStunden={fokusFeld === PRODUKTIVE_STUNDEN_FELD}
+                onFokusGesetzt={onFokusGesetzt}
+            />
 
             {/* Status */}
             <div className="space-y-3">
@@ -153,7 +141,7 @@ export function ArbeitsdatenFelder({ formular, onChange, abteilungen, darfLohnSe
                     </div>
                 </label>
                 {formular.id ? (
-                    istAdmin && <ArbeitszeitStatus zeitkonto={zeitkonto} istGeschaeftsfuehrer={!!formular.istGeschaeftsfuehrer} />
+                    <ArbeitszeitStatus zeitkonto={zeitkonto} istGeschaeftsfuehrer={!!formular.istGeschaeftsfuehrer} />
                 ) : (
                     <label className="flex items-start gap-3 cursor-pointer p-3 border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors">
                         <input
@@ -167,7 +155,7 @@ export function ArbeitsdatenFelder({ formular, onChange, abteilungen, darfLohnSe
                             <p className="text-xs text-slate-500 mt-1">
                                 {formular.istGeschaeftsfuehrer
                                     ? 'Für Geschäftsführer ist die Arbeitszeit optional. Projektbezogenes Stempeln ist auch ohne Arbeitszeitkonto möglich.'
-                                    : `Ausschalten, wenn diese Person nicht stempelt, zum Beispiel als Chef. ${istAdmin ? 'Die Arbeitszeit richtest du nach dem Speichern bewusst ein.' : 'Die Arbeitszeit richtet danach ein Administrator ein.'}`}
+                                    : 'Ausschalten, wenn diese Person nicht stempelt, zum Beispiel als Chef. Die Arbeitszeit richtest du nach dem Speichern bewusst ein.'}
                             </p>
                         </div>
                     </label>

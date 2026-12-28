@@ -146,6 +146,20 @@ class ZeiterfassungZugriffSecurityTest {
     }
 
     @Test
+    void resturlaubUebertrag_mitRechtAberOhneAdminNichtAenderbar() throws Exception {
+        FrontendUserPrincipal max = pcBenutzer(true);
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/urlaub/uebertrag")
+                        .with(user(max))
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+                        .contentType("application/json").content("{\"mitarbeiterId\":7,\"jahr\":2027,\"tage\":3}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(
+                        "Den Resturlaub aus dem Vorjahr ändern nur Admins. Bitte melde dich bei einem Admin."));
+        org.mockito.Mockito.verifyNoInteractions(urlaubUebertragService);
+    }
+
+    @Test
     void resturlaubUebertrag_mitRechtErreichbar() throws Exception {
         FrontendUserPrincipal max = pcBenutzer(true);
 

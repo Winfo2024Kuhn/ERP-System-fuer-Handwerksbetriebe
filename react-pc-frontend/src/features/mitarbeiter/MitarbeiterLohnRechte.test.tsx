@@ -30,7 +30,7 @@ const leer = { lohnabrechnungen: [], laedt: false, filterJahr: 'alle', setFilter
 const zeichneReiter = (darfLohnSehen: boolean, aktiv: 'dokumente' | 'lohnabrechnungen' | 'stundenlohn' = 'dokumente') => render(
     <ToastProvider><ConfirmProvider>
         <MitarbeiterReiter
-            mitarbeiter={MAX} darfLohnSehen={darfLohnSehen} aktiv={aktiv} onAktiv={vi.fn()}
+            mitarbeiter={MAX} darfLohnSehen={darfLohnSehen} darfAendern={false} aktiv={aktiv} onAktiv={vi.fn()}
             dokumente={{ dokumente: [], laden: vi.fn(), hochladen: vi.fn() }}
             notizen={{ notizen: [], entwurf: '', setEntwurf: vi.fn(), laden: vi.fn(), anlegen: vi.fn(), loeschen: vi.fn() }}
             lohnabrechnungen={leer}
@@ -39,7 +39,7 @@ const zeichneReiter = (darfLohnSehen: boolean, aktiv: 'dokumente' | 'lohnabrechn
     </ConfirmProvider></ToastProvider>,
 );
 const zeichneSeitenInfo = (darfLohnSehen: boolean) => render(
-    <MitarbeiterSeitenInfo mitarbeiter={MAX} darfLohnSehen={darfLohnSehen} darfZeiterfassung={false} onLoeschen={vi.fn()} />,
+    <MitarbeiterSeitenInfo mitarbeiter={MAX} darfLohnSehen={darfLohnSehen} darfZeiterfassung={false} darfAendern={false} onLoeschen={vi.fn()} />,
 );
 
 describe('MitarbeiterReiter – Lohn-Reiter nur mit Lohn-Recht', () => {
@@ -61,7 +61,7 @@ describe('MitarbeiterReiter – Lohn-Reiter nur mit Lohn-Recht', () => {
         render(
             <ToastProvider><ConfirmProvider>
                 <MitarbeiterReiter
-                    mitarbeiter={MAX} darfLohnSehen aktiv="dokumente" onAktiv={onAktiv}
+                    mitarbeiter={MAX} darfLohnSehen darfAendern={false} aktiv="dokumente" onAktiv={onAktiv}
                     dokumente={{ dokumente: [], laden: vi.fn(), hochladen: vi.fn() }}
                     notizen={{ notizen: [], entwurf: '', setEntwurf: vi.fn(), laden: vi.fn(), anlegen: vi.fn(), loeschen: vi.fn() }}
                     lohnabrechnungen={leer}

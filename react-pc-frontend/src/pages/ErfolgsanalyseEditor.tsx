@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Filter, Loader2, RefreshCw } from 'lucide-react';
 
+import { useOptionalAuth } from '../auth/AuthContext';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { JahrRasterAuswahl } from '../components/ui/jahr-auswahl';
@@ -26,6 +27,7 @@ const MONATE = [
 ];
 
 export default function ErfolgsanalyseEditor() {
+    const istAdmin = useOptionalAuth()?.isAdmin === true;
     const [jahr, setJahr] = useState(new Date().getFullYear());
     const [monat, setMonat] = useState('');
     const daten = useErfolgsanalyseDaten(jahr, monat);
@@ -97,6 +99,7 @@ export default function ErfolgsanalyseEditor() {
                     eintraege={statistiken.fehlendeLohnabrechnungen}
                     keineImJahr={statistiken.keineLohnabrechnungenImJahr}
                     jahr={jahr}
+                    darfAendern={istAdmin}
                     onGeaendert={stillNachladen}
                 />
             )}

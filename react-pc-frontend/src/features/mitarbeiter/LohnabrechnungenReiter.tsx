@@ -14,13 +14,15 @@ import { vormonat } from './lohnNachtragen';
 interface Props {
     daten: LohnabrechnungenDaten;
     mitarbeiter: { id: number; name: string };
+    /** Nachtragen und bearbeiten nur Admins; ansehen darf jeder mit Lohn-Recht. */
+    darfAendern: boolean;
 }
 
 /**
  * Reiter „Lohnabrechnungen“ am Mitarbeiter (nur mit Lohn-Recht): Filter,
- * Liste nach Jahren, PDF-Vorschau, „Lohnabrechnung nachtragen“ und „bearbeiten“ (Stift je Zeile).
+ * Liste nach Jahren, PDF-Vorschau, für Admins „Lohnabrechnung nachtragen“ und „bearbeiten“ (Stift je Zeile).
  */
-export function LohnabrechnungenReiter({ daten, mitarbeiter }: Props) {
+export function LohnabrechnungenReiter({ daten, mitarbeiter, darfAendern }: Props) {
     const { lohnabrechnungen, laedt, filterJahr, setFilterJahr, filterMonat, setFilterMonat, neuLaden } = daten;
     const [vorschau, setVorschau] = useState<Lohnabrechnung | null>(null);
     const [nachtragenOffen, setNachtragenOffen] = useState(false);
@@ -35,10 +37,12 @@ export function LohnabrechnungenReiter({ daten, mitarbeiter }: Props) {
                     Lohnabrechnungen
                 </h3>
                 <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" size="sm" className="h-10" onClick={() => setNachtragenOffen(true)}>
-                        <Plus aria-hidden className="w-4 h-4" />
-                        Lohnabrechnung nachtragen
-                    </Button>
+                    {darfAendern && (
+                        <Button variant="outline" size="sm" className="h-10" onClick={() => setNachtragenOffen(true)}>
+                            <Plus aria-hidden className="w-4 h-4" />
+                            Lohnabrechnung nachtragen
+                        </Button>
+                    )}
                     <Select
                         aria-label="Monat filtern"
                         options={MONAT_OPTIONEN}
@@ -66,7 +70,7 @@ export function LohnabrechnungenReiter({ daten, mitarbeiter }: Props) {
                     <Receipt className="w-12 h-12 mx-auto mb-3 text-slate-300" />
                     <p>{lohnabrechnungen.length === 0 ? 'Keine Lohnabrechnungen vorhanden' : 'Keine Lohnabrechnungen für diesen Filter'}</p>
                     {lohnabrechnungen.length === 0 && (
-                        <p className="text-sm mt-1">Lohnabrechnungen kommen automatisch aus den E-Mails des Steuerberaters. Fehlt eine, kannst du sie hier nachtragen.</p>
+                        <p className="text-sm mt-1">Lohnabrechnungen kommen automatisch aus den E-Mails des Steuerberaters. {darfAendern ? 'Fehlt eine, kannst du sie hier nachtragen.' : 'Fehlt eine, kann ein Admin sie nachtragen.'}</p>
                     )}
                 </div>
             ) : (
@@ -78,7 +82,8 @@ export function LohnabrechnungenReiter({ daten, mitarbeiter }: Props) {
                             </h4>
                             <div className="grid gap-2">
                                 {eintraege.map(la => (
-                                    <LohnabrechnungZeile key={la.id} la={la} onVorschau={() => setVorschau(la)} onBearbeiten={() => setBearbeiten(la)} />
+                                    <LohnabrechnungZeile key={la.id} la={la} onVorschau={() => setVorschau(la)}
+                                        onBearbeiten={darfAendern ? () => setBearbeiten(la) : undefined} />
                                 ))}
                             </div>
                         </div>

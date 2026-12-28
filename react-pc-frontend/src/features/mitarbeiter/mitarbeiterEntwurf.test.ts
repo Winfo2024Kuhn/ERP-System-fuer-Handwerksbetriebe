@@ -11,28 +11,22 @@ describe('mitarbeiterEntwurf', () => {
 
 describe('mitarbeiterPayload', () => {
     it('verlangt den Jahresurlaub als ganze Zahl', () => {
-        expect(() => mitarbeiterPayload({ vorname: 'Max', jahresUrlaub: '' }, false)).toThrow(/Jahresurlaub/);
-        expect(() => mitarbeiterPayload({ vorname: 'Max', jahresUrlaub: '2,5' }, false)).toThrow(/Jahresurlaub/);
+        expect(() => mitarbeiterPayload({ vorname: 'Max', jahresUrlaub: '' })).toThrow(/Jahresurlaub/);
+        expect(() => mitarbeiterPayload({ vorname: 'Max', jahresUrlaub: '2,5' })).toThrow(/Jahresurlaub/);
     });
 
-    it('lässt bei Nicht-Admins alle Lohnfelder weg', () => {
-        const payload = mitarbeiterPayload({ vorname: 'Max', jahresUrlaub: '30', stundenlohn: '20', lohnart: 'STUNDENLOHN' }, false);
-        expect(payload).toEqual({ vorname: 'Max', jahresUrlaub: 30 });
-        expect(payload).not.toHaveProperty('mitLohnfeldern');
-    });
-
-    it('nimmt bei Admins die geprüften Lohnwerte als Zahlen mit', () => {
-        const payload = mitarbeiterPayload({ vorname: 'Max', jahresUrlaub: '30', stundenlohn: '20,5', lohnart: 'STUNDENLOHN' }, true);
+    it('nimmt die geprüften Lohnwerte als Zahlen mit', () => {
+        const payload = mitarbeiterPayload({ vorname: 'Max', jahresUrlaub: '30', stundenlohn: '20,5', lohnart: 'STUNDENLOHN' });
         expect(payload).toMatchObject({ vorname: 'Max', jahresUrlaub: 30, stundenlohn: 20.5, lohnart: 'STUNDENLOHN' });
     });
 
     it('meldet dem Server mit „mitLohnfeldern“, dass die Lohnfelder dabei sind (sonst lässt er sie unverändert)', () => {
-        expect(mitarbeiterPayload({ vorname: 'Max', jahresUrlaub: '30' }, true)).toHaveProperty('mitLohnfeldern', true);
+        expect(mitarbeiterPayload({ vorname: 'Max', jahresUrlaub: '30' })).toHaveProperty('mitLohnfeldern', true);
     });
 
     it('schickt „Arbeitszeit erfassen“ nur beim Anlegen mit', () => {
-        expect(mitarbeiterPayload({ jahresUrlaub: '30', fuehrtZeitkonto: false }, false)).toHaveProperty('fuehrtZeitkonto', false);
-        expect(mitarbeiterPayload({ id: 3, jahresUrlaub: '30', fuehrtZeitkonto: false }, false)).not.toHaveProperty('fuehrtZeitkonto');
+        expect(mitarbeiterPayload({ jahresUrlaub: '30', fuehrtZeitkonto: false })).toHaveProperty('fuehrtZeitkonto', false);
+        expect(mitarbeiterPayload({ id: 3, jahresUrlaub: '30', fuehrtZeitkonto: false })).not.toHaveProperty('fuehrtZeitkonto');
     });
 });
 

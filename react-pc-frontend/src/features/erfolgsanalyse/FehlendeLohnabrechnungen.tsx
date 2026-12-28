@@ -15,17 +15,26 @@ interface Props {
     /** Abgelaufenes Jahr ganz ohne Lohnabrechnungen. */
     keineImJahr: boolean | null | undefined;
     jahr: number;
+    /** Nachtragen und „Kein Lohn“ nur Admins; alle anderen mit Lohn-Recht sehen nur, was fehlt. */
+    darfAendern: boolean;
     /** Nach Nachtragen oder Vermerk: Zahlen neu laden. */
     onGeaendert: () => void;
 }
 
 type Nachtrag = { eintrag: FehlendeLohnabrechnung } | { freiImJahr: true };
 
-const HINTERGRUND = 'Für jeden aktiven Mitarbeiter wird ab seinem Eintritt für jeden abgelaufenen Monat eine Lohnabrechnung mit Bruttolohn erwartet. Normalerweise kommen sie automatisch aus den E-Mails des Steuerberaters. Fehlt bei einem Mitarbeiter das Eintrittsdatum, wird er ab Januar erwartet. Trag das Eintrittsdatum beim Mitarbeiter ein, dann verschwinden die Monate davor. Der Inhaber wird nicht erwartet.';
-const WIRKUNG = 'Solange eine Abrechnung fehlt, fehlt dieser Lohn in den Ausgaben und „Bleibt übrig“ ist zu hoch. Mit „Nachtragen“ trägst du den Bruttolohn selbst ein, die PDF kannst du dazulegen. „Kein Lohn in diesem Monat“ nimmt den Eintrag aus der Liste, zum Beispiel bei unbezahltem Urlaub.';
+const HINTERGRUND = {
+    grund: 'Für jeden aktiven Mitarbeiter wird ab seinem Eintritt für jeden abgelaufenen Monat eine Lohnabrechnung mit Bruttolohn erwartet. Normalerweise kommen sie automatisch aus den E-Mails des Steuerberaters. Fehlt bei einem Mitarbeiter das Eintrittsdatum, wird er ab Januar erwartet.',
+    admin: ' Trag das Eintrittsdatum beim Mitarbeiter ein, dann verschwinden die Monate davor.',
+    inhaber: ' Der Inhaber wird nicht erwartet.',
+};
+const WIRKUNG = {
+    grund: 'Solange eine Abrechnung fehlt, fehlt dieser Lohn in den Ausgaben und „Bleibt übrig“ ist zu hoch.',
+    admin: ' Mit „Nachtragen“ trägst du den Bruttolohn selbst ein, die PDF kannst du dazulegen. „Kein Lohn in diesem Monat“ nimmt den Eintrag aus der Liste, zum Beispiel bei unbezahltem Urlaub.',
+};
 
-/** Hinweis unter den Kennzahlen: welche Lohnabrechnungen fehlen, mit Nachtragen und „Kein Lohn“. */
-export function FehlendeLohnabrechnungen({ eintraege, keineImJahr, jahr, onGeaendert }: Props) {
+/** Hinweis unter den Kennzahlen: welche Lohnabrechnungen fehlen, für Admins mit Nachtragen und „Kein Lohn“. */
+export function FehlendeLohnabrechnungen({ eintraege, keineImJahr, jahr, darfAendern, onGeaendert }: Props) {
     const id = useId();
     const [alleZeigen, setAlleZeigen] = useState(false);
     const [nachtrag, setNachtrag] = useState<Nachtrag | null>(null);
@@ -44,9 +53,11 @@ export function FehlendeLohnabrechnungen({ eintraege, keineImJahr, jahr, onGeaen
                         <>
                             <div className="flex items-start gap-1">
                                 <p id={`${id}-kopf`} className="text-sm font-medium">{kopfText(anzahl)}</p>
-                                <HintergrundInfo titel="Fehlende Lohnabrechnungen" hintergrund={HINTERGRUND} wirkung={WIRKUNG} />
+                                <HintergrundInfo titel="Fehlende Lohnabrechnungen"
+                                    hintergrund={`${HINTERGRUND.grund}${darfAendern ? HINTERGRUND.admin : ''}${HINTERGRUND.inhaber}`}
+                                    wirkung={`${WIRKUNG.grund}${darfAendern ? WIRKUNG.admin : ''}`} />
                             </div>
-                            <Zeilen zeilen={zeilen} onNachtragen={e => setNachtrag({ eintrag: e })} onKeinLohn={vermerken} />
+                            <Zeilen zeilen={zeilen} darfAendern={darfAendern} onNachtragen={e => setNachtrag({ eintrag: e })} onKeinLohn={vermerken} />
                             {anzahl > 5 && (
                                 <Button variant="ghost" size="sm" aria-expanded={!gekuerzt} className="mt-2 -ml-3"
                                     onClick={() => setAlleZeigen(a => !a)}>
@@ -57,12 +68,15 @@ export function FehlendeLohnabrechnungen({ eintraege, keineImJahr, jahr, onGeaen
                     ) : (
                         <>
                             <p id={`${id}-kopf`} className="text-sm font-medium">{keineImJahrText(jahr)}</p>
-                            <Button variant="outline" size="sm" className="mt-3" onClick={() => setNachtrag({ freiImJahr: true })}>
-                                <Plus aria-hidden className="h-4 w-4" />
-                                Lohnabrechnung nachtragen
-                            </Button>
+                            {darfAendern && (
+                                <Button variant="outline" size="sm" className="mt-3" onClick={() => setNachtrag({ freiImJahr: true })}>
+                                    <Plus aria-hidden className="h-4 w-4" />
+                                    Lohnabrechnung nachtragen
+                                </Button>
+                            )}
                         </>
                     )}
+                    {!darfAendern && <p className="mt-2 text-sm">Lohnabrechnungen nachtragen können nur Admins.</p>}
                 </div>
             </div>
             {nachtrag && (
@@ -84,11 +98,12 @@ export function FehlendeLohnabrechnungen({ eintraege, keineImJahr, jahr, onGeaen
 
 interface ZeilenProps {
     zeilen: FehlendeLohnabrechnung[];
+    darfAendern: boolean;
     onNachtragen: (e: FehlendeLohnabrechnung) => void;
     onKeinLohn: (e: FehlendeLohnabrechnung) => void;
 }
 
-function Zeilen({ zeilen, onNachtragen, onKeinLohn }: ZeilenProps) {
+function Zeilen({ zeilen, darfAendern, onNachtragen, onKeinLohn }: ZeilenProps) {
     return (
         <div className="mt-3 space-y-3">
             {nachMonatGruppiert(zeilen).map(gruppe => (
@@ -96,13 +111,15 @@ function Zeilen({ zeilen, onNachtragen, onKeinLohn }: ZeilenProps) {
                     {gruppe.eintraege.map(e => (
                         <li key={eintragSchluessel(e)} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
                             <span className="min-w-0 flex-1 break-words text-sm text-slate-800">{zeilenText(e)}</span>
-                            <div className="flex shrink-0 items-center gap-1">
-                                <Button variant="outline" size="sm" aria-label={nachtragenLabel(e)} onClick={() => onNachtragen(e)}>Nachtragen</Button>
-                                <Button variant="ghost" size="sm" aria-label={keinLohnLabel(e)} className="text-slate-600 hover:bg-amber-100 hover:text-slate-900"
-                                    onClick={() => onKeinLohn(e)}>
-                                    Kein Lohn in diesem Monat
-                                </Button>
-                            </div>
+                            {darfAendern && (
+                                <div className="flex shrink-0 items-center gap-1">
+                                    <Button variant="outline" size="sm" aria-label={nachtragenLabel(e)} onClick={() => onNachtragen(e)}>Nachtragen</Button>
+                                    <Button variant="ghost" size="sm" aria-label={keinLohnLabel(e)} className="text-slate-600 hover:bg-amber-100 hover:text-slate-900"
+                                        onClick={() => onKeinLohn(e)}>
+                                        Kein Lohn in diesem Monat
+                                    </Button>
+                                </div>
+                            )}
                         </li>
                     ))}
                 </ul>

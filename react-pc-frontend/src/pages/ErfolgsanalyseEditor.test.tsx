@@ -22,6 +22,8 @@ vi.mock('react-chartjs-2', () => {
     return { Bar: attrappe('Bar'), Line: attrappe('Line'), Doughnut: attrappe('Doughnut'), Chart: attrappe('Chart') };
 });
 
+vi.mock('../auth/AuthContext', () => ({ useOptionalAuth: () => ({ isAdmin: true }) }));
+
 const PFADE = {
     statistiken: '/api/projekte/umsatz/statistiken',
     jahre: '/api/projekte/umsatz/lieferantenkosten-jahresuebersicht',
