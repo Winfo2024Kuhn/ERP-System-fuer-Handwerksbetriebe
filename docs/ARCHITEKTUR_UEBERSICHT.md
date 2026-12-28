@@ -242,6 +242,7 @@ Details: [MOBILE_TOKEN_SECURITY.md](MOBILE_TOKEN_SECURITY.md).
 
 - **Website → ERP:** Anfrage-Formular, digitale Angebotsfreigabe und Analytics-Snapshot über `/api/internal/**`, geschützt mit `website.internal-api.key`
 - **ERP → Website:** Beiträge für den Bereich „Aktuelles“ (`website.beitraege.*`)
+- **ERP → Freigabe-Dienst (freiwillig):** E-Mail-Adresse aus einer Anfrage freischalten (`anfrage.zugang.*`, `service/anfragezugang/`), siehe [ANFRAGE_ZUGANG.md](ANFRAGE_ZUGANG.md)
 
 ---
 

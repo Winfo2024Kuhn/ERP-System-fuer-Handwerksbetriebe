@@ -51,6 +51,7 @@ import { onDokumentChanged } from '../lib/dokumentChannel';
 import { appendBildToNotiz, removeBildFromNotiz } from '../lib/optimisticUploads';
 import { leseFehlermeldung } from '../lib/apiFehler';
 import { AnfrageKopf } from '../features/anfrage/AnfrageKopf';
+import { useMailStand } from '../features/anfrage/zugang/useMailStand';
 
 type AnfrageDetailTab = 'emails' | 'geschaeftsdokumente' | 'dokumente' | 'beschreibung' | 'notizen';
 const ALLOWED_ANFRAGE_TABS: ReadonlyArray<AnfrageDetailTab> =
@@ -752,6 +753,8 @@ const AnfrageDetailView: React.FC<AnfrageDetailViewProps> = ({ anfrage, onBack, 
         }
     };
 
+    const mailStand = useMailStand(anfrage);
+
     // Notizen State
     const [notizen, setNotizen] = useState<AnfrageNotiz[]>([]);
     const [showNotizModal, setShowNotizModal] = useState(false);
@@ -773,7 +776,7 @@ const AnfrageDetailView: React.FC<AnfrageDetailViewProps> = ({ anfrage, onBack, 
                     setNotizen(await res.json());
                 }
             })
-            .catch(() => setNotizen([]));
+            .catch(() => undefined); // Die bisherigen Notizen bleiben stehen.
     }, [anfrage.id]);
 
     useEffect(() => {
@@ -962,7 +965,13 @@ const AnfrageDetailView: React.FC<AnfrageDetailViewProps> = ({ anfrage, onBack, 
     const kundenEmails = anfrage.kundenEmails || [];
 
     const header = (
-        <AnfrageKopf anfrage={anfrage} onBack={onBack} onEdit={onEdit} onLoeschen={() => handleAnfrageDelete()} />
+        <AnfrageKopf anfrage={anfrage} onBack={onBack} onEdit={onEdit} onLoeschen={() => handleAnfrageDelete()}
+            onVerlaufGeaendert={({ mailVerschickt, imHintergrund }) => {
+                void loadNotizen();
+                if (imHintergrund) mailStand.zaehleNach();
+                else onRefresh();
+                if (mailVerschickt) mailStand.neueMail();
+            }} />
     );
 
     // Main Content (Tabs + Tab Content)
@@ -985,7 +994,7 @@ const AnfrageDetailView: React.FC<AnfrageDetailViewProps> = ({ anfrage, onBack, 
                     )}
                 >
                     <Mail className="w-4 h-4 inline-block mr-2" />
-                    E-Mails ({anfrage.emailAnzahl ?? 0})
+                    E-Mails ({mailStand.emailAnzahl})
                 </button>
                 <button
                     onClick={() => setActiveTab('geschaeftsdokumente')}
@@ -1070,6 +1079,7 @@ const AnfrageDetailView: React.FC<AnfrageDetailViewProps> = ({ anfrage, onBack, 
             {/* Tab Content: E-Mails */}
             {activeTab === 'emails' && (
                 <EmailsTab
+                    neuLadenSignal={mailStand.signal}
                     bezug="anfrage"
                     bezugId={anfrage.id}
                     anfrageId={anfrage.id}

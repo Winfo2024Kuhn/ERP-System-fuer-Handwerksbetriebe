@@ -83,10 +83,10 @@ jobs:
           -c "CREATE DATABASE kompat_leer OWNER kompat"
 
       # Alle DatenbankKompatibilitaet*Test-Klassen (Abfragen + Fehler aus dem Betrieb)
-      # sowie service-Tests, die diese Datenbank mitnutzen (KundeDatenschutzPostgresTest, KundeAnsprechpartnerPostgresTest, ProduktkategorieLoeschenPostgresTest, ZeitbuchungUeberschneidungPostgresTest, FirmendokumentPostgresTest, AnmeldeCodeUmstellungPostgresTest)
+      # sowie service-Tests, die diese Datenbank mitnutzen (KundeDatenschutzPostgresTest, KundeAnsprechpartnerPostgresTest, ProduktkategorieLoeschenPostgresTest, ZeitbuchungUeberschneidungPostgresTest, FirmendokumentPostgresTest, AnmeldeCodeUmstellungPostgresTest, WartendeZugangMailsPostgresTest)
       - name: Alle Abfragen gegen PostgreSQL
         run: >-
-          ./mvnw -B test "-Dtest=DatenbankKompatibilitaet*Test,KundeDatenschutzPostgresTest,KundeAnsprechpartnerPostgresTest,ProduktkategorieLoeschenPostgresTest,ZeitbuchungUeberschneidungPostgresTest,FirmendokumentPostgresTest,AnmeldeCodeUmstellungPostgresTest,EmailEinordnungMigrationPostgresTest,FristOrdnerAbfragenPostgresTest,EinordnungSperrePostgresTest,KiTagesverbrauchPostgresTest,SpamVerdachtAbfragenPostgresTest"
+          ./mvnw -B test "-Dtest=DatenbankKompatibilitaet*Test,KundeDatenschutzPostgresTest,KundeAnsprechpartnerPostgresTest,ProduktkategorieLoeschenPostgresTest,ZeitbuchungUeberschneidungPostgresTest,FirmendokumentPostgresTest,AnmeldeCodeUmstellungPostgresTest,EmailEinordnungMigrationPostgresTest,FristOrdnerAbfragenPostgresTest,EinordnungSperrePostgresTest,KiTagesverbrauchPostgresTest,SpamVerdachtAbfragenPostgresTest,WartendeZugangMailsPostgresTest"
           "-Dkompat.db.url=jdbc:postgresql://127.0.0.1:5432/kompat" -Dkompat.db.user=kompat -Dkompat.db.pass=kompat
 
       # Gleichzeitiges Abschliessen/Exportieren (Zeilensperren) - eigene leere

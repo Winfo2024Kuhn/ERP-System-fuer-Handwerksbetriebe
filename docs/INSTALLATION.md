@@ -501,3 +501,14 @@ Aufruf nach `cd react-zeiterfassung`. PWA mit `vite-plugin-pwa`. `npm run build`
 `WEBSITE_INTERNAL_API_KEY` reicht die `docker-compose.yml` im Projektordner nicht an die App weiter. Im Docker-Paket gehört er in die `app.env`, beim JAR in die Umgebung oder als `website.internal-api.key` in die `application-local.properties`.
 
 Reihenfolge der Umstellung ohne Ausfall (erst Website, dann ERP): siehe [Mobile Token-Sicherheit](MOBILE_TOKEN_SECURITY.md#website-schnittstelle-apiinternal).
+
+### Zugang zu einer Anfrage freigeben (freiwillig)
+
+Für Betriebe mit einem eigenen Freigabe-Dienst, z. B. für eine Demo oder einen Kundenbereich: [ANFRAGE_ZUGANG.md](ANFRAGE_ZUGANG.md). Fehlt einer der ersten drei Werte, ist die Funktion aus und nicht zu sehen. Im Docker-Paket gehören die Werte in die `app.env`.
+
+| Variable | Pflicht | Beschreibung | Beispielwert |
+|----------|---------|--------------|--------------|
+| `ANFRAGE_ZUGANG_BASE_URL` | Nur mit Freigabe-Dienst | Adresse des Dienstes. `http://` nur auf demselben Rechner bzw. im selben Docker-Netz, sonst `https://` | `https://zugang.example.com` |
+| `ANFRAGE_ZUGANG_API_KEY` | Nur mit Freigabe-Dienst | Schlüssel, mit dem sich das ERP beim Dienst ausweist (Bearer) | `openssl rand -base64 32` |
+| `ANFRAGE_ZUGANG_STICHWORT` | Nur mit Freigabe-Dienst | Der Knopf erscheint nur bei Anfragen mit diesem Text im Titel (Groß-/Kleinschreibung egal) | `Demo-Zugang` |
+| `ANFRAGE_ZUGANG_BEZEICHNUNG` | Nein | Wort im Knopf und in der Notiz, Vorgabe `Zugang` | `Demo` |

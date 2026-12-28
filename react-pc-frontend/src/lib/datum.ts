@@ -69,6 +69,12 @@ export function formatDatumUhrzeit(iso: string | null | undefined): string {
     return datum && zeit ? `${datum}, ${zeit[1]}:${zeit[2]} Uhr` : datum;
 }
 
+/** Zeitpunkt mit Zeitzone (`2026-12-28T18:35:00Z`) als Uhrzeit in Ortszeit, z. B. „19:35“; leer bei kaputtem Wert. */
+export function formatUhrzeit(iso: string | null | undefined): string {
+    const zeit = new Date(iso ?? '');
+    return Number.isNaN(zeit.getTime()) ? '' : zeit.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+}
+
 export const MONATSNAMEN = [
     'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
     'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember',

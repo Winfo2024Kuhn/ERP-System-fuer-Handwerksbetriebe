@@ -141,7 +141,7 @@ public class SentMailArchiver implements EmailService.SentCopyHandler
                 // Manche Provider legen SMTP-versendete Mails selbst im
                 // "Gesendet"-Ordner ab, andere nicht (bei T-Online in Produktion
                 // als unzuverlaessig nachgewiesen — siehe
-                // AnfrageBestaetigungVersandService). Deshalb erst pruefen: liegt
+                // AnfrageMailVersand). Deshalb erst pruefen: liegt
                 // die Mail schon da, waere unser APPEND ein sichtbares Duplikat
                 // im Webmailer des Inhabers.
                 if (istBereitsVorhanden(sent, versendeteNachricht))

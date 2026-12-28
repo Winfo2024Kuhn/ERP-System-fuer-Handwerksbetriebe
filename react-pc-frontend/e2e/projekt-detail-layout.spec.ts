@@ -341,10 +341,10 @@ test.describe('Projekt-Kopfzeile: <h1> bei einem einzigen langen Wort ohne Leerz
         const titel = page.getByRole('heading', { name: KOMPOSITA_EIN_WORT });
         await expect(titel).toBeVisible();
 
-        // Titelblock: das aeussere "flex-1 min-w-[18rem]"-div (Zurueck-Pfeil,
+        // Titelblock: das aeussere "flex-1 min-w-[24rem]"-div (Zurueck-Pfeil,
         // Symbol, Titel, Kunde, Adresse, Auftragsnummer).
         const titelblock = titel.locator(
-            'xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " min-w-[18rem] ")][1]',
+            'xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " min-w-[24rem] ")][1]',
         );
         const titelBox = await titel.boundingBox();
         const titelblockBox = await titelblock.boundingBox();
@@ -417,7 +417,7 @@ test.describe('Projekt-Seitenspalte "Projektdaten" und Kopf-Untertitel: lange, b
         // wenn break-words gesetzt ist (overflow-wrap: break-word senkt die
         // automatische Mindestbreite eines Flex-Items nicht).
         const titelblock = page.getByRole('heading', { name: BAUVORHABEN }).locator(
-            'xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " min-w-[18rem] ")][1]',
+            'xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " min-w-[24rem] ")][1]',
         );
         const kundeImKopf = titelblock.getByText(KUNDE_EIN_WORT, { exact: true });
         await expect(kundeImKopf).toBeVisible();

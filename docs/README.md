@@ -23,6 +23,7 @@ Stand: Oktober 2026. Den vollständigen Bestand samt Lücken führt [DOKUMENTATI
 |----------|--------|
 | [BUSINESS_CASES.md](BUSINESS_CASES.md) | Geschäftsnutzen aller Module |
 | [ANFRAGEWESEN.md](ANFRAGEWESEN.md) | Anfragen, Notizen und Bilder, Weg zum Projekt |
+| [ANFRAGE_ZUGANG.md](ANFRAGE_ZUGANG.md) | Zugang zu einer Anfrage freigeben (eigener Freigabe-Dienst, z. B. für eine Demo): Einrichtung und Schnittstelle |
 | [ANGEBOTSWESEN.md](ANGEBOTSWESEN.md) | Angebote schreiben, versenden, digital annehmen lassen |
 | [RECHNUNGSWESEN.md](RECHNUNGSWESEN.md) | Geschäftsdokumente von Angebot bis Schlussrechnung, Nummernvergabe, PDF |
 | [DOKUMENTEN_LIFECYCLE.md](DOKUMENTEN_LIFECYCLE.md) | Lebenszyklus der Geschäftsdokumente (Eingang und Ausgang) |

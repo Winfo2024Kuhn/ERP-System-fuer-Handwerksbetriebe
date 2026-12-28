@@ -14,9 +14,7 @@ import java.util.List;
 import java.util.Map;
 import org.example.email.EmailService;
 import org.example.kalkulationsprogramm.domain.Anfrage;
-import org.example.kalkulationsprogramm.domain.Email;
-import org.example.kalkulationsprogramm.domain.EmailDirection;
-import org.example.kalkulationsprogramm.domain.EmailZuordnungTyp;
+import org.example.kalkulationsprogramm.service.mail.AnfrageMailVersand;
 import org.example.kalkulationsprogramm.service.terminkalender.AnfrageAntwortFrist;
 import org.example.kalkulationsprogramm.service.terminkalender.AnfrageFristEinstellung;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,47 +25,19 @@ import org.mockito.Mockito;
 class AnfrageBestaetigungVersandServiceTest {
 
     private EmailTextTemplateService emailTextTemplateService;
-    private EmailSignatureService emailSignatureService;
-    private SystemSettingsService systemSettingsService;
-    private EmailOutboundPersistenceService outboundPersistenceService;
-    private EmailService emailService;
+    private AnfrageMailVersand mailVersand;
     private AnfrageAntwortFrist antwortFrist;
     private AnfrageBestaetigungVersandService service;
 
     @BeforeEach
-    void setUp() throws Exception {
+    void setUp() {
         emailTextTemplateService = Mockito.mock(EmailTextTemplateService.class);
-        emailSignatureService = Mockito.mock(EmailSignatureService.class);
-        systemSettingsService = Mockito.mock(SystemSettingsService.class);
-        outboundPersistenceService = Mockito.mock(EmailOutboundPersistenceService.class);
-        emailService = Mockito.mock(EmailService.class);
+        mailVersand = Mockito.mock(AnfrageMailVersand.class);
         antwortFrist = Mockito.mock(AnfrageAntwortFrist.class);
         given(antwortFrist.einstellung()).willReturn(new AnfrageFristEinstellung(true, 3, 4));
         given(antwortFrist.datumFuer(LocalDate.of(2026, 5, 11), 4)).willReturn(LocalDate.of(2026, 5, 15));
-
-        // Echte Spring-Bean-Verkabelung umgehen: wir ueberschreiben die
-        // EmailService-Factory, damit der Test keinen echten SMTP-Connect macht.
-        service = new AnfrageBestaetigungVersandService(
-                emailTextTemplateService, emailSignatureService, systemSettingsService,
-                Mockito.mock(org.example.kalkulationsprogramm.service.mail.SentMailArchiver.class),
-                outboundPersistenceService, antwortFrist) {
-            @Override
-            EmailService baueEmailService() {
-                return emailService;
-            }
-        };
-        // Tests sollen bei Retry-Szenarien nicht echt schlafen.
-        service.retryPauseMillis = 0L;
-
-        given(systemSettingsService.isSmtpConfigured()).willReturn(true);
-        given(systemSettingsService.getMailFromAddress()).willReturn("kontakt@example.de");
-        given(emailSignatureService.appendSystemSignatureIfConfigured(anyString()))
-                .willAnswer(inv -> inv.getArgument(0) + "<signatur/>");
-        given(emailService.sendEmailAndReturnMessageId(
-                anyString(), Mockito.any(), anyString(), anyString(), anyString(),
-                Mockito.any(), Mockito.any()))
-                .willReturn("<test-msgid@example.de>");
-        given(outboundPersistenceService.existsByMessageId(anyString())).willReturn(false);
+        given(mailVersand.versende(any(), any())).willReturn(true);
+        service = new AnfrageBestaetigungVersandService(emailTextTemplateService, antwortFrist, mailVersand);
     }
 
     @Test
@@ -99,121 +69,9 @@ class AnfrageBestaetigungVersandServiceTest {
         assertThat(ctx).containsEntry("ANTWORTFRIST", "3–4 Werktage");
         assertThat(ctx).containsEntry("ANTWORTFRIST_DATUM", "15.05.2026");
 
-        verify(emailService).sendEmailAndReturnMessageId(
-                eq("max@example.de"),
-                eq(null),
-                eq("kontakt@example.de"),
-                eq("Anfrage erhalten – {{KUNDENNAME}}"),
-                eq("<p>{{ANREDE}}</p><p>{{NACHRICHT}}</p><signatur/>"),
-                eq(null),
-                eq(null));
-    }
-
-    @Test
-    void persistiertVersandteMailDirektMitAnfrageZuordnung() throws Exception {
-        Anfrage anfrage = baseAnfrage();
-        given(emailTextTemplateService.render(eq("WEBSITE_ANFRAGE_BESTAETIGUNG"), any()))
-                .willReturn(new EmailService.EmailContent("Anfrage erhalten", "<p>Hallo</p>"));
-
-        service.versendeBestaetigung(anfrage, "Max", "Mustermann", "Bitte um Angebot");
-
-        ArgumentCaptor<Email> emailCaptor = ArgumentCaptor.forClass(Email.class);
-        verify(outboundPersistenceService).speichereOutEmail(emailCaptor.capture());
-        Email gespeichert = emailCaptor.getValue();
-        assertThat(gespeichert.getAnfrage()).isSameAs(anfrage);
-        assertThat(gespeichert.getZuordnungTyp()).isEqualTo(EmailZuordnungTyp.ANFRAGE);
-        assertThat(gespeichert.getDirection()).isEqualTo(EmailDirection.OUT);
-        assertThat(gespeichert.getMessageId()).isEqualTo("<test-msgid@example.de>");
-        assertThat(gespeichert.getRecipient()).isEqualTo("max@example.de");
-        assertThat(gespeichert.getFromAddress()).isEqualTo("kontakt@example.de");
-        assertThat(gespeichert.isRead()).isTrue();
-        assertThat(gespeichert.getSentAt()).isNotNull();
-        assertThat(gespeichert.getImapFolder()).isNull();
-        // Sonst sperrt die Bestätigung das Löschen der Webseiten-Anfrage (Issue #272).
-        assertThat(gespeichert.isAutomatischeBestaetigung()).isTrue();
-    }
-
-    @Test
-    void persistenzFehlerWirdGeschlucktUndMailGiltTrotzdemAlsErfolgreich() throws Exception {
-        // Wenn alle Speicherversuche scheitern (z.B. DB down), darf das nicht
-        // propagieren — die SMTP-Mail ist beim Kunden bereits angekommen.
-        Anfrage anfrage = baseAnfrage();
-        given(emailTextTemplateService.render(anyString(), any()))
-                .willReturn(new EmailService.EmailContent("Subject", "Body"));
-        Mockito.doThrow(new RuntimeException("DB down"))
-                .when(outboundPersistenceService).speichereOutEmail(any());
-
-        boolean ok = service.versendeBestaetigung(anfrage, "Max", "Mustermann", "Hi");
-
-        assertThat(ok).isTrue();
-        // Alle drei Versuche wurden ausgeschoepft, bevor aufgegeben wurde.
-        verify(outboundPersistenceService, Mockito.times(3)).speichereOutEmail(any());
-    }
-
-    @Test
-    void persistenzWirdBeiLockTimeoutWiederholt() throws Exception {
-        // Produktions-Szenario (anfrageId=146): der IMAP-Import-Job haelt Locks
-        // auf der email-Tabelle, der erste Insert laeuft in "Lock wait timeout".
-        // Der zweite Versuch nach kurzer Pause muss die Mail dann speichern —
-        // der IMAP-Sent-Poll ist KEIN Sicherheitsnetz (T-Online legt SMTP-Mails
-        // nicht zuverlaessig in INBOX.Sent ab).
-        Anfrage anfrage = baseAnfrage();
-        given(emailTextTemplateService.render(anyString(), any()))
-                .willReturn(new EmailService.EmailContent("Subject", "Body"));
-        Mockito.doThrow(new org.springframework.dao.PessimisticLockingFailureException("Lock wait timeout"))
-                .doNothing()
-                .when(outboundPersistenceService).speichereOutEmail(any());
-
-        boolean ok = service.versendeBestaetigung(anfrage, "Max", "Mustermann", "Hi");
-
-        assertThat(ok).isTrue();
-        verify(outboundPersistenceService, Mockito.times(2)).speichereOutEmail(any());
-    }
-
-    @Test
-    void duplikatWaehrendRetryBeendetDieVersuche() throws Exception {
-        // DataIntegrityViolation = eine parallele Quelle hat die Message-ID
-        // bereits angelegt — kein weiterer Versuch noetig.
-        Anfrage anfrage = baseAnfrage();
-        given(emailTextTemplateService.render(anyString(), any()))
-                .willReturn(new EmailService.EmailContent("Subject", "Body"));
-        Mockito.doThrow(new org.springframework.dao.DataIntegrityViolationException("duplicate message_id"))
-                .when(outboundPersistenceService).speichereOutEmail(any());
-
-        boolean ok = service.versendeBestaetigung(anfrage, "Max", "Mustermann", "Hi");
-
-        assertThat(ok).isTrue();
-        verify(outboundPersistenceService, Mockito.times(1)).speichereOutEmail(any());
-    }
-
-    @Test
-    void leereMessageIdLoestKeinenDbEintragAus() throws Exception {
-        // Falls JavaMail keine Message-ID liefert (theoretischer Edge-Case),
-        // ueberspringen wir den DB-Eintrag — ohne Message-ID keine Dedup-Basis.
-        Anfrage anfrage = baseAnfrage();
-        given(emailTextTemplateService.render(anyString(), any()))
-                .willReturn(new EmailService.EmailContent("Subject", "Body"));
-        given(emailService.sendEmailAndReturnMessageId(
-                any(), any(), any(), any(), any(), any(), any()))
-                .willReturn(null);
-
-        boolean ok = service.versendeBestaetigung(anfrage, "Max", "Mustermann", "Hi");
-
-        assertThat(ok).isTrue();
-        verify(outboundPersistenceService, never()).speichereOutEmail(any());
-    }
-
-    @Test
-    void duplikatPersistenzWirdUebersprungen() throws Exception {
-        Anfrage anfrage = baseAnfrage();
-        given(emailTextTemplateService.render(anyString(), any()))
-                .willReturn(new EmailService.EmailContent("Subject", "Body"));
-        given(outboundPersistenceService.existsByMessageId("<test-msgid@example.de>")).willReturn(true);
-
-        boolean ok = service.versendeBestaetigung(anfrage, "Max", "Mustermann", "Hallo");
-
-        assertThat(ok).isTrue();
-        verify(outboundPersistenceService, never()).speichereOutEmail(any());
+        // Als automatische Bestätigung: Sonst sperrt sie das Löschen der Webseiten-Anfrage (Issue #272).
+        verify(mailVersand).versende(anfrage, new AnfrageMailVersand.Mail("max@example.de",
+                "Anfrage erhalten – {{KUNDENNAME}}", "<p>{{ANREDE}}</p><p>{{NACHRICHT}}</p>").alsAutomatischeBestaetigung());
     }
 
     /**
@@ -254,24 +112,16 @@ class AnfrageBestaetigungVersandServiceTest {
         boolean ok = service.versendeBestaetigung(anfrage, "Max", "Mustermann", "Hallo");
 
         assertThat(ok).isFalse();
-        verify(emailService, never()).sendEmailAndReturnMessageId(
-                any(), any(), any(), any(), any(), any(), any());
-        verify(outboundPersistenceService, never()).speichereOutEmail(any());
+        verify(mailVersand, never()).versende(any(), any());
     }
 
     @Test
-    void brichtAbWennSmtpNichtKonfiguriertIst() throws Exception {
-        Anfrage anfrage = baseAnfrage();
-        given(systemSettingsService.isSmtpConfigured()).willReturn(false);
+    void meldetWennDieMailNichtRausging() {
         given(emailTextTemplateService.render(anyString(), any()))
                 .willReturn(new EmailService.EmailContent("Subject", "Body"));
+        given(mailVersand.versende(any(), any())).willReturn(false);
 
-        boolean ok = service.versendeBestaetigung(anfrage, "Max", "Mustermann", "Hallo");
-
-        assertThat(ok).isFalse();
-        verify(emailService, never()).sendEmailAndReturnMessageId(
-                any(), any(), any(), any(), any(), any(), any());
-        verify(outboundPersistenceService, never()).speichereOutEmail(any());
+        assertThat(service.versendeBestaetigung(baseAnfrage(), "Max", "Mustermann", "Hallo")).isFalse();
     }
 
     @Test

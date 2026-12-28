@@ -67,6 +67,14 @@ BEGIN
     END IF;
 END $$;
 
+-- Wartende Mails zu freigegebenen Zugängen: nichts verschicken. Die Tabelle gibt es erst ab V484.
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'anfrage_zugang_mail') THEN
+        DELETE FROM anfrage_zugang_mail;
+    END IF;
+END $$;
+
 -- Platzhalter-Mailserver ins Leere (nichts lauscht auf 127.0.0.1:1). Ohne Mailserver erzwingt das
 -- Programm die Seite „System einrichten“, und man käme in der Kopie nicht weiter. Ein Sendeversuch
 -- scheitert so sofort auf dem eigenen Rechner; zusätzlich sind Postfächer, Versand-Schalter und

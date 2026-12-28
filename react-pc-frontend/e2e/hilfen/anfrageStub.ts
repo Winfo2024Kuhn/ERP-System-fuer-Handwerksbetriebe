@@ -72,6 +72,10 @@ export async function stubAnfrageApi(page: Page, optionen: { uebersicht?: Record
         if (pfad === `/api/anfragen/${ANFRAGE_ID}`) return json(route, DUMMY_ANFRAGE_DETAIL);
         if (pfad === `/api/anfragen/${ANFRAGE_ID}/notizen`) return json(route, notizen);
         if (pfad === `/api/anfragen/${ANFRAGE_ID}/dokumente`) return json(route, []);
+        // Ab Werk aus: ohne Einrichtung zeigt der Kopf nichts zum Zugang (Ablauf in e2e/anfrage-zugang.spec.ts).
+        if (pfad === `/api/anfragen/${ANFRAGE_ID}/zugang`) {
+            return json(route, { sichtbar: false, bezeichnung: null, stoerung: null, zugaenge: [], mailVerschickt: null });
+        }
         if (pfad === `/api/ausgangs-dokumente/anfrage/${ANFRAGE_ID}`) return json(route, []);
         if (pfad === `/api/emails/reiter/anfrage/${ANFRAGE_ID}`) return json(route, { eintraege: [], gesamt: 0, seite: 0, seitenGroesse: 25 });
 

@@ -135,6 +135,7 @@ describe('Verlaufs-Vorrat: vergessen', () => {
         ['/api/emails/7/reply', 'POST'], ['/api/emails/send', 'POST'], ['/api/emails/drafts', 'POST'],
         ['/api/emails/drafts/3', 'PUT'], ['/api/emails/drafts/3', 'delete'], ['/api/emails/7/assign/projekt/2', 'POST'],
         ['/api/emails/7/unassign', 'POST'], ['/api/emails/papierkorb', 'POST'], ['/api/lieferanten/5/emails', 'POST'],
+        ['/api/anfragen/3/zugang', 'POST'],
     ])('vergisst nach %s (%s)', async (pfad, methode) => {
         await lade(7);
         vergissNachAenderung(pfad, methode);
@@ -144,6 +145,7 @@ describe('Verlaufs-Vorrat: vergessen', () => {
     it.each([
         ['/api/emails/7', 'GET'], ['/api/emails/7/mark-read', 'POST'], ['/api/emails/mark-all-read', 'POST'],
         ['/api/emails/7/toggle-star', 'POST'], ['/api/projekte/2', 'PUT'], ['/api/lieferanten/5', 'PUT'], ['/api/lieferanten/5/emails', 'GET'], ['/api/emailsuche', 'POST'],
+        ['/api/anfragen/3/zugang', 'GET'], ['/api/anfragen/3/zugang/entziehen', 'POST'],
     ])('behält alles nach %s (%s)', async (pfad, methode) => {
         await lade(7);
         vergissNachAenderung(pfad, methode);

@@ -273,6 +273,18 @@ Antworten mit einer Anfrage tragen neben `betrag` (brutto) auch `betragNetto`; b
 | `POST` | `/{anfrageId}/notizen/{notizId}/bilder` | Bild zu einer Notiz hochladen |
 | `DELETE` | `/{anfrageId}/notizen/{notizId}/bilder/{bildId}` | Bild einer Notiz löschen |
 
+### AnfrageZugangController
+
+**Basis-URL:** `/api/anfragen/{id}/zugang` – nur am PC, nicht für die Handy-App. Hintergrund und Vertrag mit dem Freigabe-Dienst: [ANFRAGE_ZUGANG.md](ANFRAGE_ZUGANG.md).
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/` | Stand je E-Mail-Adresse der Anfrage. Antwortet der Dienst nicht: 200 mit `stoerung` |
+| `POST` | `/` | Freigeben oder verlängern, Body `{email}` |
+| `POST` | `/entziehen` | Freigabe entziehen, Body `{email}` |
+
+Antwort immer `{sichtbar, bezeichnung, stoerung, zugaenge: [{email, frei, gueltigBis, mailGeplantUm}], mailVerschickt}`. `mailVerschickt` nur nach dem Freigeben: `true`/`false` beim sofortigen Versand, `false` auch, wenn sich die Mail nicht vormerken ließ, sonst `null`. `mailGeplantUm` ist der Zeitpunkt (ISO, UTC), zu dem eine wartende Mail rausgeht, sonst `null`. Fehler als `{message}`: `400` Adresse fehlt, ist ungültig oder steht nicht in der Anfrage; `403` Benutzer ohne zugeordneten Mitarbeiter (nur `POST`); `404` Anfrage gibt es nicht; `409` nicht eingerichtet, Stichwort fehlt im Titel oder für die Adresse läuft gerade schon eine andere Änderung (nur `POST`); `502` Dienst nicht erreichbar oder lehnt ab.
+
 ---
 
 ## 3. Projekte
@@ -2681,6 +2693,7 @@ Alphabetisch, noch nicht alle Controller sind eingetragen. „Endpunkte“ zähl
 | 5 | `AnfrageController` | `/api/anfragen` | 15 | 2 |
 | 5a | `AnfrageDokumentController` | `/api/anfragen` | 7 | 2 |
 | 5b | `AnfrageNotizController` | `/api/anfragen` | 6 | 2 |
+| 5c | `AnfrageZugangController` | `/api/anfragen/{id}/zugang` | 3 | 2 |
 | 6 | `AnfrageFunnelController` | `/api/internal/anfrage` | 2 | 20 |
 | 7 | `ArbeitsgangController` | `/api/arbeitsgaenge` (Klassen-Mapping nur `/api`) | 5 | 8 |
 | 8 | `ArbeitszeitartController` | `/api/arbeitszeitarten` | 7 | 8 |

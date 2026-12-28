@@ -39,7 +39,7 @@ import { ANFRAGE_ID, DUMMY_ANFRAGE_DETAIL, stubAnfrageApi } from './hilfen/anfra
 // (Woerter mit Leerzeichen) rot/gruen NICHT fest, weil ein normaler Zeilenumbruch
 // an Leerzeichen die Kopfzeile schon vorher rettete -- getestet war effektiv nur
 // die Uebersicht. Ein Komposita-Bauvorhaben OHNE Leerzeichen ist genau der Fall,
-// den min-w-[18rem] + break-words auf der <h1> loest: ohne break-words zwingt ein
+// den min-w-[24rem] + break-words auf der <h1> loest: ohne break-words zwingt ein
 // unteilbares Wort den Titelblock ueber seine Mindestbreite hinaus und drueckt
 // den Knopfblock aus der Kopf-Karte bzw. erzeugt horizontalen Ueberlauf.
 const BAUVORHABEN_KOMPOSITA_OHNE_LEERZEICHEN =
@@ -182,7 +182,7 @@ test.describe('Anfrage-Detailseite: Kopf und Reiterleiste im schlimmsten Fall', 
     // Nacharbeit Abschnitt 4, Punkt 8: der Test oben mit dem Spec-BAUVORHABEN
     // (Woerter mit Leerzeichen) haelt die Kopf-/Reiterleisten-Haertung NICHT
     // fest -- ein Zeilenumbruch an Leerzeichen rettet die Kopfzeile schon ohne
-    // break-words/min-w-[18rem] (bestaetigt vom Design-Reviewer: Rueckbau auf
+    // break-words/min-w-[24rem] (bestaetigt vom Design-Reviewer: Rueckbau auf
     // 69fb5c7f~1 liess genau diesen Testfall in beiden Groessen gruen). Ein
     // Komposita-Bauvorhaben OHNE Leerzeichen ist der Fall, den die Bauweise
     // wirklich loest.
@@ -222,7 +222,7 @@ test.describe('Anfrage-Detailseite: Kopf und Reiterleiste im schlimmsten Fall', 
         // breit quer ueber die Kennzahlen. Diese Zusicherung fehlte bisher
         // hier komplett (nur Knopfposition + keinHorizontalerUeberlauf).
         const titelblock = titel.locator(
-            'xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " min-w-[18rem] ")][1]',
+            'xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " min-w-[24rem] ")][1]',
         );
         const titelBox = await titel.boundingBox();
         const titelblockBox = await titelblock.boundingBox();
@@ -236,7 +236,7 @@ test.describe('Anfrage-Detailseite: Kopf und Reiterleiste im schlimmsten Fall', 
 
         // Dieselben Zusicherungen wie im Test oben: Knoepfe vollstaendig in der
         // Kopf-Karte und kein horizontaler Ueberlauf -- OHNE break-words + die
-        // min-w-0/min-w-[18rem]-Kombination auf dem Titelblock zwingt das
+        // min-w-0/min-w-[24rem]-Kombination auf dem Titelblock zwingt das
         // unteilbare Wort die Kopfzeile zum Ueberlaufen bzw. schiebt die
         // Knoepfe aus der Karte.
         const kopfKarte = bearbeiten.locator(
