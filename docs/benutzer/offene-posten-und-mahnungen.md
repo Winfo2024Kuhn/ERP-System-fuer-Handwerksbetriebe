@@ -1,6 +1,6 @@
 # Offene Posten und Mahnungen
 
-Unter **Finanzen & Controlling → Offene Posten** stehen alle Rechnungen, die noch nicht bezahlt sind. Die Seite hat zwei Reiter: „Ausgangsrechnungen“ (Rechnungen an Kunden) und „Eingangsrechnungen“ (Rechnungen von Lieferanten). Mahnungen an Kunden verschickt das Programm automatisch, sobald ein Admin das Mahnverfahren eingeschaltet hat.
+Unter **Finanzen & Controlling → Offene Posten** stehen alle Rechnungen, die noch nicht bezahlt sind. Die Seite hat zwei Reiter: „Ausgangsrechnungen“ (Rechnungen an Kunden) und „Eingangsrechnungen“ (Rechnungen von Lieferanten). Mahnungen an Kunden verschickt das Programm automatisch per E-Mail, sobald ein Admin das Mahnverfahren eingeschaltet hat. Hat der Kunde keine E-Mail-Adresse, legt es die Mahnung zum Drucken an.
 
 ## Welche Kundenrechnungen stehen in den offenen Posten?
 
@@ -33,13 +33,12 @@ Zahlt ein Kunde bar, geht es auch über **Finanzen & Controlling → Belege & Ka
 
 ## Wie funktionieren Mahnungen?
 
-Mahnungen verschickt das Programm **automatisch per E-Mail** – von Hand lässt sich keine Mahnung anlegen. Es gibt drei Stufen: „Zahlungserinnerung“, „1. Mahnung“ und „2. Mahnung“. Nach der 2. Mahnung schickt das Programm nichts mehr.
+Mahnungen verschickt das Programm **automatisch per E-Mail**. Hat der Kunde keine E-Mail-Adresse, legt es die Mahnung nur an, und du druckst sie und verschickst sie per Post (siehe „Mahnung drucken und per Post verschicken“). Von Hand lässt sich keine Mahnung anlegen. Es gibt drei Stufen: „Zahlungserinnerung“, „1. Mahnung“ und „2. Mahnung“. Nach der 2. Mahnung kommt nichts mehr.
 
 Gemahnt wird jeden Morgen um 9 Uhr, und nur, wenn:
 - das automatische Mahnverfahren eingeschaltet ist (siehe nächster Abschnitt),
 - die Rechnung mit dem Programm geschrieben wurde, zu einem Projekt gehört, gebucht und nicht bezahlt ist,
-- der Kunde eine E-Mail-Adresse hat (es wird die erste genommen),
-- für die Stufe eine aktive E-Mail-Vorlage besteht.
+- bei Kunden mit E-Mail-Adresse (es wird die erste genommen) für die Stufe eine aktive E-Mail-Vorlage besteht.
 
 Die Mahnung bekommt die Rechnungsnummer mit Endung `-Z` (Zahlungserinnerung), `-M1` oder `-M2`. Das PDF zeigt die offene Forderung: Rechnungsnummer, Rechnungsdatum, ursprüngliche Fälligkeit, Tage überfällig, offener Betrag und ein neues Zahlungsziel. Mahngebühren oder Verzugszinsen rechnet das Programm nicht dazu.
 
@@ -56,13 +55,23 @@ Rechnungen, die beim Einschalten schon überfällig sind, beginnen mit der Zahlu
 
 Den Text der Mahn-E-Mails pflegt man unter **Kommunikation → E-Mail Vorlagen** in der Gruppe „Mahnwesen“. Verschickt wird über das Postfach, das unter **Einstellungen → E-Mail** mit „Für Rechnungen & Mahnungen“ markiert ist, sonst über das Hauptpostfach. Die Mahn-E-Mail wird im Projekt abgelegt.
 
-## Verschickte Mahnungen ansehen
+## Mahnungen ansehen
 
-In **Finanzen & Controlling → Offene Posten** steht jede verschickte Mahnung als gelbe Zeile unter ihrer Rechnung („↳ Zahlungserinnerung“, „↳ 1. Mahnung“ …). „Fällig“ zeigt dort das neue Zahlungsziel, „Versandt“ den Versandtag; das Symbol „Mahnung öffnen“ zeigt das PDF. An der Rechnungsnummer hängt ein gelbes Zeichen mit der letzten Mahnstufe. Mahnungen stehen auch im Projekt (Reiter „Geschäftsdokumente“) und beim Kunden (Reiter „Dokumente“).
+In **Finanzen & Controlling → Offene Posten** steht jede Mahnung als gelbe Zeile unter ihrer Rechnung („↳ Zahlungserinnerung“, „↳ 1. Mahnung“ …). „Fällig“ zeigt dort das neue Zahlungsziel. „Versandt“ zeigt den Tag der E-Mail, bei Briefen „Nicht versendet“ oder „Gedruckt am …“. Das Symbol „Mahnung öffnen“ zeigt das PDF. An der Rechnungsnummer hängt ein gelbes Zeichen mit der letzten Mahnstufe; muss sie noch gedruckt werden, steht darunter „Noch nicht gedruckt“. Mahnungen stehen auch im Projekt (Reiter „Geschäftsdokumente“) und beim Kunden (Reiter „Dokumente“).
 
-## Mahnung vorher ansehen (ohne Versand)
+## Mahnung drucken und per Post verschicken
 
-Unter **Projektmanagement → Dokumente**, Reiter „Ausgang“, hat jede Rechnung in der Spalte „Mahn-Vorschau“ die Knöpfe „ZE“, „1.“ und „2.“. Sie zeigen das PDF der jeweiligen Mahnstufe – nur zur Ansicht, nichts wird verschickt.
+Hat der Kunde keine E-Mail-Adresse, steht an der Mahnung „Nicht versendet“ und darunter „Keine E-Mail-Adresse hinterlegt. Bitte drucken und per Post verschicken.“ Über der Tabelle zählt „… Mahnungen zum Drucken“, wie viele es sind; das (i) daneben erklärt den Ablauf.
+
+1. **Finanzen & Controlling → Offene Posten**, Reiter „Ausgangsrechnungen“.
+2. In der gelben Zeile rechts auf „Drucken“ klicken. Bis du ihn als gedruckt bestätigst, bekommt der Brief bei jedem Drucken das heutige Datum, die aktuelle Anschrift und eine neue Zahlungsfrist.
+3. Im Druckfenster drucken. Danach fragt das Programm, ob die Mahnung gedruckt wurde, denn der Browser meldet das nicht.
+4. „Ja, gedruckt“ klicken. In der Zeile steht dann „Gedruckt am …“ und „Per Post“. Mit „Noch nicht“ bleibt es bei „Nicht versendet“, und beim nächsten Drucken wird der Brief wieder auf den aktuellen Stand gebracht, auch mit dem Betrag, der noch offen ist.
+5. Den Brief selbst per Post verschicken.
+
+Die nächste Mahnstufe kommt erst, wenn die vorige gedruckt ist. Der Abstand zählt ab dem Druckdatum. Trägst du beim Kunden eine E-Mail-Adresse ein, geht die nächste Stufe wieder per E-Mail raus.
+
+Mit „Drucken“ lässt sich ein Brief später noch einmal drucken. Das Druckdatum ändert sich dabei nicht.
 
 ## Gescannte Rechnung in den Offenen Posten
 
@@ -88,7 +97,7 @@ Ein Betrag über dem Rechnungsbetrag wird gelb angemerkt, lässt sich aber speic
 
 Gutschriften von Lieferanten stehen eingerückt unter der Rechnung, zu der sie gehören. Überfällige Lieferantenrechnungen sind rot markiert; die Glocke meldet sie ab drei Tagen vor Fälligkeit.
 
-**Bitte prüfen:** Lieferantenrechnungen liest das Programm automatisch aus, aus der E-Rechnung oder per KI aus dem PDF. Fehlt dabei die Rechnungsnummer, das Rechnungsdatum, der Betrag oder das Zahlungsziel, liegt das Zahlungsziel nicht nach dem Rechnungsdatum, nennt die Rechnung eine neue, noch nicht bestätigte oder eine deaktivierte Bankverbindung des Lieferanten oder war sich die KI unsicher, ist die Zeile gelb und neben der Nummer steht „Bitte prüfen“. Darunter steht klein, was fehlt (z. B. „Zahlungsziel fehlt“). Über der Tabelle zählt „… Rechnungen bitte prüfen“ alle markierten; das (i) daneben erklärt die Markierung. Rechnung über das Dokument-Symbol öffnen (bereits genehmigte Rechnungen beim Lieferanten im Reiter „Dokumente“ über den Stift), Werte ergänzen und speichern (ist sie schon freigegeben, geht das nur mit dem Recht „Rechnungen genehmigen“): Danach lädt die Liste neu und die Markierung ist von selbst weg. Geändert wird nichts automatisch. Bezahlte Rechnungen werden nie markiert. Ist eine Rechnung überfällig und zu prüfen, bleibt die Zeile rot und beide Schilder stehen nebeneinander.
+**Bitte prüfen:** Lieferantenrechnungen liest das Programm automatisch aus, aus der E-Rechnung oder per KI aus dem PDF. Fehlt dabei die Rechnungsnummer, das Rechnungsdatum, der Betrag oder das Zahlungsziel, liegt das Zahlungsziel nicht nach dem Rechnungsdatum, nennt die Rechnung eine neue, noch nicht bestätigte oder eine deaktivierte Bankverbindung des Lieferanten oder war sich die KI unsicher, ist die Zeile gelb und neben der Nummer steht „Bitte prüfen“. Darunter steht klein, was fehlt (z. B. „Zahlungsziel fehlt“). Über der Tabelle zählt „… Rechnungen bitte prüfen“ alle markierten; das (i) daneben erklärt die Markierung. Geht es um die Bankverbindung, führt „Bankverbindung prüfen“ in der Zeile direkt zu den Bankdaten des Lieferanten. Sonst die Rechnung über das Dokument-Symbol öffnen (bereits genehmigte Rechnungen beim Lieferanten im Reiter „Dokumente“ über den Stift), Werte ergänzen und speichern (ist sie schon freigegeben, geht das nur mit dem Recht „Rechnungen genehmigen“): Danach lädt die Liste neu und die Markierung ist von selbst weg. Geändert wird nichts automatisch. Bezahlte Rechnungen werden nie markiert. Ist eine Rechnung überfällig und zu prüfen, bleibt die Zeile rot und beide Schilder stehen nebeneinander.
 
 ## Sammelüberweisung: mehrere Lieferantenrechnungen auf einmal bezahlen
 
@@ -102,7 +111,7 @@ Statt jede Rechnung im Onlinebanking abzutippen, lädt das Programm eine Überwe
 
 Im Onlinebanking die Datei hochladen (bei vielen Banken unter „Vorlage Sammelüberweisung importieren“ oder „SEPA-Datei hochladen“) und dort freigeben. Erst dann geht das Geld raus; das Programm schickt nichts an die Bank.
 
-**Nicht ankreuzbar** ist eine Rechnung, wenn sie schon bezahlt ist, eine Gutschrift ist, noch nicht genehmigt ist, per Lastschrift, Vorauskasse oder Karte bezahlt wird, kein Betrag da ist, der Lieferant keine Bankverbindung hat, die Bankverbindung noch nicht bestätigt oder deaktiviert ist oder der Lieferant mehrere Bankverbindungen ohne Standard hat. Der genaue Grund kommt vom Programm. Der Grund steht, wenn du mit der Maus über den Haken fährst. Gutschriften werden nicht mit Rechnungen verrechnet.
+**Nicht ankreuzbar** ist eine Rechnung, wenn sie schon bezahlt ist, eine Gutschrift ist, noch nicht genehmigt ist, per Lastschrift, Vorauskasse oder Karte bezahlt wird, kein Betrag da ist, der Lieferant keine Bankverbindung hat, die Bankverbindung noch nicht bestätigt oder deaktiviert ist oder der Lieferant mehrere Bankverbindungen ohne Standard hat. Der genaue Grund kommt vom Programm. Der Grund steht, wenn du mit der Maus über den Haken fährst. Liegt es an der Bankverbindung, steht er auch in der Zeile, mit einem Link zum Reiter „Bankdaten“ des Lieferanten („Bankverbindung hinterlegen“, „Bankverbindung prüfen“ oder „Standard festlegen“). Gutschriften werden nicht mit Rechnungen verrechnet.
 
 **Vorher nötig:** Unter **Firma** müssen Firmenname und IBAN deines Kontos stehen. Fehlt etwas, zeigt der Dialog einen roten Hinweis; Admins kommen dort über „Firmendaten öffnen“ direkt hin, alle anderen bitten einen Admin. Die Bankverbindungen der Lieferanten pflegst du in der Lieferantenansicht im Reiter „Bankdaten“ (siehe Anleitung „Lieferanten“).
 

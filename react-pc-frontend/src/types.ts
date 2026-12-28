@@ -955,6 +955,10 @@ export interface OffenerPosten {
   mahnstufe?: Mahnstufe;
   referenzDokumentId?: number;
   referenzDokumentNummer?: string;
+  /** Mahnung ohne E-Mail-Adresse des Kunden: nur angelegt, wird gedruckt und per Post verschickt. */
+  perPost?: boolean;
+  /** Tag des ersten Drucks (`yyyy-MM-dd`), `null` = noch nicht gedruckt. */
+  gedrucktAm?: string | null;
   projektId?: number;
   projektAuftragsnummer?: string;
   projektKunde?: string;

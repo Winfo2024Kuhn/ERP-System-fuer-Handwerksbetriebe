@@ -379,7 +379,7 @@ Für jede gebuchte Rechnung (mit Projekt) wird automatisch ein `ProjektGeschaeft
 
 ### 9.3 Mahnwesen
 
-Unbezahlte Rechnungen können automatisch gemahnt werden (Zahlungserinnerung → 1. Mahnung → 2. Mahnung, `Mahnstufe`-Enum). Mahnungen werden als `ProjektGeschaeftsdokument` mit `referenzDokument` → Original-Rechnung gespeichert. Details: `ZAHLUNGSVERKEHR.md`.
+Unbezahlte Rechnungen können automatisch gemahnt werden (Zahlungserinnerung → 1. Mahnung → 2. Mahnung, `Mahnstufe`-Enum). Mahnungen werden als `ProjektGeschaeftsdokument` mit `referenzDokument` → Original-Rechnung gespeichert. Ohne E-Mail-Adresse des Kunden liegt die Mahnung zum Drucken unter der Rechnung und geht per Post. Details: `ZAHLUNGSVERKEHR.md`.
 
 ---
 
@@ -519,7 +519,6 @@ Ausgewählte Rechnungen (Eingang und/oder Ausgang) können als zusammengefügtes
 | `GET` | `/{id}/abrechnungsverlauf` | Abrechnungsverlauf abrufen |
 | `GET` | `/{id}/historie` | Audit-Verlauf des Dokuments („Verlauf anzeigen“) |
 | `GET` | `/historie/nummer/{dokumentNummer}` | Audit-Verlauf über die Nummer (auch für gelöschte Entwürfe) |
-| `GET` | `/{id}/mahnung-vorschau?stufe=…` | PDF-Vorschau einer Mahnstufe |
 | `GET` | `/freigabe-status?ids=…` | Status der digitalen Freigaben |
 | `GET` | `/{id}/freigabe-audit` | Annahme-Nachweis |
 

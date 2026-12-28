@@ -6,11 +6,13 @@ import org.example.kalkulationsprogramm.domain.BelegKategorie;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
+import org.example.kalkulationsprogramm.dto.BankkontoDto;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.service.LieferantVorauskasseAutoAssigner;
 import org.example.kalkulationsprogramm.service.ZahlungsartMapper;
+import org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.ObjectMapper;
@@ -30,14 +32,17 @@ public class ScanDokumentAnlage {
     private final LieferantDokumentRepository dokumente;
     private final LieferantGeschaeftsdokumentRepository geschaeftsdaten;
     private final LieferantVorauskasseAutoAssigner vorauskasse;
+    private final BankverbindungNachBelegSpeichern bankverbindung;
     private final ObjectMapper objectMapper;
 
     public ScanDokumentAnlage(LieferantDokumentRepository dokumente,
                               LieferantGeschaeftsdokumentRepository geschaeftsdaten,
-                              LieferantVorauskasseAutoAssigner vorauskasse, ObjectMapper objectMapper) {
+                              LieferantVorauskasseAutoAssigner vorauskasse,
+                              BankverbindungNachBelegSpeichern bankverbindung, ObjectMapper objectMapper) {
         this.dokumente = dokumente;
         this.geschaeftsdaten = geschaeftsdaten;
         this.vorauskasse = vorauskasse;
+        this.bankverbindung = bankverbindung;
         // Die gespeicherte KI-Antwort enthält Felder, die das DTO nicht kennt.
         this.objectMapper = objectMapper.rebuild().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
     }
@@ -68,6 +73,7 @@ public class ScanDokumentAnlage {
         daten.setZahlungsart(stand.zahlungsart());
         if (ki != null) {
             uebernehmeKiAngaben(daten, ki);
+            bankverbindung.meldeAn(dokument, BankkontoDto.alsGelesen(ki.getBankkonto()));
         }
         dokument.setGeschaeftsdaten(daten);
         if (KettenStand.istZahlbar(stand.typ())) {
@@ -95,6 +101,17 @@ public class ScanDokumentAnlage {
                 daten.getDokumentDatum() != null ? daten.getDokumentDatum() : heute);
         daten.setBereitsGezahlt(true);
         daten.setGezahltBestaetigen(daten.hatSkonto() && !daten.istGutschrift());
+    }
+
+    /**
+     * Lieferant oder Art hat gewechselt: Das beim Scannen gelesene Bankkonto gehört jetzt zum neuen Lieferanten
+     * bzw. zählt wieder, wenn aus der Gutschrift eine Rechnung wurde.
+     */
+    void gleicheBankkontoErneutAb(Beleg beleg, LieferantDokument dokument) {
+        LieferantDokumentDto.AnalyzeResponse ki = gespeicherteKiAuslesung(beleg);
+        if (ki != null) {
+            bankverbindung.meldeAn(dokument, BankkontoDto.alsGelesen(ki.getBankkonto()));
+        }
     }
 
     /** Die beim Scannen gesicherte KI-Auslesung, falls lesbar. */

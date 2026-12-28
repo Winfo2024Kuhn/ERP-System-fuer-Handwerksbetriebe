@@ -11,11 +11,11 @@ describe('isPdfUrl', () => {
         expect(isPdfUrl('/api/projekte/142/dokumente/7')).toBe(true);
         expect(isPdfUrl('/api/emails/1/attachments/3')).toBe(true);
         expect(isPdfUrl('/api/rechnungen/9/download')).toBe(true);
-        expect(isPdfUrl('/api/mahnung/pdf')).toBe(true);
+        expect(isPdfUrl('/api/steuerberater/pdf')).toBe(true);
     });
 
     it('ignoriert Query-String und Hash bei der Erkennung', () => {
-        expect(isPdfUrl('/api/mahnung-vorschau?stufe=ZAHLUNGSERINNERUNG')).toBe(true);
+        expect(isPdfUrl('/api/buchhaltung/auswertung/monat/pdf?jahr=2026&monat=11')).toBe(true);
         expect(isPdfUrl('/files/x.pdf?token=abc#page=2')).toBe(true);
     });
 

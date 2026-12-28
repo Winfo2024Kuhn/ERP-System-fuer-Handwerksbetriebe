@@ -94,6 +94,16 @@ class BankverbindungAbgleichTest {
         verify(repository, never()).legeUnbestaetigtAn(anyLong(), anyString(), any(), any(), any(), any(), any());
     }
 
+    /** PostgreSQL lehnt NUL in Texten ab; ein kaputter Name darf den Import nicht stoppen. */
+    @Test
+    void steuerzeichenImKontoinhaberFallenWeg() {
+        abgleich.gleicheAb(gd, dokument, new GelesenesBankkonto(IBAN, null, "Max\u0000Muster\nmann ",
+                BankverbindungQuelle.KI));
+
+        verify(repository).legeUnbestaetigtAn(eq(7L), eq(IBAN), any(), eq("Max Muster mann"), eq("KI"), eq(HEUTE),
+                any(LocalDateTime.class));
+    }
+
     @Test
     void neueIbanWirdUnbestaetigtAngelegt() {
         LieferantBankverbindung neu = new LieferantBankverbindung();

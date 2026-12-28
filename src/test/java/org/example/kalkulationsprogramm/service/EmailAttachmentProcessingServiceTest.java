@@ -60,7 +60,8 @@ class EmailAttachmentProcessingServiceTest {
                         new LieferantDateiablage(tempDir.resolve("uploads").toString()),
                         lieferantGeschaeftsdokumentRepository),
                 eRechnungNachlauf, org.mockito.Mockito.mock(
-                        org.example.kalkulationsprogramm.service.preisuebernahme.PreisUebernahmeNachBelegSpeichern.class));
+                        org.example.kalkulationsprogramm.service.preisuebernahme.PreisUebernahmeNachBelegSpeichern.class),
+                org.mockito.Mockito.mock(org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern.class));
         ReflectionTestUtils.setField(service, "attachmentDir", tempDir.toString());
     }
 

@@ -35,6 +35,10 @@ public class ProjektDokumentResponseDto {
     /** Rechnungsbetrag minus Gutschriften; null ohne Rechnungsbetrag. */
     private BigDecimal offenerBetrag;
     private boolean bezahlt;
+    /** Mahnung ohne E-Mail-Adresse: wird gedruckt und per Post verschickt. */
+    private boolean perPost;
+    /** Tag des ersten Drucks einer Mahnung per Post; null = noch nicht gedruckt. */
+    private LocalDate gedrucktAm;
     private Long projektId;
     private String projektAuftragsnummer;
     private String projektKunde;

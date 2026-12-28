@@ -1,16 +1,13 @@
 package org.example.kalkulationsprogramm.controller;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -19,9 +16,7 @@ import java.util.Set;
 import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
 import org.example.kalkulationsprogramm.domain.FrontendUserRole;
-import org.example.kalkulationsprogramm.domain.Mahnstufe;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
-import org.example.kalkulationsprogramm.service.AutoMahnVersandService;
 import org.example.kalkulationsprogramm.service.dokumentstand.DokumentStandService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -46,9 +41,6 @@ class AusgangsDokumentPdfControllerTest {
     private AusgangsGeschaeftsDokumentService service;
 
     @MockitoBean
-    private AutoMahnVersandService autoMahnVersandService;
-
-    @MockitoBean
     private DokumentStandService standService;
 
     /** Auth-Token als Request-Principal (MockMvc ohne Filter, siehe AusgangsGeschaeftsDokumentControllerTest). */
@@ -57,52 +49,6 @@ class AusgangsDokumentPdfControllerTest {
                 42L, "max.mustermann", "Max Mustermann", "hash", true,
                 Set.of(FrontendUserRole.ADMIN));
         return new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
-    }
-
-    @Nested
-    @DisplayName("GET /api/ausgangs-dokumente/{id}/mahnung-vorschau")
-    class MahnungVorschau {
-
-        @Test
-        @DisplayName("Liefert die Vorschau-PDF inline")
-        void liefertPdfInline() throws Exception {
-            byte[] pdf = {0x25, 0x50, 0x44, 0x46};
-            given(autoMahnVersandService.generiereVorschauPdfFuerAusgangsRechnung(7L, Mahnstufe.ZAHLUNGSERINNERUNG))
-                    .willReturn(pdf);
-
-            mockMvc.perform(get("/api/ausgangs-dokumente/7/mahnung-vorschau").param("stufe", "ZAHLUNGSERINNERUNG"))
-                    .andExpect(status().isOk())
-                    .andExpect(content().contentType(MediaType.APPLICATION_PDF))
-                    .andExpect(header().string("Content-Disposition", "inline; filename=mahn-vorschau-7.pdf"))
-                    .andExpect(content().bytes(pdf));
-        }
-
-        @Test
-        @DisplayName("Unbekanntes Dokument gibt 404")
-        void unbekanntGibt404() throws Exception {
-            given(autoMahnVersandService.generiereVorschauPdfFuerAusgangsRechnung(anyLong(), any()))
-                    .willThrow(new IllegalArgumentException("Dokument nicht gefunden"));
-
-            mockMvc.perform(get("/api/ausgangs-dokumente/999/mahnung-vorschau").param("stufe", "ERSTE_MAHNUNG"))
-                    .andExpect(status().isNotFound());
-        }
-
-        @Test
-        @DisplayName("Unbekannte Mahnstufe (auch SQL-Injection) gibt 400 und rendert nichts")
-        void ungueltigeStufeGibt400() throws Exception {
-            mockMvc.perform(get("/api/ausgangs-dokumente/7/mahnung-vorschau")
-                            .param("stufe", "'; DROP TABLE ausgangs_geschaefts_dokument; --"))
-                    .andExpect(status().isBadRequest());
-            verifyNoInteractions(autoMahnVersandService);
-        }
-
-        @Test
-        @DisplayName("Nicht-numerische ID gibt 400")
-        void nichtNumerischeIdGibt400() throws Exception {
-            mockMvc.perform(get("/api/ausgangs-dokumente/abc/mahnung-vorschau").param("stufe", "ERSTE_MAHNUNG"))
-                    .andExpect(status().isBadRequest());
-            verifyNoInteractions(autoMahnVersandService);
-        }
     }
 
     @Nested

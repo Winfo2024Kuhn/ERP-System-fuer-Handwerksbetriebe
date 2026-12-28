@@ -633,7 +633,7 @@ public class AutoAuftragsbestaetigungVersandService
      * ({@link Briefanrede#inKontext}), wird {@code {{ANREDE}} {{ANSPRECHPARTNER}}} bzw.
      * {@code {{ANREDE}} {{KUNDENNAME}}} im selben Durchlauf als Paar zur Briefanrede.
      */
-    static String aufloesePlatzhalter(String text, Map<String, String> ctx)
+    public static String aufloesePlatzhalter(String text, Map<String, String> ctx)
     {
         return Briefanrede.ersetze(text, ctx, PLATZHALTER,
                 token -> ctx.get(token.toUpperCase(Locale.GERMAN)), UnaryOperator.identity());
@@ -837,7 +837,7 @@ public class AutoAuftragsbestaetigungVersandService
      * Frontend: jeder Block ist ein {@code <div>} mit {@code data-*}-Attributen,
      * Hintergründe stecken in {@code <meta name="background-image[-page2]">}.
      */
-    static VorlagenDaten parseVorlagenHtml(String html)
+    public static VorlagenDaten parseVorlagenHtml(String html)
     {
         if (html == null || html.isBlank()) return VorlagenDaten.leer();
         org.jsoup.nodes.Document doc = Jsoup.parse(html);
@@ -912,9 +912,9 @@ public class AutoAuftragsbestaetigungVersandService
     /**
      * Container für die aus der Formularwesen-Vorlage geladenen Layout-Daten.
      */
-    record VorlagenDaten(String backgroundImagePage1, String backgroundImagePage2, List<FormBlockDto> formBlocks)
+    public record VorlagenDaten(String backgroundImagePage1, String backgroundImagePage2, List<FormBlockDto> formBlocks)
     {
-        static VorlagenDaten leer() { return new VorlagenDaten(null, null, List.of()); }
+        public static VorlagenDaten leer() { return new VorlagenDaten(null, null, List.of()); }
     }
 
     private KopfdatenDto buildKopfdaten(AusgangsGeschaeftsDokument ab)

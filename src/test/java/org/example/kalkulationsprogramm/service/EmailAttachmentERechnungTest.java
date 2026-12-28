@@ -90,7 +90,8 @@ class EmailAttachmentERechnungTest {
                 new ERechnungBelegDateien(lesefassung, new LieferantDateiablage(tempDir.resolve("uploads").toString()),
                         geschaeftsdokumentRepository),
                 nachlauf, org.mockito.Mockito.mock(
-                        org.example.kalkulationsprogramm.service.preisuebernahme.PreisUebernahmeNachBelegSpeichern.class));
+                        org.example.kalkulationsprogramm.service.preisuebernahme.PreisUebernahmeNachBelegSpeichern.class),
+                org.mockito.Mockito.mock(org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern.class));
         ReflectionTestUtils.setField(service, "attachmentDir", tempDir.toString());
 
         Lieferanten lieferant = new Lieferanten();

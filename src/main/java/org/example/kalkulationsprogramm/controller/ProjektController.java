@@ -846,6 +846,8 @@ public class ProjektController {
             dto.setOffenerBetrag(geschaeftsdokument.getOffenerBetrag());
             dto.setGeschaeftsdokumentart(geschaeftsdokument.getGeschaeftsdokumentart());
             dto.setBezahlt(geschaeftsdokument.isBezahlt());
+            dto.setPerPost(geschaeftsdokument.isPerPost());
+            dto.setGedrucktAm(geschaeftsdokument.getGedrucktAm());
             boolean istMahnung = geschaeftsdokument.getGeschaeftsdokumentart() != null
                     && "mahnung".equalsIgnoreCase(geschaeftsdokument.getGeschaeftsdokumentart());
             boolean hatMahnstufe = geschaeftsdokument.getMahnstufe() != null;

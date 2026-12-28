@@ -364,7 +364,7 @@ Rechnungen an Privatkunden (B2C) sind nicht betroffen. Fristen und Ausnahmen (z.
 | `skontoProzent` | `BigDecimal` | Skonto-Prozentsatz |
 | `skontoTage` | `Integer` | Skontotage |
 | `nettoTage` | `Integer` | Netto-Zahlungsziel |
-| `referenzDokumentId`, `mahnstufe` | `Long`, `String` | Für Mahnungen (`AutoMahnVersandService`) |
+| `referenzDokumentId`, `mahnstufe` | `Long`, `String` | Für Mahnungen (`service/mahnwesen/MahnungAblage`) |
 | `artikelPositionen` | `List<ZugferdArtikelPosition>` | Einzelpositionen |
 | `abzuege` | `List<ZugferdAbzug>` | Abzüge auf die ganze Rechnung (nur beim Erstellen) |
 | `vorrechnungen` | `List<ZugferdBelegverweis>` | Verweise auf vorausgegangene Rechnungen, BG-3 (nur beim Erstellen) |

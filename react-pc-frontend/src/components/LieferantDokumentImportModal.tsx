@@ -12,6 +12,7 @@ import { Input } from './ui/input';
 import { Select } from './ui/select-custom';
 import { DatePicker } from './ui/datepicker';
 import type { LieferantDokument } from '../types';
+import type { RechnungsBankkonto } from '../features/lieferanten/dokumente/rechnungsBankkonto';
 import { ZAHLUNGSARTEN } from '../lib/zahlungsart';
 import { KI_AUS_ERKLAERUNG, useKiFunktionAktiv } from '../features/ki/useKiAktiv';
 import { istXmlDatei } from '../features/lieferanten/dokumente/erechnungRegeln';
@@ -51,6 +52,7 @@ interface AnalyzeResponse {
     zahlungsart: string | null;
     aiConfidence: number | null;
     analyseQuelle: string | null;
+    bankkonto?: RechnungsBankkonto | null;
 }
 
 const DOKUMENT_TYP_OPTIONS = [
@@ -99,6 +101,8 @@ export function LieferantDokumentImportModal({
 
     const [aiConfidence, setAiConfidence] = useState<number>(0);
     const [analyseQuelle, setAnalyseQuelle] = useState<string>('');
+    // Konto von der Rechnung: geht unverändert mit in den Import, der Server legt es unbestätigt an.
+    const [bankkonto, setBankkonto] = useState<RechnungsBankkonto | null>(null);
 
     // PDF Preview State
     const [showPdfPreview, setShowPdfPreview] = useState(false);
@@ -117,6 +121,7 @@ export function LieferantDokumentImportModal({
             setLoading(false);
             setAiConfidence(0);
             setAnalyseQuelle('');
+            setBankkonto(null);
             setShowPdfPreview(false);
             setPdfUrl(null);
             setMetadata({
@@ -167,6 +172,7 @@ export function LieferantDokumentImportModal({
     const extractMetadata = async (uploadedFile: File) => {
         setLoading(true);
         setError(null);
+        setBankkonto(null);
         try {
             const formData = new FormData();
             formData.append('datei', uploadedFile);
@@ -217,6 +223,7 @@ export function LieferantDokumentImportModal({
 
             setAiConfidence(firstInvoice.aiConfidence || 0);
             setAnalyseQuelle(firstInvoice.analyseQuelle || '');
+            setBankkonto(firstInvoice.bankkonto ?? null);
 
             // Move to edit step
             setStep('edit');
@@ -273,6 +280,7 @@ export function LieferantDokumentImportModal({
                     nettoTage: invoice.analyzeResponse.nettoTage,
                     bereitsGezahlt: invoice.analyzeResponse.bereitsGezahlt ?? true, // Amazon = meist Lastschrift
                     zahlungsart: invoice.analyzeResponse.zahlungsart ?? null,
+                    bankkonto: invoice.analyzeResponse.bankkonto ?? null,
                 };
 
                 formData.append('metadata', new Blob([JSON.stringify(importPayload)], {
@@ -335,6 +343,7 @@ export function LieferantDokumentImportModal({
             nettoTage: metadata.nettoTage ? parseInt(metadata.nettoTage) : null,
             bereitsGezahlt: metadata.bereitsGezahlt,
             zahlungsart: metadata.zahlungsart || null,
+            bankkonto,
         };
 
         // Append as Blob/JSON for RequestPart

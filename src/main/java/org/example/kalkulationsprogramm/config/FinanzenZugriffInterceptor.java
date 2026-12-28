@@ -43,6 +43,7 @@ public class FinanzenZugriffInterceptor implements HandlerInterceptor {
             "/api/offene-posten/**",
             "/api/projekte/offene-posten/**",
             "/api/projekte/dokumente/*/bezahlt",
+            "/api/mahnwesen/mahnungen/**",
             "/api/projekte/umsatz/**",
             "/api/rechnungsuebersicht/**",
             "/api/buchhaltung/**",

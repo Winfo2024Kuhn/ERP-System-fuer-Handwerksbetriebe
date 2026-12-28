@@ -16,12 +16,14 @@ import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
+import org.example.kalkulationsprogramm.dto.BankkontoDto;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
 import org.example.kalkulationsprogramm.service.beleg.DoppelSuche;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
+import org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern;
 import org.example.kalkulationsprogramm.util.MwstSatz;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,6 +54,7 @@ public class LieferantDokumentImportService {
     private final BelegZuordnungService belegZuordnungService;
     private final LieferantStandardKostenstelleAutoAssigner standardKostenstelleAutoAssigner;
     private final AnmeldeCodes anmeldeCodes;
+    private final BankverbindungNachBelegSpeichern bankverbindung;
 
     /**
      * Analysiert die Datei in einer temporären Kopie (wird danach gelöscht). Bei Sammel-PDFs
@@ -118,7 +121,8 @@ public class LieferantDokumentImportService {
 
     /**
      * Speichert Datei, Dokument und die vom Benutzer geprüften Geschäftsdaten, sucht die passende
-     * Bestellung und setzt die Standard-Kostenstelle des Lieferanten.
+     * Bestellung und setzt die Standard-Kostenstelle des Lieferanten. Das gelesene Bankkonto wird nach dem
+     * Speichern abgeglichen ({@link BankverbindungNachBelegSpeichern}).
      *
      * @throws ResponseStatusException 500, wenn etwas scheitert – die Transaktion rollt zurück,
      *                                 die abgelegten Dateien räumt {@link ERechnungBelegDateien} weg
@@ -143,6 +147,9 @@ public class LieferantDokumentImportService {
                     geschaeftsdaten(dokument, request, gespeichert.istXml() && gespeichert.lesefassung()));
             dokument.setGeschaeftsdaten(geschaeftsdaten);
             dokument = lieferantDokumentRepository.save(dokument);
+
+            // Das Konto kommt vom Browser: nur ein Vorschlag, der Abgleich prüft es und legt es unbestätigt an.
+            bankverbindung.meldeAn(dokument, BankkontoDto.alsGelesen(request.getBankkonto()));
 
             // Beleg ist da -> passende Bestellung suchen (Fehler werden dort nur protokolliert)
             belegZuordnungService.ordneEin(dokument);

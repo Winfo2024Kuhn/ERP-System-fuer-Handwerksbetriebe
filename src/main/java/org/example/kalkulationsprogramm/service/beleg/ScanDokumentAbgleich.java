@@ -74,7 +74,7 @@ final class ScanDokumentAbgleich {
 
     /**
      * Lieferant und Art, samt dem, was die neue Art für „bezahlt“ und das Vorzeichen bedeutet: Eine Gutschrift steht
-     * mit Minus am Dokument, wird sie wieder zur Rechnung, mit Plus.
+     * mit Minus am Dokument, wird sie wieder zur Rechnung, mit Plus. Ein Konto des alten Lieferanten fällt weg.
      */
     static void uebertrageLieferantUndArt(LieferantDokument dokument, KettenStand vorher, KettenStand jetzt) {
         if (lieferantWeichtAb(dokument, vorher, jetzt)) {

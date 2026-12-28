@@ -240,7 +240,8 @@ Hand bereinigt sind. Erledigt ist der Lauf, wenn in den System-Einstellungen
 
 ### Mahnlauf sofort starten (nur Admin)
 Verschickt **echte** Zahlungserinnerungen/Mahnungen an Kunden, wie der
-tägliche Lauf. Läuft schon einer, kommt `409`.
+tägliche Lauf. Bei Kunden ohne E-Mail-Adresse liegt die Mahnung danach zum
+Drucken in den Offenen Posten (`zumDrucken`). Läuft schon einer, kommt `409`.
 ```js
 await fetch('/api/mahnwesen/lauf',{method:'POST',headers:{'X-XSRF-TOKEN':document.cookie.match(/XSRF-TOKEN=([^;]+)/)[1]}}).then(r=>r.json())
 ```

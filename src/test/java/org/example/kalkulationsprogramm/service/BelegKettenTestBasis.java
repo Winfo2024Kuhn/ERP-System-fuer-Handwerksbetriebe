@@ -67,7 +67,8 @@ import tools.jackson.databind.ObjectMapper;
         org.example.kalkulationsprogramm.service.beleg.BelegZugriff.class,
         org.example.kalkulationsprogramm.mapper.BelegMapper.class, BelegKiAnalyseService.class, BelegZuordnungService.class,
         DokumentAnalyseService.class, LieferantDokumentAbgleich.class,
-        org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungAbgleich.class, SystemSettingsService.class,
+        org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungAbgleich.class,
+        org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern.class, SystemSettingsService.class,
         LieferantDokumentPositionService.class, LieferantDokumentPositionLeser.class,
         LieferantDokumentDateiService.class, BelegKettenTestBasis.Konfiguration.class })
 abstract class BelegKettenTestBasis {
@@ -135,6 +136,8 @@ abstract class BelegKettenTestBasis {
             });
             dokumentRepository.flush();
             dokumentRepository.deleteAll();
+            dokumentRepository.flush();
+            em.createQuery("DELETE FROM LieferantBankverbindung").executeUpdate();
             belegRepository.deleteAll();
             lieferantenRepository.deleteAll();
             kostenstellenRepository.deleteAll();

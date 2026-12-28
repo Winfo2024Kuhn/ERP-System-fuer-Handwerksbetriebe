@@ -155,6 +155,7 @@ public class LieferantDokumentDto {
         private String zahlungsart;
         private Double aiConfidence;
         private String analyseQuelle; // "ZUGFeRD", "XML", "KI"
+        private BankkontoDto bankkonto; // Empfängerkonto der Rechnung, null = keine IBAN gelesen
 
         // Neu: Lieferanten-Erkennung für manuellen Import
         private String lieferantName;
@@ -193,6 +194,7 @@ public class LieferantDokumentDto {
         private Integer nettoTage;
         private Boolean bereitsGezahlt; // Wichtig für Amazon/Lastschrift
         private String zahlungsart;
+        private BankkontoDto bankkonto; // ungeprüfter Vorschlag aus der Analyse, der Abgleich prüft die IBAN
 
         // Neu: Ausgewählter oder erkannter Lieferant
         private Long lieferantId; // Optional, wenn manuell zugewiesen

@@ -15,6 +15,8 @@ import org.example.kalkulationsprogramm.repository.FirmeninformationRepository;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
+import org.example.kalkulationsprogramm.service.mahnwesen.MahnungAblage;
+import org.example.kalkulationsprogramm.service.mahnwesen.MahnungPdfBau;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -118,16 +120,14 @@ class AutoMahnVersandServiceSchedulerLaufTest
         AutoMahnVersandService service = new AutoMahnVersandService(
                 firmaRepository,
                 projektDokumentRepository,
-                ausgangsRepository,
-                dateiSpeicherService,
-                rechnungPdfService,
                 emailTextTemplateService,
                 systemSettingsService,
-                formularTemplateService,
-                formularTextbausteinDefaultService,
                 emailSignatureService,
                 projektEmailArchivService,
-                mock(org.example.kalkulationsprogramm.service.mail.SentMailArchiver.class));
+                mock(org.example.kalkulationsprogramm.service.mail.SentMailArchiver.class),
+                new MahnungPdfBau(ausgangsRepository, rechnungPdfService, formularTemplateService,
+                        formularTextbausteinDefaultService),
+                new MahnungAblage(dateiSpeicherService, projektDokumentRepository));
 
         service.verarbeiteFaelligeMahnungen();
 

@@ -310,7 +310,7 @@ Antworten mit einem Projekt tragen neben `bruttoPreis` auch `nettoPreis`; beim K
 | `GET` | `/{projektID}/eingangsrechnungen` | Zugeordnete Lieferanten-Rechnungen (Nachkalkulation „Materialkosten“) |
 | `GET` | `/{projektID}/nachkalkulation` | Ergebnis laut Nachkalkulation: `{netto, arbeitskosten, material, ergebnis}`, netto mit zwei Nachkommastellen. Rechte wie `/eingangsrechnungen` (ohne Anmeldung 401, für die Handy-App nicht freigegeben). Ohne Recht auf Lieferantenrechnungen sind `material` und `ergebnis` `null`, sonst immer die volle Summe. Unbekanntes Projekt 404. Regeln: `docs/erfolgsanalyse-finanzen-api.md` |
 | `GET` | `/{projektID}/email-dokumente` | Versendbare Dokumente für den Mail-Dialog |
-| `GET` | `/offene-posten` | Offene Geschäftsdokumente aller Projekte |
+| `GET` | `/offene-posten` | Offene Geschäftsdokumente aller Projekte; Mahnungen mit `perPost` (ohne E-Mail, zum Drucken) und `gedrucktAm` |
 | `GET` | `/umsatz/statistiken` | Erfolgsanalyse für Jahr/Monat (`jahr`, optional `monat`). Umsatz überall netto aus allen gestellten Rechnungen (wie die Rechnungsübersicht, egal ob bezahlt; Gutschrift/Storno mindern). `monatsUmsaetze[]`: `diesesJahr`/`letztesJahr` (Umsatz netto nach Rechnungsdatum), `lieferantenkosten`/`…Vorjahr` (bezahlte Eingangsrechnungen netto, je einmal), `lohnkosten`/`lohnkostenVorjahr` (Brutto laut Lohnabrechnungen + AG-Anteil SV + BG). `fehlendeLohnabrechnungen[]` = `{mitarbeiterId, mitarbeiterName, jahr, monat}`, sortiert nach Monat, dann Name; nur das angefragte Jahr, mit `monat` nur Januar bis dahin. Fehlt = Monat vorbei, Mitarbeiter aktiv, Mensch, nicht „Geschäftsführer sozialversicherungsfrei“, mit Haken „Geschäftsführer“ nur bei „Geschäftsführer sozialversicherungspflichtig“ (Inhaber zählt nicht), zu Monatsende eingetreten, keine Abrechnung mit Bruttolohn, kein Vermerk „Kein Lohn“. `keineLohnabrechnungenImJahr` = vergangenes Jahr ohne eine einzige Abrechnung mit Bruttolohn (Liste dann leer). Ohne Lohnrecht (Admin, Geschäftsführung oder Abteilung mit „Löhne sehen“, `LohnZugriff`) sind `lohnkosten*`, `fehlendeLohnabrechnungen` und `keineLohnabrechnungenImJahr` `null`. Nur mit Finanzen-Recht: `monatsUmsaetze[].festeKosten`/`festeKostenVorjahr` (feste Kosten gleichmäßig je Monat), `offeneKundenrechnungen {anzahl, summeBrutto}` und `bwaAbgleich {jahr, bisMonat, ergebnisVorSteuern} \| null`, sonst `null` – Details in `docs/erfolgsanalyse-finanzen-api.md`. `topKunden[].umsatzNetto` = Nettosumme der Rechnungen je Kunde (kein `umsatzBrutto` mehr), `ortHeatmap[].umsatz` netto; `topKunden[].ergebnisNachkalkulation` = Summe der Projektergebnisse, dieselbe Zahl wie `/{projektID}/nachkalkulation` |
 | `GET` | `/umsatz/lieferantenkosten-jahresuebersicht` | Lieferantenkosten je Jahr (Erfolgsanalyse) |
 | `GET` | `/umsatz/lieferanten-performance` | Lieferanten-Auswertung (optional Jahr/Monat) |
@@ -460,7 +460,6 @@ PDF-Ablage und PDF-Vorschauen der Ausgangsdokumente.
 |---|---|---|
 | `POST` | `/{id}/pdf-speichern` | Exportiertes PDF ablegen (jeder Export eine eigene Datei, Body = PDF-Bytes). Hält danach einen Stand fest, wenn sich der Inhalt seit dem letzten Stand geändert hat (siehe `AusgangsDokumentStandController`); scheitert das, bleibt der Export trotzdem gültig. Antwort `{dateiname}`; `400` bei leerem Body oder Fehler beim Ablegen, `409` bei Versionskonflikt |
 | `GET` | `/{id}/pdf` | Rückfall-Link für alte Projekt-Dokumente ohne gespeicherte PDF (`ProjektController` setzt ihn bei `ausgangs-dok-…`-Einträgen): antwortet immer `404` „PDF nicht verfügbar. Bitte exportieren Sie das Dokument erneut.“ Gespeicherte PDFs kommen über den Offenen Posten bzw. `GET /{id}/staende/{standId}/pdf` |
-| `GET` | `/{id}/mahnung-vorschau?stufe=…` | Mahn-PDF einer Stufe (`ZAHLUNGSERINNERUNG`, `ERSTE_MAHNUNG`, `ZWEITE_MAHNUNG`) als Vorschau, inline; speichert und verschickt nichts. `404`, wenn das Dokument fehlt, `400` bei unbekannter Stufe |
 
 ### AusgangsDokumentStornoController
 
@@ -564,7 +563,11 @@ Briefpapier und Dokumentvorlagen. Schreiben (POST/PUT/DELETE) nur Admins, außer
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `POST` | `/lauf` | Mahnlauf sofort starten (verschickt echte Mails); `409`, wenn schon einer läuft *(nur Admin)* |
+| `POST` | `/lauf` | Mahnlauf sofort starten (verschickt echte Mails); `409`, wenn schon einer läuft *(nur Admin)*. Antwort: `success`, `status`, `versendet` (nur E-Mails), `zumDrucken` (Kunden ohne E-Mail-Adresse), `fehlgeschlagen`, `message` |
+| `POST` | `/mahnungen/{id}/druck-vorbereiten` | Mahnung per Post druckfertig machen, ohne Body. Solange ungedruckt, bei jedem Aufruf neue PDF mit heutigem Datum, neuer Frist, aktueller Anschrift und offenem Betrag (neue `url`). Setzt kein Druckdatum. `400` auch, wenn nichts mehr offen ist |
+| `POST` | `/mahnungen/{id}/gedruckt` | Heute als Druckdatum merken, ohne Body; ein zweiter Aufruf ändert nichts |
+
+Beide `/mahnungen`-Endpunkte antworten mit `{id, url, rechnungsdatum, faelligkeitsdatum, gedrucktAm}` (`gedrucktAm` leer = noch nicht gedruckt; `url` kann sich beim Vorbereiten ändern). `404` ohne solche Mahnung, `400` bei einer E-Mail-Mahnung, beim Vorbereiten auch bei bezahlter Rechnung. Rechte wie `PATCH /api/projekte/dokumente/{id}/bezahlt`: Büro-Anmeldung mit Zugriff auf Finanzen & Controlling, nicht am Handy.
 
 ---
 
@@ -675,8 +678,8 @@ Manueller Dokument-Importer (PC und Handy-Scan). Der Controller prüft Lieferant
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `POST` | `/{id}/dokumente/analyze` | Dokument per KI auslesen, ohne zu speichern (Import Schritt 1) |
-| `POST` | `/{id}/dokumente/import` | Dokument mit geprüften Daten speichern (Import Schritt 2). `.xml`: XML bleibt Original, Anzeige ist die Lesefassung; `datenquelle = "XML"` und `verifiziert = true` nur, wenn die Datei als E-Rechnung lesbar war. PDF zu einer Nummer, deren Beleg nur eine Lesefassung zeigt: das PDF ersetzt die Lesefassung (200 mit dem vorhandenen Beleg statt 409). XML zu einer Nummer, deren Beleg noch keine Original-XML hat: die XML wird dort vermerkt, PDF und Geschäftsdaten bleiben (200 mit dem vorhandenen Beleg). Beides nur am PC; Mobil-Scans und alle anderen Fälle bei vorhandener Nummer: 409. Dieselbe Nummer auf einem Dokument anderer Art stört nicht, ebenso ein Scan über einen anderen Betrag. Scheitert das Speichern, antwortet der Weg mit 500 und rollt vollständig zurück (kein Beleg, keine Datei) |
+| `POST` | `/{id}/dokumente/analyze` | Dokument auslesen, ohne zu speichern (Import Schritt 1). `bankkonto` (`iban`, `bic`, `kontoinhaber`, `quelle`) ist das Konto auf der Rechnung oder `null` |
+| `POST` | `/{id}/dokumente/import` | Dokument mit geprüften Daten speichern (Import Schritt 2). `bankkonto` aus Schritt 1 mitschicken: neue IBANs kommen direkt nach dem Speichern unbestätigt zum Lieferanten, ungültige oder fehlende werden übergangen; ein Fehler dabei verhindert den Import nicht. `.xml`: XML bleibt Original, Anzeige ist die Lesefassung; `datenquelle = "XML"` und `verifiziert = true` nur, wenn die Datei als E-Rechnung lesbar war. PDF zu einer Nummer, deren Beleg nur eine Lesefassung zeigt: das PDF ersetzt die Lesefassung (200 mit dem vorhandenen Beleg statt 409). XML zu einer Nummer, deren Beleg noch keine Original-XML hat: die XML wird dort vermerkt, PDF und Geschäftsdaten bleiben (200 mit dem vorhandenen Beleg). Beides nur am PC; Mobil-Scans und alle anderen Fälle bei vorhandener Nummer: 409. Dieselbe Nummer auf einem Dokument anderer Art stört nicht, ebenso ein Scan über einen anderen Betrag. Scheitert das Speichern, antwortet der Weg mit 500 und rollt vollständig zurück (kein Beleg, keine Datei) |
 
 Die E-Rechnungs-Endpunkte `POST /{id}/dokumente/lesefassung` und `GET /{lieferantId}/dokumente/{dokumentId}/original-xml` liegen im `LieferantERechnungController`:
 
@@ -737,7 +740,7 @@ Fehler: 400 „Bitte einen Nachnamen eintragen.“, „Die E-Mail-Adresse ist un
 
 **Basis-URL:** `/api/lieferanten/{lieferantId}/bankverbindungen`
 
-Bankverbindungen eines Lieferanten (Reiter „Bankdaten“, höchstens 50, ohne Seiten). Bestätigen und „sofort bestätigt anlegen“ nur mit `darfRechnungenGenehmigen`. Neue IBANs aus eingelesenen Rechnungen (ZUGFeRD, XRechnung, KI) kommen unbestätigt dazu und erscheinen in der Glocke (`BANKVERBINDUNG_NEU`). Kein Löschen.
+Bankverbindungen eines Lieferanten (Reiter „Bankdaten“, höchstens 50, ohne Seiten). Bestätigen und „sofort bestätigt anlegen“ nur mit `darfRechnungenGenehmigen`. Neue IBANs aus eingelesenen Rechnungen (ZUGFeRD, XRechnung, KI – per E-Mail, von Hand hochgeladen oder gescannt) kommen unbestätigt dazu und erscheinen in der Glocke (`BANKVERBINDUNG_NEU`). Kein Löschen.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
@@ -2676,7 +2679,7 @@ Alphabetisch, noch nicht alle Controller sind eingetragen. „Endpunkte“ zähl
 | 12 | `AusgangsGeschaeftsDokumentController` | `/api/ausgangs-dokumente` | 20 | 5 |
 | 12a | `AusgangsDokumentStandController` | `/api/ausgangs-dokumente/{id}/staende` | 5 | 5 |
 | 12b | `AusgangsDokumentStornoController` | `/api/ausgangs-dokumente` | 2 | 5 |
-| 12c | `AusgangsDokumentPdfController` | `/api/ausgangs-dokumente` | 3 | 5 |
+| 12c | `AusgangsDokumentPdfController` | `/api/ausgangs-dokumente` | 2 | 5 |
 | 12d | `AusgangsDokumentSteuerartController` | `/api/ausgangs-dokumente` | 1 | 5 |
 | 13 | `AuthController` | `/api/auth` | 4 | 1 |
 | 14 | `BeitraegeController` | `/api/beitraege` | 10 | 17 |
@@ -2743,7 +2746,7 @@ Alphabetisch, noch nicht alle Controller sind eingetragen. „Endpunkte“ zähl
 | 59 | `LohnabrechnungController` | `/api/lohnabrechnungen` | 14 | 12 |
 | 59a | `LohnSammelController` | `/api/lohnabrechnungen/sammel` | 2 | 12 |
 | 60 | `LohnStammdatenController` | `/api/lohn-stammdaten` | 12 | 12 |
-| 61 | `MahnwesenController` | `/api/mahnwesen` | 1 | 5 |
+| 61 | `MahnwesenController` | `/api/mahnwesen` | 3 | 5 |
 | 62 | `MietabrechnungController` | `/api/miete/mietobjekte/{mietobjektId}/jahresabrechnung` | 2 | 15 |
 | 63 | `MietobjektController` | `/api/miete` | 8 | 15 |
 | 64 | `MitarbeiterController` | `/api/mitarbeiter` | 18 | 12 |
