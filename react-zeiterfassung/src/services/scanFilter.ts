@@ -4,10 +4,12 @@
  *
  * „Dokument“: Die Helligkeit des Papiers wird kachelweise geschätzt (die
  * hellsten Pixel einer Kachel sind Papier, nicht Schrift) und jedes Pixel
- * durch diesen Hintergrund geteilt. Das macht das Papier gleichmäßig weiß,
+ * durch diesen Hintergrund geteilt. Das macht das Papier gleichmäßig hell,
  * entfernt Schatten und Lichtverläufe und gleicht pro Farbkanal einen
- * Farbstich (Kunstlicht) aus. Farben wie Stempel oder Logos bleiben.
- * „Schwarz-Weiß“: dasselbe, danach Graustufen mit steiler Kontrastkurve.
+ * Farbstich (Kunstlicht) aus. Farben wie Stempel oder Logos bleiben. Das
+ * Papier wird bewusst nicht reinweiß: Sonst verschwinden graue Linien,
+ * Durchschläge, Bleistift und blasse Stempel mit ihm.
+ * „Schwarz-Weiß“: derselbe Ausgleich, danach Graustufen mit kräftigerem Kontrast.
  */
 
 export type ScanFilter = 'dokument' | 'schwarzweiss' | 'original'
@@ -36,9 +38,8 @@ const MIN_HINTERGRUND_ANTEIL = 0.55
  */
 export function wendeScanFilterAn(bild: Pixelbild, filter: ScanFilter): Uint8ClampedArray {
     if (filter === 'original') return new Uint8ClampedArray(bild.data)
-    const hell = gleicheBeleuchtungAus(bild)
-    if (filter === 'dokument') return hell
-    return zuSchwarzWeiss(hell)
+    const ausgeglichen = gleicheBeleuchtungAus(bild)
+    return filter === 'dokument' ? zuDokument(ausgeglichen) : zuSchwarzWeiss(ausgeglichen)
 }
 
 function luminanz(r: number, g: number, b: number): number {
@@ -104,7 +105,6 @@ function gleicheBeleuchtungAus({ data, width, height }: Pixelbild): Uint8Clamped
     }
 
     const aus = new Uint8ClampedArray(data.length)
-    const kurve = dokumentKurve()
     for (let y = 0; y < height; y++) {
         // Kachelmittelpunkte als Stützstellen der Interpolation
         const fy = Math.min(Math.max((y + 0.5) / kachel - 0.5, 0), zeilen - 1)
@@ -125,8 +125,8 @@ function gleicheBeleuchtungAus({ data, width, height }: Pixelbild): Uint8Clamped
                 const oben = geglaettet[a + ch] * (1 - wx) + geglaettet[b + ch] * wx
                 const unten = geglaettet[c + ch] * (1 - wx) + geglaettet[d + ch] * wx
                 const hintergrund = oben * (1 - wy) + unten * wy
-                const wert = Math.min(255, Math.round((data[i + ch] / hintergrund) * 255))
-                aus[i + ch] = kurve[wert]
+                // Uint8ClampedArray rundet und begrenzt auf 255
+                aus[i + ch] = (data[i + ch] / hintergrund) * 255
             }
             aus[i + 3] = data[i + 3]
         }
@@ -179,32 +179,50 @@ function typischesPapier(raster: Float32Array): [number, number, number] {
     return ergebnis
 }
 
+/** So hell wird das Papier beim Filter „Dokument“ (255 wäre ausgebrannt). */
+const PAPIER_HELL = 248
+/** Ab hier gilt ein ausgeglichener Wert als Papier: fängt leichtes Bildrauschen ab, Blasses liegt darunter. */
+const PAPIER_AB = 248
+/** Ausgeglichene Werte bis hier werden reines Schwarz (Druckfarbe ist auf Fotos nie ganz schwarz). */
+const TINTE_SCHWARZ = 20
+/** Über 1: Blasses und Schrift werden etwas kräftiger. */
+const DOKUMENT_GAMMA = 1.3
+
 /**
- * Tonwertkurve nach dem Ausgleich: fast-weißes Papier wird reinweiß,
- * Schrift etwas kräftiger. Als Tabelle, damit pro Pixel nur nachgeschlagen wird.
+ * Tonwerte für „Dokument“. Die Kurve steigt fast bis zur Papierhelligkeit
+ * durchgehend an, damit auch blasse Stufen knapp darunter sichtbar bleiben.
+ * Rechnet in `rgba` selbst, damit auf dem Handy kein zweites A4-Bild im Speicher liegt.
  */
-function dokumentKurve(): Uint8ClampedArray {
-    const tabelle = new Uint8ClampedArray(256)
-    const schwarz = 25
-    const weiss = 225
-    for (let v = 0; v < 256; v++) {
-        const t = Math.min(1, Math.max(0, (v - schwarz) / (weiss - schwarz)))
-        tabelle[v] = Math.round(Math.pow(t, 1.25) * 255)
+function zuDokument(rgba: Uint8ClampedArray): Uint8ClampedArray {
+    const kurve = alsTabelle(v => {
+        const t = Math.min(1, Math.max(0, (v - TINTE_SCHWARZ) / (PAPIER_AB - TINTE_SCHWARZ)))
+        return Math.pow(t, DOKUMENT_GAMMA) * PAPIER_HELL
+    })
+    for (let i = 0; i < rgba.length; i += 4) {
+        rgba[i] = kurve[rgba[i]]
+        rgba[i + 1] = kurve[rgba[i + 1]]
+        rgba[i + 2] = kurve[rgba[i + 2]]
     }
-    return tabelle
+    return rgba
 }
 
-/** Graustufen mit steiler S-Kurve: klare Schrift, weißes Papier, weiche Kanten. */
+/** Mitte der S-Kurve als Anteil der Papierhelligkeit: Dunkleres geht Richtung Schwarz. */
+const SW_MITTE = 0.69
+/** Steiler hieße mehr Kontrast, machte aber aus harten Schattenkanten dunkle Streifen. */
+const SW_STEILHEIT = 9
+
+/** Graustufen mit S-Kurve: klare Schrift, weißes Papier, Blasses bleibt grau. */
 function zuSchwarzWeiss(rgba: Uint8ClampedArray): Uint8ClampedArray {
-    const aus = new Uint8ClampedArray(rgba.length)
-    const kurve = new Uint8ClampedArray(256)
-    for (let v = 0; v < 256; v++) {
-        kurve[v] = Math.round(255 / (1 + Math.exp(-(v / 255 - 0.6) * 16)))
-    }
+    const sKurve = (anteil: number) => 1 / (1 + Math.exp(-(anteil - SW_MITTE) * SW_STEILHEIT))
+    const papier = sKurve(1)
+    const kurve = alsTabelle(v => (sKurve(v / 255) / papier) * 255)
     for (let i = 0; i < rgba.length; i += 4) {
-        const grau = kurve[Math.round(luminanz(rgba[i], rgba[i + 1], rgba[i + 2]))]
-        aus[i] = aus[i + 1] = aus[i + 2] = grau
-        aus[i + 3] = rgba[i + 3]
+        rgba[i] = rgba[i + 1] = rgba[i + 2] = kurve[Math.round(luminanz(rgba[i], rgba[i + 1], rgba[i + 2]))]
     }
-    return aus
+    return rgba
+}
+
+/** Kurve als Tabelle, damit pro Pixel nur nachgeschlagen wird. */
+function alsTabelle(kurve: (wert: number) => number): Uint8ClampedArray {
+    return Uint8ClampedArray.from({ length: 256 }, (_, v) => kurve(v))
 }
