@@ -5,6 +5,7 @@ import org.example.kalkulationsprogramm.domain.LieferantRolle;
 import org.example.kalkulationsprogramm.dto.Lieferant.LieferantDetailDto;
 import org.example.kalkulationsprogramm.dto.Lieferant.LieferantStatistikDto;
 import org.example.kalkulationsprogramm.mapper.LieferantMapper;
+import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantBildRepository;
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -132,7 +134,8 @@ class LieferantenControllerTest {
   /** Echte Dateisuche hinter dem Mock; die Ordner liegen unter {@code uploadDir} wie im Standard-Setup. */
   private void dateisucheUnter(Path uploadDir) {
     var echt = new LieferantDokumentDateiService(uploadDir.toString(), uploadDir.toString(),
-        uploadDir.resolve("attachments").toString(), uploadDir.resolve("attachments").resolve("lieferanten").toString());
+        uploadDir.resolve("attachments").toString(), uploadDir.resolve("attachments").resolve("lieferanten").toString(),
+            Mockito.mock(EmailAttachmentRepository.class));
     when(dokumentDateiService.findeDatei(any())).thenAnswer(aufruf -> echt.findeDatei(aufruf.getArgument(0)));
   }
 

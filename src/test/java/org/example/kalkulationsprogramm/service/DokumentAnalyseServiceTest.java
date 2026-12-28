@@ -1,5 +1,6 @@
 package org.example.kalkulationsprogramm.service;
 
+import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
 import org.example.kalkulationsprogramm.service.ki.GeminiKiAnbieter;
 import org.example.kalkulationsprogramm.service.ki.KiDienst;
 import org.example.kalkulationsprogramm.service.ki.KiEinstellungen;
@@ -88,7 +89,8 @@ class DokumentAnalyseServiceTest {
                         mock(org.springframework.transaction.PlatformTransactionManager.class)),
                 new LieferantDokumentDateiService(ablage.toString(), ablage.toString(),
                         ablage.resolve("attachments").toString(),
-                        ablage.resolve("attachments").resolve("lieferanten").toString()),
+                        ablage.resolve("attachments").resolve("lieferanten").toString(),
+                        mock(EmailAttachmentRepository.class)),
                 bankverbindungAbgleich
         );
     }
@@ -1080,7 +1082,8 @@ class DokumentAnalyseServiceTest {
 
             serviceMitEchtemMapper = baueService(new LieferantDokumentDateiService(tempUploadRoot.toString(),
                     tempUploadRoot.toString(), tempUploadRoot.resolve("attachments").toString(),
-                    tempUploadRoot.resolve("attachments").resolve("lieferanten").toString()));
+                    tempUploadRoot.resolve("attachments").resolve("lieferanten").toString(),
+                    mock(EmailAttachmentRepository.class)));
         }
 
         /** Service mit echtem Mapper, gemocktem {@code httpClient} und der übergebenen Dateisuche. */
@@ -1365,7 +1368,8 @@ class DokumentAnalyseServiceTest {
             Path mailOrdner = Files.createDirectories(tempUploadRoot.resolve("mail-ausserhalb"));
             Files.write(mailOrdner.resolve(DATEINAME), "%PDF-1.4 Dummy-Inhalt fuer den Test".getBytes());
             serviceMitEchtemMapper = baueService(new LieferantDokumentDateiService(uploadPath.toString(),
-                    uploadPath.toString(), mailOrdner.toString(), mailOrdner.resolve("lieferanten").toString()));
+                    uploadPath.toString(), mailOrdner.toString(), mailOrdner.resolve("lieferanten").toString(),
+                    mock(EmailAttachmentRepository.class)));
 
             LieferantDokument dokument = musterDokument(607L);
             dokument.setTyp(LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG);

@@ -6,7 +6,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -31,6 +33,7 @@ import org.example.kalkulationsprogramm.service.LieferantDokumentDateiService;
 import org.example.kalkulationsprogramm.service.LieferantGeschaeftsdatenUebernahme;
 import org.example.kalkulationsprogramm.service.LieferantDokumentService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
+import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
 import org.example.kalkulationsprogramm.service.offeneposten.FreigegebeneRechnungSperre;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -50,6 +53,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -71,6 +75,7 @@ public class LieferantDokumentController {
     private final DatensatzLockService dokumentLockService;
     private final LieferantDokumentDateiService dokumentDateiService;
     private final FreigegebeneRechnungSperre freigabeSperre;
+    private final ERechnungBelegDateien belegDateien;
 
     private FrontendUserPrincipal principal(Authentication authentication) {
         if (authentication == null || authentication.getPrincipal() == null) {
@@ -519,149 +524,125 @@ public class LieferantDokumentController {
 
     // ==================== DUPLIKAT-BEREINIGUNG ====================
 
+    private record DoppelSchluessel(Long lieferantId, Object typ, Object dokumentNummer) {
+    }
+
     /**
-     * Zeigt alle doppelten Dokumente (gleiche dokumentNummer + Lieferant).
-     * Gruppiert nach dokumentNummer + lieferantId, zeigt welche gelöscht werden würden.
+     * Doppel je Lieferant, Dokumentart und Nummer, je Gruppe das älteste zuerst. Vorschau und
+     * Löschen gruppieren beide hier, damit genau das gelöscht wird, was die Vorschau zeigt.
+     */
+    private List<List<Object[]>> doppelGruppen() {
+        Map<DoppelSchluessel, List<Object[]>> gruppen = new LinkedHashMap<>();
+        for (Object[] zeile : geschaeftsdokumentRepository.findAllDuplicates()) {
+            gruppen.computeIfAbsent(new DoppelSchluessel(((Number) zeile[2]).longValue(), zeile[4], zeile[1]),
+                    k -> new ArrayList<>()).add(zeile);
+        }
+        return List.copyOf(gruppen.values());
+    }
+
+    private static List<Long> ids(List<Object[]> gruppe) {
+        return gruppe.stream().map(zeile -> ((Number) zeile[0]).longValue()).toList();
+    }
+
+    /**
+     * Zeigt alle doppelten Dokumente (gleicher Lieferant, gleiche Dokumentart, gleiche Nummer)
+     * und welche davon gelöscht werden würden.
      */
     @GetMapping("/duplicates")
     @Transactional(readOnly = true)
     public ResponseEntity<Map<String, Object>> findDuplicates() {
-        List<Object[]> duplicates = geschaeftsdokumentRepository.findAllDuplicates();
-
-        if (duplicates.isEmpty()) {
-            return ResponseEntity.ok(Map.of(
-                    "message", "Keine Duplikate gefunden",
-                    "duplikateGesamt", 0,
-                    "gruppen", List.of()));
-        }
-
-        // Gruppieren nach lieferantId + dokumentNummer
-        java.util.Map<String, java.util.List<Map<String, Object>>> gruppen = new java.util.LinkedHashMap<>();
-        for (Object[] row : duplicates) {
-            Long id = ((Number) row[0]).longValue();
-            String dokumentNummer = (String) row[1];
-            Long lieferantId = ((Number) row[2]).longValue();
-            String lieferantName = (String) row[3];
-
-            String key = lieferantId + "_" + dokumentNummer;
-
-            gruppen.computeIfAbsent(key, k -> new java.util.ArrayList<>()).add(Map.of(
-                    "id", id,
-                    "dokumentNummer", dokumentNummer,
-                    "lieferantId", lieferantId,
-                    "lieferantName", lieferantName));
-        }
-
-        // Für jede Gruppe: erstes behalten, Rest als "zu löschen" markieren
-        java.util.List<Map<String, Object>> gruppenListe = new java.util.ArrayList<>();
+        List<Map<String, Object>> gruppenListe = new ArrayList<>();
         int zuLoeschenGesamt = 0;
-
-        for (var entry : gruppen.entrySet()) {
-            var items = entry.getValue();
-            Map<String, Object> gruppe = new java.util.LinkedHashMap<>();
-            gruppe.put("dokumentNummer", items.get(0).get("dokumentNummer"));
-            gruppe.put("lieferantName", items.get(0).get("lieferantName"));
-            gruppe.put("behalteId", items.get(0).get("id"));
-            
-            java.util.List<Long> loescheIds = items.stream()
-                    .skip(1) // erstes (ältestes) behalten
-                    .map(m -> (Long) m.get("id"))
-                    .toList();
-
-            gruppe.put("loescheIds", loescheIds);
-            gruppe.put("anzahlDuplikate", items.size());
-            gruppenListe.add(gruppe);
-            zuLoeschenGesamt += loescheIds.size();
+        for (List<Object[]> gruppe : doppelGruppen()) {
+            List<Long> ids = ids(gruppe);
+            Object[] erste = gruppe.get(0);
+            Map<String, Object> eintrag = new LinkedHashMap<>();
+            eintrag.put("dokumentNummer", erste[1]);
+            eintrag.put("typ", erste[4]);
+            eintrag.put("lieferantName", erste[3]);
+            eintrag.put("behalteId", ids.get(0));
+            eintrag.put("loescheIds", ids.subList(1, ids.size()));
+            eintrag.put("anzahlDuplikate", ids.size());
+            gruppenListe.add(eintrag);
+            zuLoeschenGesamt += ids.size() - 1;
         }
-
         return ResponseEntity.ok(Map.of(
-                "message", zuLoeschenGesamt + " Duplikate in " + gruppenListe.size() + " Gruppen gefunden",
+                "message", gruppenListe.isEmpty() ? "Keine Duplikate gefunden"
+                        : zuLoeschenGesamt + " Duplikate in " + gruppenListe.size() + " Gruppen gefunden",
                 "duplikateGesamt", zuLoeschenGesamt,
                 "gruppen", gruppenListe));
     }
 
     /**
-     * Löscht alle doppelten Dokumente. Pro dokumentNummer + Lieferant wird nur das
-     * älteste (kleinste ID) behalten – alle anderen werden gelöscht. Freigegebene Rechnungen
-     * bleiben stehen, wenn der Aufrufer nicht genehmigen darf.
+     * Löscht alle doppelten Dokumente. Pro Lieferant, Dokumentart und Nummer bleibt das älteste
+     * (kleinste ID) und übernimmt die Mail-Anhänge der gelöschten. Freigegebene Rechnungen
+     * bleiben stehen, wenn der Aufrufer nicht genehmigen darf. Original-XML, PDF und Lesefassung:
+     * {@link ERechnungBelegDateien#uebernimmVomDoppel}.
+     *
+     * <p>Alles oder nichts: Lässt sich ein Doppel nicht löschen, antwortet der Aufruf mit 409, und
+     * die Ausnahme rollt die ganze Transaktion zurück, auch das Löschen der Dateien.
      */
     @DeleteMapping("/duplicates")
     @Transactional
     public ResponseEntity<Map<String, Object>> deleteDuplicates(Authentication authentication) {
         log.info("Starte Duplikat-Bereinigung...");
-
-        List<Object[]> duplicates = geschaeftsdokumentRepository.findAllDuplicates();
-
-        if (duplicates.isEmpty()) {
+        List<List<Object[]>> gruppen = doppelGruppen();
+        if (gruppen.isEmpty()) {
             return ResponseEntity.ok(Map.of(
                     "message", "Keine Duplikate gefunden",
                     "geloescht", 0));
         }
 
-        // Gruppieren nach lieferantId + dokumentNummer
-        java.util.Map<String, java.util.List<Long>> gruppen = new java.util.LinkedHashMap<>();
-        for (Object[] row : duplicates) {
-            Long id = ((Number) row[0]).longValue();
-            String dokumentNummer = (String) row[1];
-            Long lieferantId = ((Number) row[2]).longValue();
-
-            String key = lieferantId + "_" + dokumentNummer;
-            gruppen.computeIfAbsent(key, k -> new java.util.ArrayList<>()).add(id);
-        }
-
         int geloescht = 0;
         int uebersprungen = 0;
-        int fehler = 0;
-
-        for (var entry : gruppen.entrySet()) {
-            var ids = entry.getValue();
-            // Erstes (ältestes, kleinste ID) behalten – Rest löschen
-            for (int i = 1; i < ids.size(); i++) {
-                Long idToDelete = ids.get(i);
+        for (List<Object[]> gruppe : gruppen) {
+            List<Long> ids = ids(gruppe);
+            for (Long doppelId : ids.subList(1, ids.size())) {
                 try {
-                    var dokument = dokumentRepository.findById(idToDelete).orElse(null);
-                    if (freigabeSperre.istGesperrt(dokument, null, authentication)) {
+                    LieferantDokument doppel = dokumentRepository.findById(doppelId).orElse(null);
+                    if (freigabeSperre.istGesperrt(doppel, null, authentication)) {
                         uebersprungen++;
-                    } else if (dokument != null) {
-                        log.info("Lösche Duplikat: ID={}, DokNr={}, Lieferant={}", 
-                                idToDelete, entry.getKey().split("_")[1],
-                                dokument.getLieferant() != null ? dokument.getLieferant().getLieferantenname() : "?");
-                        
-                        // FK-Referenzen in EmailAttachment lösen
-                        var attachments = emailAttachmentRepository.findByLieferantDokumentId(idToDelete);
-                        for (var att : attachments) {
-                            att.setLieferantDokument(null);
-                            att.setAiProcessed(false);
-                            emailAttachmentRepository.save(att);
-                        }
-                        
-                        // Verknüpfungen lösen bevor gelöscht wird
-                        dokument.getVerknuepfteDokumente().clear();
-                        dokument.getVerknuepftVon().forEach(vd -> vd.getVerknuepfteDokumente().remove(dokument));
-                        dokument.getProjektAnteile().clear();
-                        
-                        // Attachment-Referenz lösen (LieferantDokument -> EmailAttachment)
-                        dokument.setAttachment(null);
-                        dokumentRepository.saveAndFlush(dokument);
-                        
-                        dokumentRepository.delete(dokument);
+                    } else if (doppel != null) {
+                        loescheDoppel(doppel, dokumentRepository.findById(ids.get(0)).orElseThrow());
                         geloescht++;
                     }
-                } catch (Exception e) {
-                    fehler++;
-                    log.error("Fehler beim Löschen von Duplikat {}: {}", idToDelete, e.getMessage());
+                } catch (RuntimeException e) {
+                    // Nur ID und Fehlerart: Meldungen können Nummern und Namen tragen (DSGVO)
+                    log.error("Duplikat-Bereinigung abgebrochen, nichts gelöscht. Dokument {}: {}", doppelId,
+                            e.getClass().getSimpleName());
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "Dokument " + doppelId
+                            + " lässt sich nicht löschen, zum Beispiel weil eine Reklamation daran hängt. "
+                            + "Es wurde nichts gelöscht.");
                 }
             }
         }
 
-        log.info("Duplikat-Bereinigung abgeschlossen: {} gelöscht, {} Fehler", geloescht, fehler);
-
+        log.info("Duplikat-Bereinigung: {} gelöscht, {} übersprungen", geloescht, uebersprungen);
         return ResponseEntity.ok(Map.of(
                 "message", geloescht + " Duplikate gelöscht",
                 "geloescht", geloescht,
                 "uebersprungen", uebersprungen,
-                "fehler", fehler,
                 "gruppenBereinigt", gruppen.size()));
+    }
+
+    private void loescheDoppel(LieferantDokument doppel, LieferantDokument bleibt) {
+        log.info("Lösche Duplikat {}, Dokument {} bleibt", doppel.getId(), bleibt.getId());
+        // Umhängen statt lösen: aiProcessed bleibt, sonst läse der nächste Mail-Lauf sie neu aus
+        for (EmailAttachment anhang : emailAttachmentRepository.findByLieferantDokumentId(doppel.getId())) {
+            anhang.setLieferantDokument(bleibt);
+            emailAttachmentRepository.save(anhang);
+        }
+        // Solange das Attachment noch am Doppel hängt
+        belegDateien.uebernimmVomDoppel(bleibt, doppel);
+
+        doppel.getVerknuepfteDokumente().clear();
+        doppel.getVerknuepftVon().forEach(quelle -> quelle.getVerknuepfteDokumente().remove(doppel));
+        doppel.getProjektAnteile().clear();
+        doppel.setAttachment(null);
+        dokumentRepository.saveAndFlush(doppel);
+        dokumentRepository.delete(doppel);
+        // Hängt noch etwas am Doppel (z. B. eine Reklamation), fällt es hier auf und nicht erst beim Commit
+        dokumentRepository.flush();
     }
 
     // ==================== ADMIN: EINZELDOKUMENT LÖSCHEN ====================

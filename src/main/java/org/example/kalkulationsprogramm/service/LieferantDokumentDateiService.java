@@ -14,6 +14,7 @@ import java.util.stream.Stream;
 
 import org.example.kalkulationsprogramm.domain.EmailAttachment;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
+import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -61,17 +62,20 @@ public class LieferantDokumentDateiService {
     private final Path uploadDir;
     private final Path mailAnhangDir;
     private final Path lieferantenMailAnhangDir;
+    private final EmailAttachmentRepository anhangRepository;
 
     public LieferantDokumentDateiService(
             @Value("${upload.path:uploads}") String uploadPath,
             @Value("${file.upload-dir:uploads}") String uploadDir,
             @Value("${file.mail-attachment-dir:uploads/attachments}") String mailAnhangDir,
             @Value("${file.supplier-mail-attachment-dir:uploads/attachments/lieferanten}")
-            String lieferantenMailAnhangDir) {
+            String lieferantenMailAnhangDir,
+            EmailAttachmentRepository anhangRepository) {
         this.uploadPath = basis(uploadPath, "uploads");
         this.uploadDir = basis(uploadDir, "uploads");
         this.mailAnhangDir = basis(mailAnhangDir, "uploads/attachments");
         this.lieferantenMailAnhangDir = basis(lieferantenMailAnhangDir, "uploads/attachments/lieferanten");
+        this.anhangRepository = anhangRepository;
     }
 
     /**
@@ -93,19 +97,38 @@ public class LieferantDokumentDateiService {
     /**
      * Die Original-XML einer E-Rechnung ({@link LieferantDokument#getOriginalXmlDateiname()}) –
      * gesucht an denselben Orten wie die Anzeige-Datei: Bei Hand-Uploads liegt sie im
-     * Lieferanten-Ordner, bei Mails im Mail-Anhang-Ordner. Leer, wenn der Beleg keine XML hat
-     * oder die Datei fehlt.
+     * Lieferanten-Ordner, bei Mails im Mail-Anhang-Ordner. Liegt sie dort nirgends, wird in den
+     * alten {@code <emailId>/}-Ordnern der Mails gesucht, deren Anhang mit diesem Namen am Beleg
+     * hängt ({@code EmailAttachment.lieferantDokument}) – nur dafür gibt es eine Abfrage. Leer,
+     * wenn der Beleg keine XML hat oder die Datei fehlt.
      */
     public Optional<Path> findeOriginalXml(LieferantDokument dokument) {
         if (dokument == null || !hatText(dokument.getOriginalXmlDateiname())) {
             return Optional.empty();
         }
         String name = dokument.getOriginalXmlDateiname();
-        return suchordner(dokument).stream()
-                .map(ordner -> imOrdner(ordner, name))
+        return ersteVorhandene(suchordner(dokument).stream(), name)
+                .or(() -> ersteVorhandene(ordnerDerMails(dokument, name), name));
+    }
+
+    private static Optional<Path> ersteVorhandene(Stream<Path> ordner, String name) {
+        return ordner.map(einOrdner -> imOrdner(einOrdner, name))
                 .flatMap(Optional::stream)
                 .filter(Files::isRegularFile)
                 .findFirst();
+    }
+
+    /** Alte {@code <emailId>/}-Ordner der Mails, deren Anhang mit diesem Namen am Dokument hängt. */
+    private Stream<Path> ordnerDerMails(LieferantDokument dokument, String name) {
+        if (dokument.getId() == null) {
+            return Stream.empty();
+        }
+        return anhangRepository.findEmailIdsZuAnhangDesDokuments(dokument.getId(), name).stream()
+                .flatMap(emailId -> mailOrdner(emailId.toString()));
+    }
+
+    private Stream<Path> mailOrdner(String emailId) {
+        return Stream.of(mailAnhangDir.resolve(emailId), uploadPath.resolve("attachments").resolve(emailId));
     }
 
     /**
@@ -173,8 +196,7 @@ public class LieferantDokumentDateiService {
         ordner.add(mailAnhangDir);
         ordner.add(uploadPath.resolve("attachments"));
         if (emailId != null) {
-            ordner.add(mailAnhangDir.resolve(emailId));
-            ordner.add(uploadPath.resolve("attachments").resolve(emailId));
+            mailOrdner(emailId).forEach(ordner::add);
         }
         if (lieferantId != null) {
             ordner.add(mailAnhangDir.resolve(lieferantId));

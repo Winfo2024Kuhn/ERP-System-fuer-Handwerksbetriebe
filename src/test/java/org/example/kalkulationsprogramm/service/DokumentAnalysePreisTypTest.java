@@ -15,6 +15,7 @@ import java.time.LocalDate;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
+import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfungSperreRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
@@ -65,7 +66,8 @@ class DokumentAnalysePreisTypTest {
                 new TransactionTemplate(mock(PlatformTransactionManager.class)),
                 new LieferantDokumentDateiService(ablage.toString(), ablage.toString(),
                         ablage.resolve("attachments").toString(),
-                        ablage.resolve("attachments").resolve("lieferanten").toString()),
+                        ablage.resolve("attachments").resolve("lieferanten").toString(),
+                        mock(EmailAttachmentRepository.class)),
                 mock(org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungAbgleich.class));
         pdf = Files.write(ablage.resolve("rechnung.pdf"), new byte[] { 0x25, 0x50, 0x44, 0x46 });
     }

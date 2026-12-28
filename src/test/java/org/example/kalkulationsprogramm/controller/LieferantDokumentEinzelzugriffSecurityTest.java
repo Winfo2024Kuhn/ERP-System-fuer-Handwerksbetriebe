@@ -49,6 +49,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -106,6 +107,8 @@ class LieferantDokumentEinzelzugriffSecurityTest {
     @MockitoBean
     private DatensatzLockService dokumentLockService;
     @MockitoBean
+    private org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien belegDateien;
+    @MockitoBean
     private LieferantDokumentDateiService dokumentDateiService;
     @MockitoBean
     private org.example.kalkulationsprogramm.service.offeneposten.FreigegebeneRechnungSperre freigabeSperre;
@@ -118,7 +121,8 @@ class LieferantDokumentEinzelzugriffSecurityTest {
     private void dateisucheUnter(Path uploadDir) {
         var echt = new LieferantDokumentDateiService(uploadDir.toString(), uploadDir.toString(),
                 uploadDir.resolve("attachments").toString(),
-                uploadDir.resolve("attachments").resolve("lieferanten").toString());
+                uploadDir.resolve("attachments").resolve("lieferanten").toString(),
+                Mockito.mock(EmailAttachmentRepository.class));
         given(dokumentDateiService.findeDatei(any())).willAnswer(aufruf -> echt.findeDatei(aufruf.getArgument(0)));
     }
 

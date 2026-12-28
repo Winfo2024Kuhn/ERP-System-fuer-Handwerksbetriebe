@@ -1,5 +1,6 @@
 package org.example.kalkulationsprogramm.controller;
 
+import org.mockito.Mockito;
 import tools.jackson.databind.ObjectMapper;
 import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
 import org.example.kalkulationsprogramm.domain.EmailAttachment;
@@ -100,6 +101,9 @@ class LieferantDokumentControllerTest {
     private DatensatzLockService dokumentLockService;
 
     @MockitoBean
+    private org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien belegDateien;
+
+    @MockitoBean
     private LieferantDokumentZugriffService zugriffService;
 
     @MockitoBean
@@ -109,7 +113,8 @@ class LieferantDokumentControllerTest {
     private void dateisucheUnter(Path uploadDir) {
         var echt = new LieferantDokumentDateiService(uploadDir.toString(), uploadDir.toString(),
                 uploadDir.resolve("attachments").toString(),
-                uploadDir.resolve("attachments").resolve("lieferanten").toString());
+                uploadDir.resolve("attachments").resolve("lieferanten").toString(),
+                Mockito.mock(EmailAttachmentRepository.class));
         given(dokumentDateiService.findeDatei(any())).willAnswer(aufruf -> echt.findeDatei(aufruf.getArgument(0)));
     }
 
