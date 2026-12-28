@@ -38,12 +38,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
 import jakarta.persistence.EntityNotFoundException;
-import org.springframework.dao.DataIntegrityViolationException;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -92,16 +90,10 @@ class LieferantDokumentControllerTest {
     private EmailAttachmentProcessingService emailAttachmentProcessingService;
 
     @MockitoBean
-    private EmailAttachmentRepository emailAttachmentRepository;
-
-    @MockitoBean
     private org.example.kalkulationsprogramm.service.offeneposten.FreigegebeneRechnungSperre freigabeSperre;
 
     @MockitoBean
     private DatensatzLockService dokumentLockService;
-
-    @MockitoBean
-    private org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien belegDateien;
 
     @MockitoBean
     private LieferantDokumentZugriffService zugriffService;
@@ -914,21 +906,6 @@ class LieferantDokumentControllerTest {
                     .andExpect(status().isOk())
                     .andExpect(header().string("Content-Disposition",
                             "inline; filename=\"a\\\";x=\\\"b.pdf\"; filename*=UTF-8''a%22%3Bx%3D%22b.pdf"));
-        }
-    }
-
-    @Nested
-    @DisplayName("GET /api/lieferant-dokumente/duplicates")
-    class Duplicates {
-
-        @Test
-        @DisplayName("Keine Duplikate gefunden")
-        void keineDuplikate() throws Exception {
-            given(geschaeftsdokumentRepository.findAllDuplicates()).willReturn(List.of());
-
-            mockMvc.perform(get("/api/lieferant-dokumente/duplicates"))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.duplikateGesamt").value(0));
         }
     }
 

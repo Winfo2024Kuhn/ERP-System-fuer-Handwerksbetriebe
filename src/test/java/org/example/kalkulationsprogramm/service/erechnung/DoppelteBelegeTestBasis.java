@@ -14,8 +14,10 @@ import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
+import org.example.kalkulationsprogramm.repository.BelegRepository;
 import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
+import org.example.kalkulationsprogramm.repository.LieferantDokumentPositionRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfungSperreRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
@@ -23,14 +25,20 @@ import org.example.kalkulationsprogramm.repository.LieferantReklamationRepositor
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.service.LieferantDateiablage;
 import org.example.kalkulationsprogramm.service.LieferantDokumentDateiService;
+import org.example.kalkulationsprogramm.service.lieferantduplikat.DoppelZusammenfuehrung;
+import org.example.kalkulationsprogramm.service.lieferantduplikat.NummernDoppelBereinigung;
+import org.example.kalkulationsprogramm.service.offeneposten.FreigegebeneRechnungSperre;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -54,6 +62,8 @@ abstract class DoppelteBelegeTestBasis {
     @Autowired EmailRepository emailRepository;
     @Autowired LieferantReklamationRepository reklamationRepository;
     @Autowired LieferantDokumentVerknuepfungSperreRepository sperreRepository;
+    @Autowired LieferantDokumentPositionRepository positionRepository;
+    @Autowired BelegRepository belegRepository;
     @Autowired PlatformTransactionManager transactionManager;
 
     @TempDir
@@ -83,12 +93,41 @@ abstract class DoppelteBelegeTestBasis {
     @AfterEach
     void aufraeumen() {
         reklamationRepository.deleteAll();
-        transaktion.executeWithoutResult(status -> anhangRepository.findAll()
-                .forEach(anhang -> anhang.setLieferantDokument(null)));
+        positionRepository.deleteAll();
+        sperreRepository.deleteAll();
+        transaktion.executeWithoutResult(status -> {
+            anhangRepository.findAll().forEach(anhang -> anhang.setLieferantDokument(null));
+            dokumentRepository.findAll().forEach(dokument -> dokument.getVerknuepfteDokumente().clear());
+        });
         dokumentRepository.deleteAll();
+        belegRepository.deleteAll();
         anhangRepository.deleteAll();
         emailRepository.deleteAll();
         lieferantenRepository.deleteAll();
+    }
+
+    DoppelZusammenfuehrung zusammenfuehrung() {
+        return new DoppelZusammenfuehrung(dokumentRepository, anhangRepository, reklamationRepository,
+                sperreRepository, belegDateien);
+    }
+
+    /** Der Dienst hinter {@code /duplicates}, mit seinen echten {@code @Transactional}-Grenzen. */
+    NummernDoppelBereinigung nummernDoppel(FreigegebeneRechnungSperre freigabeSperre) {
+        var fabrik = new ProxyFactory(new NummernDoppelBereinigung(geschaeftsdokumentRepository,
+                dokumentRepository, zusammenfuehrung(), freigabeSperre));
+        fabrik.setProxyTargetClass(true);
+        fabrik.addAdvice(new TransactionInterceptor(transactionManager, new AnnotationTransactionAttributeSource()));
+        return (NummernDoppelBereinigung) fabrik.getProxy();
+    }
+
+    /** Ohne Freigabe-Sperre: Der Aufrufer darf genehmigen. */
+    NummernDoppelBereinigung nummernDoppel() {
+        return nummernDoppel(mock(FreigegebeneRechnungSperre.class));
+    }
+
+    /** Macht den Beleg zum „von Hand gepflegten“: Er bleibt, egal wie alt er ist. */
+    void bezahle(LieferantDokument beleg) {
+        transaktion.executeWithoutResult(status -> lade(beleg).getGeschaeftsdaten().setBezahlt(true));
     }
 
     /** Wie die Aufrufer: Dateien übernehmen, dann das Doppel löschen – in einer Transaktion. */

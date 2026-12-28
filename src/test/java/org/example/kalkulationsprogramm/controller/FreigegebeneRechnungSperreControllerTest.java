@@ -3,13 +3,11 @@ package org.example.kalkulationsprogramm.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -29,14 +27,12 @@ import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
-import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.service.DatensatzLockService;
 import org.example.kalkulationsprogramm.service.DokumentAnalyseService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
-import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
 import org.example.kalkulationsprogramm.service.offeneposten.FreigegebeneRechnungSperre;
 import org.example.kalkulationsprogramm.service.offeneposten.RechnungsGenehmigungRecht;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,8 +47,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Die Sperre nach der Freigabe an allen Schreibwegen auf die Rechnungsdaten: speichern, neu auslesen,
- * Doppel löschen – mit der echten {@link FreigegebeneRechnungSperre}.
+ * Die Sperre nach der Freigabe beim Speichern und neu Auslesen, mit der echten
+ * {@link FreigegebeneRechnungSperre}. Doppel löschen: {@code NummernDoppelBereinigungTest}.
  */
 class FreigegebeneRechnungSperreControllerTest {
 
@@ -72,7 +68,6 @@ class FreigegebeneRechnungSperreControllerTest {
             mock(LieferantGeschaeftsdokumentRepository.class);
     private final DokumentAnalyseService analyse = mock(DokumentAnalyseService.class);
     private final RechnungsGenehmigungRecht recht = mock(RechnungsGenehmigungRecht.class);
-    private final ERechnungBelegDateien belegDateien = mock(ERechnungBelegDateien.class);
     private MockMvc mockMvc;
     private LieferantDokument rechnung;
 
@@ -87,8 +82,7 @@ class FreigegebeneRechnungSperreControllerTest {
         var dokumente = mock(LieferantDokumentService.class);
         when(dokumente.getDokumentById(1L)).thenReturn(new LieferantDokumentDto.Response());
         mockMvc = MockMvcBuilders.standaloneSetup(new LieferantDokumentController(dokumentRepository, gdRepository,
-                dokumente, zugriff, analyse, null, null, mock(EmailAttachmentRepository.class), locks, null,
-                new FreigegebeneRechnungSperre(recht), belegDateien))
+                dokumente, zugriff, analyse, null, null, locks, null, new FreigegebeneRechnungSperre(recht)))
                 .setControllerAdvice(new RestExceptionHandler(null))
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(
                         JsonMapper.builderWithJackson2Defaults().build()))
@@ -192,23 +186,5 @@ class FreigegebeneRechnungSperreControllerTest {
 
         verify(analyse, never()).reanalysiereDokumentById(1L);
         verify(analyse).reanalysiereDokumentById(2L);
-    }
-
-    @Test
-    void doppelLoeschenLaesstFreigegebeneStehen() throws Exception {
-        var bleibt = rechnung(5L, false);
-        var freigegeben = rechnung(6L, true);
-        var offen = rechnung(7L, false);
-        when(gdRepository.findAllDuplicates()).thenReturn(List.of(
-                new Object[] { 5L, "RE-1", 7L, "Muster GmbH", "RECHNUNG" }, new Object[] { 6L, "RE-1", 7L, "Muster GmbH", "RECHNUNG" },
-                new Object[] { 7L, "RE-1", 7L, "Muster GmbH", "RECHNUNG" }));
-
-        mockMvc.perform(delete("/api/lieferant-dokumente/duplicates")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.geloescht").value(1)).andExpect(jsonPath("$.uebersprungen").value(1));
-
-        verify(dokumentRepository, never()).delete(freigegeben);
-        verify(dokumentRepository).delete(offen);
-        verify(belegDateien).uebernimmVomDoppel(bleibt, offen);
-        verify(belegDateien, never()).uebernimmVomDoppel(any(), same(freigegeben));
     }
 }

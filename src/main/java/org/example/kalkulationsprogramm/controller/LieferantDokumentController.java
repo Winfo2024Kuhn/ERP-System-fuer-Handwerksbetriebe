@@ -6,17 +6,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.EnumSet;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
 import org.example.kalkulationsprogramm.domain.Email;
-import org.example.kalkulationsprogramm.domain.EmailAttachment;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
@@ -33,14 +29,12 @@ import org.example.kalkulationsprogramm.service.LieferantDokumentDateiService;
 import org.example.kalkulationsprogramm.service.LieferantGeschaeftsdatenUebernahme;
 import org.example.kalkulationsprogramm.service.LieferantDokumentService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
-import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
 import org.example.kalkulationsprogramm.service.offeneposten.FreigegebeneRechnungSperre;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,7 +47,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -71,11 +64,9 @@ public class LieferantDokumentController {
     private final DokumentAnalyseService analyseService;
     private final EmailRepository emailRepository;
     private final EmailAttachmentProcessingService emailAttachmentProcessingService;
-    private final org.example.kalkulationsprogramm.repository.EmailAttachmentRepository emailAttachmentRepository;
     private final DatensatzLockService dokumentLockService;
     private final LieferantDokumentDateiService dokumentDateiService;
     private final FreigegebeneRechnungSperre freigabeSperre;
-    private final ERechnungBelegDateien belegDateien;
 
     private FrontendUserPrincipal principal(Authentication authentication) {
         if (authentication == null || authentication.getPrincipal() == null) {
@@ -522,129 +513,6 @@ public class LieferantDokumentController {
                 "fehler", fehler));
     }
 
-    // ==================== DUPLIKAT-BEREINIGUNG ====================
-
-    private record DoppelSchluessel(Long lieferantId, Object typ, Object dokumentNummer) {
-    }
-
-    /**
-     * Doppel je Lieferant, Dokumentart und Nummer, je Gruppe das älteste zuerst. Vorschau und
-     * Löschen gruppieren beide hier, damit genau das gelöscht wird, was die Vorschau zeigt.
-     */
-    private List<List<Object[]>> doppelGruppen() {
-        Map<DoppelSchluessel, List<Object[]>> gruppen = new LinkedHashMap<>();
-        for (Object[] zeile : geschaeftsdokumentRepository.findAllDuplicates()) {
-            gruppen.computeIfAbsent(new DoppelSchluessel(((Number) zeile[2]).longValue(), zeile[4], zeile[1]),
-                    k -> new ArrayList<>()).add(zeile);
-        }
-        return List.copyOf(gruppen.values());
-    }
-
-    private static List<Long> ids(List<Object[]> gruppe) {
-        return gruppe.stream().map(zeile -> ((Number) zeile[0]).longValue()).toList();
-    }
-
-    /**
-     * Zeigt alle doppelten Dokumente (gleicher Lieferant, gleiche Dokumentart, gleiche Nummer)
-     * und welche davon gelöscht werden würden.
-     */
-    @GetMapping("/duplicates")
-    @Transactional(readOnly = true)
-    public ResponseEntity<Map<String, Object>> findDuplicates() {
-        List<Map<String, Object>> gruppenListe = new ArrayList<>();
-        int zuLoeschenGesamt = 0;
-        for (List<Object[]> gruppe : doppelGruppen()) {
-            List<Long> ids = ids(gruppe);
-            Object[] erste = gruppe.get(0);
-            Map<String, Object> eintrag = new LinkedHashMap<>();
-            eintrag.put("dokumentNummer", erste[1]);
-            eintrag.put("typ", erste[4]);
-            eintrag.put("lieferantName", erste[3]);
-            eintrag.put("behalteId", ids.get(0));
-            eintrag.put("loescheIds", ids.subList(1, ids.size()));
-            eintrag.put("anzahlDuplikate", ids.size());
-            gruppenListe.add(eintrag);
-            zuLoeschenGesamt += ids.size() - 1;
-        }
-        return ResponseEntity.ok(Map.of(
-                "message", gruppenListe.isEmpty() ? "Keine Duplikate gefunden"
-                        : zuLoeschenGesamt + " Duplikate in " + gruppenListe.size() + " Gruppen gefunden",
-                "duplikateGesamt", zuLoeschenGesamt,
-                "gruppen", gruppenListe));
-    }
-
-    /**
-     * Löscht alle doppelten Dokumente. Pro Lieferant, Dokumentart und Nummer bleibt das älteste
-     * (kleinste ID) und übernimmt die Mail-Anhänge der gelöschten. Freigegebene Rechnungen
-     * bleiben stehen, wenn der Aufrufer nicht genehmigen darf. Original-XML, PDF und Lesefassung:
-     * {@link ERechnungBelegDateien#uebernimmVomDoppel}.
-     *
-     * <p>Alles oder nichts: Lässt sich ein Doppel nicht löschen, antwortet der Aufruf mit 409, und
-     * die Ausnahme rollt die ganze Transaktion zurück, auch das Löschen der Dateien.
-     */
-    @DeleteMapping("/duplicates")
-    @Transactional
-    public ResponseEntity<Map<String, Object>> deleteDuplicates(Authentication authentication) {
-        log.info("Starte Duplikat-Bereinigung...");
-        List<List<Object[]>> gruppen = doppelGruppen();
-        if (gruppen.isEmpty()) {
-            return ResponseEntity.ok(Map.of(
-                    "message", "Keine Duplikate gefunden",
-                    "geloescht", 0));
-        }
-
-        int geloescht = 0;
-        int uebersprungen = 0;
-        for (List<Object[]> gruppe : gruppen) {
-            List<Long> ids = ids(gruppe);
-            for (Long doppelId : ids.subList(1, ids.size())) {
-                try {
-                    LieferantDokument doppel = dokumentRepository.findById(doppelId).orElse(null);
-                    if (freigabeSperre.istGesperrt(doppel, null, authentication)) {
-                        uebersprungen++;
-                    } else if (doppel != null) {
-                        loescheDoppel(doppel, dokumentRepository.findById(ids.get(0)).orElseThrow());
-                        geloescht++;
-                    }
-                } catch (RuntimeException e) {
-                    // Nur ID und Fehlerart: Meldungen können Nummern und Namen tragen (DSGVO)
-                    log.error("Duplikat-Bereinigung abgebrochen, nichts gelöscht. Dokument {}: {}", doppelId,
-                            e.getClass().getSimpleName());
-                    throw new ResponseStatusException(HttpStatus.CONFLICT, "Dokument " + doppelId
-                            + " lässt sich nicht löschen, zum Beispiel weil eine Reklamation daran hängt. "
-                            + "Es wurde nichts gelöscht.");
-                }
-            }
-        }
-
-        log.info("Duplikat-Bereinigung: {} gelöscht, {} übersprungen", geloescht, uebersprungen);
-        return ResponseEntity.ok(Map.of(
-                "message", geloescht + " Duplikate gelöscht",
-                "geloescht", geloescht,
-                "uebersprungen", uebersprungen,
-                "gruppenBereinigt", gruppen.size()));
-    }
-
-    private void loescheDoppel(LieferantDokument doppel, LieferantDokument bleibt) {
-        log.info("Lösche Duplikat {}, Dokument {} bleibt", doppel.getId(), bleibt.getId());
-        // Umhängen statt lösen: aiProcessed bleibt, sonst läse der nächste Mail-Lauf sie neu aus
-        for (EmailAttachment anhang : emailAttachmentRepository.findByLieferantDokumentId(doppel.getId())) {
-            anhang.setLieferantDokument(bleibt);
-            emailAttachmentRepository.save(anhang);
-        }
-        // Solange das Attachment noch am Doppel hängt
-        belegDateien.uebernimmVomDoppel(bleibt, doppel);
-
-        doppel.getVerknuepfteDokumente().clear();
-        doppel.getVerknuepftVon().forEach(quelle -> quelle.getVerknuepfteDokumente().remove(doppel));
-        doppel.getProjektAnteile().clear();
-        doppel.setAttachment(null);
-        dokumentRepository.saveAndFlush(doppel);
-        dokumentRepository.delete(doppel);
-        // Hängt noch etwas am Doppel (z. B. eine Reklamation), fällt es hier auf und nicht erst beim Commit
-        dokumentRepository.flush();
-    }
-
     // ==================== ADMIN: EINZELDOKUMENT LÖSCHEN ====================
 
     @DeleteMapping("/{id}")
@@ -699,7 +567,7 @@ public class LieferantDokumentController {
             // den Typ ebenfalls aus den eigenen Daten nimmt). SVG ist bewusst nicht
             // dabei. Alles ausserhalb der Whitelist geht als attachment +
             // octet-stream + nosniff raus.
-            String mime = ermittleMimeTyp(dokument, filename);
+            String mime = LieferantDateiAntwort.ermittleMimeTyp(dokument, filename);
             boolean inlineSicher = mime != null && (
                     mime.equals("image/jpeg") || mime.equals("image/jpg")
                  || mime.equals("image/png")  || mime.equals("image/webp")
@@ -724,63 +592,5 @@ public class LieferantDokumentController {
             log.error("Fehler beim Lesen der Datei für Dokument {}: {}", dokumentId, e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
-    }
-
-    /**
-     * Bestimmt den MIME-Typ eines Dokuments aus den eigenen Daten.
-     *
-     * <p>Bewusst <b>nicht</b> ueber {@link Files#probeContentType}: Das fragt unter
-     * Windows die Registry und unter Linux {@code /etc/mime.types}. Fehlt dort der
-     * Eintrag, kommt {@code null} zurueck - dann faellt jedes PDF und jedes Bild
-     * aus der Inline-Whitelist und die Vorschau im ERP bricht weg, je nachdem, auf
-     * welcher Maschine die Anwendung laeuft.
-     *
-     * <p>Erste Quelle ist der beim Empfang gespeicherte Typ des E-Mail-Anhangs.
-     * Fehlt er - etwa bei manuell hochgeladenen Dateien -, entscheidet die
-     * Dateiendung, wie in {@code ArtikelDokumentService.ermittleContentType}.
-     *
-     * <p>Der Wert stammt aus einer fremden E-Mail und ist damit nicht
-     * vertrauenswuerdig. Gefaehrlich wird er dadurch nicht: Er muss die Whitelist
-     * unten passieren, und mit {@code nosniff} zeigt der Browser die Datei genau
-     * als den angegebenen Typ an - eine als PDF deklarierte SVG-Datei wird also
-     * nicht als Markup ausgefuehrt, sondern gar nicht dargestellt.
-     *
-     * @return der MIME-Typ in Kleinschreibung, oder {@code null} wenn unbekannt
-     */
-    private String ermittleMimeTyp(LieferantDokument dokument, String dateiname) {
-        EmailAttachment anhang = dokument.getAttachment();
-        String gespeichert = anhang != null ? anhang.getMimeType() : null;
-        if (gespeichert != null && !gespeichert.isBlank()) {
-            // "application/pdf; charset=binary" - Parameter abschneiden, sonst
-            // trifft kein Whitelist-Eintrag.
-            int semikolon = gespeichert.indexOf(';');
-            String typ = (semikolon < 0 ? gespeichert : gespeichert.substring(0, semikolon)).trim();
-            if (!typ.isEmpty()) {
-                return typ.toLowerCase(Locale.ROOT);
-            }
-        }
-        return ausEndung(dateiname);
-    }
-
-    /** MIME-Typ aus der Dateiendung; {@code null}, wenn die Endung nichts hergibt. */
-    private static String ausEndung(String dateiname) {
-        if (dateiname == null) {
-            return null;
-        }
-        int punkt = dateiname.lastIndexOf('.');
-        if (punkt < 0 || punkt == dateiname.length() - 1) {
-            return null;
-        }
-        return switch (dateiname.substring(punkt + 1).toLowerCase(Locale.ROOT)) {
-            case "pdf" -> MediaType.APPLICATION_PDF_VALUE;
-            case "png" -> MediaType.IMAGE_PNG_VALUE;
-            case "jpg", "jpeg" -> MediaType.IMAGE_JPEG_VALUE;
-            case "webp" -> "image/webp";
-            case "heic" -> "image/heic";
-            case "heif" -> "image/heif";
-            // Alles andere - auch .svg und .html - faellt aus der Whitelist und
-            // wird als Download ausgeliefert.
-            default -> null;
-        };
     }
 }

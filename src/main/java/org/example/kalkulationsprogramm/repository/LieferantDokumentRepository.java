@@ -121,6 +121,10 @@ public interface LieferantDokumentRepository extends JpaRepository<LieferantDoku
         @Query("SELECT d FROM LieferantDokument d LEFT JOIN FETCH d.geschaeftsdaten WHERE d.beleg.id IN :belegIds")
         List<LieferantDokument> findByBelegIds(@Param("belegIds") List<Long> belegIds);
 
+        /** Viele Dokumente auf einmal samt Geschäftsdaten, sonst lädt Hibernate diese je Dokument nach. */
+        @Query("SELECT d FROM LieferantDokument d LEFT JOIN FETCH d.geschaeftsdaten WHERE d.id IN :ids")
+        List<LieferantDokument> findMitGeschaeftsdatenByIdIn(@Param("ids") Collection<Long> ids);
+
         /**
          * IDs der Dokumente, deren Anzeige-Datei noch eine XML ist – aufsteigend ab {@code nachId},
          * blockweise. Basis für den Nachlauf, der sie auf die PDF aus derselben Mail oder auf die

@@ -797,10 +797,21 @@ Löschen (jedes DELETE) nur für Admins.
 | `POST` | `/process-assigned-emails` | Anhänge aller Lieferanten-Mails zu Dokumenten machen (KI) *(nur Admin)* |
 | `POST` | `/process-email/{emailId}` | Anhänge einer Mail verarbeiten *(nur Admin)* |
 | `POST` | `/lieferant/{lieferantId}/process-emails` | Anhänge aller Mails eines Lieferanten verarbeiten *(nur Admin)* |
-| `GET` | `/duplicates` | Doppelte Dokumente anzeigen: gleicher Lieferant, gleiche Dokumentart, gleiche Nummer; ohne leere und `urn:`-Nummern. Je Gruppe `dokumentNummer`, `typ`, `lieferantName`, `behalteId`, `loescheIds`, `anzahlDuplikate` *(nur Admin)* |
-| `DELETE` | `/duplicates` | Doppelte Dokumente löschen (dieselben Gruppen wie `GET`), das älteste bleibt und übernimmt die Mail-Anhänge, eine fehlende Original-XML und statt Lesefassung oder roher XML das PDF des Lieferanten; freigegebene Rechnungen bleiben ohne Recht „genehmigen“ stehen (`uebersprungen`). Alles oder nichts: Lässt sich ein Dokument nicht löschen, 409 `{message}` mit seiner ID, nichts ist gelöscht *(nur Admin)* |
 | `DELETE` | `/{id}` | Dokument löschen *(nur Admin)* |
 | `GET` | `/{dokumentId}/download` | Dokument über seine ID herunterladen |
+
+### LieferantDoppelController
+
+**Basis-URL:** `/api/lieferant-dokumente/duplicates` *(nur Admin, sonst 403)*
+
+Doppelte Dokumente: gleicher Lieferant, gleiche Dokumentart, gleiche Nummer; ohne leere und `urn:`-Nummern. `GET` und `DELETE` treffen dieselbe Entscheidung. Ohne Seiten, weil ein Admin alle Doppel auf einmal prüft und löscht. Regeln, welches Dokument bleibt und was es übernimmt: [ADMIN_ENDPUNKTE.md](ADMIN_ENDPUNKTE.md), Abschnitt 4.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/` | Vorschau, ändert nichts: `{message, duplikateGesamt, gruppenVonHandPruefen, gruppen: [Gruppe]}`. `duplikateGesamt` = Dokumente, die gelöscht würden |
+| `DELETE` | `/` | Doppel löschen: `{message, geloescht, uebersprungen, gruppenBereinigt, vonHandPruefen: [Gruppe]}`. `uebersprungen` = Anzahl stehen gelassener Gruppen, `gruppenBereinigt` = nur Gruppen, in denen gelöscht wurde. Alles oder nichts: Lässt sich ein Dokument nicht löschen, 409 `{message}` mit seiner ID, nichts ist gelöscht. Ebenso 409, wenn jemand einen der Belege länger als 5 Sekunden gesperrt hält („… wird gerade bearbeitet …“) |
+
+`Gruppe`: `{dokumentNummer, typ, lieferantName, behalteId, loescheIds, anzahlDuplikate, dokumentIds, vonHandPruefen, grund}`. `anzahlDuplikate` und `dokumentIds` umfassen alle Dokumente der Gruppe. Bei `vonHandPruefen: true` (mehrere von Hand gepflegt; als zweites Netz auch, falls je ein freigegebenes ohne das Recht „genehmigen“ gelöscht würde) ist `behalteId` `null`, `loescheIds` leer und `grund` ein verständlicher Satz; sonst ist `grund` `null`.
 
 ### LieferantDokumentPositionController
 
@@ -2732,7 +2743,8 @@ Alphabetisch, noch nicht alle Controller sind eingetragen. „Endpunkte“ zähl
 | 50 | `LangzeitkrankmeldungMobileController` | `/api/zeiterfassung/langzeitkrankmeldung` | 1 | 10 |
 | 51 | `LeistungController` | `/api/leistungen` | 5 | 8 |
 | 52 | `LieferantAnsprechpartnerController` | `/api/lieferanten/{lieferantId}/ansprechpartner` | 4 | 7 |
-| 53 | `LieferantDokumentController` | `/api/lieferant-dokumente` | 13 | 7 |
+| 53 | `LieferantDokumentController` | `/api/lieferant-dokumente` | 11 | 7 |
+| 53a | `LieferantDoppelController` | `/api/lieferant-dokumente/duplicates` | 2 | 7 |
 | 54 | `LieferantDokumentPositionController` | `/api/bestellungen-uebersicht/positionen` | 4 | 7 |
 | 55 | `LieferantDokumentWartungController` | `/api/admin/lieferant-dokumente` | 1 | 7 |
 | 56 | `LieferantenController` | `/api/lieferanten` | 9 | 7 |

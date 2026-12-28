@@ -16,6 +16,7 @@ import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.service.LieferantDokumentDuplikatService;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
+import org.example.kalkulationsprogramm.service.lieferantduplikat.DoppelZusammenfuehrung;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -144,9 +145,10 @@ class LieferantDokumentDuplikatRepositoryTest {
         anhang.setLieferantDokument(neu);
         anhang = attachmentRepository.saveAndFlush(anhang);
 
+        DoppelZusammenfuehrung zusammenfuehrung = new DoppelZusammenfuehrung(dokumentRepository,
+                attachmentRepository, reklamationRepository, sperreRepository, mock(ERechnungBelegDateien.class));
         LieferantDokumentDuplikatService service = new LieferantDokumentDuplikatService(dokumentRepository,
-                attachmentRepository, reklamationRepository, sperreRepository, null, mock(ERechnungBelegDateien.class),
-                transactionManager);
+                attachmentRepository, null, zusammenfuehrung, transactionManager);
         LieferantDokumentDuplikatService.Ergebnis ergebnis = service.bereinigeDateiDuplikate();
 
         // Behalten wird das Werkstoffzeugnis (von Hand umgestellter Typ), nicht die SONSTIG-Kopie

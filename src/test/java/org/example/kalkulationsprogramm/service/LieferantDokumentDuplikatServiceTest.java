@@ -29,6 +29,7 @@ import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfungSperreRepository;
 import org.example.kalkulationsprogramm.repository.LieferantReklamationRepository;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
+import org.example.kalkulationsprogramm.service.lieferantduplikat.DoppelZusammenfuehrung;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -55,8 +56,11 @@ class LieferantDokumentDuplikatServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new LieferantDokumentDuplikatService(dokumentRepository, attachmentRepository,
-                reklamationRepository, sperreRepository, anhangService, belegDateien, transactionManager);
+        // Echte Regeln: Geprüft wird der Aufräumlauf samt Entscheidung und Zusammenführung
+        var zusammenfuehrung = new DoppelZusammenfuehrung(dokumentRepository, attachmentRepository,
+                reklamationRepository, sperreRepository, belegDateien);
+        service = new LieferantDokumentDuplikatService(dokumentRepository, attachmentRepository, anhangService,
+                zusammenfuehrung, transactionManager);
         lenient().when(dokumentRepository.findDateiDuplikate()).thenReturn(duplikatZeilen);
         lenient().when(dokumentRepository.findAllById(any())).thenAnswer(inv -> {
             Collection<Long> ids = inv.getArgument(0);
