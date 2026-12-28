@@ -43,7 +43,7 @@ export function AusgangsrechnungZeile({ gruppe, erledigt, inArbeit, onBezahlt, o
                 )}
             >
                 {/* Projekt */}
-                <td className="px-3 py-3 text-sm">
+                <td className="px-2 py-3 2xl:px-3 text-sm">
                     {invoice.projektId ? (
                         <button
                             type="button"
@@ -57,30 +57,30 @@ export function AusgangsrechnungZeile({ gruppe, erledigt, inArbeit, onBezahlt, o
                     )}
                 </td>
                 {/* Kunde */}
-                <td className="px-3 py-3 text-sm text-slate-600">{invoice.projektKunde || '–'}</td>
+                <td className="px-2 py-3 2xl:px-3 text-sm text-slate-600">{invoice.projektKunde || '–'}</td>
                 {/* Rechnungsnummer */}
-                <td className="px-3 py-3 text-sm text-slate-900">
+                <td className="px-2 py-3 2xl:px-3 text-sm text-slate-900">
                     <div className="space-y-1">
-                        <span className="block min-w-[9rem] max-w-[16rem] [overflow-wrap:anywhere]">{invoice.rechnungsnummer || '–'}</span>
+                        <span className="block min-w-[7rem] max-w-[16rem] [overflow-wrap:anywhere]">{invoice.rechnungsnummer || '–'}</span>
                         <LetzteMahnstufe mahnung={mahnungen.at(-1)} />
                     </div>
                 </td>
                 {/* Rechnungsdatum, Versandt, Fällig */}
-                <td className="px-3 py-3 text-sm text-slate-600 whitespace-nowrap">{formatDate(invoice.rechnungsdatum)}</td>
-                <td className="px-3 py-3 text-sm text-slate-600 whitespace-nowrap">{formatDate(invoice.emailVersandDatum)}</td>
-                <td className="px-3 py-3 text-sm text-slate-600 whitespace-nowrap">{formatDate(invoice.faelligkeitsdatum)}</td>
+                <td className="px-2 py-3 2xl:px-3 text-sm text-slate-600 whitespace-nowrap">{formatDate(invoice.rechnungsdatum)}</td>
+                <td className="px-2 py-3 2xl:px-3 text-sm text-slate-600 whitespace-nowrap">{formatDate(invoice.emailVersandDatum)}</td>
+                <td className="px-2 py-3 2xl:px-3 text-sm text-slate-600 whitespace-nowrap">{formatDate(invoice.faelligkeitsdatum)}</td>
                 {/* Tage */}
-                <td className={`px-3 py-3 text-sm ${faellig.className}`} title={faellig.label}>{tageText(faellig.diffTage)}</td>
+                <td className={`px-2 py-3 2xl:px-3 text-sm ${faellig.className}`} title={faellig.label}>{tageText(faellig.diffTage)}</td>
                 {/* Betrag */}
-                <td className={cn('px-3 py-3 text-right text-sm font-semibold whitespace-nowrap', erledigt ? 'text-slate-500' : 'text-slate-900')}>
+                <td className={cn('px-2 py-3 2xl:px-3 text-right text-sm font-semibold whitespace-nowrap', erledigt ? 'text-slate-500' : 'text-slate-900')}>
                     <OffenerBetrag rechnung={invoice} />
                 </td>
                 {/* Dokument */}
-                <td className="px-3 py-3 text-center">
+                <td className="px-2 py-3 2xl:px-3 text-center">
                     <PdfKnopf url={invoice.url} titel="Rechnung ansehen" onOeffnen={url => onVorschau(url, invoice.rechnungsnummer || 'Rechnung')} />
                 </td>
                 {/* Bezahlt */}
-                <td className="px-3 py-3 text-center">
+                <td className="px-2 py-3 2xl:px-3 text-center">
                     <label
                         title={inArbeit ? 'Wird gespeichert …' : undefined}
                         className={cn(
@@ -110,7 +110,7 @@ function LetzteMahnstufe({ mahnung }: { mahnung: OffenerPosten | undefined }) {
     if (!mahnung) return null;
     return (
         <span className="flex flex-col items-start gap-0.5">
-            <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700">
+            <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-700">
                 {mahnstufeLabel(mahnung)}
             </span>
             {mussGedrucktWerden(mahnung) && <span className="text-xs text-amber-800">Noch nicht gedruckt</span>}

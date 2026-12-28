@@ -340,16 +340,16 @@ export default function OffenePostenEditor() {
                                     <table className="w-full">
                                         <thead>
                                             <tr className="bg-slate-50 border-b border-slate-200">
-                                                <th className="px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Projekt</th>
-                                                <th className="px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Kunde</th>
-                                                <th className="px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Rechnungsnr.</th>
-                                                <th className="px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Datum</th>
-                                                <th className="px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Versandt</th>
-                                                <th className="px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Fällig</th>
-                                                <th className="px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Tage</th>
-                                                <th className="px-3 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Betrag</th>
-                                                <th className="px-3 py-2.5 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Dokument</th>
-                                                <th className="px-3 py-2.5 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                                <th className="px-2 py-2.5 2xl:px-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Projekt</th>
+                                                <th className="px-2 py-2.5 2xl:px-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Kunde</th>
+                                                <th className="px-2 py-2.5 2xl:px-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Rechnungsnr.</th>
+                                                <th className="px-2 py-2.5 2xl:px-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Datum</th>
+                                                <th className="px-2 py-2.5 2xl:px-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Versandt</th>
+                                                <th className="px-2 py-2.5 2xl:px-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Fällig</th>
+                                                <th className="px-2 py-2.5 2xl:px-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Tage</th>
+                                                <th className="px-2 py-2.5 2xl:px-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Betrag</th>
+                                                <th className="px-2 py-2.5 2xl:px-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Dokument</th>
+                                                <th className="px-2 py-2.5 2xl:px-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
                                                     <span className="inline-flex items-center gap-1">
                                                         Status
                                                         <BezahltInfo />

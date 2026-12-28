@@ -98,6 +98,33 @@ test('Mahnung ohne E-Mail-Adresse drucken: danach steht das Druckdatum da', asyn
     await designPruefung(page, testInfo, 'mahnung-post-gedruckt');
 });
 
+/** So viel Platz bleibt neben der Tabelle, wenn sie so schmal wie möglich wird; negativ = sie muss scrollen. */
+const reserve = (page: Page) => page.locator('table').first().evaluate(tabelle => {
+    const breite = tabelle.style.width;
+    tabelle.style.width = 'min-content';
+    const frei = tabelle.parentElement!.clientWidth - tabelle.getBoundingClientRect().width;
+    tabelle.style.width = breite;
+    return Math.round(frei);
+});
+
+test('Tabelle passt auch mit breiterer Schrift ganz ins Bild', async ({ page }, testInfo) => {
+    await stubbeApi(page);
+    await page.goto('/offeneposten');
+    const zeile = mahnZeile(page);
+    await expect(zeile.getByText('Nicht versendet')).toBeVisible();
+
+    // Windows und Linux haben breitere Systemschriften als der Mac. Mehr Buchstabenabstand
+    // stellt das auf jedem Rechner nach, ohne dass eine bestimmte Schrift installiert sein muss.
+    await page.addStyleTag({ content: 'table, table * { letter-spacing: 0.06em !important; }' });
+
+    expect(await reserve(page)).toBeGreaterThanOrEqual(0);
+    await expect(zeile.getByRole('button', { name: 'RE-2026-001-Z drucken' })).toBeInViewport({ ratio: 1 });
+    // Der schon gedruckte Brief hat mit „Gedruckt am …“ den breitesten Text in der Spalte „Versandt“.
+    await expect(page.locator('tr', { hasText: 'RE-2026-002-Z' }).getByText('05.12.2026')).toBeVisible();
+    await expect(page.getByText('Bezahlt', { exact: true }).first()).toBeInViewport({ ratio: 1 });
+    await designPruefung(page, testInfo, 'mahnung-post-breite-schrift');
+});
+
 test('Info-Knopf erklärt, was beim Drucken passiert', async ({ page }, testInfo) => {
     await stubbeApi(page);
     await page.goto('/offeneposten');
