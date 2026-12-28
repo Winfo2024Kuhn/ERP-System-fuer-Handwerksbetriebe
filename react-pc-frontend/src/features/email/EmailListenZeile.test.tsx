@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -108,5 +108,14 @@ describe('EmailListenZeile', () => {
         await user.click(screen.getByRole('button', { name: 'Entwurf öffnen' }));
         expect(onEntwurf).toHaveBeenCalledWith(entwurf);
         expect(onOeffnen).not.toHaveBeenCalled();
+    });
+
+    it('lädt den Verlauf vor, wenn der Zeiger auf der Zeile ruht', async () => {
+        const fetchMock = vi.fn(() => new Promise<Response>(() => {}));
+        vi.stubGlobal('fetch', fetchMock);
+        zeige();
+        fireEvent.mouseEnter(screen.getByTestId('email-listenzeile').parentElement!);
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/emails/12/thread'));
+        vi.unstubAllGlobals();
     });
 });

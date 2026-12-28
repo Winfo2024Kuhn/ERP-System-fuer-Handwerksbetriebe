@@ -4,25 +4,8 @@ import { DraftThreadBubble } from '../features/email/thread/DraftThreadBubble';
 import { EmailThreadBubble } from '../features/email/thread/EmailThreadBubble';
 import { formatDateLabel, getDayString, isWiederholtesSignaturLogo } from '../features/email/thread/threadFormat';
 import type { EmailThread, EmailThreadEntry } from '../features/email/thread/threadTypes';
-import { cn } from '../lib/utils';
 
 export type { EmailThread, EmailThreadEntry, ThreadAttachment } from '../features/email/thread/threadTypes';
-
-// ─────────────────────────────────────────────────────────────────
-// SkeletonBubble
-// ─────────────────────────────────────────────────────────────────
-
-function SkeletonBubble({ alignRight }: { alignRight: boolean }) {
-    return (
-        <div className={cn('flex items-start gap-3 mb-2', alignRight && 'flex-row-reverse')}>
-            <div className="w-8 h-8 rounded-full bg-slate-200 motion-safe:animate-pulse shrink-0 mt-1" />
-            <div className="flex flex-col gap-1.5" style={{ maxWidth: '70%' }}>
-                <div className="h-3 w-24 bg-slate-200 motion-safe:animate-pulse rounded" />
-                <div className="h-20 bg-slate-200 motion-safe:animate-pulse rounded-xl" />
-            </div>
-        </div>
-    );
-}
 
 // ─────────────────────────────────────────────────────────────────
 // DaySeparator
@@ -47,7 +30,6 @@ function DaySeparator({ label }: { label: string }) {
 
 interface EmailThreadViewProps {
     thread: EmailThread;
-    loading?: boolean;
     onPreview?: (url: string, type: 'image' | 'pdf', name: string) => void;
     onReply?: (entry: EmailThreadEntry, mode: ReplyMode) => void;
     canReplyAll?: (entry: EmailThreadEntry) => boolean;
@@ -60,7 +42,7 @@ interface EmailThreadViewProps {
  * (`EmailThreadBubble`) und Entwürfe (`DraftThreadBubble`) zusammen und blendet
  * wiederholte Signatur-Logos aus. Die Blasen liegen unter `features/email/thread/`.
  */
-export function EmailThreadView({ thread, loading, onPreview, onReply, canReplyAll, onOpenDraft, onDeleteDraft }: EmailThreadViewProps) {
+export function EmailThreadView({ thread, onPreview, onReply, canReplyAll, onOpenDraft, onDeleteDraft }: EmailThreadViewProps) {
     // Thread-übergreifende Anhang-Dedup über originalFilename:sizeBytes.
     // Greift NUR bei kleinen Bildern (Signatur-Logos, die in jeder Nachricht
     // erneut mitkommen). Dokumente und große Bilder bleiben in jeder Nachricht
@@ -81,16 +63,6 @@ export function EmailThreadView({ thread, loading, onPreview, onReply, canReplyA
     // Entwürfe separat herausfiltern – sie werden am Ende des Threads angezeigt
     const regularEmails = emails.filter(e => !e.isDraft);
     const draftEntries = emails.filter(e => e.isDraft);
-
-    if (loading) {
-        return (
-            <div className="flex-1 min-h-0 overflow-auto bg-slate-50 px-3 py-3 space-y-3">
-                <SkeletonBubble alignRight={false} />
-                <SkeletonBubble alignRight={true} />
-                <SkeletonBubble alignRight={false} />
-            </div>
-        );
-    }
 
     return (
         <div data-testid="email-verlauf" className="flex-1 min-h-0 overflow-auto bg-slate-50 px-3 py-3">

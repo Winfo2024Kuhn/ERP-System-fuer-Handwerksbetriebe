@@ -49,6 +49,33 @@ describe('scrolleMittigInDenBlick', () => {
         expect(liste.scrollTo).toHaveBeenCalledWith({ top: 500, behavior: 'smooth' });
     });
 
+    it('lässt ein Element, das knapp hineinpasst, ganz sichtbar', () => {
+        const verlauf = box('auto', { oben: 100, hoehe: 800, inhalt: 5000, scrollTop: 50 });
+        const nachricht = box(null, { oben: 700, hoehe: 780 }, verlauf);
+
+        scrolleMittigInDenBlick(nachricht);
+
+        // 50 + (700 - 100) - (800 - 780) / 2 = 640: oben und unten je 10 Pixel Luft
+        expect(verlauf.scrollTo).toHaveBeenCalledWith({ top: 640, behavior: 'smooth' });
+    });
+
+    it('stellt ein Element, das höher als der Container ist, mit seinem Anfang nach oben, mit etwas Platz darüber', () => {
+        // Langer Newsletter: mittig hieße, der Nutzer landet mitten im Text.
+        const verlauf = box('auto', { oben: 100, hoehe: 400, inhalt: 5000, scrollTop: 50 });
+        const nachricht = box(null, { oben: 700, hoehe: 3000 }, verlauf);
+
+        scrolleMittigInDenBlick(nachricht);
+
+        // 50 + (700 - 100) - 72 = 578
+        expect(verlauf.scrollTo).toHaveBeenCalledWith({ top: 578, behavior: 'smooth' });
+    });
+
+    it('lässt ein zu hohes Element ganz am Anfang stehen, statt den Tagestrenner darüber wegzuschieben', () => {
+        const verlauf = box('auto', { oben: 100, hoehe: 400, inhalt: 5000 });
+        scrolleMittigInDenBlick(box(null, { oben: 162, hoehe: 3000 }, verlauf));
+        expect(verlauf.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+    });
+
     it('lässt overflow-hidden-Hüllen stehen – die kann der Nutzer nicht zurückscrollen', () => {
         const huelle = box('hidden', { oben: 0, hoehe: 800, inhalt: 1200 });
         const liste = box('auto', { oben: 100, hoehe: 400, inhalt: 2000 }, huelle);

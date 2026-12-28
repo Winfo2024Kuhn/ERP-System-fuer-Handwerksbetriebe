@@ -30,8 +30,9 @@ export function EmailThreadBubble({ entry, isFocused, showAvatar, showSenderName
     const [expanded, setExpanded] = useState(isFocused);
     const bubbleRef = useRef<HTMLDivElement>(null);
     const isOut = entry.direction === 'OUT';
-    const preview = useMemo(() => getThreadPreview(entry.htmlBody || entry.snippet || '', { keepForwardedContent: entry.forwarded }),
-        [entry.htmlBody, entry.snippet, entry.forwarded]);
+    // Nur für die zugeklappte Blase: Eine lange HTML-Mail zu zerlegen kostet beim Öffnen spürbar Zeit.
+    const preview = useMemo(() => (expanded ? '' : getThreadPreview(entry.htmlBody || entry.snippet || '', { keepForwardedContent: entry.forwarded })),
+        [expanded, entry.htmlBody, entry.snippet, entry.forwarded]);
 
     // Fokussierte Nachricht mittig in den Verlauf holen – ohne das Seitenlayout mitzuschieben
     // (scrollIntoView schob sonst das ganze E-Mail-Center unter die Menüleiste).

@@ -2,6 +2,7 @@ import { useId } from 'react';
 import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Mail, MessagesSquare, Paperclip } from 'lucide-react';
 import { klartextGrund } from '../../../lib/zustellGrund';
 import { cn } from '../../../lib/utils';
+import { useVerlaufVorladen } from '../useVerlaufVorladen';
 import { formatEmailDate } from './emailsTabFormat';
 import type { EmailsTabEintrag } from './emailsTabTypes';
 
@@ -22,6 +23,7 @@ export function EmailsTabListItem({ email, onOpen }: EmailsTabListItemProps) {
     const betreffId = useId();
     const chipsId = useId();
     const detailsId = useId();
+    const vorladen = useVerlaufVorladen(email.id);
     return (
         <button
             type="button"
@@ -34,6 +36,7 @@ export function EmailsTabListItem({ email, onOpen }: EmailsTabListItemProps) {
                 isThread ? "border-rose-200 hover:border-rose-400 shadow-sm" : "border-slate-200 hover:border-rose-300",
             )}
             onClick={() => onOpen(email)}
+            {...vorladen}
         >
             {/* Linker Akzent-Balken für Verläufe */}
             {isThread && <span aria-hidden="true" className="absolute left-0 top-0 bottom-0 w-1 bg-rose-400" />}

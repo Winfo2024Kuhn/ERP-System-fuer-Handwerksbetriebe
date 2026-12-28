@@ -69,7 +69,7 @@ test('ein Verlauf steht als eine Zeile in der Liste, der Outlook-Verlauf ist ein
     await expect(page.getByText('3 Nachrichten')).toHaveCount(1);
 
     await liste.click();
-    const frame = page.frameLocator('iframe[title="Email Content"]').last();
+    const frame = page.frameLocator('iframe[title="Inhalt der E-Mail"]').last();
     await expect(frame.getByText('erste grobe Zeitschiene', { exact: false })).toBeVisible();
     await expect(frame.getByText('Erika Musterfrau')).toBeVisible();
     await expect(frame.getByText('anbei der Auftrag', { exact: false })).toBeHidden();

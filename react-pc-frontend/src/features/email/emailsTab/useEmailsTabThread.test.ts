@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EmailThread } from '../../../components/EmailThreadView';
+import { FRISCH_MS, holeVerlauf } from '../verlaufVorrat';
 import { useEmailsTabThread } from './useEmailsTabThread';
 
 /** Dummy-Daten (DSGVO): Max Mustermann, max@example.com. */
@@ -14,8 +15,8 @@ function verlauf(id: number, anzahl = 1): EmailThread {
     };
 }
 
-function antwort(body: unknown, ok = true): Response {
-    return { ok, json: () => Promise.resolve(body) } as Response;
+function antwort(body: unknown, status = 200): Response {
+    return new Response(JSON.stringify(body), { status });
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -41,7 +42,7 @@ describe('useEmailsTabThread', () => {
     });
 
     it('setzt den Verlauf auf leer, wenn der Server ablehnt oder das Netz ausfällt', async () => {
-        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(antwort(null, false)));
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(antwort(null, 404)));
         const abgelehnt = renderHook(() => useEmailsTabThread(7));
         await waitFor(() => expect(abgelehnt.result.current.threadLoading).toBe(false));
         expect(abgelehnt.result.current.thread).toBeNull();
@@ -82,14 +83,19 @@ describe('useEmailsTabThread', () => {
         expect(fetchMock).toHaveBeenLastCalledWith('/api/emails/7/thread');
     });
 
-    it('leert beim Neuladen den Verlauf, wenn der Server ablehnt, und behält ihn bei Netzausfall', async () => {
+    it('leert beim Neuladen den Verlauf, wenn der Server ablehnt, und behält ihn bei Störung und Netzausfall', async () => {
         const fetchMock = vi.fn()
             .mockResolvedValueOnce(antwort(verlauf(7)))
             .mockRejectedValueOnce(new Error('offline'))
-            .mockResolvedValueOnce(antwort(null, false));
+            .mockResolvedValueOnce(antwort(null, 500))
+            .mockResolvedValueOnce(antwort(null, 404));
         vi.stubGlobal('fetch', fetchMock);
         const { result } = renderHook(() => useEmailsTabThread(7));
         await waitFor(() => expect(result.current.thread?.rootEmailId).toBe(7));
+
+        act(() => result.current.reloadThread());
+        await waitFor(() => expect(result.current.threadLoading).toBe(false));
+        expect(result.current.thread?.rootEmailId).toBe(7);
 
         act(() => result.current.reloadThread());
         await waitFor(() => expect(result.current.threadLoading).toBe(false));
@@ -159,5 +165,29 @@ describe('useEmailsTabThread', () => {
         act(() => result.current.reloadThread());
         expect(fetchMock).not.toHaveBeenCalled();
         expect(result.current.threadLoading).toBe(false);
+    });
+
+    it('zeigt einen vorgeladenen Verlauf sofort und ohne zweiten Abruf', async () => {
+        const fetchMock = vi.fn().mockResolvedValue(antwort(verlauf(7)));
+        vi.stubGlobal('fetch', fetchMock);
+        await holeVerlauf(7);
+        const { result } = renderHook(() => useEmailsTabThread(7));
+        expect(result.current.threadLoading).toBe(false);
+        expect(result.current.thread?.rootEmailId).toBe(7);
+        await act(async () => {});
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([403, 404])('leert einen gemerkten Verlauf, wenn das stille Nachladen %i meldet', async status => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        try {
+            vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(antwort(verlauf(7))).mockResolvedValueOnce(antwort(null, status)));
+            await holeVerlauf(7);
+            vi.setSystemTime(Date.now() + FRISCH_MS + 1);
+            const { result } = renderHook(() => useEmailsTabThread(7));
+            expect(result.current.thread?.rootEmailId).toBe(7);
+            await waitFor(() => expect(result.current.thread).toBeNull());
+            expect(result.current.threadLoading).toBe(false);
+        } finally { vi.useRealTimers(); }
     });
 });

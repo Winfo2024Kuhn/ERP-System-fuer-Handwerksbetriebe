@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -7,6 +7,7 @@ import { ToastProvider } from '../../components/ui/toast';
 import type { EmailThreadEntry } from './thread/threadTypes';
 import type { EmailItem } from './emailCenterModel';
 import { EmailDetailSpalte } from './EmailDetailSpalte';
+import { holeVerlauf } from './verlaufVorrat';
 
 // Der Verlauf selbst ist getestet; hier zählt nur, was die Spalte mit seinen Rückmeldungen macht.
 vi.mock('../../components/EmailThreadView', () => ({
@@ -35,7 +36,7 @@ const eintrag = (id: number, teil: Partial<EmailThreadEntry> = {}): EmailThreadE
     id, direction: 'IN', fromAddress: 'max@example.com', subject: 'Re: Angebot Treppe', attachments: [], ...teil,
 });
 
-function zeige(teil: Partial<ComponentProps<typeof EmailDetailSpalte>> = {}) {
+function zeigeMitWechsel(teil: Partial<ComponentProps<typeof EmailDetailSpalte>> = {}) {
     const leer = vi.fn();
     const props: ComponentProps<typeof EmailDetailSpalte> = {
         email: mail, ordner: 'inbox', entwuerfe: [], istEigeneAdresse: () => false,
@@ -44,9 +45,11 @@ function zeige(teil: Partial<ComponentProps<typeof EmailDetailSpalte>> = {}) {
         onAntworten: vi.fn(), onEntwurfOeffnen: vi.fn(), onEntwurfLoeschen: vi.fn(() => Promise.resolve()), onVorschau: vi.fn(),
         ...teil,
     };
-    render(<MemoryRouter><ToastProvider><EmailDetailSpalte {...props} /></ToastProvider></MemoryRouter>);
-    return props;
+    const huelle = (p: typeof props) => <MemoryRouter><ToastProvider><EmailDetailSpalte {...p} /></ToastProvider></MemoryRouter>;
+    const ansicht = render(huelle(props));
+    return { props, rerender: (neu: typeof props) => ansicht.rerender(huelle(neu)) };
 }
+const zeige = (teil: Parameters<typeof zeigeMitWechsel>[0] = {}) => zeigeMitWechsel(teil).props;
 
 function stubbeVerlauf(...antworten: Array<Response | (() => Promise<Response>)>) {
     const fetchMock = vi.fn(() => {
@@ -66,6 +69,20 @@ describe('EmailDetailSpalte', () => {
         zeige();
         expect(screen.getByRole('heading', { name: 'Angebot Treppe' })).toBeInTheDocument();
         expect(screen.getByTestId('verlauf-laedt')).toBeInTheDocument();
+    });
+
+    it('klappt beim Wechsel zu einer anderen Mail desselben, schon geladenen Verlaufs deren Nachricht frisch auf', async () => {
+        const emails = [eintrag(5), eintrag(6)];
+        vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(new Response(JSON.stringify(
+            { rootEmailId: 5, focusedEmailId: Number(url.split('/')[3]), emails })))));
+        await holeVerlauf(5);
+        await holeVerlauf(6);
+        const { props, rerender } = zeigeMitWechsel();
+        const vorher = screen.getByTestId('verlauf');
+        rerender({ ...props, email: { ...mail, id: 6 } });
+        expect(screen.getByTestId('verlauf')).not.toBe(vorher);
+        expect(screen.queryByTestId('verlauf-laedt')).toBeNull();
+        await act(async () => {});
     });
 
     it('sagt, wenn der Verlauf nicht geladen werden konnte', async () => {
