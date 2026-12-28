@@ -412,11 +412,12 @@ Aufruf aus dem Projekt-Root. Unter Windows `./mvnw.cmd …`, unter Linux/macOS `
 | `./mvnw clean package` | JAR bauen inkl. Tests (`target/Kalkulationsprogramm-<Version>.jar`) |
 | `./mvnw clean package -DskipTests` | JAR ohne Test-Lauf bauen |
 | `./mvnw test` | Nur Backend-Tests ausführen (JUnit 5 + Spring Boot Test, Datenbank: H2 im Speicher) |
+| `./mvnw test -Dtest=<Klasse>` | Nur eine Testklasse, ohne Coverage-Bericht (mit Bericht: zusätzlich `-Djacoco.skip=false`) |
 | `./mvnw test "-Dtest=DatenbankKompatibilitaet*Test" -Dkompat.db.url=… -Dkompat.db.user=… -Dkompat.db.pass=…` | Datenbank-Tests gegen ein echtes PostgreSQL (Wegwerf-Container `postgres:16`) |
 
 ### Desktop-Frontend (`react-pc-frontend/`)
 
-Aufruf nach `cd react-pc-frontend`. Voraussetzung: `npm install` einmalig. `npm run build` schreibt nach `src/main/resources/static`.
+Aufruf nach `cd react-pc-frontend`. Voraussetzung: `npm install` einmalig. `npm run build` schreibt nach `src/main/resources/static` und löscht dort unter `assets/` die Dateien früherer Builds.
 
 | Befehl | Beschreibung |
 |--------|--------------|

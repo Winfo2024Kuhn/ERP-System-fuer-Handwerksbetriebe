@@ -88,7 +88,7 @@ org.example.email/
 
 ## 3. Frontend-Architektur
 
-Beide Frontends werden mit Vite gebaut. Die Build-Ausgabe liegt eingecheckt unter `src/main/resources/static` (PC-Oberfläche) bzw. `src/main/resources/static/zeiterfassung` (Handy-App) und wird vom Spring-Boot-Backend ausgeliefert. Das Docker-Image baut beide Frontends beim Erstellen frisch aus dem Quellcode (`Dockerfile`, Stufe 1).
+Beide Frontends werden mit Vite gebaut. Die Build-Ausgabe liegt eingecheckt unter `src/main/resources/static` (PC-Oberfläche) bzw. `src/main/resources/static/zeiterfassung` (Handy-App) und wird vom Spring-Boot-Backend ausgeliefert. Jeder Build ersetzt seine eigenen alten Dateien. Das Docker-Image baut beide Frontends beim Erstellen frisch aus dem Quellcode (`Dockerfile`, Stufe 1).
 
 ### 3.1 Desktop-Frontend (`react-pc-frontend/`)
 

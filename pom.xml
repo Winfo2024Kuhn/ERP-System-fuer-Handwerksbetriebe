@@ -358,4 +358,20 @@
         </plugins>
     </build>
 
+    <profiles>
+        <!-- Gezielter Lauf (-Dtest=...): ohne JaCoCo, der Bericht ueber alle Klassen dauert laenger
+             als der Test. Mit Bericht: -Dtest=... -Djacoco.skip=false -->
+        <profile>
+            <id>gezielter-test</id>
+            <activation>
+                <property>
+                    <name>test</name>
+                </property>
+            </activation>
+            <properties>
+                <jacoco.skip>true</jacoco.skip>
+            </properties>
+        </profile>
+    </profiles>
+
 </project>

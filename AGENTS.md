@@ -139,7 +139,7 @@ Bevor du Code schreibst oder änderst, lies die entsprechende Architektur-Dokume
   npm test
   npm run test:e2e  # Playwright E2E-Tests
   ```
-- **Build-Ausgabe ist eingecheckt:** `npm run build` schreibt nach `src/main/resources/static/` (Zeiterfassung nach `static/zeiterfassung/`). Nach Frontend-Änderungen bauen und diese Dateien mitcommitten.
+- **Build-Ausgabe ist eingecheckt:** `npm run build` schreibt nach `src/main/resources/static/` (Zeiterfassung nach `static/zeiterfassung/`). Nach Frontend-Änderungen bauen und diese Dateien mitcommitten, auch die Löschungen (der Build räumt alte Dateien unter `static/assets/` weg).
 
 ---
 

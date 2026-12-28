@@ -35,8 +35,7 @@ Es laufen oft **mehrere Claude-Instanzen parallel** im selben Repo. Du darfst de
 **Ausnahme – Frontend-Build-Artefakte:** Wenn du Frontend-Code geändert und `npm run build` laufen lassen hast, darfst (und sollst) du die daraus entstehenden statischen Assets mit committen, damit der User sie nicht auf einem anderen Rechner neu bauen muss:
 
 - `src/main/resources/static/index.html`
-- `src/main/resources/static/assets/index-*.js`
-- `src/main/resources/static/assets/index-*.css`
+- `src/main/resources/static/assets/` – neue Dateien **und Löschungen**: Der PC-Build räumt die Dateien früherer Builds selbst weg. Bleiben die Löschungen ungestaged, sammeln sich im Repo wieder Tausende alte Dateien an, und jeder Maven-Lauf wird langsam.
 - analoge Dateien aus dem Mobile-Build, falls Mobile betroffen war
 
 Diese gelten als „deine eigenen Änderungen", solange sie aus deinem Build entstanden sind.
@@ -106,6 +105,8 @@ Während der Subagent reviewt, arbeitest du diese Liste ab. Bei jedem Fehler: Ro
 ./mvnw.cmd clean package -DskipTests 2>&1 | tail -20
 ./mvnw.cmd test 2>&1 | tail -40
 ```
+
+Zwischendurch und nach Fixes gezielt testen: `./mvnw test -Dtest=<Klasse>` läuft ohne JaCoCo und ist in Sekunden fertig. Den Volltest nur einmal am Ende.
 
 - Compile-Fehler → fixen.
 - Test-Fail → Root Cause analysieren (nicht Test „grün-fummeln").
@@ -187,7 +188,8 @@ git status
 # Kein "git add .", kein "git add -A". Pfade explizit angeben:
 git add <pfad/zu/eigener/datei1> <pfad/zu/eigener/datei2> ...
 # Falls Frontend gebaut wurde, zusätzlich die Build-Artefakte:
-git add src/main/resources/static/index.html src/main/resources/static/assets/index-*.js src/main/resources/static/assets/index-*.css
+# (der Ordnerpfad nimmt auch die gelöschten alten Dateien mit)
+git add src/main/resources/static/index.html src/main/resources/static/assets
 # Gegencheck: alles im Stage muss aus deiner eigenen Änderungsliste stammen.
 git diff --staged --name-only
 git commit -m "$(cat <<'EOF'
@@ -419,4 +421,4 @@ Issue #<nr>: <geschlossen / kein Issue>
 - **Erst zu, wenn das Issue zu ist.** Nach dem Merge `gh issue view` prüfen und notfalls von Hand `gh issue close`. Und: nur `Closes`/`Fixes`/`Resolves` schließen ein Issue — „Behebt #84" tut gar nichts.
 - **Grüne GitHub-Checks sind hier kein Testnachweis.** Auf PRs läuft nur CodeQL. Was zählt, sind deine lokalen Läufe aus Phase 1.
 - **PR nie von einem geteilten Arbeitsbranch öffnen** – sonst wandert fremde, unfertige Arbeit nach `main`. Eigenen Commit auf einen frischen Branch von `origin/main` cherry-picken.
-- **Nur eigene Dateien stagen** (parallele Sessions!) – Frontend-Build-Artefakte (`static/index.html`, `static/assets/index-*.js|css`) dürfen mit, damit der User auf anderem Rechner kein `npm run build` mehr braucht.
+- **Nur eigene Dateien stagen** (parallele Sessions!) – Frontend-Build-Artefakte (`static/index.html`, `static/assets/` samt Löschungen) dürfen mit, damit der User auf anderem Rechner kein `npm run build` mehr braucht.

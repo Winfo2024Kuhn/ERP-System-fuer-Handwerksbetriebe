@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { readdirSync, readFileSync } from 'fs';
 import { resolve, sep } from 'path';
 import { PDFJS_HILFSORDNER, istPdfjsHilfsdatei, pdfjsHilfsdateiAusUrl, pdfjsHilfsordner } from './src/lib/pdfjsPfad';
+import { alteBuildDateienAufraeumen } from './vite/alteBuildDateien';
 
 const PDFJS_PAKET = resolve(import.meta.dirname, 'node_modules/pdfjs-dist');
 
@@ -65,11 +66,13 @@ function bibliotheksPaket(id: string): string | undefined {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), pdfjsHilfsdateien()],
+  plugins: [react(), pdfjsHilfsdateien(), alteBuildDateienAufraeumen()],
   base: '/',
   build: {
     outDir: resolve(import.meta.dirname, '../src/main/resources/static'),
-    emptyOutDir: false, // Do not delete existing legacy files yet
+    // Hier liegt auch die Handy-App (zeiterfassung/). Alte Dateien des PC-Builds räumt
+    // alteBuildDateienAufraeumen() weg.
+    emptyOutDir: false,
     rollupOptions: {
       output: {
         entryFileNames: 'assets/[name]-[hash].js',
