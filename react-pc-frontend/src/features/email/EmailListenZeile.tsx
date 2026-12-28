@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import type React from 'react';
 import { useDraggable } from '@dnd-kit/core';
 import { FileEdit, MessagesSquare, Paperclip, ShieldQuestion, Star, Trash2 } from 'lucide-react';
@@ -10,6 +11,7 @@ import { ermittleEmailZuordnung } from './emailZuordnung';
 import { PostfachSchild } from './PostfachSchild';
 import { VIELLEICHT_SPAM, verdachtGrund } from './spamVerdacht';
 import { getThreadPreview } from './threadQuotes';
+import { useVerlaufVorladen } from './useVerlaufVorladen';
 
 export interface EmailListenZeileProps {
     email: EmailItem;
@@ -86,10 +88,13 @@ export function EmailListenZeile(props: EmailListenZeileProps) {
     const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
         id: `email-${email.id}`, data: { emailId: email.id }, disabled: !ziehbar,
     });
+    const vorladen = useVerlaufVorladen(email.id);
+    // Gemerkt, weil jeder Klick die ganze Liste neu zeichnet.
+    const vorschau = useMemo(() => getThreadPreview(email.htmlBody || email.body || ''), [email.htmlBody, email.body]);
     const loeschLabel = 'In den Papierkorb (Entf)';
     const sternLabel = email.isStarred ? 'Markierung entfernen' : 'Markieren';
     return (
-        <div ref={setNodeRef} {...attributes} {...listeners} className={cn('outline-none', isDragging && 'opacity-40')}>
+        <div ref={setNodeRef} {...attributes} {...listeners} {...vorladen} className={cn('outline-none', isDragging && 'opacity-40')}>
             <div onClick={(ereignis) => onOeffnen(ereignis, email)} data-testid="email-listenzeile"
                 className={cn('group px-4 py-3 cursor-pointer transition-colors border-l-[3px]',
                     ausgewaehlt ? 'bg-rose-50/80 border-l-rose-500'
@@ -115,7 +120,7 @@ export function EmailListenZeile(props: EmailListenZeileProps) {
                     {email.subject || '(Kein Betreff)'}
                 </p>
                 <p className="text-xs text-slate-400 line-clamp-2">
-                    {getThreadPreview(email.htmlBody || email.body || '') || 'Kein neuer Nachrichtentext'}
+                    {vorschau || 'Kein neuer Nachrichtentext'}
                 </p>
                 <Schilder {...props} />
             </div>

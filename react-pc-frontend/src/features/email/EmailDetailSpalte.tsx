@@ -4,6 +4,7 @@ import { EmailDetailHeader, type EmailDetailHeaderProps } from './EmailDetailHea
 import { hasFurtherRecipients, type DraftItem, type EmailItem, type EmailOrdnerWert, type ReplyMode } from './emailCenterModel';
 import { SpamVerdachtHinweis } from './SpamVerdachtHinweis';
 import type { EmailThreadEntry } from './thread/threadTypes';
+import { VerlaufSkeleton } from './thread/VerlaufSkeleton';
 import { useEmailVerlauf } from './useEmailVerlauf';
 
 interface Props {
@@ -68,16 +69,11 @@ export function EmailDetailSpalte({ email, ordner, kopf, entwuerfe, istEigeneAdr
             <EmailDetailHeader email={email} folder={ordner} {...kopf} />
             {!(ordner && OHNE_VERDACHT_HINWEIS.includes(ordner)) && <SpamVerdachtHinweis email={email} onEinordnen={kopf.onEinordnen} />}
             {laedt ? (
-                <div data-testid="verlauf-laedt" className="flex-1 overflow-auto bg-slate-50 px-6 py-6 space-y-2" aria-busy>
-                    {[false, true, false].map((rechts, i) => (
-                        <div key={i} className={`flex items-end gap-2 mb-2 ${rechts ? 'flex-row-reverse' : ''}`}>
-                            <div className="w-8 h-8 rounded-full bg-slate-200 motion-safe:animate-pulse shrink-0" />
-                            <div className={`motion-safe:animate-pulse bg-slate-200 rounded-2xl h-16 ${rechts ? 'rounded-br-sm w-56' : 'rounded-bl-sm w-64'}`} />
-                        </div>
-                    ))}
-                </div>
+                <VerlaufSkeleton />
             ) : verlauf ? (
                 <EmailThreadView
+                    // Je gewählter Mail eine eigene Ansicht: Im selben Verlauf klappt sonst die falsche Nachricht auf.
+                    key={email.id}
                     thread={verlauf}
                     onPreview={onVorschau}
                     canReplyAll={eintrag => hasFurtherRecipients(eintrag, istEigeneAdresse)}

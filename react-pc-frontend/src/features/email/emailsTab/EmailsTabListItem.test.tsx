@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { EmailsTabListItem } from './EmailsTabListItem';
@@ -119,5 +119,14 @@ describe('EmailsTabListItem', () => {
 
         rerender(<EmailsTabListItem email={mail({ direction: 'OUT' })} onOpen={vi.fn()} />);
         expect(screen.getByText('Ausgang').closest('span')!.querySelector('.lucide-arrow-up-right')).not.toBeNull();
+    });
+
+    it('lädt den Verlauf vor, wenn der Zeiger auf der Zeile ruht', async () => {
+        const fetchMock = vi.fn(() => new Promise<Response>(() => {}));
+        vi.stubGlobal('fetch', fetchMock);
+        rendere(mail());
+        fireEvent.mouseEnter(screen.getByRole('button'));
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/emails/1/thread'));
+        vi.unstubAllGlobals();
     });
 });

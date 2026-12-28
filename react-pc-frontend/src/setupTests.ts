@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach } from 'vitest';
+import { vergissVerlaeufe } from './features/email/verlaufVorrat';
 
 // localStorage/sessionStorage In-Memory-Polyfill für die Test-Umgebung.
 // jsdom liefert beide normalerweise mit; in unserer Pipeline werden sie aber durch
@@ -40,6 +41,7 @@ if (typeof window !== 'undefined') {
     afterEach(() => {
         window.localStorage.clear();
         window.sessionStorage.clear();
+        vergissVerlaeufe();
     });
 }
 

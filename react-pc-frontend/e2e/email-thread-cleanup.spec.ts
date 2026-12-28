@@ -38,7 +38,7 @@ async function openThread(page: Page, htmlBody = replyHtml, entry: Record<string
 
 test('bereinigter Verlauf, aktuelle Signatur und per Tastatur erreichbares Original', async ({ page }, testInfo) => {
     await openThread(page);
-    const frame = page.frameLocator('iframe[title="Email Content"]');
+    const frame = page.frameLocator('iframe[title="Inhalt der E-Mail"]');
     await expect(frame.getByText('Passt, danke.', { exact: true })).toBeVisible();
     await expect(frame.getByText('Aktuelle Signatur', { exact: false })).toBeVisible();
     await expect(frame.getByText('Nachtrag: Bitte morgen liefern.')).toBeVisible();
@@ -70,7 +70,7 @@ test('bereinigter Verlauf, aktuelle Signatur und per Tastatur erreichbares Origi
 
 test('Klartext-Zitate klappen ein, Antworten zwischen Zitaten bleiben sichtbar', async ({ page }) => {
     await openThread(page, 'Aktuelle Antwort\nAm 8. September 2026 schrieb test@example.com:\n> Alte Frage\nMeine erste Antwort\n> Zweite alte Frage\nMeine zweite Antwort');
-    const frame = page.frameLocator('iframe[title="Email Content"]');
+    const frame = page.frameLocator('iframe[title="Inhalt der E-Mail"]');
     await expect(frame.getByText('Alte Frage', { exact: false }).first()).toBeHidden();
     await expect(frame.locator('body')).toContainText('Meine erste Antwort');
     await expect(frame.locator('body')).toContainText('Meine zweite Antwort');
@@ -91,7 +91,7 @@ const forwardHtml = '<div>Zur Info, bitte Angebot prüfen.</div><hr>'
 
 test('Weiterleitung mit älterem Verlauf: weitergeleitete Mail sichtbar, alter Verlauf eingeklappt', async ({ page }, testInfo) => {
     await openThread(page, forwardHtml, { subject: 'WG: Angebot Geländer', forwarded: true });
-    const frame = page.frameLocator('iframe[title="Email Content"]');
+    const frame = page.frameLocator('iframe[title="Inhalt der E-Mail"]');
     await expect(frame.getByText('Zur Info, bitte Angebot prüfen.')).toBeVisible();
     await expect(frame.getByText('Angebot Geländer', { exact: false }).first()).toBeVisible();
     await expect(frame.getByText('Weitergeleitetes Angebot: Geländer 12 m')).toBeVisible();

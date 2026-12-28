@@ -31,7 +31,7 @@ test('Neue Mail: Text markieren, Link mit eigenem Text einfügen, ändern und se
     await page.goto('/emails/inbox/701');
 
     // Verlauf: die nackte Adresse ist ein Link, der in einem neuen Tab öffnet (nicht anklicken).
-    const verlaufLink = page.frameLocator('iframe[title="Email Content"]').first().locator(`a[href="${PLAN_IM_VERLAUF}"]`);
+    const verlaufLink = page.frameLocator('iframe[title="Inhalt der E-Mail"]').first().locator(`a[href="${PLAN_IM_VERLAUF}"]`);
     await expect(verlaufLink).toHaveText(PLAN_IM_VERLAUF);
     await expect(verlaufLink).toHaveAttribute('target', '_blank');
     await expect(verlaufLink).toHaveAttribute('rel', 'noopener noreferrer');

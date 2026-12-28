@@ -1,7 +1,13 @@
+/** So viel bleibt über einem zu hohen Element sichtbar, z. B. der Tagestrenner im Verlauf. */
+const PLATZ_DARUEBER_PX = 72;
+
 /**
  * Holt ein Element mittig in den sichtbaren Bereich – wie
  * `scrollIntoView({ block: 'center' })`, aber nur über Container, die der
  * Nutzer auch selbst scrollen kann (`overflow-y: auto | scroll`).
+ *
+ * Ist das Element höher als der Container (langer Newsletter), steht sein Anfang oben,
+ * mit etwas Platz darüber: Mittig hieße, der Nutzer landet mitten im Text.
  *
  * Warum nicht scrollIntoView: Das scrollt jeden Vorfahren mit, auch Hüllen mit
  * `overflow-hidden` (z. B. `h-dvh … overflow-hidden` in MainLayout). Die lassen
@@ -34,14 +40,16 @@ export function scrolleMittigInDenBlick(element: HTMLElement): void {
     }
 }
 
-/** Scrollt den Container so, dass das Element mittig steht; gibt die Verschiebung zurück. */
+/** Scrollt den Container so, dass das Element mittig steht (ist es zu hoch: oben beginnt); gibt die Verschiebung zurück. */
 function zentriere(container: HTMLElement, istDokument: boolean, elementOben: number, hoehe: number, behavior: ScrollBehavior): number {
     const maxScroll = container.scrollHeight - container.clientHeight;
     if (maxScroll <= 0 || typeof container.scrollTo !== 'function') return 0;
 
     const sichtOben = istDokument ? 0 : container.getBoundingClientRect().top + container.clientTop;
-    const mittig = container.scrollTop + elementOben - sichtOben - (container.clientHeight - hoehe) / 2;
-    const ziel = Math.min(Math.max(mittig, 0), maxScroll);
+    const uebrig = container.clientHeight - hoehe;
+    const platzDarueber = uebrig >= 0 ? uebrig / 2 : PLATZ_DARUEBER_PX;
+    const wunsch = container.scrollTop + elementOben - sichtOben - platzDarueber;
+    const ziel = Math.min(Math.max(wunsch, 0), maxScroll);
     const verschiebung = ziel - container.scrollTop;
     container.scrollTo({ top: ziel, behavior });
     return verschiebung;

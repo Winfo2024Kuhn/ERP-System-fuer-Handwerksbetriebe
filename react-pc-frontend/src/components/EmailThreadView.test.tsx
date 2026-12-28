@@ -4,7 +4,7 @@ import { EmailThreadView } from './EmailThreadView';
 import type { EmailThread } from './EmailThreadView';
 import { scrolleMittigInDenBlick } from '../lib/scrollInDenBlick';
 
-// EmailContentFrame nutzt iframe + srcDoc – im jsdom nicht vollständig unterstützt.
+// Der Mail-Rahmen selbst ist in EmailContentFrame.test.tsx geprüft.
 // Wir mocken die Komponente als einfaches div mit dem HTML-Inhalt.
 vi.mock('./EmailContentFrame', () => ({
     EmailContentFrame: ({ html }: { html: string }) => (
@@ -60,14 +60,6 @@ function makeThread(overrides?: Partial<EmailThread>): EmailThread {
 // ─────────────────────────────────────────────────────────────────
 
 describe('EmailThreadView', () => {
-
-    it('rendert Skeleton-Loading wenn loading=true', () => {
-        const thread = makeThread();
-        const { container } = render(<EmailThreadView thread={thread} loading={true} />);
-        // Skeleton-Bubbles pulsieren (nur bei erlaubter Bewegung)
-        const skeletons = container.querySelectorAll('.motion-safe\\:animate-pulse');
-        expect(skeletons.length).toBeGreaterThan(0);
-    });
 
     it('zeigt alle Nachrichten des Threads an', () => {
         render(<EmailThreadView thread={makeThread()} />);

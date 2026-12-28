@@ -10,6 +10,7 @@ import { EmailThreadView } from '../../../components/EmailThreadView';
 import type { EmailThread, EmailThreadEntry } from '../../../components/EmailThreadView';
 import { toSafeResourceUrl } from '../../../lib/htmlSanitizer';
 import type { EmailComposeKopfDaten } from '../compose/emailComposeAnzeige';
+import { VerlaufSkeleton } from '../thread/VerlaufSkeleton';
 import { AntwortKopf, VerlaufKopf } from './EmailsTabThreadKopf';
 import { useEmailsTabEntwurfLoeschen } from './useEmailsTabEntwurfLoeschen';
 import type { EmailsTabReply } from './useEmailsTabReply';
@@ -173,7 +174,7 @@ function EmailsTabThreadContent({
             </div>
         );
     }
-    if (threadLoading && !thread) return <EmailsTabThreadSkeleton />;
+    if (threadLoading && !thread) return <VerlaufSkeleton />;
     if (thread) {
         return (
             <EmailThreadView
@@ -200,17 +201,4 @@ function EmailsTabAnhangVorschau({ anhang, onClose }: { anhang: Anhang | null; o
     if (!anhang) return null;
     if (anhang.type === 'image') return <ImageViewer src={anhang.url} alt={anhang.name} onClose={onClose} />;
     return <DocumentPreviewModal doc={{ url: anhang.url, title: anhang.name }} isPdf onClose={onClose} />;
-}
-
-function EmailsTabThreadSkeleton() {
-    return (
-        <div aria-hidden="true" className="flex-1 overflow-auto bg-slate-50 px-6 py-6 space-y-2">
-            {[false, true, false].map((right, i) => (
-                <div key={i} className={`flex items-end gap-2 mb-2 ${right ? 'flex-row-reverse' : ''}`}>
-                    <div className="w-8 h-8 rounded-full bg-slate-200 motion-safe:animate-pulse shrink-0" />
-                    <div className={`motion-safe:animate-pulse bg-slate-200 rounded-2xl h-16 ${right ? 'rounded-br-sm w-56' : 'rounded-bl-sm w-64'}`} />
-                </div>
-            ))}
-        </div>
-    );
 }

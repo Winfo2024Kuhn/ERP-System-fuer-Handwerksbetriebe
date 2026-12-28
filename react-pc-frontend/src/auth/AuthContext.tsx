@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { vergissDokumentPositionen } from '../features/bestellungen/dokumentPositionen';
+import { vergissVerlaeufe } from '../features/email/verlaufVorrat';
 import { entferneAltenAnmeldeCode } from '../lib/frontendProfil';
 
 export interface AuthUser {
@@ -141,8 +142,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [loading, setLoading] = useState(true);
     const [verbindungsProblem, setVerbindungsProblem] = useState(false);
 
+    const letzterBenutzer = useRef<number | null>(null);
+
     /** Übernimmt das Ergebnis der Anmeldeprüfung in den Zustand. */
     const uebernehmeAnmeldung = useCallback((ergebnis: Anmeldestand): AuthUser | null => {
+        // Gemerkte E-Mail-Verläufe gehören genau einem Benutzer
+        if (letzterBenutzer.current !== (ergebnis.user?.id ?? null)) vergissVerlaeufe();
+        letzterBenutzer.current = ergebnis.user?.id ?? null;
         setVerbindungsProblem(ergebnis.verbindungsProblem);
         setUser(ergebnis.user);
         syncFrontendUserSelection(ergebnis.user);
@@ -210,8 +216,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } finally {
             setUser(null);
             syncFrontendUserSelection(null);
-            // Gemerkte Artikelpositionen gehören zur Sitzung des abgemeldeten Benutzers
+            // Gemerkte Artikelpositionen und E-Mail-Verläufe gehören zur Sitzung des abgemeldeten Benutzers
             vergissDokumentPositionen();
+            vergissVerlaeufe();
         }
     }, []);
 
