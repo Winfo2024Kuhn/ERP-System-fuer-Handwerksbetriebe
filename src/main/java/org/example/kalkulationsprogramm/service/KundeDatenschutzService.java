@@ -23,6 +23,7 @@ import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
 import org.example.kalkulationsprogramm.dto.Kunde.KundeLoeschPruefungDto;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
+import org.example.kalkulationsprogramm.repository.AnfrageZugangMailRepository;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
 import org.example.kalkulationsprogramm.repository.DokumentFreigabeRepository;
 import org.example.kalkulationsprogramm.repository.KalenderEintragRepository;
@@ -112,6 +113,7 @@ public class KundeDatenschutzService {
     private final DokumentFreigabeRepository freigabeRepository;
     private final ProjektDokumentRepository projektDokumentRepository;
     private final KundeAnsprechpartnerService ansprechpartnerService;
+    private final AnfrageZugangMailRepository zugangMailRepository;
 
     /** Was hängt am Kunden, und bis wann müsste bei einer Sperre aufbewahrt werden? */
     @Transactional(readOnly = true)
@@ -431,6 +433,7 @@ public class KundeDatenschutzService {
         kalenderRepository.loeseVonKunde(kundeId);
         anrufRepository.loeseVonKunde(kundeId);
         sprachnachrichtRepository.loeseVonKunde(kundeId);
+        zugangMailRepository.loescheAlleVonKunde(kundeId);
     }
 
     private Kunde ladeKunde(Long kundeId) {

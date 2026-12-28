@@ -54,6 +54,26 @@ function rendere(props: Partial<EmailsTabProps> = {}) {
 
 const zeilen = () => screen.queryAllByRole('button', { name: /^Anfrage \d+$/ });
 
+describe('EmailsTab – neu laden von außen', () => {
+    const reiter = (neuLadenSignal: number) => (
+        <MemoryRouter><ToastProvider>
+            <EmailsTab bezug="projekt" bezugId={12} projektId={12} neuLadenSignal={neuLadenSignal} />
+        </ToastProvider></MemoryRouter>
+    );
+
+    it('lädt die Liste still neu; Liste, Suche und eine offene neue E-Mail bleiben stehen', async () => {
+        const { rerender } = render(reiter(0));
+        await antworte(reiterSeite([reiterEintrag(1)]));
+        fireEvent.click(screen.getByRole('button', { name: /Neue E-Mail/ }));
+        rerender(reiter(1));
+        await waitFor(() => expect(reiterAufrufe()).toHaveLength(2));
+        expect(zeilen()).toHaveLength(1);
+        await antworte(reiterSeite([reiterEintrag(2), reiterEintrag(1)]));
+        expect(zeilen()).toHaveLength(2);
+        expect(screen.getByRole('button', { name: 'Neue E-Mail gesendet' })).toBeInTheDocument();
+    });
+});
+
 describe('EmailsTab – Liste vom Server', () => {
     it('zeigt beim Laden Platzhalter, dann die erste Seite mit Zähler, „Mehr laden“ hängt an', async () => {
         const { container } = rendere();

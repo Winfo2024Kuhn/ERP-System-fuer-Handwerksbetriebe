@@ -1,47 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ConfirmProvider } from '../../../components/ui/confirm-dialog';
-import { ToastProvider } from '../../../components/ui/toast';
-import { AnfrageKopf, type AnfrageKopfProps } from '../AnfrageKopf';
-import type { AnfrageZugang } from './zugangApi';
+import type { AnfrageKopfProps } from '../AnfrageKopf';
+import { ERIKA, MAX, aufrufe, frei, kopf, letzter, stand, stubZugangApi, zu } from './zugangTestHilfe';
 
-const MAX = 'max@example.com';
-const ERIKA = 'erika@example.com';
-const frei = (email: string, gueltigBis = '2027-01-27') => ({ email, frei: true, gueltigBis });
-const zu = (email: string) => ({ email, frei: false, gueltigBis: null });
-const stand = (teil: Partial<AnfrageZugang> = {}): AnfrageZugang =>
-    ({ sichtbar: true, bezeichnung: 'Demo', stoerung: null, zugaenge: [zu(MAX)], mailVerschickt: null, ...teil });
 const NICHT_SICHTBAR = stand({ sichtbar: false, bezeichnung: null, zugaenge: [] });
 
-interface Aufruf { url: string; methode: string; body: unknown; antworte: (daten: unknown, status?: number) => void; scheitere: () => void }
-let aufrufe: Aufruf[];
-
-/** Jede Antwort wird im Test von Hand gegeben, damit Zwischenzustände prüfbar sind. */
-beforeEach(() => {
-    aufrufe = [];
-    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => new Promise<Response>((fertig, fehler) => {
-        aufrufe.push({
-            url,
-            methode: init?.method ?? 'GET',
-            body: init?.body ? JSON.parse(init.body as string) : undefined,
-            antworte: (daten, status = 200) => fertig(new Response(JSON.stringify(daten), { status })),
-            scheitere: () => fehler(new TypeError('offline')),
-        });
-    })));
-});
+beforeEach(stubZugangApi);
 afterEach(() => { vi.unstubAllGlobals(); });
-
-function kopf(teil: Partial<AnfrageKopfProps['anfrage']> = {}, onVerlaufGeaendert?: AnfrageKopfProps['onVerlaufGeaendert']) {
-    return (
-        <ConfirmProvider><ToastProvider>
-            <AnfrageKopf
-                anfrage={{ id: 8, bauvorhaben: 'Demo-Zugang - Metallbau', betrag: 0, kundenEmails: [MAX], ...teil }}
-                onBack={vi.fn()} onEdit={vi.fn()} onLoeschen={vi.fn()} onVerlaufGeaendert={onVerlaufGeaendert}
-            />
-        </ToastProvider></ConfirmProvider>
-    );
-}
 
 async function zeige(daten: unknown, onVerlaufGeaendert?: AnfrageKopfProps['onVerlaufGeaendert']) {
     const ansicht = render(kopf({}, onVerlaufGeaendert));
@@ -49,7 +15,6 @@ async function zeige(daten: unknown, onVerlaufGeaendert?: AnfrageKopfProps['onVe
     await waitFor(() => expect(aufrufe).toHaveLength(1));
     return ansicht;
 }
-const letzter = () => aufrufe[aufrufe.length - 1];
 const knopf = (name: string | RegExp) => screen.findByRole('button', { name });
 const knopfnamen = () => within(screen.getByRole('button', { name: 'Bearbeiten' }).parentElement!)
     .getAllByRole('button').map(b => b.textContent?.trim() || b.getAttribute('aria-label'));
@@ -103,7 +68,7 @@ describe('Zugang freigeben', () => {
         await userEvent.click(await knopf('Demo freigeben'));
         const dialog = screen.getByRole('dialog', { name: 'Demo freigeben' });
         expect(within(dialog).getByText(MAX)).toBeInTheDocument();
-        expect(dialog).toHaveTextContent('Ist eine Mail mit der Anleitung vorgesehen, geht sie gleich mit raus.');
+        expect(dialog).toHaveTextContent('Ist eine Mail mit der Anleitung vorgesehen, geht sie danach automatisch raus.');
         expect(aufrufe).toHaveLength(1);
 
         const bestaetigen = within(dialog).getByRole('button', { name: 'Demo freigeben' });
@@ -315,6 +280,9 @@ describe('Freier Zugang', () => {
         expect(info).toHaveTextContent('auch wenn die Anfrage vorher beendet oder zum Projekt wird');
         expect(info).toHaveTextContent('nach ‚Entziehen‘ ist keine neue Anmeldung mehr möglich');
         expect(info).toHaveTextContent('Entzieh den Zugang, bevor du Titel oder E-Mail-Adresse der Anfrage änderst');
+        expect(info).toHaveTextContent('je nach Einrichtung einige Minuten später');
+        expect(info).toHaveTextContent('eine wartende Mail wird nicht mehr verschickt');
+        expect(info).toHaveTextContent('nicht mehr verschickt, ebenso wenn die Anfrage vorher in ein Projekt übernommen wird');
         expect(info).not.toHaveTextContent(/ab heute neu|Ende seiner Anmeldung/);
     });
 });

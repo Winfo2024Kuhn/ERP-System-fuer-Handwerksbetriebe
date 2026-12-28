@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
@@ -16,6 +17,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -34,20 +36,24 @@ import org.example.kalkulationsprogramm.repository.AnfrageRepository;
 import org.example.kalkulationsprogramm.service.mail.AnfrageMailVersand;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+@ExtendWith(OutputCaptureExtension.class)
 class AnfrageZugangServiceTest {
 
     private static final String MAX = "max@example.com";
     private static final String ERIKA = "Erika@example.com";
     private static final LocalDate BIS = LocalDate.of(2027, 1, 27);
-    private static final ZugangFreigabe.Mail MAIL = new ZugangFreigabe.Mail("Dein Zugang", "<p>Hallo Max</p>");
+    private static final ZugangFreigabe.Mail MAIL = new ZugangFreigabe.Mail("Dein Zugang", "<p>Hallo Max</p>", 0);
 
     private static final String LAEUFT_SCHON =
             "Für diese Adresse läuft gerade schon eine Änderung. Bitte gleich noch einmal versuchen.";
@@ -56,12 +62,14 @@ class AnfrageZugangServiceTest {
     private final AnfrageNotizRepository notizen = mock(AnfrageNotizRepository.class);
     private final ZugangDienstClient dienst = mock(ZugangDienstClient.class);
     private final AnfrageMailVersand mailVersand = mock(AnfrageMailVersand.class);
+    private final WartendeZugangMails wartende = mock(WartendeZugangMails.class);
     private final Mitarbeiter verfasser = new Mitarbeiter();
     private Anfrage anfrage;
     private AnfrageZugangService service;
 
     @BeforeEach
     void setUp() {
+        verfasser.setId(9L);
         anfrage = new Anfrage();
         anfrage.setId(42L);
         anfrage.setBauvorhaben("Demo-Zugang - Metallbau, 2 bis 5 Mitarbeiter");
@@ -77,11 +85,11 @@ class AnfrageZugangServiceTest {
 
     private AnfrageZugangService mit(String adresse) {
         return new AnfrageZugangService(anfragen, new AnfrageZugangEinstellungen(adresse, "geheim", "demo-zugang", "Demo"),
-                dienst, mailVersand, notizen);
+                dienst, mailVersand, wartende, new ZugangNotizen(notizen), new ZugangVorgaenge());
     }
 
     private static AnfrageZugangDto.Zugang zugang(String email, LocalDate bis) {
-        return new AnfrageZugangDto.Zugang(email, bis != null, bis);
+        return new AnfrageZugangDto.Zugang(email, bis != null, bis, null);
     }
 
     private String notiz() {
@@ -230,7 +238,7 @@ class AnfrageZugangServiceTest {
     void fremdesHtmlWirdBereinigtUndDerBetreffBleibtEinzeilig() {
         given(dienst.freigeben(anyString(), anyString())).willReturn(new ZugangFreigabe(BIS, new ZugangFreigabe.Mail(
                 "Zugang\r\nBcc: boese@example.com" + "x".repeat(500),
-                "<p onclick=\"a()\">Hallo</p><script>alert(1)</script><a href=\"javascript:alert(1)\">x</a>")));
+                "<p onclick=\"a()\">Hallo</p><script>alert(1)</script><a href=\"javascript:alert(1)\">x</a>", 0)));
 
         service.freigeben(42L, MAX, verfasser);
 
@@ -242,9 +250,9 @@ class AnfrageZugangServiceTest {
 
     @Test
     void unbrauchbareMailWirdNichtVerschickt() {
-        for (var mail : List.of(new ZugangFreigabe.Mail(" \n", "<p>Hallo</p>"), new ZugangFreigabe.Mail("Betreff", null),
-                new ZugangFreigabe.Mail("Betreff", "<script>alert(1)</script>"),
-                new ZugangFreigabe.Mail("Betreff", "a".repeat(100_001)))) {
+        for (var mail : List.of(new ZugangFreigabe.Mail(" \n", "<p>Hallo</p>", 0), new ZugangFreigabe.Mail("Betreff", null, 5),
+                new ZugangFreigabe.Mail("Betreff", "<script>alert(1)</script>", 0),
+                new ZugangFreigabe.Mail("Betreff", "a".repeat(100_001), 5))) {
             given(dienst.freigeben(anyString(), anyString())).willReturn(new ZugangFreigabe(BIS, mail));
 
             assertThat(service.freigeben(42L, MAX, verfasser).mailVerschickt()).isFalse();
@@ -276,6 +284,91 @@ class AnfrageZugangServiceTest {
         doThrow(new DataIntegrityViolationException("weg")).when(notizen).save(any());
 
         assertThat(service.freigeben(42L, MAX, verfasser).zugaenge()).contains(zugang(MAX, BIS));
+    }
+
+    // --- Mail erst später ---
+
+    private static final ZugangFreigabe.Mail SPAETER = new ZugangFreigabe.Mail("Dein Zugang", "<p>Hallo Max</p><script>x</script>", 5);
+    private static final Instant GEPLANT = Instant.parse("2026-12-28T10:05:00Z");
+
+    @Test
+    void mitVerzoegerungWirdDieBereinigteMailVorgemerktStattVerschickt() {
+        given(dienst.freigeben(anyString(), anyString())).willReturn(new ZugangFreigabe(BIS, SPAETER));
+        given(wartende.geplant(42L)).willReturn(Map.of(MAX, GEPLANT));
+
+        AnfrageZugangDto antwort = service.freigeben(42L, MAX, verfasser);
+
+        assertThat(antwort.mailVerschickt()).isNull();
+        assertThat(antwort.zugaenge()).containsExactly(new AnfrageZugangDto.Zugang(MAX, true, BIS, GEPLANT), zugang(ERIKA, null));
+        ArgumentCaptor<AnfrageMailVersand.Mail> mail = ArgumentCaptor.forClass(AnfrageMailVersand.Mail.class);
+        verify(wartende).merke(eq(42L), eq(9L), mail.capture(), eq(Duration.ofMinutes(5)));
+        assertThat(mail.getValue().empfaenger()).isEqualTo(MAX);
+        assertThat(mail.getValue().html()).isEqualTo("<p>Hallo Max</p>");
+        assertThat(notiz()).startsWith("Demo freigegeben");
+        verifyNoInteractions(mailVersand);
+    }
+
+    @Test
+    void laesstSichDieMailNichtVormerkenGiltSieAlsNichtVerschickt() {
+        given(dienst.freigeben(anyString(), anyString())).willReturn(new ZugangFreigabe(BIS, SPAETER));
+        doThrow(new DataIntegrityViolationException("weg")).when(wartende).merke(any(), any(), any(), any());
+
+        AnfrageZugangDto antwort = service.freigeben(42L, MAX, verfasser);
+
+        assertThat(antwort.mailVerschickt()).isFalse();
+        assertThat(antwort.zugaenge()).contains(zugang(MAX, BIS));
+    }
+
+    @Test
+    void sofortigeMailErsetztEineWartende() {
+        given(dienst.freigeben(anyString(), anyString())).willReturn(new ZugangFreigabe(BIS, MAIL));
+
+        service.freigeben(42L, MAX, verfasser);
+
+        var reihenfolge = inOrder(wartende, mailVersand);
+        reihenfolge.verify(wartende).loesche(42L, MAX);
+        reihenfolge.verify(mailVersand).versende(any(), any());
+    }
+
+    /** Ein Dienst, der nur beim ersten Freigeben eine Mail mitgibt, soll sie beim Verlängern nicht verlieren. */
+    @Test
+    void ohneNeueMailBleibtDieWartendeStehen() {
+        given(dienst.freigeben(anyString(), anyString())).willReturn(new ZugangFreigabe(BIS, null));
+
+        service.freigeben(42L, MAX, verfasser);
+
+        verify(wartende, never()).loesche(any(), any());
+    }
+
+    @Test
+    void derStandNenntDieWartendeMailAuchBeiStoerung() {
+        given(wartende.geplant(42L)).willReturn(Map.of("erika@example.com", GEPLANT));
+        given(dienst.stand(anyList())).willThrow(new ZugangDienstException("weg"));
+
+        assertThat(service.stand(42L).zugaenge()).containsExactly(zugang(MAX, null),
+                new AnfrageZugangDto.Zugang(ERIKA, false, null, GEPLANT));
+    }
+
+    @Test
+    void unlesbareWartelisteMachtAusDerFreigabeKeinenFehler(CapturedOutput log) {
+        given(dienst.freigeben(anyString(), anyString())).willReturn(new ZugangFreigabe(BIS, SPAETER));
+        given(wartende.geplant(42L)).willThrow(new IllegalStateException("Fehler bei max@example.com"));
+
+        assertThat(service.freigeben(42L, MAX, verfasser).zugaenge()).containsExactly(zugang(MAX, BIS), zugang(ERIKA, null));
+
+        assertThat(log).contains("Anfrage 42: Wartende Mails nicht lesbar (IllegalStateException)").doesNotContain(MAX);
+    }
+
+    /** Auch wenn der Dienst nicht antwortet: Er kann schon gesperrt haben. */
+    @Test
+    void entziehenLoeschtDieWartendeMailVorDemAufruf() {
+        doThrow(new ZugangDienstException("keine Antwort")).when(dienst).entziehen(MAX);
+
+        assertStatus(HttpStatus.BAD_GATEWAY, () -> service.entziehen(42L, MAX, verfasser));
+
+        var reihenfolge = inOrder(wartende, dienst);
+        reihenfolge.verify(wartende).loescheAlleAn(MAX);
+        reihenfolge.verify(dienst).entziehen(MAX);
     }
 
     // --- Prüfungen für beide Knöpfe ---

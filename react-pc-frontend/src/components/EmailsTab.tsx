@@ -46,6 +46,9 @@ export interface EmailsTabProps {
     /** Nach gesendeter Antwort oder neuer E-Mail, z. B. damit der Editor die Zahl am Reiter auffrischt. */
     onEmailSent?: () => void;
 
+    /** Ändert sich die Zahl, lädt die Liste still neu; offene Mails, Entwürfe und die Suche bleiben stehen. */
+    neuLadenSignal?: number;
+
     // Optional: Show/hide compose button (defaults to true)
     showComposeButton?: boolean;
 
@@ -67,6 +70,7 @@ export const EmailsTab: React.FC<EmailsTabProps> = ({
     projekt,
     anfrage,
     onEmailSent,
+    neuLadenSignal = 0,
     showComposeButton = true,
     showReplyButton = true,
 }) => {
@@ -74,6 +78,11 @@ export const EmailsTab: React.FC<EmailsTabProps> = ({
 
     const liste = useEmailsTabListe(bezug, bezugId);
     const { neuLaden } = liste;
+    const [bekanntesSignal, setBekanntesSignal] = useState(neuLadenSignal);
+    if (bekanntesSignal !== neuLadenSignal) {
+        setBekanntesSignal(neuLadenSignal);
+        neuLaden();
+    }
     const [showComposeModal, setShowComposeModal] = useState(false);
     // Betreff beim Öffnen merken: Nach einer Antwort lädt die Liste neu, der Verlauf zeigt dann eine neuere Mail.
     const [selected, setSelected] = useState<{ id: number; subject: string } | null>(null);

@@ -51,7 +51,7 @@ class AnfrageZugangEinstellungen {
         return eingerichtet() && titel != null && titel.toLowerCase(Locale.ROOT).contains(stichwort);
     }
 
-    private boolean eingerichtet() {
+    boolean eingerichtet() {
         return !adresse.isEmpty() && !schluessel.isEmpty() && !stichwort.isEmpty();
     }
 

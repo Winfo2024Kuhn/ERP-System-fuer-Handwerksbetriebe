@@ -73,6 +73,24 @@ class LaufendeVorgaengeTest {
         assertThat(vorgaenge.einmal("a", "entziehen", () -> "geht wieder")).isEqualTo("geht wieder");
     }
 
+    @Test
+    void hintergrundarbeitLaeuftNurWennNichtsAnderesLaeuftUndSperrtSolange() {
+        AtomicInteger laeufe = new AtomicInteger();
+        vorgaenge.einmal("a", "freigeben", () -> {
+            assertThat(vorgaenge.wennFrei("a", laeufe::incrementAndGet)).isFalse();
+            return "fertig";
+        });
+
+        assertThat(vorgaenge.wennFrei("a", () -> {
+            laeufe.incrementAndGet();
+            assertThat(vorgaenge.wennFrei("a", laeufe::incrementAndGet)).isFalse();
+            assertThatThrownBy(() -> vorgaenge.einmal("a", "entziehen", () -> "x")).isSameAs(KONFLIKT);
+        })).isTrue();
+        assertThat(laeufe).hasValue(1);
+        assertThatThrownBy(() -> vorgaenge.wennFrei("a", () -> { throw KONFLIKT; })).isSameAs(KONFLIKT);
+        assertThat(vorgaenge.einmal("a", "entziehen", () -> "wieder frei")).isEqualTo("wieder frei");
+    }
+
     private static void warte(CountDownLatch latch) {
         try {
             if (!latch.await(5, TimeUnit.SECONDS)) {

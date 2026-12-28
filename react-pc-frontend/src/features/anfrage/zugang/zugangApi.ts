@@ -6,6 +6,8 @@ export interface ZugangAdresse {
     frei: boolean;
     /** ISO-Datum, `null` solange nicht frei. */
     gueltigBis: string | null;
+    /** Zeitpunkt mit Zeitzone, zu dem die Mail mit der Anleitung rausgeht; `null` = keine Mail wartet. */
+    mailGeplantUm: string | null;
 }
 
 export interface AnfrageZugang {
@@ -16,7 +18,7 @@ export interface AnfrageZugang {
     /** Satz für den Nutzer, wenn der Freigabe-Dienst nicht antwortet. */
     stoerung: string | null;
     zugaenge: ZugangAdresse[];
-    /** Nur nach dem Freigeben: ging die Mail raus? `null` = es war keine vorgesehen. */
+    /** Nur nach dem Freigeben: ging die Mail sofort raus? `null` = keine sofort verschickt, evtl. wartet sie (`mailGeplantUm`). */
     mailVerschickt: boolean | null;
 }
 

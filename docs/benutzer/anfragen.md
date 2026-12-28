@@ -58,12 +58,14 @@ Diese Funktion ist nur zu sehen, wenn sie für den Betrieb eingerichtet ist, und
 
 1. Anfrage öffnen und oben „… freigeben“ wählen.
 2. Im Fenster steht die E-Mail-Adresse, die freigeschaltet wird. Hat die Anfrage mehrere Adressen, die richtige auswählen.
-3. Bestätigen. Eine Notiz steht danach im Reiter „Tagebuch“ (nicht in der Handy-App). Ist eine Mail mit der Anleitung vorgesehen, geht sie gleich mit raus und steht im Reiter „E-Mails“. Die Anfrage gilt dann als beantwortet, der Termin „Rückmeldung: …“ im Kalender ist erledigt.
+3. Bestätigen. Eine Notiz steht danach im Reiter „Tagebuch“ (nicht in der Handy-App). Ist eine Mail mit der Anleitung vorgesehen, geht sie automatisch raus und steht dann im Reiter „E-Mails“. Je nach Einrichtung passiert das erst einige Minuten später, damit der Zugang bis dahin bereit ist. Solange die Mail wartet, steht oben in der Anfrage z. B. „Mail geht um 19:35 Uhr raus“. Die Anfrage gilt dann als beantwortet, der Termin „Rückmeldung: …“ im Kalender ist erledigt.
 
-Oben in der Anfrage steht dann, bis wann der Zugang frei ist. Er endet an diesem Tag von selbst, auch wenn die Anfrage vorher beendet oder zum Projekt wird. „Verlängern“ setzt ein neues Datum; ist eine Mail vorgesehen, geht sie noch einmal raus. Nach „Entziehen“ ist keine neue Anmeldung mehr möglich. Eine Mail geht dabei nicht raus. Mit „Weitere Adresse freigeben“ bekommt eine zweite Adresse aus der Anfrage ebenfalls Zugang.
+Oben in der Anfrage steht dann, bis wann der Zugang frei ist. Er endet an diesem Tag von selbst, auch wenn die Anfrage vorher beendet oder zum Projekt wird. „Verlängern“ setzt ein neues Datum; ist eine Mail vorgesehen, geht sie noch einmal raus. Nach „Entziehen“ ist keine neue Anmeldung mehr möglich. Eine Mail geht dabei nicht raus, und eine noch wartende Mail wird nicht mehr verschickt. Mit „Weitere Adresse freigeben“ bekommt eine zweite Adresse aus der Anfrage ebenfalls Zugang.
 
 - **Titel oder E-Mail-Adresse ändern:** Entzieh vorher den Zugang. Sonst läuft er bis zum Datum weiter und ist in der Anfrage nicht mehr zu sehen.
 - **Meldung „… aber die Mail ging nicht raus“:** Der Zugang ist frei. Mit „Verlängern“ geht die Mail noch einmal raus, oder du schreibst dem Interessenten selbst über den Reiter „E-Mails“.
+- **Die Uhrzeit der wartenden Mail springt nach hinten:** Der Versand hat nicht geklappt, das Programm versucht es später noch einmal. Klappt es auch beim letzten Versuch nicht, steht eine Notiz im „Tagebuch“.
+- **Anfrage wird zum Projekt, während eine Mail noch wartet:** Die Mail geht dann nicht mehr raus, und es gibt keinen Hinweis. Das gilt auch, wenn der Kunde ein Angebot online annimmt. Warte mit dem Übernehmen, bis die Mail im Reiter „E-Mails“ steht, oder schreib dem Interessenten selbst. Der Zugang bleibt frei.
 - **Knopf ist grau:** Der Grund steht darunter. Fehlt die E-Mail-Adresse, trag sie über „Bearbeiten“ ein. Antwortet der Dienst nicht, später auf „Erneut versuchen“ klicken.
 
 ## Angebot schreiben und verschicken

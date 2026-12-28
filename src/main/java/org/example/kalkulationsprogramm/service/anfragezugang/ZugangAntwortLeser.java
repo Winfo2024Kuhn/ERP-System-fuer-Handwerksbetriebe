@@ -15,6 +15,8 @@ import tools.jackson.databind.JsonNode;
 @Slf4j
 final class ZugangAntwortLeser {
 
+    private static final int MAX_VERZOEGERUNG_MINUTEN = 60;
+
     private ZugangAntwortLeser() {
     }
 
@@ -52,7 +54,24 @@ final class ZugangAntwortLeser {
         }
         JsonNode mail = antwort.path("mail");
         return new ZugangFreigabe(bis, mail.isMissingNode() || mail.isNull() ? null
-                : new ZugangFreigabe.Mail(mail.path("betreff").asString(""), mail.path("html").asString("")));
+                : new ZugangFreigabe.Mail(mail.path("betreff").asString(""), mail.path("html").asString(""),
+                        verzoegerung(mail.path("verzoegerungMinuten"))));
+    }
+
+    /** Ein unbrauchbarer Wert soll nicht die ganze Freigabe kippen: Dann geht die Mail sofort raus. */
+    private static int verzoegerung(JsonNode wert) {
+        if (wert.isMissingNode() || wert.isNull()) {
+            return 0;
+        }
+        if (wert.isIntegralNumber() && wert.canConvertToInt()) {
+            int minuten = wert.asInt(0);
+            if (minuten >= 0 && minuten <= MAX_VERZOEGERUNG_MINUTEN) {
+                return minuten;
+            }
+        }
+        log.warn("Freigabe-Dienst: verzoegerungMinuten ist keine ganze Zahl von 0 bis {}, die Mail geht sofort raus.",
+                MAX_VERZOEGERUNG_MINUTEN);
+        return 0;
     }
 
     static void pruefeEntzogen(JsonNode antwort, String email) {

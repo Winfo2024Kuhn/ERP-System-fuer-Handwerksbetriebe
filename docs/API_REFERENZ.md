@@ -283,7 +283,7 @@ Antworten mit einer Anfrage tragen neben `betrag` (brutto) auch `betragNetto`; b
 | `POST` | `/` | Freigeben oder verlängern, Body `{email}` |
 | `POST` | `/entziehen` | Freigabe entziehen, Body `{email}` |
 
-Antwort immer `{sichtbar, bezeichnung, stoerung, zugaenge: [{email, frei, gueltigBis}], mailVerschickt}`. Fehler als `{message}`: `400` Adresse fehlt, ist ungültig oder steht nicht in der Anfrage; `403` Benutzer ohne zugeordneten Mitarbeiter (nur `POST`); `404` Anfrage gibt es nicht; `409` nicht eingerichtet, Stichwort fehlt im Titel oder für die Adresse läuft gerade schon eine andere Änderung (nur `POST`); `502` Dienst nicht erreichbar oder lehnt ab.
+Antwort immer `{sichtbar, bezeichnung, stoerung, zugaenge: [{email, frei, gueltigBis, mailGeplantUm}], mailVerschickt}`. `mailVerschickt` nur nach dem Freigeben: `true`/`false` beim sofortigen Versand, `false` auch, wenn sich die Mail nicht vormerken ließ, sonst `null`. `mailGeplantUm` ist der Zeitpunkt (ISO, UTC), zu dem eine wartende Mail rausgeht, sonst `null`. Fehler als `{message}`: `400` Adresse fehlt, ist ungültig oder steht nicht in der Anfrage; `403` Benutzer ohne zugeordneten Mitarbeiter (nur `POST`); `404` Anfrage gibt es nicht; `409` nicht eingerichtet, Stichwort fehlt im Titel oder für die Adresse läuft gerade schon eine andere Änderung (nur `POST`); `502` Dienst nicht erreichbar oder lehnt ab.
 
 ---
 

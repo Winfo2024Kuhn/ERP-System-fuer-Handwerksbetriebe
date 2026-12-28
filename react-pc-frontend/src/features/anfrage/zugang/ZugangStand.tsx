@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { AlertTriangle, CircleCheck, Loader2, RefreshCw, UserPlus } from 'lucide-react';
+import { AlertTriangle, CircleCheck, Clock, Loader2, RefreshCw, UserPlus } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import { useConfirm } from '../../../components/ui/confirm-dialog';
 import { StatusChip } from '../../../components/ui/status-chip';
-import { formatDatum } from '../../../lib/datum';
+import { formatDatum, formatUhrzeit } from '../../../lib/datum';
 import { FreigebenKnopf } from './FreigebenKnopf';
 import type { ZugangSteuerung } from './useAnfrageZugang';
 import { ZugangInfo } from './ZugangAktion';
@@ -46,16 +46,17 @@ export function ZugangStand({ steuerung, grundId }: { steuerung: ZugangSteuerung
     );
 }
 
-function FreierZugang({ steuerung, adresse: { email, gueltigBis } }: { steuerung: ZugangSteuerung; adresse: ZugangAdresse }) {
+function FreierZugang({ steuerung, adresse: { email, gueltigBis, mailGeplantUm } }: { steuerung: ZugangSteuerung; adresse: ZugangAdresse }) {
     const confirm = useConfirm();
     const [entzieht, setEntzieht] = useState(false);
     const { zugang: { bezeichnung }, beschaeftigt, entziehen } = steuerung;
     const datum = formatDatum(gueltigBis);
+    const mailUhrzeit = formatUhrzeit(mailGeplantUm);
 
     const nachfragen = async () => {
         const ja = await confirm({
             title: `${bezeichnung} entziehen?`,
-            message: `${email} kann sich danach nicht mehr neu anmelden. Du kannst den Zugang später wieder freigeben.`,
+            message: `${email} kann sich danach nicht mehr neu anmelden. ${mailUhrzeit ? 'Die wartende Mail wird nicht mehr verschickt. ' : ''}Du kannst den Zugang später wieder freigeben.`,
             confirmLabel: `${bezeichnung} entziehen`,
             variant: 'danger',
             standardFokus: 'abbrechen',
@@ -70,6 +71,11 @@ function FreierZugang({ steuerung, adresse: { email, gueltigBis } }: { steuerung
         <>
             <StatusChip art="gut" symbol={CircleCheck}>{`${bezeichnung} frei${datum ? ` bis ${datum}` : ''}`}</StatusChip>
             <span className="min-w-0 text-sm text-slate-700 [overflow-wrap:anywhere]">{email}</span>
+            {mailUhrzeit && (
+                <span className="inline-flex items-center gap-1.5 text-sm text-slate-600">
+                    <Clock aria-hidden="true" className="h-4 w-4 shrink-0" /> Mail geht um {mailUhrzeit} Uhr raus
+                </span>
+            )}
             <span className="inline-flex items-center gap-2">
                 <FreigebenKnopf steuerung={steuerung} adressen={[email]} verlaengern symbol={RefreshCw} beschriftung="Verlängern" size="sm" aria-label={`Verlängern für ${email}`} />
                 <Button

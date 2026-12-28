@@ -10,6 +10,8 @@ import java.util.Optional;
 import org.example.kalkulationsprogramm.domain.Anfrage;
 import org.example.kalkulationsprogramm.repository.AnfrageNotizRepository;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
+import org.example.kalkulationsprogramm.repository.AnfrageZugangMailRepository;
+import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.service.mail.AnfrageMailVersand;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,10 +29,13 @@ class AnfrageZugangVerdrahtungTest {
     private final ApplicationContextRunner programm = new ApplicationContextRunner()
             .withBean(AnfrageRepository.class, () -> anfragen)
             .withBean(AnfrageNotizRepository.class, () -> mock(AnfrageNotizRepository.class))
+            .withBean(AnfrageZugangMailRepository.class, () -> mock(AnfrageZugangMailRepository.class))
+            .withBean(MitarbeiterRepository.class, () -> mock(MitarbeiterRepository.class))
             .withBean(AnfrageMailVersand.class, () -> mock(AnfrageMailVersand.class))
             .withBean(Clock.class, Clock::systemDefaultZone)
             .withBean(JsonMapper.class, () -> JsonMapper.builder().build())
-            .withUserConfiguration(AnfrageZugangEinstellungen.class, ZugangDienstClient.class, AnfrageZugangService.class);
+            .withUserConfiguration(AnfrageZugangEinstellungen.class, ZugangDienstClient.class, AnfrageZugangService.class,
+                    WartendeZugangMails.class, ZugangNotizen.class, ZugangVorgaenge.class, ZugangMailZeitgeber.class);
 
     AnfrageZugangVerdrahtungTest() {
         Anfrage anfrage = new Anfrage();

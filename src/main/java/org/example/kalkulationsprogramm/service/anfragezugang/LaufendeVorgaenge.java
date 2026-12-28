@@ -16,6 +16,9 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 class LaufendeVorgaenge<T> {
 
+    /** Eigene Art, auf die nie jemand wartet: Ein Klick währenddessen ist ein Konflikt. */
+    private static final String HINTERGRUND = "hintergrund";
+
     private record Lauf<T>(String art, CompletableFuture<T> ergebnis) {
     }
 
@@ -39,6 +42,20 @@ class LaufendeVorgaenge<T> {
             laufend.remove(schluessel, eigener);
         }
         return ergebnis(eigener.ergebnis());
+    }
+
+    /** Für Hintergrundarbeit: Läuft zu diesem Schlüssel schon etwas, passiert nichts. */
+    boolean wennFrei(String schluessel, Runnable vorgang) {
+        Lauf<T> eigener = new Lauf<>(HINTERGRUND, new CompletableFuture<>());
+        if (laufend.putIfAbsent(schluessel, eigener) != null) {
+            return false;
+        }
+        try {
+            vorgang.run();
+        } finally {
+            laufend.remove(schluessel, eigener);
+        }
+        return true;
     }
 
     private static <T> T ergebnis(CompletableFuture<T> vorgang) {

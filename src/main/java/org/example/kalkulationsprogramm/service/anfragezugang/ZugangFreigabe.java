@@ -9,7 +9,11 @@ import java.time.LocalDate;
  */
 record ZugangFreigabe(LocalDate gueltigBis, Mail mail) {
 
-    /** Fremder Text, so wie er vom Dienst kam: vor dem Verschicken bereinigen. */
-    record Mail(String betreff, String html) {
+    /**
+     * Fremder Text, so wie er vom Dienst kam: vor dem Verschicken bereinigen.
+     *
+     * @param verzoegerungMinuten so lange nach der Freigabe warten, 0 = sofort verschicken
+     */
+    record Mail(String betreff, String html, int verzoegerungMinuten) {
     }
 }

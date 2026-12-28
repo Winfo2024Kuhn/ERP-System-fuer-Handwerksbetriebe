@@ -9,8 +9,8 @@ export function ZugangInfo({ bezeichnung }: { bezeichnung: string }) {
     return (
         <HintergrundInfo
             titel={`${bezeichnung} freigeben`}
-            hintergrund="Die E-Mail-Adresse aus der Anfrage wird freigeschaltet. Ist eine Mail mit der Anleitung vorgesehen, geht sie gleich mit raus, und die Anfrage gilt als beantwortet. Eine Notiz steht danach im Tagebuch."
-            wirkung="Der Zugang endet am angezeigten Tag von selbst, auch wenn die Anfrage vorher beendet oder zum Projekt wird. ‚Verlängern‘ setzt ein neues Datum, nach ‚Entziehen‘ ist keine neue Anmeldung mehr möglich. Entzieh den Zugang, bevor du Titel oder E-Mail-Adresse der Anfrage änderst. Sonst läuft er bis zum Datum weiter und ist hier nicht mehr zu sehen."
+            hintergrund="Die E-Mail-Adresse aus der Anfrage wird freigeschaltet. Ist eine Mail mit der Anleitung vorgesehen, geht sie automatisch raus, je nach Einrichtung einige Minuten später, und die Anfrage gilt als beantwortet. Eine Notiz steht im Tagebuch."
+            wirkung="Der Zugang endet am angezeigten Tag von selbst, auch wenn die Anfrage vorher beendet oder zum Projekt wird. ‚Verlängern‘ setzt ein neues Datum, nach ‚Entziehen‘ ist keine neue Anmeldung mehr möglich, und eine wartende Mail wird nicht mehr verschickt, ebenso wenn die Anfrage vorher in ein Projekt übernommen wird. Entzieh den Zugang, bevor du Titel oder E-Mail-Adresse der Anfrage änderst. Sonst läuft er bis zum Datum weiter und ist hier nicht mehr zu sehen."
         />
     );
 }

@@ -137,7 +137,30 @@ class ZugangDienstClientTest {
 
         assertThat(gefragterPfad).isEqualTo("/dienst/zugang/freigeben");
         assertThat(gefragterBody).isEqualTo("{\"email\":\"max@example.com\",\"name\":\"Max \\\"Müller\\\"\"}");
-        assertThat(freigabe).isEqualTo(new ZugangFreigabe(BIS, new ZugangFreigabe.Mail("Dein Zugang", "<p>Hallo</p>")));
+        assertThat(freigabe).isEqualTo(new ZugangFreigabe(BIS, new ZugangFreigabe.Mail("Dein Zugang", "<p>Hallo</p>", 0)));
+    }
+
+    private int verzoegerung(String wert) {
+        antwort = "{\"email\":\"max@example.com\",\"frei\":true,\"gueltigBis\":\"2027-01-27\","
+                + "\"mail\":{\"betreff\":\"Geheimer Betreff\",\"html\":\"x\",\"verzoegerungMinuten\":" + wert + "}}";
+        return client().freigeben(MAX, "").mail().verzoegerungMinuten();
+    }
+
+    @Test
+    void verzoegerungVonNullBisSechzigMinuten(CapturedOutput log) {
+        assertThat(verzoegerung("0")).isZero();
+        assertThat(verzoegerung("5")).isEqualTo(5);
+        assertThat(verzoegerung("60")).isEqualTo(60);
+        assertThat(verzoegerung("null")).isZero();
+        assertThat(log).doesNotContain("verzoegerungMinuten");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"-1", "61", "2.5", "\"5\"", "true", "99999999999999999999", "[5]", "{}"})
+    void unbrauchbareVerzoegerungHeisstSofortUndWarntEinmal(String wert, CapturedOutput log) {
+        assertThat(verzoegerung(wert)).isZero();
+
+        assertThat(log.getAll()).containsOnlyOnce("verzoegerungMinuten").doesNotContain(MAX, "Geheimer Betreff");
     }
 
     @ParameterizedTest

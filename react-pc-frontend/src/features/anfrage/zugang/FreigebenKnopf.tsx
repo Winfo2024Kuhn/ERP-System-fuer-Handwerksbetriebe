@@ -56,8 +56,8 @@ function FreigebenDialog({ steuerung, adressen, verlaengern, onSchliessen }: Fre
                     <DialogTitle id={`${id}-titel`} className="pr-10">{titel}</DialogTitle>
                     <DialogDescription>
                         {verlaengern
-                            ? 'Der Zugang für diese Adresse bekommt ein neues Datum. Ist eine Mail mit der Anleitung vorgesehen, geht sie noch einmal raus.'
-                            : 'Diese Adresse wird freigeschaltet. Ist eine Mail mit der Anleitung vorgesehen, geht sie gleich mit raus.'}
+                            ? 'Der Zugang für diese Adresse bekommt ein neues Datum. Ist eine Mail mit der Anleitung vorgesehen, geht sie danach automatisch noch einmal raus.'
+                            : 'Diese Adresse wird freigeschaltet. Ist eine Mail mit der Anleitung vorgesehen, geht sie danach automatisch raus.'}
                     </DialogDescription>
                 </DialogHeader>
                 {adressen.length > 1 ? (

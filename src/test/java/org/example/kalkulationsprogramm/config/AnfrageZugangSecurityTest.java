@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -53,8 +54,9 @@ class AnfrageZugangSecurityTest {
     private static final String ENTZIEHEN = "/api/anfragen/5/zugang/entziehen";
     private static final String BODY = "{\"email\":\"max@example.com\"}";
     private static final AnfrageZugangDto FREI = new AnfrageZugangDto(true, "Demo", null,
-            List.of(new AnfrageZugangDto.Zugang("max@example.com", true, LocalDate.of(2027, 1, 27)),
-                    new AnfrageZugangDto.Zugang("erika@example.com", false, null)), true);
+            List.of(new AnfrageZugangDto.Zugang("max@example.com", true, LocalDate.of(2027, 1, 27),
+                            Instant.parse("2026-12-28T10:05:00Z")),
+                    new AnfrageZugangDto.Zugang("erika@example.com", false, null, null)), null);
 
     @Autowired private MockMvc mvc;
     @MockitoBean private FrontendUserDetailsService users;
@@ -109,9 +111,10 @@ class AnfrageZugangSecurityTest {
                 {"sichtbar":false,"bezeichnung":null,"stoerung":null,"zugaenge":[],"mailVerschickt":null}
                 """, JsonCompareMode.STRICT));
         mvc.perform(klick(FREIGEBEN, BODY).with(csrf())).andExpect(status().isOk()).andExpect(content().json("""
-                {"sichtbar":true,"bezeichnung":"Demo","stoerung":null,"mailVerschickt":true,"zugaenge":[
-                  {"email":"max@example.com","frei":true,"gueltigBis":"2027-01-27"},
-                  {"email":"erika@example.com","frei":false,"gueltigBis":null}]}
+                {"sichtbar":true,"bezeichnung":"Demo","stoerung":null,"mailVerschickt":null,"zugaenge":[
+                  {"email":"max@example.com","frei":true,"gueltigBis":"2027-01-27",
+                   "mailGeplantUm":"2026-12-28T10:05:00Z"},
+                  {"email":"erika@example.com","frei":false,"gueltigBis":null,"mailGeplantUm":null}]}
                 """, JsonCompareMode.STRICT));
         mvc.perform(klick(ENTZIEHEN, BODY).with(csrf())).andExpect(status().isOk());
         verify(service).entziehen(5L, "max@example.com", max);

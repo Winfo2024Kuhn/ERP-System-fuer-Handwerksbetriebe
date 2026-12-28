@@ -1,19 +1,18 @@
 package org.example.kalkulationsprogramm.service.anfragezugang;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.example.kalkulationsprogramm.domain.Anfrage;
-import org.example.kalkulationsprogramm.domain.AnfrageNotiz;
 import org.example.kalkulationsprogramm.domain.Kunde;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.Anfrage.AnfrageZugangDto;
 import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
-import org.example.kalkulationsprogramm.repository.AnfrageNotizRepository;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
 import org.example.kalkulationsprogramm.service.mail.AnfrageMailVersand;
 import org.example.kalkulationsprogramm.util.Briefanrede;
@@ -28,7 +27,7 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Zugang für die E-Mail-Adressen einer Anfrage freigeben, verlängern und entziehen. Der Stand kommt immer vom
- * Freigabe-Dienst, im ERP bleiben nur Notiz und Mail. Bewusst ohne {@code @Transactional}: Während der Dienst oder
+ * Freigabe-Dienst, im ERP bleiben nur Notiz und Mail (auch eine, die noch wartet). Bewusst ohne {@code @Transactional}: Während der Dienst oder
  * der Mailserver antwortet, wird keine Datenbankverbindung gehalten.
  */
 @Slf4j
@@ -40,8 +39,6 @@ public class AnfrageZugangService {
             "Die Freigabe hat gerade nicht geklappt. Bitte in ein paar Minuten noch einmal versuchen.";
     private static final String ENTZIEHEN_FEHLGESCHLAGEN =
             "Das Entziehen hat gerade nicht geklappt, der Zugang kann noch frei sein. Bitte in ein paar Minuten noch einmal versuchen.";
-    private static final String LAEUFT_SCHON =
-            "Für diese Adresse läuft gerade schon eine Änderung. Bitte gleich noch einmal versuchen.";
     private static final String STAND_FEHLT =
             "Der aktuelle Stand lässt sich gerade nicht abrufen. Bitte in ein paar Minuten noch einmal versuchen.";
     private static final String NICHT_EINGERICHTET = "Für diese Anfrage lässt sich kein Zugang freigeben.";
@@ -50,16 +47,15 @@ public class AnfrageZugangService {
             "Diese E-Mail-Adresse ist ungültig. Bitte zuerst in der Anfrage korrigieren.";
 
     private static final DateTimeFormatter DATUM = DateTimeFormatter.ofPattern("dd.MM.yyyy");
-    /** Je Schritt beim Mailserver, siehe {@link AnfrageMailVersand.Mail}. */
-    private static final Duration MAIL_ZEITLIMIT = Duration.ofSeconds(20);
     private static final int MAX_NAME = 200;
 
     private final AnfrageRepository anfrageRepository;
     private final AnfrageZugangEinstellungen einstellungen;
     private final ZugangDienstClient dienst;
     private final AnfrageMailVersand mailVersand;
-    private final AnfrageNotizRepository notizRepository;
-    private final LaufendeVorgaenge<AnfrageZugangDto> laufende = new LaufendeVorgaenge<>(AnfrageZugangService::laeuftSchon);
+    private final WartendeZugangMails wartende;
+    private final ZugangNotizen notizen;
+    private final ZugangVorgaenge vorgaenge;
 
     public AnfrageZugangDto stand(Long anfrageId) {
         Anfrage anfrage = lade(anfrageId);
@@ -77,14 +73,14 @@ public class AnfrageZugangService {
     public AnfrageZugangDto freigeben(Long anfrageId, String email, Mitarbeiter verfasser) {
         Anfrage anfrage = ladeFreigebbare(anfrageId);
         String adresse = adresseAus(anfrage, email);
-        return laufende.einmal(ZugangStand.schluessel(adresse), "freigeben|" + anfrageId,
+        return vorgaenge.einmal(ZugangStand.schluessel(adresse), "freigeben|" + anfrageId,
                 () -> freigeben(anfrage, adresse, verfasser));
     }
 
     public AnfrageZugangDto entziehen(Long anfrageId, String email, Mitarbeiter verfasser) {
         Anfrage anfrage = ladeFreigebbare(anfrageId);
         String adresse = adresseAus(anfrage, email);
-        return laufende.einmal(ZugangStand.schluessel(adresse), "entziehen|" + anfrageId,
+        return vorgaenge.einmal(ZugangStand.schluessel(adresse), "entziehen|" + anfrageId,
                 () -> entziehen(anfrage, adresse, verfasser));
     }
 
@@ -98,15 +94,17 @@ public class AnfrageZugangService {
             throw fehlgeschlagen(FEHLGESCHLAGEN);
         }
         String vorgang = vorher.gueltigBis(adresse) == null ? "freigegeben" : "verlängert";
-        notiere(anfrage, verfasser, einstellungen.bezeichnung() + " " + vorgang + " für " + adresse
+        notizen.notiere(anfrage, verfasser, einstellungen.bezeichnung() + " " + vorgang + " für " + adresse
                 + " bis " + freigabe.gueltigBis().format(DATUM) + ".");
         // Erst nach der Notiz: Ein hängendes Postfach soll sie nicht aufhalten.
-        Boolean mailVerschickt = freigabe.mail() == null ? null : verschicke(anfrage, adresse, freigabe.mail());
+        Boolean mailVerschickt = verschicke(anfrage, adresse, freigabe.mail(), verfasser);
         return antwort(anfrage, vorher.mit(adresse, freigabe.gueltigBis()), mailVerschickt);
     }
 
     /** Klappt auch, wenn nur der Stand gerade fehlt: Das Entziehen soll nicht daran hängen. */
     private AnfrageZugangDto entziehen(Anfrage anfrage, String adresse, Mitarbeiter verfasser) {
+        // Zuerst: Antwortet der Dienst nicht, kann er trotzdem gesperrt haben. Dann darf keine Mail mehr rausgehen.
+        wartende.loescheAlleAn(adresse);
         ZugangStand vorher = null;
         try {
             vorher = standVomDienst(anfrage);
@@ -119,7 +117,7 @@ public class AnfrageZugangService {
             throw fehlgeschlagen(ENTZIEHEN_FEHLGESCHLAGEN);
         }
         if (vorher == null || vorher.gueltigBis(adresse) != null) {
-            notiere(anfrage, verfasser, einstellungen.bezeichnung() + " entzogen für " + adresse + ".");
+            notizen.notiere(anfrage, verfasser, einstellungen.bezeichnung() + " entzogen für " + adresse + ".");
         }
         return antwort(anfrage, vorher == null ? null : vorher.mit(adresse, null), null);
     }
@@ -142,26 +140,12 @@ public class AnfrageZugangService {
     /** Die Adresse in der Schreibweise der Anfrage; nie der Wert aus dem Browser. */
     private static String adresseAus(Anfrage anfrage, String email) {
         String gesucht = email == null ? "" : email.strip();
-        String adresse = adressen(anfrage).stream().filter(gesucht::equalsIgnoreCase).findFirst()
+        String adresse = AnfrageAdressen.von(anfrage).stream().filter(gesucht::equalsIgnoreCase).findFirst()
                 .orElseThrow(() -> new UngueltigeEingabeException(FREMDE_ADRESSE));
         if (!istGueltig(adresse)) {
             throw new UngueltigeEingabeException(UNGUELTIGE_ADRESSE);
         }
         return adresse;
-    }
-
-    /** Adressen der Anfrage in ihrer Reihenfolge, ohne leere und doppelte. */
-    private static List<String> adressen(Anfrage anfrage) {
-        List<String> adressen = new ArrayList<>();
-        if (anfrage.getKundenEmails() != null) {
-            for (String roh : anfrage.getKundenEmails()) {
-                String adresse = roh == null ? "" : roh.strip();
-                if (!adresse.isEmpty() && adressen.stream().noneMatch(adresse::equalsIgnoreCase)) {
-                    adressen.add(adresse);
-                }
-            }
-        }
-        return adressen;
     }
 
     private static boolean istGueltig(String adresse) {
@@ -171,33 +155,35 @@ public class AnfrageZugangService {
     // --- Schritte ---
 
     private ZugangStand standVomDienst(Anfrage anfrage) {
-        List<String> gueltige = adressen(anfrage).stream().filter(AnfrageZugangService::istGueltig).toList();
+        List<String> gueltige = AnfrageAdressen.von(anfrage).stream().filter(AnfrageZugangService::istGueltig).toList();
         return gueltige.isEmpty() ? new ZugangStand(Map.of()) : dienst.stand(gueltige);
     }
 
-    private boolean verschicke(Anfrage anfrage, String adresse, ZugangFreigabe.Mail text) {
-        return ZugangMailText.bereinigt(adresse, text)
-                .map(mail -> mailVersand.versende(anfrage, mail.mitZeitlimit(MAIL_ZEITLIMIT)))
-                .orElseGet(() -> {
-                    log.warn("Anfrage {}: Der Freigabe-Dienst lieferte keine brauchbare Mail.", anfrage.getId());
-                    return false;
-                });
-    }
-
-    /** Der Dienst hat schon geschaltet: Eine Notiz, die sich nicht speichern lässt, macht daraus keinen Fehler. */
-    private void notiere(Anfrage anfrage, Mitarbeiter verfasser, String text) {
-        AnfrageNotiz notiz = new AnfrageNotiz();
-        notiz.setAnfrage(anfrage);
-        notiz.setMitarbeiter(verfasser);
-        notiz.setNotiz(text);
-        // Die Handy-App bekommt auch sonst keine E-Mail-Adressen der Anfrage.
-        notiz.setMobileSichtbar(false);
-        try {
-            notizRepository.save(notiz);
-        } catch (RuntimeException e) {
-            log.error("Anfrage {}: Notiz zur Freigabe nicht gespeichert ({})", anfrage.getId(),
-                    e.getClass().getSimpleName());
+    /**
+     * Mail des Dienstes sofort verschicken oder für später vormerken; beides ersetzt eine schon wartende.
+     *
+     * @return ob die Mail rausging; {@code null}, wenn sie vorgemerkt ist oder der Dienst keine vorgibt
+     */
+    private Boolean verschicke(Anfrage anfrage, String adresse, ZugangFreigabe.Mail text, Mitarbeiter verfasser) {
+        if (text == null) {
+            return null;
         }
+        Optional<AnfrageMailVersand.Mail> mail = ZugangMailText.bereinigt(adresse, text);
+        if (mail.isEmpty()) {
+            log.warn("Anfrage {}: Der Freigabe-Dienst lieferte keine brauchbare Mail.", anfrage.getId());
+            return false;
+        }
+        try {
+            if (text.verzoegerungMinuten() > 0) {
+                wartende.merke(anfrage.getId(), verfasser.getId(), mail.get(), Duration.ofMinutes(text.verzoegerungMinuten()));
+                return null;
+            }
+            wartende.loesche(anfrage.getId(), adresse);
+        } catch (RuntimeException e) {
+            log.error("Anfrage {}: Mail zur Freigabe nicht vorgemerkt ({})", anfrage.getId(), e.getClass().getSimpleName());
+            return false;
+        }
+        return mailVersand.versende(anfrage, mail.get());
     }
 
     /** Ansprechpartner, sonst Kundenname, für die Anrede in der Mail des Dienstes. */
@@ -207,18 +193,25 @@ public class AnfrageZugangService {
         return name == null ? "" : name;
     }
 
+    /** Nur Anzeige: Lässt sich die Warteliste nicht lesen, bleibt die gelungene Freigabe trotzdem gelungen. */
+    private Map<String, Instant> geplant(Anfrage anfrage) {
+        try {
+            return wartende.geplant(anfrage.getId());
+        } catch (RuntimeException e) {
+            log.error("Anfrage {}: Wartende Mails nicht lesbar ({})", anfrage.getId(), e.getClass().getSimpleName());
+            return Map.of();
+        }
+    }
+
     /** @param stand {@code null}, wenn der Dienst ihn gerade nicht liefert */
     private AnfrageZugangDto antwort(Anfrage anfrage, ZugangStand stand, Boolean mailVerschickt) {
-        List<AnfrageZugangDto.Zugang> zugaenge = adressen(anfrage).stream().map(email -> {
+        Map<String, Instant> geplant = geplant(anfrage);
+        List<AnfrageZugangDto.Zugang> zugaenge = AnfrageAdressen.von(anfrage).stream().map(email -> {
             LocalDate bis = stand == null ? null : stand.gueltigBis(email);
-            return new AnfrageZugangDto.Zugang(email, bis != null, bis);
+            return new AnfrageZugangDto.Zugang(email, bis != null, bis, geplant.get(ZugangStand.schluessel(email)));
         }).toList();
         return new AnfrageZugangDto(true, einstellungen.bezeichnung(), stand == null ? STAND_FEHLT : null, zugaenge,
                 mailVerschickt);
-    }
-
-    private static ResponseStatusException laeuftSchon() {
-        return new ResponseStatusException(HttpStatus.CONFLICT, LAEUFT_SCHON);
     }
 
     private static ResponseStatusException fehlgeschlagen(String meldung) {

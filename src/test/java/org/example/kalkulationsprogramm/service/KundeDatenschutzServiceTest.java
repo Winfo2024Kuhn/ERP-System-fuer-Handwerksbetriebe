@@ -29,6 +29,7 @@ import org.example.kalkulationsprogramm.domain.Mahnstufe;
 import org.example.kalkulationsprogramm.domain.Anrede;
 import org.example.kalkulationsprogramm.dto.Kunde.KundeLoeschPruefungDto;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
+import org.example.kalkulationsprogramm.repository.AnfrageZugangMailRepository;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
 import org.example.kalkulationsprogramm.repository.DokumentFreigabeRepository;
 import org.example.kalkulationsprogramm.repository.KalenderEintragRepository;
@@ -68,6 +69,7 @@ class KundeDatenschutzServiceTest {
     @Mock DokumentFreigabeRepository freigabeRepository;
     @Mock ProjektDokumentRepository projektDokumentRepository;
     @Mock KundeAnsprechpartnerService ansprechpartnerService;
+    @Mock AnfrageZugangMailRepository zugangMailRepository;
     @InjectMocks KundeDatenschutzService service;
 
     private Kunde kunde() {
@@ -246,6 +248,7 @@ class KundeDatenschutzServiceTest {
             verify(kalenderRepository).loeseVonKunde(7L);
             verify(anrufRepository).loeseVonKunde(7L);
             verify(sprachnachrichtRepository).loeseVonKunde(7L);
+            verify(zugangMailRepository).loescheAlleVonKunde(7L);
             verify(kundeRepository).delete(kunde);
             KundeLoeschprotokoll eintrag = protokoll();
             assertThat(eintrag.getAktion()).isEqualTo(KundeLoeschAktion.GELOESCHT);

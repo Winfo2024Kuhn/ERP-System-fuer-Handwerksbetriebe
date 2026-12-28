@@ -10,13 +10,16 @@ import { ANFRAGE_ID, KUNDEN_EMAIL_LANG, stubAnfrageApi } from './hilfen/anfrageS
  */
 
 const MAX = 'max@example.com';
-const frei = (email: string, gueltigBis = '2027-01-27') => ({ email, frei: true, gueltigBis });
-const gesperrt = (email: string) => ({ email, frei: false, gueltigBis: null });
+const frei = (email: string, gueltigBis = '2027-01-27') => ({ email, frei: true, gueltigBis, mailGeplantUm: null as string | null });
+const gesperrt = (email: string) => ({ email, frei: false, gueltigBis: null, mailGeplantUm: null });
 const antwort = (teil: Record<string, unknown> = {}) =>
     ({ sichtbar: true, bezeichnung: 'Demo', stoerung: null, zugaenge: [gesperrt(MAX)], mailVerschickt: null, ...teil });
 
-/** Anfrage öffnen; der Zugang antwortet mit `start`, Freigeben und Entziehen ändern den Stand und hängen eine Notiz an. */
-async function oeffne(page: Page, start = antwort(), tab = 'geschaeftsdokumente') {
+/**
+ * Anfrage öffnen; der Zugang antwortet mit `start`, Freigeben und Entziehen ändern den Stand und hängen eine Notiz an.
+ * Mit `mailGeplantUm` geht die Mail nicht sofort raus, sondern wartet bis `verschickeMail()`.
+ */
+async function oeffne(page: Page, start = antwort(), tab = 'geschaeftsdokumente', mailGeplantUm: string | null = null) {
     const notizen: Record<string, unknown>[] = [];
     const postfach = { abfragen: 0 };
     const detail = { abfragen: 0 };
@@ -37,13 +40,14 @@ async function oeffne(page: Page, start = antwort(), tab = 'geschaeftsdokumente'
         if (route.request().method() === 'GET') return json(route, stand);
         const { email } = route.request().postDataJSON() as { email: string };
         const entziehen = route.request().url().endsWith('/entziehen');
-        stand = antwort({ zugaenge: [entziehen ? gesperrt(email) : frei(email)] });
+        stand = antwort({ zugaenge: [entziehen ? gesperrt(email) : { ...frei(email), mailGeplantUm }] });
         merke(entziehen ? `Demo entzogen für ${email}.` : `Demo freigegeben für ${email} bis 27.01.2027.`);
-        return json(route, { ...stand, mailVerschickt: entziehen ? null : true });
+        return json(route, { ...stand, mailVerschickt: entziehen || mailGeplantUm ? null : true });
     });
     await page.goto(`/anfragen?anfrageId=${ANFRAGE_ID}&tab=${tab}`);
     await expect(page.getByRole('button', { name: 'Bearbeiten' })).toBeVisible();
-    return { postfach, detail };
+    const verschickeMail = () => { stand = antwort({ zugaenge: [frei(MAX)] }); merke(`Mail an ${MAX} verschickt.`); };
+    return { postfach, detail, verschickeMail };
 }
 
 test.describe('Anfrage: Zugang freigeben', () => {
@@ -84,8 +88,33 @@ test.describe('Anfrage: Zugang freigeben', () => {
         await expect.poll(() => detail.abfragen, 'die Anfrage selbst wurde neu geladen').toBeGreaterThan(vorEntziehen);
     });
 
+    test('Mail wartet: Uhrzeit steht da, danach erscheint sie von selbst und stört das Bearbeiten nicht', async ({ page }, testInfo) => {
+        await page.clock.install({ time: new Date(2026, 11, 28, 19, 30) });
+        const { postfach, verschickeMail } = await oeffne(page, antwort(), 'emails', new Date(2026, 11, 28, 19, 35).toISOString());
+        await page.getByRole('button', { name: 'Demo freigeben', exact: true }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Demo freigeben' }).click();
+        await expect(page.getByText(`Demo für ${MAX} freigegeben bis 27.01.2027. Die Mail geht um 19:35 Uhr raus.`)).toBeVisible();
+        const hinweis = page.getByText('Mail geht um 19:35 Uhr raus', { exact: true });
+        await expect(hinweis).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Tagebuch (1)' })).toBeVisible();
+        await page.getByRole('button', { name: 'Meldung schließen' }).click();
+        await designPruefung(page, testInfo, 'anfrage-zugang-mail-wartet', { primaerAktion: page.getByRole('button', { name: `Entziehen für ${MAX}` }) });
+
+        await page.getByRole('button', { name: 'Bearbeiten' }).click();
+        const titel = page.getByPlaceholder('Beschreibung des Bauvorhabens');
+        await titel.fill('Vordach Mustermann');
+        const vorher = postfach.abfragen;
+        verschickeMail();
+        await page.clock.fastForward('07:00');
+        await expect(hinweis).toBeHidden();
+        await expect.poll(() => postfach.abfragen, 'der Mailverlauf wurde still neu geladen').toBeGreaterThan(vorher);
+        await expect(titel, 'die angefangene Änderung bleibt stehen').toHaveValue('Vordach Mustermann');
+        await page.getByRole('button', { name: 'Abbrechen' }).click();
+        await expect(page.getByRole('button', { name: 'Tagebuch (2)' })).toBeVisible();
+    });
+
     test('mehrere Adressen, eine davon sehr lang: jede einzeln bedienbar, Info-Knopf lesbar', async ({ page }, testInfo) => {
-        await oeffne(page, antwort({ zugaenge: [frei(MAX), frei(KUNDEN_EMAIL_LANG, '2027-02-01'), gesperrt('erika@example.com')] }));
+        await oeffne(page, antwort({ zugaenge: [frei(MAX), { ...frei(KUNDEN_EMAIL_LANG, '2027-02-01'), mailGeplantUm: '2027-01-01T18:35:00Z' }, gesperrt('erika@example.com')] }));
         await expect(page.getByRole('button', { name: `Verlängern für ${KUNDEN_EMAIL_LANG}` })).toBeVisible();
         await expect(page.getByRole('button', { name: `Entziehen für ${MAX}` })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Weitere Adresse freigeben' })).toBeVisible();
