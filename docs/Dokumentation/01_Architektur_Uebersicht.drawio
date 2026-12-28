@@ -101,7 +101,7 @@
         <mxCell id="svc-2" value="&lt;b&gt;Rechnungswesen&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;AusgangsDokService&lt;br&gt;RechnungPdfService&lt;br&gt;ZugferdErstellService&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f0fdf4;strokeColor=#16a34a;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="295" y="505" width="200" height="85" as="geometry"/>
         </mxCell>
-        <mxCell id="svc-3" value="&lt;b&gt;E-Mail&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;EmailImportService (IMAP)&lt;br&gt;EmailAutoAssignmentService&lt;br&gt;EmailAttachmentProcessingService&lt;br&gt;SmtpHtmlMailSender&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f0fdf4;strokeColor=#16a34a;fontSize=11;" vertex="1" parent="1">
+        <mxCell id="svc-3" value="&lt;b&gt;E-Mail&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;EmailImportService (IMAP)&lt;br&gt;EmailAutoAssignmentService&lt;br&gt;EmailAttachmentProcessingService&lt;br&gt;EmailService (SMTP)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f0fdf4;strokeColor=#16a34a;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="510" y="505" width="215" height="85" as="geometry"/>
         </mxCell>
         <mxCell id="svc-4" value="&lt;b&gt;Zeiterfassung&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;ZeiterfassungApiService&lt;br&gt;ZeitkontoService&lt;br&gt;MonatsSaldoService&lt;br&gt;ZeitbuchungAuditService&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f0fdf4;strokeColor=#16a34a;fontSize=11;" vertex="1" parent="1">

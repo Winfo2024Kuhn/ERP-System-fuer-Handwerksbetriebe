@@ -208,11 +208,11 @@ public class DokumentFreigabeService
      * {@code gueltigkeitTage} und {@code ablaufDatum} müssen zur selben Freigabe gehören.
      *
      * Der Link steht bewusst zweimal drin — einmal als Button, einmal als sichtbare
-     * Klartext-Adresse. Unsere Mails haben keinen text/plain-Teil: sowohl
-     * {@code SmtpHtmlMailSender} als auch {@code org.example.email.EmailService} bauen
-     * mixed → related → nur text/html. Wer HTML abschaltet, sieht daher nur, was sein
-     * Mail-Programm aus dem HTML herausschält, und darin überlebt ein href="" nicht.
-     * Ohne die Klartext-Zeile käme dieser Empfänger nicht mehr an seine Freigabe.
+     * Klartext-Adresse. In der Textfassung unserer Mails ({@code org.example.email.MailAufbau})
+     * steht das Ziel zwar auch hinter dem Button-Text. Manche Mail-Programme schälen sich den
+     * Text aber selbst aus dem HTML heraus oder machen den Button unbrauchbar, und dabei
+     * überlebt ein href="" nicht. Ohne die Klartext-Zeile käme dieser Empfänger nicht mehr
+     * an seine Freigabe.
      */
     public static String buildFreigabeBlockHtml(String url, String dokumentArt, int gueltigkeitTage, LocalDateTime ablaufDatum)
     {

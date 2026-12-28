@@ -405,6 +405,7 @@ class UnifiedEmailSichtbarkeitSecurityTest {
             given(postfachVersandService.postfachFuerNeueMail(any(), any(), anyBoolean())).willReturn(info);
             given(postfachVersandService.versandUeber(any())).willReturn(
                     new PostfachVersandService.Versand(dienst, "info@example.com", info));
+            given(dienst.getAbsenderAnzeigename()).willReturn("Musterbau");
             Email gespeichert = mail(99L, "Neu", info);
             gespeichert.setDirection(EmailDirection.OUT);
             given(ausgangsmailService.speichere(any())).willReturn(gespeichert);
@@ -433,6 +434,12 @@ class UnifiedEmailSichtbarkeitSecurityTest {
                             .with(csrf()))
                     .andExpect(status().isOk());
             verify(postfachVersandService).postfachFuerNeueMail(eq(1L), eq(7L), eq(false));
+            ArgumentCaptor<AusgangsmailService.Ausgangsmail> gespeichert =
+                    ArgumentCaptor.forClass(AusgangsmailService.Ausgangsmail.class);
+            verify(ausgangsmailService).speichere(gespeichert.capture());
+            org.assertj.core.api.Assertions.assertThat(gespeichert.getValue().absender()).isEqualTo("info@example.com");
+            org.assertj.core.api.Assertions.assertThat(gespeichert.getValue().absenderName()).isEqualTo("Musterbau");
+            org.assertj.core.api.Assertions.assertThat(gespeichert.getValue().postfach()).isSameAs(info);
         }
 
         @Test

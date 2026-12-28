@@ -190,6 +190,11 @@ public class EmailService {
         return this;
     }
 
+    /** Anzeigename, unter dem dieser Dienst verschickt; {@code null}, wenn keiner gesetzt ist. */
+    public String getAbsenderAnzeigename() {
+        return absenderAnzeigename;
+    }
+
     /**
      * Begrenzt, wie lange der Versand auf den Mailserver warten darf. Gedacht für kurze
      * System-Mails, die in einer Transaktion mit gesperrter Zeile laufen (Bestätigungscode):
@@ -294,13 +299,7 @@ public class EmailService {
         message.setSubject(subject, StandardCharsets.UTF_8.name());
 
         MimeMultipart mixed = new MimeMultipart("mixed");
-        MimeBodyPart relatedHolder = new MimeBodyPart();
-        MimeMultipart related = new MimeMultipart("related");
-        relatedHolder.setContent(related);
-        mixed.addBodyPart(relatedHolder);
-
-        // Eingebettete data:-Bilder (z. B. aus der Signatur) als Inline-Anhang mitschicken.
-        EingebetteteBilder.fuegeHtmlHinzu(related, htmlBody);
+        MimeMultipart related = MailAufbau.fuegeInhaltHinzu(mixed, htmlBody);
 
         if (htmlBody != null && htmlBody.contains("cid:Firmenlogo")) {
             try (InputStream is = EmailService.class.getResourceAsStream("/static/firmenlogo.png")) {
@@ -368,13 +367,7 @@ public class EmailService {
         message.setSubject(subject, StandardCharsets.UTF_8.name());
 
         MimeMultipart mixed = new MimeMultipart("mixed");
-        MimeBodyPart relatedHolder = new MimeBodyPart();
-        MimeMultipart related = new MimeMultipart("related");
-        relatedHolder.setContent(related);
-        mixed.addBodyPart(relatedHolder);
-
-        // Eingebettete data:-Bilder (z. B. aus der Signatur) als Inline-Anhang mitschicken.
-        EingebetteteBilder.fuegeHtmlHinzu(related, htmlBody);
+        MimeMultipart related = MailAufbau.fuegeInhaltHinzu(mixed, htmlBody);
 
         // Add inline images provided via CID map
         if (inlineCidToFile != null) {
@@ -470,13 +463,7 @@ public class EmailService {
         }
 
         MimeMultipart mixed = new MimeMultipart("mixed");
-        MimeBodyPart relatedHolder = new MimeBodyPart();
-        MimeMultipart related = new MimeMultipart("related");
-        relatedHolder.setContent(related);
-        mixed.addBodyPart(relatedHolder);
-
-        // Eingebettete data:-Bilder (z. B. aus der Signatur) als Inline-Anhang mitschicken.
-        EingebetteteBilder.fuegeHtmlHinzu(related, htmlBody);
+        MimeMultipart related = MailAufbau.fuegeInhaltHinzu(mixed, htmlBody);
 
         // Add inline images provided via CID map
         if (inlineCidToFile != null) {

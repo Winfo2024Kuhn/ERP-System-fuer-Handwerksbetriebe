@@ -738,11 +738,10 @@ class DokumentFreigabeServiceTest {
     }
 
     /**
-     * Unsere Mails haben keinen text/plain-Teil (SmtpHtmlMailSender und EmailService bauen
-     * beide mixed → related → nur text/html). Wer HTML abschaltet, bekommt vom Mail-Programm
-     * nur den gestrippten Text zu sehen — und darin überlebt ein href="" nicht. Die
-     * Freigabe-Adresse muss deshalb zusätzlich als sichtbarer Klartext im Block stehen,
-     * sonst kommt dieser Empfänger nicht mehr an sein Angebot.
+     * Manche Mail-Programme zeigen statt unserer Textfassung den selbst gestrippten Text des
+     * HTML-Teils — und darin überlebt ein href="" nicht. Die Freigabe-Adresse muss deshalb
+     * zusätzlich als sichtbarer Klartext im Block stehen, sonst kommt dieser Empfänger nicht
+     * mehr an sein Angebot.
      *
      * Gestrippt wird mit {@link EmailHtmlSanitizer#htmlToPlainText}, weil derselbe Weg auch
      * produktiv genutzt wird — ein handgerollter Tag-Regex im Test würde eine strengere

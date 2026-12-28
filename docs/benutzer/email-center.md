@@ -30,6 +30,8 @@ Ohne Suchbegriff:
 
 Ein Klick auf eine E-Mail zeigt rechts den ganzen Verlauf. Unter „Gehört zu“ steht, zu welchem Projekt, welcher Anfrage oder welchem Lieferanten sie gehört; ein Klick darauf öffnet den Vorgang. Ältere zitierte Teile sind eingeklappt („Zitierten Verlauf anzeigen“). Bei Weiterleitungen bleibt die weitergeleitete Mail sichtbar, älterer Verlauf darunter wird eingeklappt.
 
+Bei E-Mails, die das Programm verschickt hat, steht im Verlauf der Absendername, mit dem sie rausgingen, z. B. „Von: Firma Mustermann \<info@example.com\>“. Bei älteren E-Mails ohne gespeicherten Namen steht dort nur die Adresse.
+
 Adressen im Text (`https://…`, `www.…`, E-Mail-Adressen) sind in allen E-Mails anklickbar, auch wenn der Absender sie nur als Text geschrieben hat. Ein Klick öffnet sie in einem neuen Tab.
 
 Anhänge stehen unter der E-Mail, und zwar alle: auch Bilder, die der Absender in den Text eingefügt hat (das machen Handys bei Fotos oft). Sie stehen nicht im Text, sondern als Anhang darunter, so stimmt die Zahl an der Büroklammer in der Liste immer mit den Anhängen der geöffneten Mail überein. PDFs öffnen sich in einer Vorschau mit „Download“, Bilder in einem Bildbetrachter, andere Dateien werden heruntergeladen. Escape schließt nur die Vorschau, der Verlauf bleibt offen. Bei mehreren Anhängen lädt „Alle Anhänge herunterladen“ (im Menü „…“) alle als ZIP-Datei.

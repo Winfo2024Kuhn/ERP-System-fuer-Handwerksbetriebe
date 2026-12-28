@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Paperclip, ChevronDown, ChevronUp, Reply, ReplyAll } from 'lucide-react';
 import { klartextGrund } from '../../../lib/zustellGrund';
-import { extractDisplayName, extractEmailAddress } from '../../../lib/emailAddress';
+import { extractEmailAddress } from '../../../lib/emailAddress';
 import { cn } from '../../../lib/utils';
 import { scrolleMittigInDenBlick } from '../../../lib/scrollInDenBlick';
 import { getThreadPreview } from '../threadQuotes';
@@ -9,7 +9,7 @@ import type { ReplyMode } from '../emailCenterModel';
 import { EmailContentFrame } from '../../../components/EmailContentFrame';
 import { EmailRecipientDropdown } from '../../../components/EmailRecipientDropdown';
 import { EmailAttachmentChip } from './EmailAttachmentChip';
-import { formatDateTime, formatTime } from './threadFormat';
+import { absenderName, formatDateTime, formatTime } from './threadFormat';
 import type { EmailThreadEntry } from './threadTypes';
 
 // EmailThreadBubble – kollabiert: Chat-Stil | expandiert: Email-Stil
@@ -40,7 +40,7 @@ export function EmailThreadBubble({ entry, isFocused, showAvatar, showSenderName
         if (isFocused && bubbleRef.current) scrolleMittigInDenBlick(bubbleRef.current);
     }, [isFocused]);
 
-    const fromName = extractDisplayName(entry.fromAddress);
+    const fromName = absenderName(entry);
     const fromEmail = extractEmailAddress(entry.fromAddress);
     const avatarName = fromName; // immer der Absender
     const initial = (avatarName.charAt(0) || '?').toUpperCase();
@@ -94,11 +94,7 @@ export function EmailThreadBubble({ entry, isFocused, showAvatar, showSenderName
                             </time>
                         </div>
                         <div className="text-xs text-slate-500 space-y-0.5 [overflow-wrap:anywhere]">
-                            {isOut ? (
-                                <p><span className="text-slate-500">Von:</span> {fromName} &lt;{fromEmail}&gt;</p>
-                            ) : (
-                                <p><span className="text-slate-500">Von:</span> {fromName}{fromEmail && fromEmail !== fromName && ` <${fromEmail}>`}</p>
-                            )}
+                            <p><span className="text-slate-500">Von:</span> {fromName}{fromEmail && fromEmail !== fromName && ` <${fromEmail}>`}</p>
                             <EmailRecipientDropdown recipients={entry.recipient} cc={entry.cc} />
                         </div>
                     </div>

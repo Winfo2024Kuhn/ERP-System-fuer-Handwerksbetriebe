@@ -30,9 +30,20 @@ const zeitschiene = {
     sentAt: '2026-07-15T12:40:00', isRead: false,
 };
 
+const standardVerlauf: object[] = [
+    { ...anfrage, htmlBody: '<p>Bitte um Angebot.</p>', snippet: 'Bitte um Angebot.' },
+    { ...zeitschiene, htmlBody: owaHtml, snippet: 'Hallo Herr Mustermann' },
+];
+
+/** Vom Programm verschickte Mail: reine Adresse, der Absendername kommt getrennt. */
+const gesendet = (id: number, fromAnzeigename: string, text: string) => ({
+    ...anfrage, id, direction: 'OUT', fromAddress: 'info@example.com', fromAnzeigename, recipient: 'info@example.org',
+    sentAt: `2026-07-01T0${id}:00:00`, htmlBody: `<p>${text}</p>`, snippet: text,
+});
+
 interface Mitschrift { antworten: string[] }
 
-async function oeffneVerlauf(page: Page): Promise<Mitschrift> {
+async function oeffneVerlauf(page: Page, verlauf = standardVerlauf): Promise<Mitschrift> {
     const mitschrift: Mitschrift = { antworten: [] };
     await page.route('**/api/**', route => {
         const request = route.request();
@@ -47,10 +58,7 @@ async function oeffneVerlauf(page: Page): Promise<Mitschrift> {
         else if (pathname === '/api/emails/16') body = anfrage;
         else if (pathname === '/api/emails/17/thread' || pathname === '/api/emails/16/thread') body = {
             rootEmailId: 16, focusedEmailId: 17,
-            emails: [
-                { ...anfrage, htmlBody: '<p>Bitte um Angebot.</p>', snippet: 'Bitte um Angebot.' },
-                { ...zeitschiene, htmlBody: owaHtml, snippet: 'Hallo Herr Mustermann' },
-            ],
+            emails: verlauf,
         };
         else if (pathname === '/api/emails/stats') body = { inboxCount: 2, sentCount: 0, trashCount: 0, spamCount: 0, unassignedCount: 0 };
         else if (pathname === '/api/emails/absender-postfaecher') body = [{ id: 1, emailAdresse: 'handwerk@example.com', anzeigename: null, eigenes: false, hauptpostfach: true }];
@@ -99,4 +107,32 @@ test('"Allen antworten" belegt An und CC vor und schickt beide mit', async ({ pa
     await expect.poll(() => mitschrift.antworten.length).toBe(1);
     expect(mitschrift.antworten[0]).toContain('"recipients":["info@example.org, max@example.com"]');
     expect(mitschrift.antworten[0]).toContain('"cc":["architekt@example.net"]');
+});
+
+test('eigene Mails zeigen den Absendernamen, eingehende nur ihre eigene Adresse', async ({ page }, testInfo) => {
+    await oeffneVerlauf(page, [
+        gesendet(1, 'Firma Mustermann', 'Erstes Angebot.'),
+        gesendet(2, 'Firma Mustermann', 'Zweites Angebot.'),
+        gesendet(3, 'Max Mustermann', 'Kurze Rückfrage.'),
+        { ...zeitschiene, fromAnzeigename: 'Fremder Name', htmlBody: owaHtml, snippet: 'Hallo Herr Mustermann' },
+    ]);
+    await page.getByText('AW: Angebot Musterstraße 2', { exact: true }).click();
+    const verlauf = page.getByTestId('email-verlauf');
+
+    // Eingeklappt: der Name steht einmal je Block, ein anderer Name bei gleicher Adresse beginnt einen neuen.
+    await expect(verlauf.getByRole('button', { name: 'Nachricht von Firma Mustermann öffnen' })).toHaveCount(2);
+    await expect(verlauf.getByText('Firma Mustermann', { exact: true })).toHaveCount(1);
+    await expect(verlauf.getByText('Max Mustermann', { exact: true })).toHaveCount(1);
+
+    // Eingehend: der mitgelieferte Name zählt nicht, die Adresse steht nur einmal da.
+    const vonZeilen = verlauf.locator('p').filter({ hasText: /^Von:/ });
+    await expect(vonZeilen).toHaveText(['Von: info@example.org']);
+    await expect(verlauf.getByText('Fremder Name')).toHaveCount(0);
+
+    await verlauf.getByRole('button', { name: 'Nachricht von Firma Mustermann öffnen' }).first().click();
+    await expect(verlauf.getByRole('button', { name: 'Nachricht von Firma Mustermann einklappen' })).toBeVisible();
+    await expect(vonZeilen).toHaveText(['Von: Firma Mustermann <info@example.com>', 'Von: info@example.org']);
+    await expect(verlauf.frameLocator('iframe[title="Inhalt der E-Mail"]').first().getByText('Erstes Angebot.')).toBeVisible();
+    await vonZeilen.first().scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath('absendername.png'), animations: 'disabled' });
 });

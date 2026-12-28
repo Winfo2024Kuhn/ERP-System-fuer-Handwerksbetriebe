@@ -1,6 +1,7 @@
-import type { ThreadAttachment } from './threadTypes';
+import { extractDisplayName } from '../../../lib/emailAddress';
+import type { EmailThreadEntry, ThreadAttachment } from './threadTypes';
 
-/** Reine Hilfsfunktionen für den E-Mail-Verlauf: Größen, Uhrzeiten, Tage, Dateinamen. */
+/** Reine Hilfsfunktionen für den E-Mail-Verlauf: Absendername, Größen, Uhrzeiten, Tage, Dateinamen. */
 
 /**
  * Bis zu dieser Größe gilt ein Bild als Signatur-Logo und nicht als echter Anhang.
@@ -17,6 +18,15 @@ export function isWiederholtesSignaturLogo(attachment: ThreadAttachment): boolea
     if (!attachment.mimeType?.toLowerCase().startsWith('image/')) return false;
     const size = attachment.sizeBytes ?? 0;
     return size > 0 && size <= SIGNATUR_LOGO_MAX_BYTES;
+}
+
+/**
+ * Name des Absenders im Verlauf. `fromAnzeigename` zählt nur bei eigenen Mails:
+ * Bei eingehenden könnte ein fremder Name täuschen.
+ */
+export function absenderName(entry: Pick<EmailThreadEntry, 'direction' | 'fromAddress' | 'fromAnzeigename'>): string {
+    const eigenerName = entry.direction === 'OUT' ? entry.fromAnzeigename?.trim() : '';
+    return eigenerName || extractDisplayName(entry.fromAddress);
 }
 
 export function formatSize(bytes?: number): string {

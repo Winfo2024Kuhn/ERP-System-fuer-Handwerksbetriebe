@@ -199,7 +199,7 @@ class AutoMahnVersandServiceTest
                 service, projektDokumentRepository, projektEmailArchivService);
         reihenfolge.verify(service).sendeEmail(
                 org.mockito.ArgumentMatchers.anyString(),
-                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(SystemSettingsService.MailKonto.class),
                 org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.any(java.nio.file.Path.class),
@@ -208,7 +208,7 @@ class AutoMahnVersandServiceTest
         reihenfolge.verify(projektEmailArchivService).archiviereVersandteEmail(
                 org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.anyString(),
-                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.eq(new ProjektEmailArchivService.Absender("firma@example.org", "Musterfirma")),
                 org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.anyString(),
@@ -228,7 +228,7 @@ class AutoMahnVersandServiceTest
                 .when(projektEmailArchivService).archiviereVersandteEmail(
                         org.mockito.ArgumentMatchers.any(),
                         org.mockito.ArgumentMatchers.anyString(),
-                        org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.any(ProjektEmailArchivService.Absender.class),
                         org.mockito.ArgumentMatchers.anyString(),
                         org.mockito.ArgumentMatchers.anyString(),
                         org.mockito.ArgumentMatchers.anyString(),
@@ -266,7 +266,7 @@ class AutoMahnVersandServiceTest
         AutoMahnVersandService service = org.mockito.Mockito.spy(neuService());
         org.mockito.Mockito.doReturn("<msg-auto-mahnung>").when(service).sendeEmail(
                 org.mockito.ArgumentMatchers.anyString(),
-                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(SystemSettingsService.MailKonto.class),
                 org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.any(java.nio.file.Path.class),

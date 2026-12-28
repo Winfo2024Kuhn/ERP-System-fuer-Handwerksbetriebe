@@ -58,9 +58,11 @@ class AusgangsmailServiceTest {
                 "binary/octet-stream", new MultipartFile[] { hochgeladen }, List.of(weitergeleitet));
 
         Email email = service.speichere(new AusgangsmailService.Ausgangsmail("<id@example.com>",
-                "buero@example.com", null, "max@example.com", null, "Angebot", "<p>Hallo</p>",
+                "buero@example.com", " Musterbau\n GmbH ", null, "max@example.com", null, "Angebot", "<p>Hallo</p>",
                 null, null, null, null, anhaenge));
 
+        assertThat(email.getFromAddress()).isEqualTo("buero@example.com");
+        assertThat(email.getFromAnzeigename()).isEqualTo("Musterbau GmbH");
         assertThat(email.getAttachments()).extracting(EmailAttachment::getMimeType)
                 .containsExactly("application/pdf", "application/pdf", "application/octet-stream");
     }
@@ -72,7 +74,7 @@ class AusgangsmailServiceTest {
         var anhaenge = new AusgangsmailService.Anhaenge(null, null, null, new MultipartFile[] { mitPfad, mitNull });
 
         Email email = service.speichere(new AusgangsmailService.Ausgangsmail("<id@example.com>",
-                "buero@example.com", null, "max@example.com", null, "Plan", "<p>Hallo</p>",
+                "buero@example.com", " Musterbau\n GmbH ", null, "max@example.com", null, "Plan", "<p>Hallo</p>",
                 null, null, null, null, anhaenge));
 
         assertThat(email.getAttachments()).extracting(EmailAttachment::getStoredFilename)

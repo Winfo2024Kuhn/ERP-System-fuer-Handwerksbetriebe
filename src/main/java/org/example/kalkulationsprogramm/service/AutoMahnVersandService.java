@@ -290,10 +290,10 @@ public class AutoMahnVersandService
             String dateiname = angaben.dateiname();
             ProjektGeschaeftsdokument gespeichert = ablage.speichere(angaben, tempPdf);
 
-            String absender = ermittleAbsenderAdresse();
+            SystemSettingsService.MailKonto konto = systemSettingsService.getDokumentMailKonto();
             String htmlMitSignatur = emailSignatureService
                     .appendSystemSignatureIfConfigured(mailInhalt.htmlBody());
-            String messageId = sendeEmail(empfaenger, absender,
+            String messageId = sendeEmail(empfaenger, konto,
                     mailInhalt.subject(), htmlMitSignatur,
                     tempPdf, dateiname);
             smtpVersendet = true;
@@ -301,7 +301,8 @@ public class AutoMahnVersandService
             ablage.markiereVersendet(gespeichert.getId(), angaben.datum());
             versandMarkiert = true;
             projektEmailArchivService.archiviereVersandteEmail(
-                    rechnung.getProjekt(), empfaenger, absender,
+                    rechnung.getProjekt(), empfaenger,
+                    new ProjektEmailArchivService.Absender(konto.fromAddress(), konto.fromName()),
                     mailInhalt.subject(), htmlMitSignatur, messageId, tempPdf, dateiname);
 
             log.info("Auto-Mahnung [{}] {} fuer Rechnung {} versendet",
@@ -340,33 +341,23 @@ public class AutoMahnVersandService
      * <p>Versendet ueber das Konto fuer Ausgangsgeschaeftsdokumente. Ist keins
      * eingerichtet, liefert {@code getDokumentMailKonto()} das Standard-Konto —
      * der Versand laeuft dann wie bisher.</p>
+     *
+     * <p>Auch die sichtbare Absender-Adresse kommt aus {@code konto}: Laege sie auf
+     * einer anderen Domain als das versendende Postfach, schluegen SPF und DKIM beim
+     * Empfaenger fehl — die Mahnung landet dann sicher im Spam.</p>
      */
     protected String sendeEmail(String empfaenger,
-            String absender,
+            SystemSettingsService.MailKonto konto,
             String subject,
             String htmlBody,
             Path pdf,
             String dateiname) throws Exception
     {
-        SystemSettingsService.MailKonto konto = systemSettingsService.getDokumentMailKonto();
         EmailService emailService = new EmailService(
                 konto.host(), konto.port(), konto.username(), konto.password())
                 .mitAbsenderName(konto.fromName())
                 .mitSentKopie(sentMailArchiver.fuerDokumentKonto());
-        return emailService.sendEmailAndReturnMessageId(empfaenger, null, absender,
+        return emailService.sendEmailAndReturnMessageId(empfaenger, null, konto.fromAddress(),
                 subject, htmlBody, pdf.toString(), dateiname);
-    }
-
-    /**
-     * Sichtbare Absender-Adresse der Mahnung.
-     *
-     * <p>Kommt aus demselben Konto, ueber das auch versendet wird (siehe
-     * {@link #sendeEmail}). Beides muss zusammenpassen: Eine Absender-Adresse
-     * auf einer anderen Domain als das versendende Postfach laesst SPF und DKIM
-     * beim Empfaenger fehlschlagen — die Mahnung landet dann sicher im Spam.</p>
-     */
-    private String ermittleAbsenderAdresse()
-    {
-        return systemSettingsService.getDokumentMailKonto().fromAddress();
     }
 }

@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
  * Gmail, Outlook und viele Firmen-Mailserver zeigen solche {@code data:}-Bilder nicht an.
  * Als Inline-Anhang ({@code multipart/related}) erscheinen sie überall.</p>
  */
-public final class EingebetteteBilder {
+final class EingebetteteBilder {
 
     /**
      * {@code src="data:image/…;base64,…"} mit einfachen oder doppelten Anführungszeichen.
@@ -32,11 +32,11 @@ public final class EingebetteteBilder {
             "(?i)(\\bsrc\\s*+=\\s*+)([\"'])data:(image/(?:png|jpe?g|gif|webp));base64,([A-Za-z0-9+/=\\s]++)\\2");
 
     /** Ein herausgelöstes Bild. */
-    public record Bild(String cid, String contentType, byte[] daten) {
+    record Bild(String cid, String contentType, byte[] daten) {
     }
 
     /** HTML mit {@code cid:}-Verweisen und die zugehörigen Bilder. */
-    public record Ergebnis(String html, List<Bild> bilder) {
+    record Ergebnis(String html, List<Bild> bilder) {
     }
 
     private EingebetteteBilder() {
@@ -45,7 +45,7 @@ public final class EingebetteteBilder {
     /**
      * Löst alle eingebetteten Bilder heraus. Kaputtes Base64 bleibt unverändert im HTML stehen.
      */
-    public static Ergebnis herausloesen(String html) {
+    static Ergebnis herausloesen(String html) {
         if (html == null || !html.toLowerCase(Locale.ROOT).contains("data:image/")) {
             return new Ergebnis(html, List.of());
         }
@@ -71,9 +71,10 @@ public final class EingebetteteBilder {
     }
 
     /**
-     * Hängt den HTML-Teil und die herausgelösten Bilder an einen {@code multipart/related}-Teil.
+     * Hängt den HTML-Teil und die herausgelösten Bilder an einen {@code multipart/related}-Teil
+     * (Aufbau der ganzen Mail: {@link MailAufbau}).
      */
-    public static void fuegeHtmlHinzu(MimeMultipart related, String htmlBody) throws MessagingException {
+    static void fuegeHtmlHinzu(MimeMultipart related, String htmlBody) throws MessagingException {
         Ergebnis ergebnis = herausloesen(htmlBody != null ? htmlBody : "");
         MimeBodyPart htmlPart = new MimeBodyPart();
         htmlPart.setContent(ergebnis.html(), "text/html; charset=utf-8");

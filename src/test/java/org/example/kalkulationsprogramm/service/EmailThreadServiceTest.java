@@ -82,6 +82,25 @@ class EmailThreadServiceTest {
     }
 
     @Test
+    void absendername_nurBeiGesendetenMails() {
+        Email eingang = makeEmail(1L, "Anfrage", null);
+        eingang.setFromAnzeigename("Musterbank");
+        Email gesendet = makeEmail(2L, "Re: Anfrage", eingang);
+        gesendet.setDirection(EmailDirection.OUT);
+        gesendet.setFromAddress("info@example.com");
+        gesendet.setFromAnzeigename("Musterbau");
+        Email ohneName = makeEmail(3L, "Re: Anfrage", eingang);
+        ohneName.setDirection(EmailDirection.OUT);
+        eingang.getReplies().addAll(List.of(gesendet, ohneName));
+        when(emailRepository.findById(1L)).thenReturn(Optional.of(eingang));
+
+        EmailThreadDto result = service.loadThreadFor(1L);
+
+        assertThat(result.getEmails()).extracting(e -> e.getFromAnzeigename()).containsExactly(null, "Musterbau", null);
+        assertThat(result.getEmails().get(1).getFromAddress()).isEqualTo("info@example.com");
+    }
+
+    @Test
     void linearThread_chronologicalOrder() {
         // A (root) → B → C (focused)
         Email a = makeEmail(1L, "Anfrage", null);

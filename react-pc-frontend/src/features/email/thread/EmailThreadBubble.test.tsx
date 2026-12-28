@@ -46,3 +46,44 @@ describe('EmailThreadBubble – Richtungsfarben', () => {
         expect(screen.getByText('M')).toHaveClass('bg-rose-500');
     });
 });
+
+describe('EmailThreadBubble – Absender', () => {
+    const eigeneMail: EmailThreadEntry = { ...nachricht('OUT'), fromAddress: 'info@example.com' };
+
+    function zeige(entry: EmailThreadEntry, isFocused: boolean) {
+        return render(<EmailThreadBubble entry={entry} isFocused={isFocused} showAvatar showSenderName isLast={false} />);
+    }
+    const vonZeile = () => screen.getByText('Von:').parentElement;
+
+    it('zeigt bei eigenen Mails den Absendernamen, mit dem die Mail rausging', () => {
+        zeige({ ...eigeneMail, fromAnzeigename: 'Firma Mustermann' }, true);
+        expect(screen.getByText('Firma Mustermann')).toBeInTheDocument();
+        expect(vonZeile()).toHaveTextContent(/^Von: Firma Mustermann <info@example\.com>$/);
+        expect(screen.getByRole('button', { name: 'Nachricht von Firma Mustermann einklappen' })).toBeInTheDocument();
+        expect(screen.getByText('F')).toHaveClass('bg-slate-600');
+    });
+
+    it.each([null, undefined, '  ', 'info@example.com'])('zeigt die Adresse eigener Mails ohne echten Namen (%j) nur einmal', fromAnzeigename => {
+        zeige({ ...eigeneMail, fromAnzeigename }, true);
+        expect(vonZeile()).toHaveTextContent(/^Von: info@example\.com$/);
+    });
+
+    it('lässt den gelieferten Namen bei eingehenden Mails außer Acht', () => {
+        zeige({ ...nachricht('IN'), fromAnzeigename: 'Firma Mustermann' }, true);
+        expect(screen.queryByText(/Firma Mustermann/)).not.toBeInTheDocument();
+        expect(vonZeile()).toHaveTextContent(/^Von: Max Mustermann <max@example\.com>$/);
+    });
+
+    it('zeigt den Absendernamen auch eingeklappt, samt Kürzel', () => {
+        zeige({ ...eigeneMail, fromAnzeigename: 'Firma Mustermann' }, false);
+        expect(screen.getByText('Firma Mustermann')).toHaveClass('text-slate-700');
+        expect(screen.getByText('F')).toHaveClass('bg-slate-600');
+        expect(screen.getByRole('button', { name: 'Nachricht von Firma Mustermann öffnen' })).toBeInTheDocument();
+    });
+
+    it('zeigt HTML im Absendernamen nur als Text', () => {
+        const { container } = zeige({ ...eigeneMail, fromAnzeigename: '<img src=x onerror=alert(1)>' }, true);
+        expect(container.querySelector('img')).toBeNull();
+        expect(screen.getByText('<img src=x onerror=alert(1)>')).toBeInTheDocument();
+    });
+});

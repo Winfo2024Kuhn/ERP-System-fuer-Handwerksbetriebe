@@ -76,6 +76,7 @@ class AnfrageMailVersandTest {
         assertThat(mail.getMessageId()).isEqualTo("<id@example.com>");
         assertThat(mail.getRecipient()).isEqualTo("max@example.com");
         assertThat(mail.getFromAddress()).isEqualTo("kontakt@example.com");
+        assertThat(mail.getFromAnzeigename()).isEqualTo("Musterbau");
         assertThat(mail.getSubject()).isEqualTo("Betreff");
         assertThat(mail.getHtmlBody()).isEqualTo("<p>Hallo</p><b>Signatur</b>");
         assertThat(mail.getBody()).contains("Hallo");

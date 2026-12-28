@@ -30,6 +30,9 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class AutoAuftragsbestaetigungVersandServiceTest {
 
+    private static final ProjektEmailArchivService.Absender ABSENDER =
+            new ProjektEmailArchivService.Absender("kontakt@example.de", null);
+
     @Mock RechnungPdfService rechnungPdfService;
     @Mock SystemSettingsService systemSettingsService;
     @Mock EmailTextTemplateService emailTextTemplateService;
@@ -335,7 +338,7 @@ class AutoAuftragsbestaetigungVersandServiceTest {
                 .thenThrow(new org.springframework.dao.PessimisticLockingFailureException("Lock wait timeout"))
                 .thenReturn(null);
 
-        service.archiviereAlsProjektEmail(ab, "max@example.de", "kontakt@example.de",
+        service.archiviereAlsProjektEmail(ab, "max@example.de", ABSENDER,
                 "Subject", "<p>Body</p>", "<msgid@example.de>", java.nio.file.Path.of("egal.pdf"), "AB.pdf");
 
         org.mockito.Mockito.verify(projektEmailArchivService, org.mockito.Mockito.times(2))
@@ -359,7 +362,7 @@ class AutoAuftragsbestaetigungVersandServiceTest {
                 .thenThrow(new org.springframework.dao.PessimisticLockingFailureException("Lock wait timeout"));
 
         // Darf nicht werfen — die SMTP-Mail ist bereits beim Kunden.
-        service.archiviereAlsProjektEmail(ab, "max@example.de", "kontakt@example.de",
+        service.archiviereAlsProjektEmail(ab, "max@example.de", ABSENDER,
                 "Subject", "<p>Body</p>", "<msgid@example.de>", java.nio.file.Path.of("egal.pdf"), "AB.pdf");
 
         org.mockito.Mockito.verify(projektEmailArchivService, org.mockito.Mockito.times(3))
@@ -377,7 +380,7 @@ class AutoAuftragsbestaetigungVersandServiceTest {
         ab.setTyp(AusgangsGeschaeftsDokumentTyp.AUFTRAGSBESTAETIGUNG);
         ab.setDokumentNummer("AB-2026/07/0001");
 
-        service.archiviereAlsProjektEmail(ab, "max@example.de", "kontakt@example.de",
+        service.archiviereAlsProjektEmail(ab, "max@example.de", ABSENDER,
                 "Subject", "<p>Body</p>", "<msgid@example.de>", java.nio.file.Path.of("egal.pdf"), "AB.pdf");
 
         org.mockito.Mockito.verifyNoInteractions(projektEmailArchivService);
@@ -577,7 +580,8 @@ class AutoAuftragsbestaetigungVersandServiceTest {
                 org.mockito.ArgumentCaptor.forClass(java.util.List.class);
         org.mockito.Mockito.verify(projektEmailArchivService).archiviereVersandteEmail(
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
-                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.eq(new ProjektEmailArchivService.Absender("info@example.com", "Musterbetrieb")),
+                org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), archiv.capture());
         assertThat(archiv.getValue()).extracting(ProjektEmailArchivService.PdfAnhang::dateiname)
                 .containsExactly("Auftragsbestaetigung_AB-2026_07_0001.pdf", "Widerrufsbelehrung_Stand_2026-10-13.pdf");

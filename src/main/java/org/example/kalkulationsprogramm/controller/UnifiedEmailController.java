@@ -1298,7 +1298,6 @@ public class UnifiedEmailController {
             var anhaenge = new org.example.kalkulationsprogramm.service.AusgangsmailService.Anhaenge(
                     attachedStoredFilename, attachedOriginalFilename, attachedMimeType, attachments,
                     weitergeleiteteAnhaenge);
-            final org.example.kalkulationsprogramm.domain.EmailAbsender versandPostfach = postfach;
 
             if (dto.isEinzelversand()) {
                 List<String> empfaenger;
@@ -1315,7 +1314,7 @@ public class UnifiedEmailController {
                             dto.getSubject(), htmlBody, attachmentsForEmail);
                     try {
                         return java.util.Optional.of(ausgangsmailService.speichere(ausgangsmail(dto, einzelId,
-                                versand.absenderAdresse(), versandPostfach, adresse, null, htmlBody, null, anhaenge)));
+                                versand, adresse, null, htmlBody, null, anhaenge)));
                     } catch (RuntimeException e) {
                         log.warn("[Einzelversand] Mail verschickt, aber nicht gespeichert: {}", e.getClass().getSimpleName());
                         nichtGespeichert.add(adresse);
@@ -1358,8 +1357,8 @@ public class UnifiedEmailController {
             // A lost browser response must never leave an already-sent draft behind.
             emailDraftService.deleteAfterSuccessfulSend(dto.getDraftId());
 
-            Email email = ausgangsmailService.speichere(ausgangsmail(dto, messageId, versand.absenderAdresse(),
-                    versand.postfach(), recipient, cc, htmlBody, null, anhaenge));
+            Email email = ausgangsmailService.speichere(ausgangsmail(dto, messageId, versand,
+                    recipient, cc, htmlBody, null, anhaenge));
             ausgangsmailService.vermerkeVersand(projektDokument, anfrageDokument);
             if (istErstversandEinesDokuments(istGeschaeftsdokument, dto)) {
                 merkeFreigabeEmpfaenger(htmlBody, java.util.Arrays.asList(recipient, cc));
@@ -1416,12 +1415,12 @@ public class UnifiedEmailController {
     }
 
     private static org.example.kalkulationsprogramm.service.AusgangsmailService.Ausgangsmail ausgangsmail(
-            ProjektEmailDto dto, String messageId, String absender,
-            org.example.kalkulationsprogramm.domain.EmailAbsender postfach, String empfaenger, String cc,
+            ProjektEmailDto dto, String messageId,
+            org.example.kalkulationsprogramm.service.PostfachVersandService.Versand versand, String empfaenger, String cc,
             String htmlBody, Email antwortAuf, org.example.kalkulationsprogramm.service.AusgangsmailService.Anhaenge anhaenge) {
-        return new org.example.kalkulationsprogramm.service.AusgangsmailService.Ausgangsmail(messageId, absender,
-                postfach, empfaenger, cc, dto.getSubject(), htmlBody, dto.getProjektId(), dto.getAnfrageId(),
-                dto.getLieferantId(), antwortAuf, anhaenge);
+        return new org.example.kalkulationsprogramm.service.AusgangsmailService.Ausgangsmail(messageId,
+                versand.absenderAdresse(), versand.dienst().getAbsenderAnzeigename(), versand.postfach(),
+                empfaenger, cc, dto.getSubject(), htmlBody, dto.getProjektId(), dto.getAnfrageId(), dto.getLieferantId(), antwortAuf, anhaenge);
     }
 
     @PostMapping(value = "/{emailId}/reply", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -1504,7 +1503,7 @@ public class UnifiedEmailController {
             // A lost browser response must never leave an already-sent draft behind.
             emailDraftService.deleteAfterSuccessfulSend(dto.getDraftId());
 
-            Email email = ausgangsmailService.speichere(ausgangsmail(dto, messageId, sender, versand.postfach(),
+            Email email = ausgangsmailService.speichere(ausgangsmail(dto, messageId, versand,
                     recipient, cc, htmlBody, parentEmail,
                     new org.example.kalkulationsprogramm.service.AusgangsmailService.Anhaenge(null, null, null, attachments)));
 
