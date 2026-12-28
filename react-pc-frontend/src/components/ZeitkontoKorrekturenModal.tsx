@@ -25,6 +25,8 @@ interface Korrektur {
 interface ZeitkontoKorrekturenModalProps {
     mitarbeiterId: number;
     mitarbeiterName: string;
+    /** Nur Admins tragen Korrekturen ein oder stornieren sie; alle anderen sehen die Liste. */
+    darfAendern: boolean;
     onClose: () => void;
     onUpdate: () => void;
 }
@@ -35,10 +37,12 @@ interface ZeitkontoKorrekturenModalProps {
 export function ZeitkontoKorrekturenModal({
     mitarbeiterId,
     mitarbeiterName,
+    darfAendern,
     onClose,
     onUpdate
 }: ZeitkontoKorrekturenModalProps) {
     const toast = useToast();
+    const titel = darfAendern ? 'Korrekturen verwalten' : 'Korrekturen ansehen';
     const [korrekturen, setKorrekturen] = useState<Korrektur[]>([]);
     const [loading, setLoading] = useState(true);
     const [showAddForm, setShowAddForm] = useState(false);
@@ -188,7 +192,7 @@ export function ZeitkontoKorrekturenModal({
 
     return (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-            <div role="dialog" aria-label="Korrekturen verwalten" aria-modal={!stornoKorrektur} aria-hidden={stornoKorrektur ? true : undefined} inert={stornoKorrektur ? true : undefined} className="bg-white rounded-xl shadow-2xl w-full max-w-3xl mx-4 max-h-[90vh] flex flex-col animate-in fade-in zoom-in-95 duration-200">
+            <div role="dialog" aria-label={titel} aria-modal={!stornoKorrektur} aria-hidden={stornoKorrektur ? true : undefined} inert={stornoKorrektur ? true : undefined} className="bg-white rounded-xl shadow-2xl w-full max-w-3xl mx-4 max-h-[90vh] flex flex-col animate-in fade-in zoom-in-95 duration-200">
                 {/* Header */}
                 <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 flex-shrink-0">
                     <div className="flex items-center gap-3">
@@ -196,7 +200,7 @@ export function ZeitkontoKorrekturenModal({
                             <Calculator className="w-5 h-5 text-rose-600" />
                         </div>
                         <div>
-                            <h2 className="text-lg font-bold text-slate-900">Korrekturen verwalten</h2>
+                            <h2 className="text-lg font-bold text-slate-900">{titel}</h2>
                             <p className="text-sm text-slate-500">{mitarbeiterName}</p>
                         </div>
                     </div>
@@ -229,6 +233,11 @@ export function ZeitkontoKorrekturenModal({
 
                 {/* Body - Scrollable */}
                 <div className="flex-1 overflow-auto p-6">
+                    {!darfAendern && (
+                        <p className="mb-4 text-sm text-slate-600">
+                            Stunden und Urlaubstage korrigiert nur ein Admin. Stimmt etwas nicht, melde dich bei einem Admin.
+                        </p>
+                    )}
                     {loading ? (
                         <div className="flex items-center justify-center py-12">
                             <Loader2 className="w-8 h-8 animate-spin text-rose-500" />
@@ -239,7 +248,7 @@ export function ZeitkontoKorrekturenModal({
                                 <div className="text-center py-12 text-slate-500">
                                     <CalendarDays className="w-12 h-12 mx-auto mb-3 text-slate-300" />
                                     <p>Keine Korrekturen vorhanden</p>
-                                    <p className="text-sm">Klicke auf "Neue Korrektur" um eine hinzuzufügen</p>
+                                    {darfAendern && <p className="text-sm">Klicke auf „Neue Korrektur“, um eine hinzuzufügen</p>}
                                 </div>
                             ) : (
                                 korrekturen.map(k => (
@@ -278,13 +287,15 @@ export function ZeitkontoKorrekturenModal({
                                         </div>
 
                                         {/* Aktionen */}
-                                        <button
-                                            onClick={() => { setStornoKorrektur(k); setStornoGrund(''); setStornoError(''); }}
-                                            className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                                            title="Stornieren"
-                                        >
-                                            <Trash2 className="w-4 h-4" />
-                                        </button>
+                                        {darfAendern && (
+                                            <button
+                                                onClick={() => { setStornoKorrektur(k); setStornoGrund(''); setStornoError(''); }}
+                                                className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                                                title="Stornieren"
+                                            >
+                                                <Trash2 className="w-4 h-4" />
+                                            </button>
+                                        )}
                                     </div>
                                 ))
                             )}
@@ -424,7 +435,7 @@ export function ZeitkontoKorrekturenModal({
                     >
                         Schließen
                     </Button>
-                    {!showAddForm && (
+                    {darfAendern && !showAddForm && (
                         <Button
                             onClick={() => setShowAddForm(true)}
                             className="bg-rose-600 text-white border border-rose-600 hover:bg-rose-700"

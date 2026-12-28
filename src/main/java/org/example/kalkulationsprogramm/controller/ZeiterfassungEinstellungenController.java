@@ -19,7 +19,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * Einstellungen → Zeiterfassung: Start der Zeiterfassung, Verfall von Resturlaub, Soll- oder Iststunden für den
- * Steuerberater (Report Centre) und DATEV für das Steuerbüro.
+ * Steuerberater (Report Centre), nachträgliche Zeitkorrekturen am PC und DATEV für das Steuerbüro.
  * Wie alle {@code /api/settings/**}-Endpoints nur für Admins (SecurityConfig).
  */
 @RestController
@@ -74,6 +74,17 @@ public class ZeiterfassungEinstellungenController {
         return new SteuerberaterStundenart(steuerberaterStundenart.speichern(eingabe == null ? null : eingabe.stundenart()));
     }
 
+    @GetMapping("/zeitkorrekturen")
+    public ZeitkorrekturEinstellung zeitkorrekturen() {
+        return new ZeitkorrekturEinstellung(einstellungen.nachtraeglicheKorrekturErlaubt());
+    }
+
+    @PutMapping("/zeitkorrekturen")
+    public ZeitkorrekturEinstellung zeitkorrekturenSpeichern(@RequestBody ZeitkorrekturEinstellung eingabe) {
+        return new ZeitkorrekturEinstellung(
+                einstellungen.speichereNachtraeglicheKorrektur(eingabe.nachtraeglichErlaubt()));
+    }
+
     @GetMapping("/datev")
     public Konfiguration datev() {
         return datev.einstellungenLaden();
@@ -87,6 +98,9 @@ public class ZeiterfassungEinstellungenController {
     private static ZeiterfassungEinstellung antwort(LocalDate tag) {
         return new ZeiterfassungEinstellung(tag == null ? null : tag.toString());
     }
+
+    /** nachtraeglichErlaubt: {@code true} = am PC dürfen auch Nicht-Admins andere Tage als heute ändern. */
+    public record ZeitkorrekturEinstellung(Boolean nachtraeglichErlaubt) {}
 
     /** mehrurlaubAnteilig: {@code true} = Vertragsurlaub im Eintrittsjahr immer zwölfteln (laut Vertrag/Tarif). */
     public record UrlaubEintrittsjahrEinstellung(Boolean mehrurlaubAnteilig) {}

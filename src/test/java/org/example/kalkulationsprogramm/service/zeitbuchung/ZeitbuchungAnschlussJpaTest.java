@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
@@ -31,6 +32,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 @DataJpaTest(showSql = false)
 @Import({ ZeitbuchungBearbeitung.class, ZeitbuchungAuditService.class })
 class ZeitbuchungAnschlussJpaTest {
+
+    private static final ZeitkorrekturRecht OHNE_TAGESGRENZE =
+            new ZeitkorrekturRecht(LocalDate.of(2026, 9, 1), false);
 
     @Autowired TestEntityManager em;
     @Autowired ZeitbuchungBearbeitung bearbeitung;
@@ -65,7 +69,7 @@ class ZeitbuchungAnschlussJpaTest {
 
     private Zeitbuchung aendere(Long id, Map<String, Object> data) {
         em.clear();
-        bearbeitung.aendern(id, data, "Korrektur", em.find(Mitarbeiter.class, max.getId()));
+        bearbeitung.aendern(id, data, "Korrektur", em.find(Mitarbeiter.class, max.getId()), OHNE_TAGESGRENZE);
         return neuGeladen(id);
     }
 
@@ -119,7 +123,7 @@ class ZeitbuchungAnschlussJpaTest {
         pause.put("startZeit", "2026-09-01T12:00:00");
         pause.put("endeZeit", "2026-09-01T12:30:00");
 
-        Zeitbuchung gespeichert = neuGeladen(bearbeitung.nachtragen(pause, max).getId());
+        Zeitbuchung gespeichert = neuGeladen(bearbeitung.nachtragen(pause, max, OHNE_TAGESGRENZE).getId());
 
         assertThat(gespeichert.getStartZeit()).isEqualTo(um("12:00:40"));
         assertThat(gespeichert.getEndeZeit()).isEqualTo(um("12:29:15"));
@@ -133,9 +137,9 @@ class ZeitbuchungAnschlussJpaTest {
         buchung(max, "07:00:00", "16:43:55");
         Map<String, Object> pause = Map.of("mitarbeiterId", max.getId(), "projektId", -1, "typ", "PAUSE",
                 "startZeit", "2026-09-01T16:43:00", "endeZeit", "2026-09-01T17:30:00");
-        assertThat(bearbeitung.nachtragen(pause, max).getStartZeit()).isEqualTo(um("16:43:55"));
+        assertThat(bearbeitung.nachtragen(pause, max, OHNE_TAGESGRENZE).getStartZeit()).isEqualTo(um("16:43:55"));
 
-        assertThatThrownBy(() -> bearbeitung.nachtragen(pause, max))
+        assertThatThrownBy(() -> bearbeitung.nachtragen(pause, max, OHNE_TAGESGRENZE))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("UK_ZEITBUCHUNG_MITARBEITER_START");
     }

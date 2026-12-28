@@ -13,7 +13,7 @@ beforeEach(() => {
 });
 it('verlangt eine Begründung im eigenen Stornierungsdialog und sendet erst nach Bestätigung', async () => {
     const user = userEvent.setup();
-    render(<ZeitkontoKorrekturenModal mitarbeiterId={1} mitarbeiterName="Max Mustermann" onClose={vi.fn()} onUpdate={vi.fn()} />);
+    render(<ZeitkontoKorrekturenModal mitarbeiterId={1} mitarbeiterName="Max Mustermann" darfAendern onClose={vi.fn()} onUpdate={vi.fn()} />);
     await user.click(await screen.findByTitle('Stornieren'));
     expect(screen.getByRole('dialog', { name: 'Korrektur stornieren' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Neue Korrektur' })).not.toBeInTheDocument();
@@ -25,7 +25,7 @@ it('verlangt eine Begründung im eigenen Stornierungsdialog und sendet erst nach
 });
 it('übernimmt nur vollständige Kommawerte als numerische Stunden', async () => {
     const user = userEvent.setup();
-    render(<ZeitkontoKorrekturenModal mitarbeiterId={1} mitarbeiterName="Max Mustermann" onClose={vi.fn()} onUpdate={vi.fn()} />);
+    render(<ZeitkontoKorrekturenModal mitarbeiterId={1} mitarbeiterName="Max Mustermann" darfAendern onClose={vi.fn()} onUpdate={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: 'Neue Korrektur' }));
     const hours = screen.getByRole('textbox', { name: 'Anzahl Stunden' });
     await user.type(hours, '8,');
@@ -43,7 +43,7 @@ it('schickt keinen Bearbeiter mit und zeigt die Server-Meldung, wenn der Benutze
         ? { ok: false, status: 403, json: async () => ({ status: 403, message: meldung }) }
         : { ok: true, json: async () => [] });
     const user = userEvent.setup();
-    render(<ZeitkontoKorrekturenModal mitarbeiterId={1} mitarbeiterName="Max Mustermann" onClose={vi.fn()} onUpdate={vi.fn()} />);
+    render(<ZeitkontoKorrekturenModal mitarbeiterId={1} mitarbeiterName="Max Mustermann" darfAendern onClose={vi.fn()} onUpdate={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: 'Neue Korrektur' }));
     await user.type(screen.getByRole('textbox', { name: 'Anzahl Stunden' }), '2');
     await user.type(screen.getByRole('textbox', { name: 'Begründung' }), 'Nachtrag');
@@ -58,9 +58,23 @@ it('zeigt die Server-Meldung, wenn der Monat der Korrektur abgeschlossen ist (40
         ? { ok: false, status: 409, json: async () => ({ status: 409, message: meldung }) }
         : { ok: true, json: async () => [{ id: 1, mitarbeiterId: 1, datum: '2026-08-01', erstelltAm: '2026-08-01', stunden: 8, grund: 'Testkorrektur', typ: 'STUNDEN' }] });
     const user = userEvent.setup();
-    render(<ZeitkontoKorrekturenModal mitarbeiterId={1} mitarbeiterName="Max Mustermann" onClose={vi.fn()} onUpdate={vi.fn()} />);
+    render(<ZeitkontoKorrekturenModal mitarbeiterId={1} mitarbeiterName="Max Mustermann" darfAendern onClose={vi.fn()} onUpdate={vi.fn()} />);
     await user.click(await screen.findByTitle('Stornieren'));
     await user.type(screen.getByRole('textbox', { name: 'Stornierungsgrund' }), 'Doppelt erfasst');
     await user.click(screen.getByRole('button', { name: 'Stornierung bestätigen' }));
     await waitFor(() => expect(toastError).toHaveBeenCalledWith(meldung));
+});
+it('zeigt ohne Admin-Recht nur die Liste und sagt, wer korrigiert', async () => {
+    render(<ZeitkontoKorrekturenModal mitarbeiterId={1} mitarbeiterName="Max Mustermann" darfAendern={false} onClose={vi.fn()} onUpdate={vi.fn()} />);
+    expect(await screen.findByText('Testkorrektur')).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Korrekturen ansehen' })).toBeVisible();
+    expect(screen.getByText('Stunden und Urlaubstage korrigiert nur ein Admin. Stimmt etwas nicht, melde dich bei einem Admin.')).toBeVisible();
+    expect(screen.queryByTitle('Stornieren')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Neue Korrektur' })).not.toBeInTheDocument();
+});
+it('fordert ohne Admin-Recht bei leerer Liste nicht zum Anlegen auf', async () => {
+    fetchMock.mockImplementation(async () => ({ ok: true, json: async () => [] }));
+    render(<ZeitkontoKorrekturenModal mitarbeiterId={1} mitarbeiterName="Max Mustermann" darfAendern={false} onClose={vi.fn()} onUpdate={vi.fn()} />);
+    expect(await screen.findByText('Keine Korrekturen vorhanden')).toBeVisible();
+    expect(screen.queryByText(/Neue Korrektur/)).not.toBeInTheDocument();
 });

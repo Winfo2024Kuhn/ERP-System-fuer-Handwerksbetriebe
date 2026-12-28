@@ -22,6 +22,7 @@ async function stub(page: Page, options: { admin?: boolean; error?: boolean; con
         if (path === '/api/abteilungen') return json([]);
         if (path === '/api/zeitverwaltung/kalender') return json({ jahr: Number(url.searchParams.get('jahr')), monat: Number(url.searchParams.get('monat')),
             tage: Array.from({ length: 31 }, (_, n) => ({ datum: `2025-08-${String(n + 1).padStart(2, '0')}`, wochentag: (n + 4) % 7 + 1, istFeiertag: false, feiertagName: null, sollStunden: 8, istStunden: 8, buchungen: [] })), sollStundenMonat: 160, istStundenMonat: 168, differenz: 8 });
+        if (path === '/api/zeitverwaltung/zeitkorrektur-regel') return json({ heute: '2025-08-29', nurHeute: true });
         if (path.endsWith('/monatsabschluesse/berechtigung') || path.endsWith('/monatsabschluss/berechtigung')) return json({ darfMonatAbschliessen: admin });
         if (path.endsWith('/uebersicht')) {
             const jahr = Number(url.searchParams.get('jahr')) || 2025;

@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.controller;
 
 import lombok.RequiredArgsConstructor;
+import org.example.kalkulationsprogramm.config.NurAdminAmPc;
 import org.example.kalkulationsprogramm.domain.ErfassungsQuelle;
 import org.example.kalkulationsprogramm.domain.ZeitkontoKorrektur;
 import org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService;
@@ -24,11 +25,16 @@ import java.util.stream.Collectors;
  * GoBD-konform: Alle Änderungen werden unveränderlich protokolliert. Der Bearbeiter
  * im Protokoll ist immer der Mitarbeiter des angemeldeten Benutzers, nie ein Wert
  * aus dem Request ({@link AngemeldeterMitarbeiterService}).
+ *
+ * Anlegen, ändern und stornieren dürfen am PC nur Admins; lesen darf, wer die Zeiterfassung sehen darf.
  */
 @RestController
 @RequestMapping("/api/zeitkonto/korrekturen")
 @RequiredArgsConstructor
 public class ZeitkontoKorrekturController {
+
+    private static final String NUR_ADMIN =
+            "Stunden und Urlaubstage korrigieren nur Admins. Bitte melde dich bei einem Admin.";
 
     private final ZeitkontoKorrekturService korrekturService;
     private final AngemeldeterMitarbeiterService angemeldeterMitarbeiter;
@@ -44,6 +50,7 @@ public class ZeitkontoKorrekturController {
      * "typ": "STUNDEN" // oder "URLAUB"
      * }
      */
+    @NurAdminAmPc(NUR_ADMIN)
     @PostMapping
     public ResponseEntity<?> erstelleKorrektur(@RequestBody Map<String, Object> body,
             Authentication authentication) {
@@ -84,6 +91,7 @@ public class ZeitkontoKorrekturController {
      * "aenderungsgrund": "Tippfehler korrigiert"
      * }
      */
+    @NurAdminAmPc(NUR_ADMIN)
     @PutMapping("/{id}")
     public ResponseEntity<?> aendereKorrektur(@PathVariable Long id, @RequestBody Map<String, Object> body,
             Authentication authentication) {
@@ -109,6 +117,7 @@ public class ZeitkontoKorrekturController {
      * "stornierungsgrund": "Fehlerhafte Buchung"
      * }
      */
+    @NurAdminAmPc(NUR_ADMIN)
     @DeleteMapping("/{id}")
     public ResponseEntity<?> storniereKorrektur(@PathVariable Long id, @RequestBody Map<String, Object> body,
             Authentication authentication) {

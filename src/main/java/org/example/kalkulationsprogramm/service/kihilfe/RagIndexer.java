@@ -65,6 +65,8 @@ public final class RagIndexer {
             new Quelle("deployment/docker-server", ".md", "documentation", 1),
             new Quelle("react-pc-frontend/src/App.tsx", null, "frontend-routing", 0),
             new Quelle("react-pc-frontend/src/pages", ".tsx", "frontend-page", 3),
+            // Die Seite ZeiterfassungKalender setzt nur zusammen, Knoepfe und Texte stehen hier
+            new Quelle("react-pc-frontend/src/features/zeitkalender", ".tsx", "frontend-page", 1),
             new Quelle("react-zeiterfassung/src/pages", ".tsx", "zeiterfassung-page", 3),
             new Quelle("react-pc-frontend/src/components", ".tsx", "frontend-component", 4),
             new Quelle("react-zeiterfassung/src/components", ".tsx", "zeiterfassung-component", 3),

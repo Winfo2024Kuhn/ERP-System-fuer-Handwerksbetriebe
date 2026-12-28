@@ -8,7 +8,7 @@ interface Optionen {
     mitarbeiterId: number | null;
     /** Tage des geladenen Monats. */
     tage: KalenderTag[] | null;
-    /** Kalender und Monatsabschluss für Mitarbeiter, Jahr und Monat aus der Adresse sind geladen. */
+    /** Kalender, Monatsabschluss und Änderungsregel für Mitarbeiter, Jahr und Monat aus der Adresse sind geladen. */
     bereit: boolean;
     /** Öffnet die Tagesansicht wie ein Doppelklick (abgeschlossene Monate fragen erst nach). */
     oeffneTag: (tag: KalenderTag) => void;

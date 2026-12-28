@@ -9,10 +9,12 @@ interface Optionen {
     tag: KalenderTag;
     hinzufuegen: (buchung: Buchung) => void;
     entfernen: (id: number) => void;
+    /** Der Server lehnt das Löschen einer Zeitbuchung mit 403 ab (z. B. Tag blieb über Mitternacht offen). */
+    onVerboten?: () => void;
 }
 
 /** Abwesenheit sofort buchen und Buchungen löschen – beides geht direkt an den Server. */
-export function useBuchungBuchenUndLoeschen({ mitarbeiterId, tag, hinzufuegen, entfernen }: Optionen) {
+export function useBuchungBuchenUndLoeschen({ mitarbeiterId, tag, hinzufuegen, entfernen, onVerboten }: Optionen) {
     const toast = useToast();
     const bestaetige = useConfirm();
 
@@ -63,8 +65,12 @@ export function useBuchungBuchenUndLoeschen({ mitarbeiterId, tag, hinzufuegen, e
                 ? `/api/abwesenheit/${buchung.abwesenheitId ?? Math.abs(buchung.id)}`
                 : `/api/zeitverwaltung/buchungen/${buchung.id}`;
             const res = await fetch(url, { method: 'DELETE' });
-            if (res.ok || res.status === 204) entfernen(buchung.id);
-            else toast.error(await leseFehlermeldung(res, 'Buchung konnte nicht gelöscht werden.'));
+            if (res.ok || res.status === 204) {
+                entfernen(buchung.id);
+                return;
+            }
+            toast.error(await leseFehlermeldung(res, 'Buchung konnte nicht gelöscht werden.'));
+            if (res.status === 403 && !istAbwesenheit) onVerboten?.();
         } catch (e) {
             console.error(e);
             toast.error('Netzwerkfehler beim Löschen');

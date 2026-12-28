@@ -17,8 +17,8 @@ const tag: KalenderTag = {
     buchungen: [buchung(1, '07:00', '11:27'), buchung(2, '11:27', '12:00'), buchung(3, '13:34', '16:00')],
 };
 
-const zeige = (markierung?: TagMarkierung, readOnly = false) => render(
-    <DayEditorModal tag={tag} mitarbeiterId={1} projekte={[]} arbeitsgaenge={[]} onClose={vi.fn()} readOnly={readOnly} markierung={markierung} />
+const zeige = (markierung?: TagMarkierung, gesperrt = false) => render(
+    <DayEditorModal tag={tag} mitarbeiterId={1} projekte={[]} arbeitsgaenge={[]} onClose={vi.fn()} sperre={gesperrt ? 'MONAT_ABGESCHLOSSEN' : null} markierung={markierung} />
 );
 
 let scrollIntoView: ReturnType<typeof vi.fn>;

@@ -5,6 +5,7 @@ import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -33,8 +34,13 @@ import lombok.RequiredArgsConstructor;
 /**
  * Nachtragen, Ändern und Stornieren von Zeitbuchungen am PC, GoBD-konform: jede Änderung erhöht erst
  * die Version und schreibt dann den Verlauf ({@link ZeitbuchungAuditService}), Buchung und Protokoll
- * in einer Transaktion. Ein festgeschriebener Monat ist gesperrt ({@link MonatFestgeschrieben}).
- * Danach wird der MonatsSaldo-Zwischenspeicher des Monats verworfen.
+ * in einer Transaktion. Ein festgeschriebener Monat ist gesperrt ({@link MonatFestgeschrieben}), beim Verschieben
+ * der alte wie der neue. Danach wird der MonatsSaldo-Zwischenspeicher des Monats verworfen, bei einem Monatswechsel
+ * der beider Monate.
+ *
+ * <p>Jede Methode bekommt das {@link ZeitkorrekturRecht} des Angemeldeten: Ohne Admin-Rolle sind nur Zeiten von
+ * heute erlaubt (403), geprüft am alten und am neuen Stand. Der festgeschriebene Monat geht je Stand vor. Bei
+ * Ablehnung wird nichts gespeichert und nichts protokolliert.</p>
  *
  * <p>Stundensatz einer Buchung: Satz des Buchungsjahres (jüngste ID), sonst der Satz des nächsten
  * späteren Jahres, sonst der neueste überhaupt. (Der Stundensatz-Rechner nutzt mit
@@ -76,15 +82,16 @@ public class ZeitbuchungBearbeitung {
     /**
      * Legt eine Buchung an (Felder wie im Request des PC-Frontends). {@code projektId} ist für Arbeit
      * Pflicht, {@code -1} heißt „kein Projekt“ (Pause). Die gespeicherten Zeiten können um Sekunden von der
-     * Eingabe abweichen, siehe {@link #setzeZeiten}.
+     * Eingabe abweichen, siehe {@link #neueZeiten}.
      */
     @Transactional
-    public Zeitbuchung nachtragen(Map<String, Object> data, Mitarbeiter bearbeiter) {
+    public Zeitbuchung nachtragen(Map<String, Object> data, Mitarbeiter bearbeiter, ZeitkorrekturRecht recht) {
         Zeitbuchung buchung = neueBuchungAus(data);
-        setzeZeiten(buchung, data);
+        neueZeiten(buchung, data).setzeAn(buchung);
         pruefeEndeNachBeginn(buchung);
         berechneStunden(buchung);
         pruefeMonatOffen(buchung);
+        recht.pruefe(buchung.getStartZeit(), buchung.getEndeZeit());
 
         // GoBD-Felder der Erfassung wie in der Handy-App
         buchung.setErfasstVon(bearbeiter);
@@ -139,12 +146,23 @@ public class ZeitbuchungBearbeitung {
      * Projekt“. 404, wenn es die Buchung nicht gibt.
      */
     @Transactional
-    public Zeitbuchung aendern(Long id, Map<String, Object> data, String aenderungsgrund, Mitarbeiter bearbeiter) {
+    public Zeitbuchung aendern(Long id, Map<String, Object> data, String aenderungsgrund, Mitarbeiter bearbeiter,
+            ZeitkorrekturRecht recht) {
         Zeitbuchung buchung = zeitbuchungRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Diese Zeitbuchung gibt es nicht mehr."));
         pruefeMonatOffen(buchung);
-        uebernehmeAenderungen(buchung, data);
+        // Alter und neuer Stand: sonst ließe sich eine alte Buchung auf heute holen oder eine heutige wegschieben.
+        recht.pruefe(buchung.getStartZeit(), buchung.getEndeZeit());
+        LocalDateTime alterBeginn = buchung.getStartZeit();
+        Zeiten neu = neueZeiten(buchung, data);
+        // Vor dem Setzen prüfen: Die Monatsprüfung fragt die Datenbank ab (Auto-Flush, siehe neueZeiten).
+        if (!gleicherMonat(alterBeginn, neu.beginn())) {
+            pruefeMonatOffen(buchung.getMitarbeiter(), neu.beginn());
+        }
+        recht.pruefe(neu.beginn(), neu.ende());
+        neu.setzeAn(buchung);
+        uebernehmeUebrigeFelder(buchung, data);
 
         // Der Prüffall ist erledigt: Ein Mensch hat die Buchung angefasst, die geschätzte Endezeit
         // des Auto-Stops ist damit abgenickt oder korrigiert (nicht mehr in der Glocke).
@@ -154,13 +172,16 @@ public class ZeitbuchungBearbeitung {
         auditService.protokolliereAenderung(buchung, bearbeiter, ErfassungsQuelle.DESKTOP, aenderungsgrund);
 
         Zeitbuchung saved = zeitbuchungRepository.save(buchung);
-        monatsSaldoService.invalidiereFuerDateTime(buchung.getMitarbeiter().getId(), buchung.getStartZeit());
+        Long mitarbeiterId = buchung.getMitarbeiter().getId();
+        monatsSaldoService.invalidiereFuerDateTime(mitarbeiterId, buchung.getStartZeit());
+        if (!gleicherMonat(alterBeginn, buchung.getStartZeit())) {
+            monatsSaldoService.invalidiereFuerDateTime(mitarbeiterId, alterBeginn);
+        }
         return saved;
     }
 
     /** Übernimmt die Felder des Requests in dieser Reihenfolge; Produktkategorie erst nach dem Projektwechsel. */
-    private void uebernehmeAenderungen(Zeitbuchung buchung, Map<String, Object> data) {
-        setzeZeiten(buchung, data);
+    private void uebernehmeUebrigeFelder(Zeitbuchung buchung, Map<String, Object> data) {
         if (data.containsKey("notiz")) {
             buchung.setNotiz((String) data.get("notiz"));
         }
@@ -185,15 +206,23 @@ public class ZeitbuchungBearbeitung {
         }
     }
 
+    /** Beginn und Ende, wie sie gespeichert werden sollen. */
+    private record Zeiten(LocalDateTime beginn, LocalDateTime ende) {
+        void setzeAn(Zeitbuchung buchung) {
+            buchung.setStartZeit(beginn);
+            buchung.setEndeZeit(ende);
+        }
+    }
+
     /**
-     * Übernimmt {@code startZeit} und {@code endeZeit}, soweit sie im Request stehen; ein fehlendes Feld behält den
-     * gespeicherten Wert samt Sekunden, {@code endeZeit: null} leert das Ende. Nur die gesendeten Zeiten rücken bei
-     * Überlappungen unter einer Minute an den Nachbarn heran ({@link ZeitenAnschluss}).
+     * Bestimmt Beginn und Ende aus {@code startZeit} und {@code endeZeit}, soweit sie im Request stehen; ein
+     * fehlendes Feld behält den gespeicherten Wert samt Sekunden, {@code endeZeit: null} leert das Ende. Nur die
+     * gesendeten Zeiten rücken bei Überlappungen unter einer Minute an den Nachbarn heran ({@link ZeitenAnschluss}).
      *
-     * <p>Erst abfragen, dann setzen: Eine Abfrage nach dem Setzen schriebe die rohe Eingabe per Auto-Flush und könnte
-     * den eindeutigen Beginn je Mitarbeiter verletzen.</p>
+     * <p>Ändert die Buchung noch nicht. Erst abfragen und prüfen, dann setzen: Eine Abfrage nach dem Setzen schriebe
+     * einen halbfertigen Stand per Auto-Flush und könnte den eindeutigen Beginn je Mitarbeiter verletzen.</p>
      */
-    private void setzeZeiten(Zeitbuchung buchung, Map<String, Object> data) {
+    private Zeiten neueZeiten(Zeitbuchung buchung, Map<String, Object> data) {
         boolean beginnGesendet = data.containsKey("startZeit");
         boolean endeGesendet = data.containsKey("endeZeit");
         LocalDateTime beginn = beginnGesendet
@@ -210,8 +239,7 @@ public class ZeitbuchungBearbeitung {
                         nachbarn(buchung, ende.minus(ZeitenAnschluss.GRENZE), ende));
             }
         }
-        buchung.setStartZeit(beginn);
-        buchung.setEndeZeit(ende);
+        return new Zeiten(beginn, ende);
     }
 
     /** Andere Buchungen des Mitarbeiters, die [von, bis) berühren. */
@@ -230,7 +258,7 @@ public class ZeitbuchungBearbeitung {
      * „Manuelle Löschung im Büro“. Eine unbekannte ID wird ohne Protokoll gelöscht (kein Fehler).
      */
     @Transactional
-    public void stornieren(Long id, String grund, Mitarbeiter bearbeiter) {
+    public void stornieren(Long id, String grund, Mitarbeiter bearbeiter, ZeitkorrekturRecht recht) {
         String stornogrund = grund == null || grund.isBlank() ? STANDARD_STORNOGRUND : grund;
         Zeitbuchung buchung = zeitbuchungRepository.findById(id).orElse(null);
         Long mitarbeiterId = null;
@@ -241,6 +269,7 @@ public class ZeitbuchungBearbeitung {
             if (mitarbeiterId != null && monatFestgeschrieben(mitarbeiterId, startZeit)) {
                 throw new MonatFestgeschrieben();
             }
+            recht.pruefe(startZeit, null);
             // Erst Version erhöhen, dann Storno protokollieren
             buchung.markiereAlsGeaendert(bearbeiter);
             zeitbuchungRepository.save(buchung);
@@ -264,10 +293,17 @@ public class ZeitbuchungBearbeitung {
     }
 
     private void pruefeMonatOffen(Zeitbuchung buchung) {
-        if (buchung.getMitarbeiter() != null
-                && monatFestgeschrieben(buchung.getMitarbeiter().getId(), buchung.getStartZeit())) {
+        pruefeMonatOffen(buchung.getMitarbeiter(), buchung.getStartZeit());
+    }
+
+    private void pruefeMonatOffen(Mitarbeiter mitarbeiter, LocalDateTime beginn) {
+        if (mitarbeiter != null && monatFestgeschrieben(mitarbeiter.getId(), beginn)) {
             throw new MonatFestgeschrieben();
         }
+    }
+
+    private static boolean gleicherMonat(LocalDateTime a, LocalDateTime b) {
+        return a != null && b != null && YearMonth.from(a).equals(YearMonth.from(b));
     }
 
     private boolean monatFestgeschrieben(Long mitarbeiterId, LocalDateTime startZeit) {

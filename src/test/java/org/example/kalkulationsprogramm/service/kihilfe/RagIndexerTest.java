@@ -84,6 +84,18 @@ class RagIndexerTest {
         }
 
         @Test
+        @DisplayName("nimmt die Bausteine des Zeitkalenders: Die Seite selbst setzt nur noch zusammen")
+        void zeitkalenderBausteine() throws IOException {
+            datei("react-pc-frontend/src/features/zeitkalender/DayEditorModal.tsx", "export function DayEditorModal() { return null; }");
+            datei("react-pc-frontend/src/features/zeitkalender/DayEditorModal.test.tsx", "test('x', () => {});");
+
+            assertThat(indexer.zerlegen(projekt)).singleElement().satisfies(a -> {
+                assertThat(a.filePath()).isEqualTo("react-pc-frontend/src/features/zeitkalender/DayEditorModal.tsx");
+                assertThat(a.category()).isEqualTo("frontend-page");
+            });
+        }
+
+        @Test
         @DisplayName("teilt lange Markdown-Doku an ##-Ueberschriften")
         void markdownNachUeberschriften() throws IOException {
             String langerText = "Zeile mit Inhalt fuer Max Mustermann.\n".repeat(120);

@@ -15,6 +15,7 @@ import org.example.kalkulationsprogramm.controller.MonatsabschlussUebersichtCont
 import org.example.kalkulationsprogramm.controller.ZeitberichtController;
 import org.example.kalkulationsprogramm.controller.ZeitkontenmodellController;
 import org.example.kalkulationsprogramm.controller.ZeitkontoController;
+import org.example.kalkulationsprogramm.controller.ZeitkontoKorrekturController;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -49,18 +50,7 @@ class NurAdminZeiterfassungAbdeckungTest {
     @Test
     @DisplayName("Ohne Admin-Rolle sind nur drei lesende Endpunkte erreichbar")
     void nurDreiAusnahmen() {
-        anmelden("max@example.com", "ROLE_USER");
-        List<String> frei = new ArrayList<>();
-        for (HandlerMethod endpunkt : endpunkte()) {
-            try {
-                interceptor.preHandle(null, null, endpunkt);
-                frei.add(endpunkt.getMethod().getDeclaringClass().getSimpleName() + "." + endpunkt.getMethod().getName());
-            } catch (ResponseStatusException e) {
-                assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-                assertThat(e.getReason()).contains("nur Admins");
-            }
-        }
-        assertThat(frei).containsExactlyInAnyOrder("FeiertagController.getFeiertageZwischen",
+        assertThat(freiOhneAdmin(NUR_ADMIN_CONTROLLER)).containsExactlyInAnyOrder("FeiertagController.getFeiertageZwischen",
                 "MonatsabschlussController.berechtigung", "MonatsabschlussController.status");
     }
 
@@ -70,7 +60,7 @@ class NurAdminZeiterfassungAbdeckungTest {
         for (Object[] wer : List.of(new Object[] { "admin@example.com", "ROLE_ADMIN" },
                 new Object[] { new MobilePrincipal(7L), "ROLE_MOBILE" })) {
             anmelden(wer[0], (String) wer[1]);
-            assertThat(endpunkte()).isNotEmpty()
+            assertThat(endpunkte(NUR_ADMIN_CONTROLLER)).isNotEmpty()
                     .allSatisfy(e -> assertThat(interceptor.preHandle(null, null, e)).isTrue());
         }
     }
@@ -85,9 +75,33 @@ class NurAdminZeiterfassungAbdeckungTest {
                 .isInstanceOf(ResponseStatusException.class).hasMessageContaining("Feiertage");
     }
 
-    private static List<HandlerMethod> endpunkte() {
+    @Test
+    @DisplayName("Stunden und Urlaubstage korrigieren nur Admins, lesen dürfen alle mit Zeiterfassungs-Recht")
+    void korrekturenOhneAdminNurLesen() {
+        assertThat(freiOhneAdmin(List.of(ZeitkontoKorrekturController.class))).containsExactlyInAnyOrder(
+                "ZeitkontoKorrekturController.getKorrekturenByMitarbeiter",
+                "ZeitkontoKorrekturController.getAuditHistorie", "ZeitkontoKorrekturController.getSumme");
+    }
+
+    /** Alle Endpunkte, die ohne Admin-Rolle durchkommen; die übrigen müssen mit 403 sagen, dass das nur Admins dürfen. */
+    private List<String> freiOhneAdmin(List<Class<?>> controller) {
+        anmelden("max@example.com", "ROLE_USER");
+        List<String> frei = new ArrayList<>();
+        for (HandlerMethod endpunkt : endpunkte(controller)) {
+            try {
+                interceptor.preHandle(null, null, endpunkt);
+                frei.add(endpunkt.getMethod().getDeclaringClass().getSimpleName() + "." + endpunkt.getMethod().getName());
+            } catch (ResponseStatusException e) {
+                assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+                assertThat(e.getReason()).contains("nur Admins");
+            }
+        }
+        return frei;
+    }
+
+    private static List<HandlerMethod> endpunkte(List<Class<?>> controllerKlassen) {
         List<HandlerMethod> ergebnis = new ArrayList<>();
-        for (Class<?> controller : NUR_ADMIN_CONTROLLER) {
+        for (Class<?> controller : controllerKlassen) {
             Object bean = Mockito.mock(controller);
             for (Method methode : controller.getDeclaredMethods()) {
                 if (AnnotatedElementUtils.hasAnnotation(methode, RequestMapping.class)) {

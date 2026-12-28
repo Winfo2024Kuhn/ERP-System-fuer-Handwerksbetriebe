@@ -10,7 +10,7 @@ In der Handy-App (Anmeldung einmalig per QR-Code, siehe [Arbeitszeit, Urlaub und
 2. Projekt wählen, dann die Kategorie (oder „Ohne Kategorie fortfahren“) und die Tätigkeit.
 3. „Zeiterfassung starten“.
 
-Während die Zeit läuft, lassen sich Tätigkeit, Auftrag und Kategorie wechseln. „Pause“ unterbricht, „Arbeit fortsetzen“ geht weiter, „Gehen (Feierabend)“ beendet den Tag. Die App funktioniert auch ohne Netz und überträgt später. Unter „Heute gearbeitet“ sieht der Mitarbeiter seine Buchungen, ändern kann er sie dort nicht – das macht das Büro.
+Während die Zeit läuft, lassen sich Tätigkeit, Auftrag und Kategorie wechseln. „Pause“ unterbricht, „Arbeit fortsetzen“ geht weiter, „Gehen (Feierabend)“ beendet den Tag. Die App funktioniert auch ohne Netz und überträgt später. Unter „Heute gearbeitet“ sieht der Mitarbeiter seine Buchungen, ändern kann er sie dort nicht. Das geht am PC, siehe [Wer darf Zeiten ändern?](#wer-darf-zeiten-ändern).
 
 Wählbar sind nur Projekte, die nicht beendet sind. Ohne eingerichtete Arbeitszeit zeigt die App „Zeiterfassung derzeit nicht verfügbar“.
 
@@ -36,6 +36,8 @@ Im Monatsraster zeigt jeder Tag seine Buchungen (z. B. das Projekt als „2026/1
 4. „Pause“ fügt 12:00–12:30 ein und teilt überlappende Buchungen automatisch.
 5. „Alle Speichern“. Überschneiden sich Zeiten, fragt das Programm nach (siehe unten).
 
+Ohne Admin-Recht geht das nur am heutigen Tag. Jeder andere Tag öffnet sich nur zum Ansehen, und ein Hinweis sagt, warum. Mehr unter [Wer darf Zeiten ändern?](#wer-darf-zeiten-ändern).
+
 Jede Buchung braucht ein Projekt. Eine Buchung ohne „Bis“ gilt als laufend; das Programm beendet sie spätestens zum eingestellten Feierabend bzw. um 23:59 und meldet das in der Glocke. „Schließen“ verwirft nicht gespeicherte Änderungen.
 
 Gespeichert werden nur Uhrzeiten, die du geändert hast. Stempelt das Handy um 16:43:55 und du änderst am PC nur das „Bis“, bleibt der Beginn sekundengenau stehen.
@@ -56,11 +58,11 @@ Liegt eine Arbeitszeit ganz in einer Pause oder liegen zwei Einträge auf genau 
 
 ## Meldungen „Zeiten prüfen“ öffnen
 
-Unter **Benachrichtigungen → Zeiten prüfen** stehen „Überschneidung Handy/Büro“ und „Zeiten ohne Feierabend“. „Öffnen“ führt direkt in die Tageserfassung des Mitarbeiters an diesem Tag. Die betroffenen Buchungen sind gelb umrandet und tragen „Aus Meldung“; darüber erklärt ein Hinweis, was passiert ist (mehr über das (i) daneben). Korrigiert wird wie gewohnt. Nach „Schließen“ bleibt der Kalender auf Mitarbeiter und Monat stehen; neu laden öffnet den Tag nicht noch einmal. Liegt der Tag in einem abgeschlossenen Monat, kommt erst die Rückfrage zum Monatsabschluss, „Nur ansehen“ zeigt die Markierung schreibgeschützt.
+Unter **Benachrichtigungen → Zeiten prüfen** stehen „Überschneidung Handy/Büro“ und „Zeiten ohne Feierabend“. „Öffnen“ führt direkt in die Tageserfassung des Mitarbeiters an diesem Tag. Die betroffenen Buchungen sind gelb umrandet und tragen „Aus Meldung“; darüber erklärt ein Hinweis, was passiert ist (mehr über das (i) daneben). Korrigiert wird wie gewohnt. Ist der Tag nicht heute, korrigiert ihn ein Admin (außer der Betrieb hat nachträgliches Ändern erlaubt). Nach „Schließen“ bleibt der Kalender auf Mitarbeiter und Monat stehen; neu laden öffnet den Tag nicht noch einmal. Liegt der Tag in einem abgeschlossenen Monat, kommt erst die Rückfrage zum Monatsabschluss, „Nur ansehen“ zeigt die Markierung schreibgeschützt.
 
 ## Buchung löschen
 
-In **Zeiterfassung → Kalender** den Tag doppelklicken und in der „Tageserfassung“ bei der Buchung auf den Papierkorb klicken, Rückfrage bestätigen. Die Buchung ist sofort gelöscht, ohne „Alle Speichern“. Das Programm hält jede Änderung und Löschung im Hintergrund fest.
+In **Zeiterfassung → Kalender** den Tag doppelklicken und in der „Tageserfassung“ bei der Buchung auf den Papierkorb klicken, Rückfrage bestätigen. Die Buchung ist sofort gelöscht, ohne „Alle Speichern“. Das Programm hält jede Änderung und Löschung im Hintergrund fest. Ohne Admin-Recht lassen sich nur Buchungen von heute löschen.
 
 ## Urlaub, Krankheit oder Zeitausgleich eintragen
 
@@ -74,7 +76,7 @@ Nicht möglich ist eine Abwesenheit an Feiertagen und an Tagen ohne Soll-Stunden
 
 ## Stunden oder Urlaubstage korrigieren
 
-In **Zeiterfassung → Kalender** oben „Korrekturen“ (oder Rechtsklick → „Zeitkonto-Korrektur“) öffnet „Korrekturen verwalten“:
+Stunden und Urlaubstage korrigieren nur Admins, egal was unter „Zeiten nachträglich ändern“ eingestellt ist. In **Zeiterfassung → Kalender** oben „Korrekturen“ (oder Rechtsklick → „Zeitkonto-Korrektur“) öffnet „Korrekturen verwalten“:
 
 1. „Neue Korrektur“.
 2. „Typ“: „Stunden“ oder „Urlaubstage“.
@@ -83,13 +85,26 @@ In **Zeiterfassung → Kalender** oben „Korrekturen“ (oder Rechtsklick → �
 
 Stunden-Korrekturen zählen im Monat des Datums, Urlaubs-Korrekturen im Jahr des Datums. Den Rest aus dem Vorjahr überträgt das Programm selbst; einen abweichenden Wert trägt man beim Mitarbeiter ein (siehe [Arbeitszeit, Urlaub & Feiertage](arbeitszeit-urlaub-feiertage.md)). Korrekturen werden nicht gelöscht, sondern über den Papierkorb mit Grund storniert.
 
+Alle anderen sehen dort „Korrekturen ansehen“: dieselbe Liste, ohne „Neue Korrektur“ und ohne Papierkorb.
+
 ## Abgeschlossene Monate
 
 Ist ein Monat abgeschlossen, öffnet ein Doppelklick in **Zeiterfassung → Kalender** den Hinweis „Monatsabschluss ist festgeschrieben“: „Nur ansehen“ zeigt die Zeiten schreibgeschützt, „Monatsabschluss zurücksetzen“ öffnet den Monat wieder. Wieder öffnen können ihn nur Admins; bei allen anderen fehlt dieser Knopf. Mehr in [Monatsabschluss](monatsabschluss.md).
 
 ## Wer darf Zeiten ändern?
 
-Jeder angemeldete Benutzer sieht und ändert unter **Zeiterfassung → Kalender** die Zeiten aller Mitarbeiter. Zum Speichern muss der eigene Benutzer einem Mitarbeiter zugeordnet sein – das erledigt ein Admin unter „Benutzer verwalten“ (siehe [Einstellungen](einstellungen.md)). Auf dem Handy sieht jeder nur seine eigenen Zeiten.
+Wer den Bereich **Zeiterfassung** am PC sehen darf, sieht im Kalender die Zeiten aller Mitarbeiter. Ändern darf er so viel:
+
+| | Zeiten von heute | Zeiten von anderen Tagen | Korrekturen (Stunden, Urlaubstage) |
+| --- | --- | --- | --- |
+| Admin | ja | ja | ja |
+| Mitarbeiter ohne Admin-Recht | ja, eigene und die von Kollegen | nur ansehen | nur ansehen |
+
+„Andere Tage“ sind auch künftige. Hat jemand gestern den Feierabend vergessen, trägt ihn also ein Admin nach. Es zählt der Tag in Deutschland. Ein Admin kann unter **Einstellungen → Zeiterfassung → Zeiten nachträglich ändern** auf „Auch nachträglich“ umstellen, dann ändern alle auch andere Tage. Abgeschlossene Monate bleiben für alle gesperrt. Das Stempeln am Handy ist davon nicht betroffen, auch wenn eine Zeit ohne Netz erst am nächsten Tag ankommt.
+
+Steht im Kalender „konnte nicht geprüft werden“, fehlte kurz die Verbindung zum Server. Bis „Neu laden“ klappt, öffnen sich alle Tage nur zum Ansehen.
+
+Zum Speichern muss der eigene Benutzer einem Mitarbeiter zugeordnet sein – das erledigt ein Admin unter „Benutzer verwalten“ (siehe [Einstellungen](einstellungen.md)). Auf dem Handy sieht jeder nur seine eigenen Zeiten.
 
 ## Stunden eines Projekts auswerten
 

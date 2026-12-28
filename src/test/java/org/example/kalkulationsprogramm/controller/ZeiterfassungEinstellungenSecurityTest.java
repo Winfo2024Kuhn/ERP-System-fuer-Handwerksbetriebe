@@ -187,4 +187,35 @@ class ZeiterfassungEinstellungenSecurityTest {
    .andExpect(status().isBadRequest());
   verify(settings,never()).save(anyString(),anyString(),anyString());
  }
+
+ static final String KORREKTUREN="/api/settings/zeitkorrekturen";
+
+ @Test void zeitkorrekturenAnonymAbgewiesen() throws Exception {
+  mvc.perform(get(KORREKTUREN)).andExpect(status().isUnauthorized());
+  mvc.perform(put(KORREKTUREN).with(csrf()).contentType("application/json").content("{\"nachtraeglichErlaubt\":true}")).andExpect(status().isUnauthorized());
+  verifyNoInteractions(settings);
+ }
+ @Test @WithMockUser(roles="USER") void zeitkorrekturenOhneAdminrechtVerboten() throws Exception {
+  mvc.perform(get(KORREKTUREN)).andExpect(status().isForbidden());
+  mvc.perform(put(KORREKTUREN).with(csrf()).contentType("application/json").content("{\"nachtraeglichErlaubt\":true}")).andExpect(status().isForbidden());
+  verifyNoInteractions(settings);
+ }
+ @Test @WithMockUser(roles="ADMIN") void zeitkorrekturenLesenUndSpeichern() throws Exception {
+  when(settings.get("zeiterfassung.nachtraegliche-korrektur-erlaubt","false")).thenReturn("false");
+  mvc.perform(get(KORREKTUREN)).andExpect(status().isOk()).andExpect(jsonPath("$.nachtraeglichErlaubt").value(false));
+  mvc.perform(put(KORREKTUREN).contentType("application/json").content("{\"nachtraeglichErlaubt\":true}")).andExpect(status().isForbidden());
+  verify(settings,never()).save(anyString(),anyString(),anyString());
+  mvc.perform(put(KORREKTUREN).with(csrf()).contentType("application/json").content("{\"nachtraeglichErlaubt\":true}"))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.nachtraeglichErlaubt").value(true));
+  verify(settings).save(eq("zeiterfassung.nachtraegliche-korrektur-erlaubt"),eq("true"),anyString());
+ }
+ @Test @WithMockUser(roles="ADMIN") void zeitkorrekturenOhneAngabeAbgelehnt() throws Exception {
+  for(String body:List.of("{}","{\"nachtraeglichErlaubt\":null}"))
+   mvc.perform(put(KORREKTUREN).with(csrf()).contentType("application/json").content(body))
+    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("Bitte angeben, ob Mitarbeiter auch andere Tage als heute ändern dürfen."));
+  for(String value:List.of("'; DROP TABLE x; --","<script>alert(1)</script>","1".repeat(10001)))
+   mvc.perform(put(KORREKTUREN).with(csrf()).contentType("application/json").content("{\"nachtraeglichErlaubt\":\""+value+"\"}"))
+    .andExpect(status().isBadRequest());
+  verify(settings,never()).save(anyString(),anyString(),anyString());
+ }
 }

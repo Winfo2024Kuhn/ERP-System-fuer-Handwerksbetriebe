@@ -25,6 +25,11 @@ export interface UrlaubEintrittsjahrRegel {
     mehrurlaubAnteilig: boolean;
 }
 
+/** Dürfen Mitarbeiter ohne Admin-Recht im Zeitkalender auch Zeiten ändern, die nicht von heute sind? */
+export interface ZeitkorrekturenRegel {
+    nachtraeglichErlaubt: boolean;
+}
+
 /** Welche Stunden das Report Centre dem Steuerberater schickt. `null` = noch nie gewählt (dann Soll). */
 export interface SteuerberaterStundenart {
     stundenart: 'SOLL' | 'IST' | null;
@@ -93,6 +98,10 @@ export const zeiterfassungApi = {
         anfrage<UrlaubEintrittsjahrRegel>('/api/settings/urlaub-eintrittsjahr', 'Die Regel für den Urlaub im Eintrittsjahr konnte nicht geladen werden.'),
     speichereUrlaubEintrittsjahr: (regel: UrlaubEintrittsjahrRegel) =>
         anfrage<UrlaubEintrittsjahrRegel>('/api/settings/urlaub-eintrittsjahr', 'Die Regel für den Urlaub im Eintrittsjahr konnte nicht gespeichert werden.', schreiben(regel)),
+    ladeZeitkorrekturen: () =>
+        anfrage<ZeitkorrekturenRegel>('/api/settings/zeitkorrekturen', 'Die Regel für nachträgliche Zeiten konnte nicht geladen werden.'),
+    speichereZeitkorrekturen: (regel: ZeitkorrekturenRegel) =>
+        anfrage<ZeitkorrekturenRegel>('/api/settings/zeitkorrekturen', 'Die Regel für nachträgliche Zeiten konnte nicht gespeichert werden.', schreiben(regel)),
     ladeSteuerberaterStundenart: () =>
         anfrage<SteuerberaterStundenart>('/api/settings/steuerberater-stundenart', 'Die Stunden für den Steuerberater konnten nicht geladen werden.'),
     speichereSteuerberaterStundenart: (stundenart: 'SOLL' | 'IST') =>

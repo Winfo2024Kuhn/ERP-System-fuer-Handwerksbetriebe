@@ -1,14 +1,18 @@
 package org.example.kalkulationsprogramm.controller;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.Zeitbuchung;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -33,9 +37,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Issue #451): Bearbeiter aus der Anmeldung, festgeschriebene Monate, Ende vor Beginn, Auto-Stop-Prüffall.
  */
 @WebMvcTest(ZeitbuchungController.class)
-@Import(org.example.kalkulationsprogramm.service.zeitbuchung.ZeitbuchungBearbeitung.class)
+@Import({org.example.kalkulationsprogramm.service.zeitbuchung.ZeitbuchungBearbeitung.class,
+        org.example.kalkulationsprogramm.service.zeitbuchung.ZeitkorrekturRegel.class,
+        ZeitbuchungControllerTest.Uhr.class})
 @AutoConfigureMockMvc(addFilters = false)
 class ZeitbuchungControllerTest {
+
+    @TestConfiguration
+    static class Uhr {
+        @Bean
+        Clock clock() {
+            return Clock.systemUTC();
+        }
+    }
 
     @Autowired
     private MockMvc mockMvc;
@@ -56,6 +70,15 @@ class ZeitbuchungControllerTest {
     private org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService angemeldeterMitarbeiter;
     @MockitoBean
     private org.example.kalkulationsprogramm.service.MonatsSaldoService monatsSaldoService;
+
+    @MockitoBean
+    private org.example.kalkulationsprogramm.service.ZeiterfassungEinstellungService einstellungen;
+
+    /** Hier gilt keine Tagesgrenze (Einstellung an); die Grenze selbst prüft {@code ZeitkorrekturSecurityTest}. */
+    @BeforeEach
+    void andereTageErlaubt() {
+        given(einstellungen.nachtraeglicheKorrekturErlaubt()).willReturn(true);
+    }
 
     private static final String KEIN_MITARBEITER =
             org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService.KEIN_MITARBEITER;

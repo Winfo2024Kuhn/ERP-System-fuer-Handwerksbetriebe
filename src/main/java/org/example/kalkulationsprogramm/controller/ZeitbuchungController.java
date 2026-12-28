@@ -11,6 +11,8 @@ import org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService;
 import org.example.kalkulationsprogramm.service.ZeitbuchungAuditService;
 import org.example.kalkulationsprogramm.service.zeitbuchung.ZeitbuchungAnzeige;
 import org.example.kalkulationsprogramm.service.zeitbuchung.ZeitbuchungBearbeitung;
+import org.example.kalkulationsprogramm.service.zeitbuchung.ZeitkorrekturRecht;
+import org.example.kalkulationsprogramm.service.zeitbuchung.ZeitkorrekturRegel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -31,8 +33,9 @@ import lombok.RequiredArgsConstructor;
  * Verlauf und Änderungsgründe. Die Fachlogik (GoBD-Verlauf, Monatssperre, Stundensatz) liegt in
  * {@link ZeitbuchungBearbeitung}; hier nur Eingabe, Bearbeiter aus der Anmeldung (nie aus dem
  * Request) und Antwort: 400 ohne Änderungsgrund, 409 bei festgeschriebenem Monat, jeweils als
- * {@code {error}}. Nicht zu verwechseln mit {@code ZeiterfassungApiController} (Handy-App). Aus dem
- * früheren {@code ZeitverwaltungController} ausgelagert (Issue #451); Pfade und Verhalten unverändert.
+ * {@code {error}}. Welche Tage der Angemeldete ändern darf, sagt {@link ZeitkorrekturRegel} (sonst 403
+ * {@code {message}}). Nicht zu verwechseln mit {@code ZeiterfassungApiController} (Handy-App). Aus dem
+ * früheren {@code ZeitverwaltungController} ausgelagert (Issue #451).
  */
 @RestController
 @RequestMapping("/api/zeitverwaltung")
@@ -45,6 +48,7 @@ public class ZeitbuchungController {
     private final ZeitbuchungAuditService auditService;
     private final AngemeldeterMitarbeiterService angemeldeterMitarbeiter;
     private final ZeitbuchungBearbeitung bearbeitung;
+    private final ZeitkorrekturRegel zeitkorrekturRegel;
 
     /** Alle Zeitbuchungen eines Mitarbeiters in einem Monat. */
     @GetMapping("/buchungen")
@@ -65,6 +69,12 @@ public class ZeitbuchungController {
         return ResponseEntity.ok(result);
     }
 
+    /** Welche Tage der Angemeldete ändern darf; die Oberfläche sperrt danach ihre Knöpfe. */
+    @GetMapping("/zeitkorrektur-regel")
+    public ZeitkorrekturRecht zeitkorrekturRegel(Authentication authentication) {
+        return zeitkorrekturRegel.fuer(authentication);
+    }
+
     /** Ändert eine Zeitbuchung; {@code aenderungsgrund} im Body ist Pflicht (GoBD). */
     @PutMapping("/buchungen/{id}")
     public ResponseEntity<Map<String, Object>> updateBuchung(
@@ -78,7 +88,7 @@ public class ZeitbuchungController {
         Mitarbeiter bearbeiter = angemeldeterMitarbeiter.bearbeiter(authentication);
         try {
             return ResponseEntity.ok(ZeitbuchungAnzeige.alsMap(
-                    bearbeitung.aendern(id, data, aenderungsgrund, bearbeiter)));
+                    bearbeitung.aendern(id, data, aenderungsgrund, bearbeiter, zeitkorrekturRegel.fuer(authentication))));
         } catch (ZeitbuchungBearbeitung.MonatFestgeschrieben e) {
             return festgeschrieben(e);
         }
@@ -92,7 +102,7 @@ public class ZeitbuchungController {
             Authentication authentication) {
         Mitarbeiter bearbeiter = angemeldeterMitarbeiter.bearbeiter(authentication);
         try {
-            bearbeitung.stornieren(id, grund, bearbeiter);
+            bearbeitung.stornieren(id, grund, bearbeiter, zeitkorrekturRegel.fuer(authentication));
             return ResponseEntity.noContent().build();
         } catch (ZeitbuchungBearbeitung.MonatFestgeschrieben e) {
             return festgeschrieben(e);
@@ -118,7 +128,7 @@ public class ZeitbuchungController {
         Mitarbeiter bearbeiter = angemeldeterMitarbeiter.bearbeiter(authentication);
         try {
             return ResponseEntity.status(HttpStatus.CREATED)
-                    .body(ZeitbuchungAnzeige.alsMap(bearbeitung.nachtragen(data, bearbeiter)));
+                    .body(ZeitbuchungAnzeige.alsMap(bearbeitung.nachtragen(data, bearbeiter, zeitkorrekturRegel.fuer(authentication))));
         } catch (ZeitbuchungBearbeitung.MonatFestgeschrieben e) {
             return festgeschrieben(e);
         }

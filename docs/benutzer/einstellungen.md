@@ -104,6 +104,7 @@ Unter **KI-Funktionen → Webseiten-Anfragen** schaltest du „Spaß-Anfragen au
 Unter **Einstellungen → Zeiterfassung**:
 - „Start der Zeiterfassung“: siehe [Monatsabschluss](monatsabschluss.md).
 - „Resturlaub“ und „Urlaub im Eintrittsjahr“: siehe [Arbeitszeit, Urlaub und Feiertage](arbeitszeit-urlaub-feiertage.md).
+- „Zeiten nachträglich ändern“: Dürfen Mitarbeiter ohne Admin-Recht am PC auch Zeiten ändern, die nicht von heute sind? „Nur am selben Tag“ ist voreingestellt, „Auch nachträglich“ erlaubt es. Admins dürfen immer. Siehe [Zeiterfassung](zeiterfassung.md#wer-darf-zeiten-ändern).
 - „Stunden für den Steuerberater“: Iststunden oder Sollstunden im monatlichen Versand aus dem Report Centre.
 - „DATEV“: siehe [DATEV-Export](datev-lodas-export.md). Oben rechts in der Karte schaltest du zwischen „Zugang & Stunden“, „Lohnarten“ und „Mitarbeiter“ um; ein „Speichern“ gilt für alle drei.
 - „Link und QR-Codes“: die Adresse der Handy-App zum Kopieren und der Weg zum Mitarbeiter, dort „QR-Code“.

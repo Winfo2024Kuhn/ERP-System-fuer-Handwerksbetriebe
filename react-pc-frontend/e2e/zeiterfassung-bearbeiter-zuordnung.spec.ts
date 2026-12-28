@@ -15,7 +15,7 @@ const KEIN_MITARBEITER = 'Ihr Benutzer ist keinem Mitarbeiter zugeordnet. '
 
 type Aufruf = { method: string; path: string; body: unknown };
 
-async function stubbeApi(page: Page, aufrufe: Aufruf[]) {
+async function stubbeApi(page: Page, aufrufe: Aufruf[], admin = false) {
     await blockiereFremdeNetzwerkzugriffe(page);
     await page.route('**/api/**', async route => {
         const req = route.request();
@@ -39,9 +39,11 @@ async function stubbeApi(page: Page, aufrufe: Aufruf[]) {
 
         let body: unknown = [];
         if (path === '/api/auth/me') {
-            body = { id: 1, username: 'max.mustermann', vorname: 'Max', nachname: 'Mustermann', admin: false, roles: ['USER'], requiresInitialSetup: false };
+            body = { id: 1, username: 'max.mustermann', vorname: 'Max', nachname: 'Mustermann', admin, roles: [admin ? 'ADMIN' : 'USER'], requiresInitialSetup: false };
         } else if (path === '/api/mitarbeiter') {
             body = [{ id: 1, vorname: 'Max', nachname: 'Mustermann', aktiv: true }];
+        } else if (path === '/api/zeitverwaltung/zeitkorrektur-regel') {
+            body = { heute: '2026-08-03', nurHeute: true };
         } else if (path.endsWith('/berechtigung')) {
             body = { darfMonatAbschliessen: false };
         } else if (path === '/api/zeitverwaltung/monatsabschluesse/1/2026/8') {
@@ -108,7 +110,8 @@ test('Kalender: Ändern ohne Mitarbeiter-Zuordnung zeigt den Hinweis des Servers
 
 test('Zeitkonto-Korrektur ohne Mitarbeiter-Zuordnung zeigt den Hinweis des Servers', async ({ page }, info) => {
     const aufrufe: Aufruf[] = [];
-    await stubbeApi(page, aufrufe);
+    // Korrekturen trägt nur ein Admin ein, auch er braucht dafür einen zugeordneten Mitarbeiter.
+    await stubbeApi(page, aufrufe, true);
 
     await stubbeZeiterfassungSichtbarkeit(page);
     await page.goto('/zeitbuchungen?mitarbeiterId=1&jahr=2026&monat=8');

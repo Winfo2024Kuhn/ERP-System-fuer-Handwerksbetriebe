@@ -13,6 +13,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -48,6 +49,10 @@ import org.springframework.web.server.ResponseStatusException;
 /** Nachtragen, Ändern und Stornieren von Zeitbuchungen am PC (Issue #451). Dummy-Daten: Max Mustermann. */
 @ExtendWith(MockitoExtension.class)
 class ZeitbuchungBearbeitungTest {
+
+    /** Admin oder Einstellung „andere Tage erlaubt“; die Tagesgrenze selbst prüft {@link ZeitbuchungTagesgrenzeTest}. */
+    private static final ZeitkorrekturRecht OHNE_TAGESGRENZE =
+            new ZeitkorrekturRecht(LocalDate.of(2026, 9, 1), false);
 
     @Mock private ZeitbuchungRepository zeitbuchungRepository;
     @Mock private MitarbeiterRepository mitarbeiterRepository;
@@ -110,7 +115,7 @@ class ZeitbuchungBearbeitungTest {
         given(zeitbuchungRepository.findById(100L)).willReturn(Optional.of(buchung));
         given(monatsSaldoService.isMonatFestgeschrieben(3L, 2026, 9)).willReturn(true);
 
-        assertThatThrownBy(() -> bearbeitung.aendern(100L, Map.of("notiz", "neu"), "Tippfehler", bearbeiter))
+        assertThatThrownBy(() -> bearbeitung.aendern(100L, Map.of("notiz", "neu"), "Tippfehler", bearbeiter, OHNE_TAGESGRENZE))
                 .isInstanceOf(ZeitbuchungBearbeitung.MonatFestgeschrieben.class)
                 .hasMessage(ZeitbuchungBearbeitung.MONAT_FESTGESCHRIEBEN);
 
@@ -124,7 +129,7 @@ class ZeitbuchungBearbeitungTest {
         given(zeitbuchungRepository.findById(100L)).willReturn(Optional.of(vorhandeneBuchung(100L)));
         given(monatsSaldoService.isMonatFestgeschrieben(3L, 2026, 9)).willReturn(true);
 
-        assertThatThrownBy(() -> bearbeitung.stornieren(100L, "weg", bearbeiter))
+        assertThatThrownBy(() -> bearbeitung.stornieren(100L, "weg", bearbeiter, OHNE_TAGESGRENZE))
                 .isInstanceOf(ZeitbuchungBearbeitung.MonatFestgeschrieben.class);
 
         verify(zeitbuchungRepository, never()).deleteById(anyLong());
@@ -136,7 +141,7 @@ class ZeitbuchungBearbeitungTest {
         given(mitarbeiterRepository.findById(3L)).willReturn(Optional.of(max));
         given(monatsSaldoService.isMonatFestgeschrieben(3L, 2025, 1)).willReturn(true);
 
-        assertThatThrownBy(() -> bearbeitung.nachtragen(pause("2025-01-15T12:00:00", null), bearbeiter))
+        assertThatThrownBy(() -> bearbeitung.nachtragen(pause("2025-01-15T12:00:00", null), bearbeiter, OHNE_TAGESGRENZE))
                 .isInstanceOf(ZeitbuchungBearbeitung.MonatFestgeschrieben.class);
 
         verify(zeitbuchungRepository, never()).save(any());
@@ -147,7 +152,7 @@ class ZeitbuchungBearbeitungTest {
     void aendernUnbekannterBuchungGibt404() {
         given(zeitbuchungRepository.findById(999L)).willReturn(Optional.empty());
 
-        assertThatThrownBy(() -> bearbeitung.aendern(999L, Map.of(), "Grund", bearbeiter))
+        assertThatThrownBy(() -> bearbeitung.aendern(999L, Map.of(), "Grund", bearbeiter, OHNE_TAGESGRENZE))
                 .isInstanceOfSatisfying(ResponseStatusException.class, e -> {
                     assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
                     assertThat(e.getReason()).isEqualTo("Diese Zeitbuchung gibt es nicht mehr.");
@@ -183,7 +188,7 @@ class ZeitbuchungBearbeitungTest {
         ArbeitsgangStundensatz satz2026 = satz(2026);
         given(stundensatzRepository.findTopByArbeitsgangIdAndJahrOrderByIdDesc(11L, 2026)).willReturn(Optional.of(satz2026));
 
-        Zeitbuchung b = bearbeitung.nachtragen(data, bearbeiter);
+        Zeitbuchung b = bearbeitung.nachtragen(data, bearbeiter, OHNE_TAGESGRENZE);
 
         assertThat(b.getArbeitsgangStundensatz()).isSameAs(satz2026);
         verify(stundensatzRepository, never()).findTopByArbeitsgangIdAndJahrGreaterThanEqualOrderByJahrAsc(anyLong(), anyInt());
@@ -198,7 +203,7 @@ class ZeitbuchungBearbeitungTest {
         given(stundensatzRepository.findTopByArbeitsgangIdAndJahrGreaterThanEqualOrderByJahrAsc(11L, 2026))
                 .willReturn(Optional.of(satz2027));
 
-        Zeitbuchung b = bearbeitung.nachtragen(data, bearbeiter);
+        Zeitbuchung b = bearbeitung.nachtragen(data, bearbeiter, OHNE_TAGESGRENZE);
 
         assertThat(b.getArbeitsgangStundensatz()).isSameAs(satz2027);
         verify(stundensatzRepository, never()).findTopByArbeitsgangIdOrderByJahrDesc(anyLong());
@@ -213,7 +218,7 @@ class ZeitbuchungBearbeitungTest {
                 .willReturn(Optional.empty());
         given(stundensatzRepository.findTopByArbeitsgangIdOrderByJahrDesc(11L)).willReturn(Optional.of(satz2020));
 
-        Zeitbuchung b = bearbeitung.nachtragen(data, bearbeiter);
+        Zeitbuchung b = bearbeitung.nachtragen(data, bearbeiter, OHNE_TAGESGRENZE);
 
         assertThat(b.getArbeitsgangStundensatz()).isSameAs(satz2020);
         verify(arbeitsgangRepository).findById(11L);
@@ -227,7 +232,7 @@ class ZeitbuchungBearbeitungTest {
         speichernGibtZurueck();
 
         // 10 Minuten = 0,1666… h → 0,17 (HALF_UP, nicht abgeschnitten)
-        Zeitbuchung b = bearbeitung.nachtragen(pause("2026-09-01T12:00:00", "2026-09-01T12:10:00"), bearbeiter);
+        Zeitbuchung b = bearbeitung.nachtragen(pause("2026-09-01T12:00:00", "2026-09-01T12:10:00"), bearbeiter, OHNE_TAGESGRENZE);
 
         assertThat(b.getAnzahlInStunden()).isEqualByComparingTo(new BigDecimal("0.17"));
         assertThat(b.getAnzahlInStunden().scale()).isEqualTo(2);
@@ -239,7 +244,7 @@ class ZeitbuchungBearbeitungTest {
         given(zeitbuchungRepository.findById(100L)).willReturn(Optional.of(buchung));
         speichernGibtZurueck();
 
-        bearbeitung.aendern(100L, Map.of("endeZeit", "2026-09-01T07:50:00"), "Korrektur", bearbeiter);
+        bearbeitung.aendern(100L, Map.of("endeZeit", "2026-09-01T07:50:00"), "Korrektur", bearbeiter, OHNE_TAGESGRENZE);
 
         assertThat(buchung.getAnzahlInStunden()).isEqualByComparingTo(new BigDecimal("0.83"));
     }
@@ -249,7 +254,7 @@ class ZeitbuchungBearbeitungTest {
         given(mitarbeiterRepository.findById(3L)).willReturn(Optional.of(max));
 
         assertThatThrownBy(() -> bearbeitung.nachtragen(
-                pause("2026-09-01T22:00:00", "2026-09-01T06:00:00"), bearbeiter))
+                pause("2026-09-01T22:00:00", "2026-09-01T06:00:00"), bearbeiter, OHNE_TAGESGRENZE))
                 .isInstanceOfSatisfying(ResponseStatusException.class, e -> {
                     assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
                     assertThat(e.getReason()).isEqualTo(ZeitbuchungBearbeitung.ENDE_VOR_BEGINN);
@@ -262,7 +267,7 @@ class ZeitbuchungBearbeitungTest {
         Map<String, Object> data = new HashMap<>();
         data.put("typ", "ARBEIT");
 
-        assertThatThrownBy(() -> bearbeitung.nachtragen(data, bearbeiter))
+        assertThatThrownBy(() -> bearbeitung.nachtragen(data, bearbeiter, OHNE_TAGESGRENZE))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("projektId ist erforderlich für Arbeitsbuchungen");
     }
@@ -284,7 +289,7 @@ class ZeitbuchungBearbeitungTest {
         given(zeitbuchungRepository.findById(100L)).willReturn(Optional.of(buchung));
         speichernGibtZurueck();
 
-        bearbeitung.aendern(100L, Map.of("notiz", "neu"), "Korrektur", bearbeiter);
+        bearbeitung.aendern(100L, Map.of("notiz", "neu"), "Korrektur", bearbeiter, OHNE_TAGESGRENZE);
 
         assertThat(buchung.getStartZeit()).isEqualTo(LocalDateTime.of(2026, 9, 1, 7, 0, 12));
         assertThat(buchung.getEndeZeit()).isEqualTo(LocalDateTime.of(2026, 9, 1, 15, 0, 55));
@@ -300,7 +305,7 @@ class ZeitbuchungBearbeitungTest {
         Map<String, Object> data = new HashMap<>();
         data.put("endeZeit", null);
 
-        bearbeitung.aendern(100L, data, "Korrektur", bearbeiter);
+        bearbeitung.aendern(100L, data, "Korrektur", bearbeiter, OHNE_TAGESGRENZE);
 
         assertThat(buchung.getEndeZeit()).isNull();
         assertThat(buchung.getStartZeit()).isEqualTo(LocalDateTime.of(2026, 9, 1, 7, 0, 12));
@@ -324,7 +329,7 @@ class ZeitbuchungBearbeitungTest {
             return null;
         }).when(auditService).protokolliereAenderung(any(), any(), any(), any());
 
-        bearbeitung.aendern(100L, Map.of("endeZeit", "2026-09-01T12:00:00"), "Korrektur", bearbeiter);
+        bearbeitung.aendern(100L, Map.of("endeZeit", "2026-09-01T12:00:00"), "Korrektur", bearbeiter, OHNE_TAGESGRENZE);
 
         assertThat(buchung.getStartZeit()).isEqualTo(beginn);
         assertThat(buchung.getEndeZeit()).isEqualTo(naechsterBeginn);
@@ -340,7 +345,7 @@ class ZeitbuchungBearbeitungTest {
         given(zeitbuchungRepository.findById(100L)).willReturn(Optional.of(pause));
         speichernGibtZurueck();
 
-        bearbeitung.aendern(100L, Map.of("projektId", -1, "endeZeit", "2026-09-01T07:30:00"), "Korrektur", bearbeiter);
+        bearbeitung.aendern(100L, Map.of("projektId", -1, "endeZeit", "2026-09-01T07:30:00"), "Korrektur", bearbeiter, OHNE_TAGESGRENZE);
 
         assertThat(pause.getProjekt()).isNull();
         assertThat(pause.getEndeZeit()).isEqualTo(LocalDateTime.of(2026, 9, 1, 7, 30));
@@ -356,7 +361,7 @@ class ZeitbuchungBearbeitungTest {
         arbeit.setProjekt(projekt);
         given(zeitbuchungRepository.findById(100L)).willReturn(Optional.of(arbeit));
 
-        assertThatThrownBy(() -> bearbeitung.aendern(100L, Map.of("projektId", -1), "Korrektur", bearbeiter))
+        assertThatThrownBy(() -> bearbeitung.aendern(100L, Map.of("projektId", -1), "Korrektur", bearbeiter, OHNE_TAGESGRENZE))
                 .isInstanceOf(IllegalArgumentException.class);
 
         assertThat(arbeit.getProjekt()).isSameAs(projekt);
@@ -379,10 +384,10 @@ class ZeitbuchungBearbeitungTest {
         given(zeitbuchungRepository.findById(100L)).willReturn(Optional.of(buchung));
         speichernGibtZurueck();
 
-        bearbeitung.aendern(100L, Map.of("produktkategorieId", 999), "Korrektur", bearbeiter);
+        bearbeitung.aendern(100L, Map.of("produktkategorieId", 999), "Korrektur", bearbeiter, OHNE_TAGESGRENZE);
         assertThat(buchung.getProjektProduktkategorie()).isNull();
 
-        bearbeitung.aendern(100L, Map.of("produktkategorieId", 9), "Korrektur", bearbeiter);
+        bearbeitung.aendern(100L, Map.of("produktkategorieId", 9), "Korrektur", bearbeiter, OHNE_TAGESGRENZE);
         assertThat(buchung.getProjektProduktkategorie()).isSameAs(ppk);
     }
 
@@ -400,7 +405,7 @@ class ZeitbuchungBearbeitungTest {
             return null;
         }).when(auditService).protokolliereAenderung(any(), any(), any(), any());
 
-        bearbeitung.aendern(100L, Map.of("notiz", "<script>alert(1)</script>"), "Tippfehler", bearbeiter);
+        bearbeitung.aendern(100L, Map.of("notiz", "<script>alert(1)</script>"), "Tippfehler", bearbeiter, OHNE_TAGESGRENZE);
 
         assertThat(versionBeimProtokoll.get()).isEqualTo(2);
         assertThat(buchung.getZuletztGeaendertVon()).isSameAs(bearbeiter);
@@ -416,7 +421,7 @@ class ZeitbuchungBearbeitungTest {
         Zeitbuchung buchung = vorhandeneBuchung(501L);
         given(zeitbuchungRepository.findById(501L)).willReturn(Optional.of(buchung));
 
-        bearbeitung.stornieren(501L, "'; DROP TABLE zeitbuchung; --", bearbeiter);
+        bearbeitung.stornieren(501L, "'; DROP TABLE zeitbuchung; --", bearbeiter, OHNE_TAGESGRENZE);
 
         assertThat(buchung.getVersion()).isEqualTo(2);
         InOrder reihenfolge = inOrder(zeitbuchungRepository, auditService, monatsSaldoService);
@@ -432,7 +437,7 @@ class ZeitbuchungBearbeitungTest {
         Zeitbuchung buchung = vorhandeneBuchung(501L);
         given(zeitbuchungRepository.findById(501L)).willReturn(Optional.of(buchung));
 
-        bearbeitung.stornieren(501L, "  ", bearbeiter);
+        bearbeitung.stornieren(501L, "  ", bearbeiter, OHNE_TAGESGRENZE);
 
         verify(auditService).protokolliereStorno(buchung, bearbeiter, ErfassungsQuelle.DESKTOP, "Manuelle Löschung im Büro");
     }
@@ -441,7 +446,7 @@ class ZeitbuchungBearbeitungTest {
     void stornierenUnbekannterBuchungLoeschtOhneProtokoll() {
         given(zeitbuchungRepository.findById(404L)).willReturn(Optional.empty());
 
-        bearbeitung.stornieren(404L, null, bearbeiter);
+        bearbeitung.stornieren(404L, null, bearbeiter, OHNE_TAGESGRENZE);
 
         verify(zeitbuchungRepository).deleteById(404L);
         verifyNoInteractions(auditService);
@@ -453,7 +458,7 @@ class ZeitbuchungBearbeitungTest {
         given(mitarbeiterRepository.findById(3L)).willReturn(Optional.of(max));
         speichernGibtZurueck();
 
-        Zeitbuchung b = bearbeitung.nachtragen(pause("2026-09-01T12:00:00", "2026-09-01T12:30:00"), bearbeiter);
+        Zeitbuchung b = bearbeitung.nachtragen(pause("2026-09-01T12:00:00", "2026-09-01T12:30:00"), bearbeiter, OHNE_TAGESGRENZE);
 
         assertThat(b.getErfasstVon()).isSameAs(bearbeiter);
         assertThat(b.getErfasstVia()).isEqualTo(ErfassungsQuelle.DESKTOP);
