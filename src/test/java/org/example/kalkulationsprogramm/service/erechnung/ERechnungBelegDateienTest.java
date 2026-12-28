@@ -17,8 +17,10 @@ import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
+import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.service.LieferantDateiablage;
+import org.example.kalkulationsprogramm.service.LieferantDokumentDateiService;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien.Datei;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungLesefassung.Grund;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungLesefassung.NichtUmwandelbar;
@@ -29,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 
@@ -53,7 +56,8 @@ class ERechnungBelegDateienTest {
     @BeforeEach
     void setUp() {
         dateiablage = new LieferantDateiablage(temp.resolve("uploads").toString());
-        belegDateien = new ERechnungBelegDateien(lesefassung, dateiablage, geschaeftsdokumentRepository);
+        belegDateien = new ERechnungBelegDateien(lesefassung, dateiablage, geschaeftsdokumentRepository,
+                Mockito.mock(LieferantDokumentRepository.class), Mockito.mock(LieferantDokumentDateiService.class));
     }
 
     private Path lieferantOrdner() {

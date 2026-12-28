@@ -23,6 +23,7 @@ import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
+import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.service.LieferantDokumentDateiService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -39,6 +40,8 @@ class ERechnungNachlaufTest {
 
     @Mock
     private LieferantDokumentRepository dokumentRepository;
+    @Mock
+    private LieferantGeschaeftsdokumentRepository geschaeftsdokumentRepository;
     @Mock
     private EmailAttachmentRepository anhangRepository;
     @Mock
@@ -57,8 +60,8 @@ class ERechnungNachlaufTest {
 
     @BeforeEach
     void setUp() {
-        nachlauf = new ERechnungNachlauf(dokumentRepository, anhangRepository, dokumentDateiService, belegDateien,
-                transactionManager);
+        nachlauf = new ERechnungNachlauf(dokumentRepository, geschaeftsdokumentRepository, anhangRepository,
+                dokumentDateiService, belegDateien, transactionManager);
         anhangPfad = anhang -> temp.resolve(anhang.getStoredFilename());
         email = new Email();
         email.setId(1L);
@@ -117,6 +120,22 @@ class ERechnungNachlaufTest {
         assertThat(pdf.getLieferantDokument()).isSameAs(dokument);
         assertThat(pdf.getAiProcessed()).isTrue();
         verify(dokumentRepository).save(dokument);
+        verify(belegDateien, never()).stelleAufLesefassungUm(any(), any());
+    }
+
+    @Test
+    @DisplayName("Profilkennung statt Nummer gespeichert: die Nummer kommt aus der XML, die richtige von zwei PDFs wird gefunden")
+    void profilkennungZaehltWieFehlendeNummer() throws Exception {
+        anhang(1L, "Lieferschein.pdf", true);
+        EmailAttachment pdf = anhang(3L, "ReNr. 2026-0814.pdf", true);
+        EmailAttachment xml = anhang(2L, "xrechnung.xml", true);
+        Files.writeString(temp.resolve(xml.getStoredFilename()), "<Invoice><ID>2026-0814</ID></Invoice>");
+        LieferantDokument dokument = xmlBeleg(xml, "URN:cen.eu:en16931:2017");
+
+        assertThat(nachlauf.stelleAltbestandUm(anhangPfad)).isEqualTo(1);
+
+        assertThat(dokument.getGespeicherterDateiname()).isEqualTo(pdf.getStoredFilename());
+        assertThat(dokument.getOriginalXmlDateiname()).isEqualTo(xml.getStoredFilename());
         verify(belegDateien, never()).stelleAufLesefassungUm(any(), any());
     }
 

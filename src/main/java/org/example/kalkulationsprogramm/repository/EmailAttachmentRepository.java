@@ -60,6 +60,20 @@ public interface EmailAttachmentRepository extends JpaRepository<EmailAttachment
       org.springframework.data.domain.Pageable block);
 
   /**
+   * IDs der Mails, aus denen ein Anhang mit diesem gespeicherten Namen an diesem
+   * Lieferanten-Dokument hängt. Damit findet {@code LieferantDokumentDateiService} die
+   * Original-XML in den alten {@code <emailId>/}-Ordnern.
+   */
+  @Query("""
+      SELECT DISTINCT a.email.id FROM EmailAttachment a
+      WHERE a.lieferantDokument.id = :dokumentId
+        AND a.storedFilename = :gespeicherterName
+      ORDER BY a.email.id
+      """)
+  List<Long> findEmailIdsZuAnhangDesDokuments(@Param("dokumentId") Long dokumentId,
+      @Param("gespeicherterName") String gespeicherterName);
+
+  /**
    * Schon verarbeitete Anhänge eines Lieferanten mit genau dieser Dateigröße – Kandidaten
    * für „derselbe Inhalt kam schon einmal“ (z. B. die Widerrufsbelehrung in jeder Mail).
    * Ob der Inhalt wirklich gleich ist, prüft der Aufrufer Byte für Byte.

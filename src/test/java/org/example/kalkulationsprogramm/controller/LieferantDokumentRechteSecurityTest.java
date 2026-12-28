@@ -34,6 +34,7 @@ import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.Lieferant.LieferantDetailDto;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
+import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
@@ -50,6 +51,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -125,7 +127,8 @@ class LieferantDokumentRechteSecurityTest {
     private void dateisucheUnter(Path uploadDir) {
         var echt = new LieferantDokumentDateiService(uploadDir.toString(), uploadDir.toString(),
                 uploadDir.resolve("attachments").toString(),
-                uploadDir.resolve("attachments").resolve("lieferanten").toString());
+                uploadDir.resolve("attachments").resolve("lieferanten").toString(),
+                Mockito.mock(EmailAttachmentRepository.class));
         given(dokumentDateiService.findeDatei(any())).willAnswer(aufruf -> echt.findeDatei(aufruf.getArgument(0)));
     }
 

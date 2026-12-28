@@ -156,6 +156,14 @@ public final class AnhangPaarung {
         }
     }
 
+    /**
+     * Ist das statt einer Rechnungsnummer die Profilkennung einer CII-Rechnung ({@code urn:…})?
+     * Früher wurde sie als Dokumentnummer gespeichert; sie zählt wie eine fehlende Nummer.
+     */
+    static boolean istProfilkennung(String nummer) {
+        return nummer != null && nummer.toLowerCase(Locale.ROOT).startsWith("urn:");
+    }
+
     private static String rechnungsnummer(Document dokument) {
         for (String kopf : List.of("ExchangedDocument", "HeaderExchangedDocument")) {
             for (Element element : SicheresXml.elemente(dokument, kopf)) {

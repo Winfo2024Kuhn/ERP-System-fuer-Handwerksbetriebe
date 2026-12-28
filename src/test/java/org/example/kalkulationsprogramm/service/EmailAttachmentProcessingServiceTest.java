@@ -58,7 +58,8 @@ class EmailAttachmentProcessingServiceTest {
                 positionService,
                 new org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien(lesefassung,
                         new LieferantDateiablage(tempDir.resolve("uploads").toString()),
-                        lieferantGeschaeftsdokumentRepository),
+                        lieferantGeschaeftsdokumentRepository, lieferantDokumentRepository,
+                        org.mockito.Mockito.mock(LieferantDokumentDateiService.class)),
                 eRechnungNachlauf, org.mockito.Mockito.mock(
                         org.example.kalkulationsprogramm.service.preisuebernahme.PreisUebernahmeNachBelegSpeichern.class),
                 org.mockito.Mockito.mock(org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern.class));

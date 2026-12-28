@@ -21,6 +21,7 @@ import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfungSperreRepository;
 import org.example.kalkulationsprogramm.repository.LieferantReklamationRepository;
+import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -38,9 +39,10 @@ import lombok.extern.slf4j.Slf4j;
  * umgehängt, das alte blieb liegen. Inhalts-Duplikate entstehen, wenn ein Lieferant
  * dieselbe PDF (z. B. die Widerrufsbelehrung) jeder Mail anhängt. Je Gruppe (gleicher
  * Lieferant, gleiche Datei bzw. gleicher Inhalt) bleibt genau ein Dokument;
- * Verknüpfungen, von Hand gelöste Paare (Sperren) und die Mail-Anhänge gehen auf dieses
- * über. Rechnungen und Gutschriften werden nur bei derselben Datei zusammengeführt,
- * nie wegen gleichen Inhalts (GoBD).</p>
+ * Verknüpfungen, von Hand gelöste Paare (Sperren), die Mail-Anhänge und die Dateien einer
+ * E-Rechnung ({@link ERechnungBelegDateien#uebernimmVonInhaltsgleichem}) gehen auf dieses über.
+ * Rechnungen und Gutschriften werden nur bei derselben Datei zusammengeführt, nie wegen
+ * gleichen Inhalts (GoBD).</p>
  *
  * <p>Von Hand Gepflegtes geht nicht verloren: Hat in einer Gruppe mehr als ein Dokument
  * eine Projekt-Zuordnung, einen Beleg, eine Reklamation oder ist bezahlt, freigegeben
@@ -61,17 +63,20 @@ public class LieferantDokumentDuplikatService {
     private final LieferantReklamationRepository reklamationRepository;
     private final LieferantDokumentVerknuepfungSperreRepository sperreRepository;
     private final EmailAttachmentProcessingService anhangService;
+    private final ERechnungBelegDateien belegDateien;
     private final TransactionTemplate transaktion;
 
     public LieferantDokumentDuplikatService(LieferantDokumentRepository dokumentRepository,
             EmailAttachmentRepository attachmentRepository, LieferantReklamationRepository reklamationRepository,
             LieferantDokumentVerknuepfungSperreRepository sperreRepository,
-            EmailAttachmentProcessingService anhangService, PlatformTransactionManager transactionManager) {
+            EmailAttachmentProcessingService anhangService, ERechnungBelegDateien belegDateien,
+            PlatformTransactionManager transactionManager) {
         this.dokumentRepository = dokumentRepository;
         this.attachmentRepository = attachmentRepository;
         this.reklamationRepository = reklamationRepository;
         this.sperreRepository = sperreRepository;
         this.anhangService = anhangService;
+        this.belegDateien = belegDateien;
         this.transaktion = new TransactionTemplate(transactionManager);
         this.transaktion.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -229,6 +234,7 @@ public class LieferantDokumentDuplikatService {
             uebernimmSperren(duplikat, behalten, gruppenIds, gesperrtMitBehalten);
             uebernimmVerknuepfungen(duplikat, behalten, gruppenIds, gesperrtMitBehalten);
             uebernimmAnhang(duplikat, behalten);
+            belegDateien.uebernimmVonInhaltsgleichem(behalten, duplikat);
             loesche(duplikat);
             geloescht++;
         }
@@ -334,7 +340,7 @@ public class LieferantDokumentDuplikatService {
         }
     }
 
-    /** Wie das Löschen von Hand, nur ohne die Datei: die gehört weiter dem behaltenen Dokument. */
+    /** Wie das Löschen von Hand, nur ohne die Dateien: Darum kümmert sich {@link ERechnungBelegDateien}. */
     private void loesche(LieferantDokument duplikat) {
         duplikat.getVerknuepfteDokumente().clear();
         List.copyOf(duplikat.getVerknuepftVon()).forEach(quelle -> quelle.getVerknuepfteDokumente().remove(duplikat));

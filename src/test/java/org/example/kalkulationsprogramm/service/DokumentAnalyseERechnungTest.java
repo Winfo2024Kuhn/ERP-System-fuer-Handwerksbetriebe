@@ -18,6 +18,7 @@ import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
+import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfungSperreRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
@@ -70,7 +71,8 @@ class DokumentAnalyseERechnungTest {
                 new TransactionTemplate(mock(PlatformTransactionManager.class)),
                 new LieferantDokumentDateiService(ablage.toString(), ablage.toString(),
                         ablage.resolve("attachments").toString(),
-                        ablage.resolve("attachments").resolve("lieferanten").toString()),
+                        ablage.resolve("attachments").resolve("lieferanten").toString(),
+                        mock(EmailAttachmentRepository.class)),
                 bankverbindungAbgleich);
         lieferantenOrdner = Files.createDirectories(ablage.resolve("lieferanten").resolve("7"));
         lenient().when(geschaeftsdokumentRepository.save(any())).thenAnswer(aufruf -> aufruf.getArgument(0));

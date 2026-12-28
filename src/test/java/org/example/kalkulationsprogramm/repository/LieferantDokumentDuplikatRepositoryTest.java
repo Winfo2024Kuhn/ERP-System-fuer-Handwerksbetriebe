@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -14,6 +15,7 @@ import org.example.kalkulationsprogramm.domain.LieferantDokumentVerknuepfungSper
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.service.LieferantDokumentDuplikatService;
+import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +35,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class LieferantDokumentDuplikatRepositoryTest {
 
     @Autowired private LieferantDokumentRepository dokumentRepository;
+    @Autowired private LieferantGeschaeftsdokumentRepository geschaeftsdokumentRepository;
     @Autowired private LieferantenRepository lieferantenRepository;
     @Autowired private EmailRepository emailRepository;
     @Autowired private EmailAttachmentRepository attachmentRepository;
@@ -93,6 +96,32 @@ class LieferantDokumentDuplikatRepositoryTest {
                 "uuid_a.pdf")).get().extracting(LieferantDokument::getId).isEqualTo(a1.getId());
     }
 
+    /** Nur dieselbe Nummer in derselben Art; Profilkennungen und leere Nummern sind keine Rechnungsnummern. */
+    @Test
+    void nummernDoppelNurBeiGleicherArtUndEchterNummer() {
+        Lieferanten muster = lieferant("Muster Stahl GmbH");
+        Lieferanten andere = lieferant("Muster Metall GmbH");
+        mitNummer(muster, "RE-1", LieferantDokumentTyp.LIEFERSCHEIN);
+        LieferantDokument re1 = mitNummer(muster, "RE-1", LieferantDokumentTyp.RECHNUNG);
+        LieferantDokument re2 = mitNummer(muster, "RE-1", LieferantDokumentTyp.RECHNUNG);
+        mitNummer(andere, "RE-1", LieferantDokumentTyp.RECHNUNG);
+        for (String keineNummer : new String[] { "urn:cen.eu:en16931:2017", "URN:cen.eu:en16931:2017", "", "  ", null }) {
+            mitNummer(muster, keineNummer, LieferantDokumentTyp.RECHNUNG);
+            mitNummer(muster, keineNummer, LieferantDokumentTyp.RECHNUNG);
+        }
+
+        List<Object[]> zeilen = geschaeftsdokumentRepository.findAllDuplicates();
+
+        assertThat(zeilen).extracting(z -> ((Number) z[0]).longValue()).containsExactly(re1.getId(), re2.getId());
+        assertThat(zeilen).allSatisfy(z -> assertThat(z[4]).isEqualTo("RECHNUNG"));
+    }
+
+    private LieferantDokument mitNummer(Lieferanten lieferant, String nummer, LieferantDokumentTyp typ) {
+        LieferantDokument d = dokument(lieferant, null, typ);
+        d.getGeschaeftsdaten().setDokumentNummer(nummer);
+        return dokumentRepository.saveAndFlush(d);
+    }
+
     @Test
     void bereinigungLoeschtDuplikatSamtGeschaeftsdatenUndUebernimmtAnhangVerknuepfungUndSperre() {
         Lieferanten muster = lieferant("Muster Stahl GmbH");
@@ -116,7 +145,8 @@ class LieferantDokumentDuplikatRepositoryTest {
         anhang = attachmentRepository.saveAndFlush(anhang);
 
         LieferantDokumentDuplikatService service = new LieferantDokumentDuplikatService(dokumentRepository,
-                attachmentRepository, reklamationRepository, sperreRepository, null, transactionManager);
+                attachmentRepository, reklamationRepository, sperreRepository, null, mock(ERechnungBelegDateien.class),
+                transactionManager);
         LieferantDokumentDuplikatService.Ergebnis ergebnis = service.bereinigeDateiDuplikate();
 
         // Behalten wird das Werkstoffzeugnis (von Hand umgestellter Typ), nicht die SONSTIG-Kopie

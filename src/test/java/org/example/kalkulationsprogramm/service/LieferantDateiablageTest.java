@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import org.example.kalkulationsprogramm.domain.LieferantBild;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
+import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.Mockito;
 import org.springframework.mock.web.MockMultipartFile;
 
 class LieferantDateiablageTest {
@@ -128,7 +130,8 @@ class LieferantDateiablageTest {
             var ergebnis = ablage.speichereDokument(LIEFERANT_ID, datei("Rechnung_Muster.pdf"));
             var dateisuche = new LieferantDokumentDateiService(uploadPath.toString(),
                     tmp.resolve("anderer-upload-dir").toString(), tmp.resolve("mail").toString(),
-                    tmp.resolve("lieferanten-mail").toString());
+                    tmp.resolve("lieferanten-mail").toString(),
+                    Mockito.mock(EmailAttachmentRepository.class));
             var dokument = new LieferantDokument();
             dokument.setLieferant(lieferant(LIEFERANT_ID));
             dokument.setGespeicherterDateiname(ergebnis.gespeicherterDateiname());

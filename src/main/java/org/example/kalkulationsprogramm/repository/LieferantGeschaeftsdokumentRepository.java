@@ -229,23 +229,28 @@ public interface LieferantGeschaeftsdokumentRepository extends JpaRepository<Lie
                         @Param("dokumentNummer") String dokumentNummer);
 
         /**
-         * Findet alle Duplikate: dokumentNummer + lieferantId Kombinationen mit mehr als 1 Vorkommen.
-         * Gibt die IDs gruppiert zurück – das älteste (kleinste ID) wird behalten, die anderen gelöscht.
+         * Doppelte Belege: gleicher Lieferant, gleiche Dokumentart und gleiche Nummer. Ein Lieferschein
+         * und eine Rechnung mit derselben Nummer sind zwei Papiere. Profilkennungen ({@code urn:…}) und
+         * leere Nummern sagen nichts über das Papier und zählen nie als Doppel, ebenso Belege ohne Art.
+         * Zeilen: {@code [id, dokumentNummer, lieferantId, lieferantenname, typ]}, je Gruppe das
+         * älteste (kleinste ID) zuerst – es wird behalten, die anderen werden gelöscht.
          */
-        @NativeQuery("SELECT gd.id, gd.dokument_nummer, d.lieferant_id, l.lieferantenname " +
+        @NativeQuery("SELECT gd.id, gd.dokument_nummer, d.lieferant_id, l.lieferantenname, d.typ " +
                         "FROM lieferant_geschaeftsdokument gd " +
                         "JOIN lieferant_dokument d ON gd.id = d.id " +
                         "JOIN lieferanten l ON d.lieferant_id = l.id " +
-                        "WHERE gd.dokument_nummer IS NOT NULL " +
-                        "AND (d.lieferant_id, gd.dokument_nummer) IN (" +
-                        "   SELECT d2.lieferant_id, gd2.dokument_nummer " +
+                        "WHERE d.typ IS NOT NULL AND TRIM(gd.dokument_nummer) <> '' " +
+                        "AND LOWER(gd.dokument_nummer) NOT LIKE 'urn:%' " +
+                        "AND (d.lieferant_id, d.typ, gd.dokument_nummer) IN (" +
+                        "   SELECT d2.lieferant_id, d2.typ, gd2.dokument_nummer " +
                         "   FROM lieferant_geschaeftsdokument gd2 " +
                         "   JOIN lieferant_dokument d2 ON gd2.id = d2.id " +
-                        "   WHERE gd2.dokument_nummer IS NOT NULL " +
-                        "   GROUP BY d2.lieferant_id, gd2.dokument_nummer " +
+                        "   WHERE d2.typ IS NOT NULL AND TRIM(gd2.dokument_nummer) <> '' " +
+                        "   AND LOWER(gd2.dokument_nummer) NOT LIKE 'urn:%' " +
+                        "   GROUP BY d2.lieferant_id, d2.typ, gd2.dokument_nummer " +
                         "   HAVING COUNT(*) > 1" +
                         ") " +
-                        "ORDER BY d.lieferant_id, gd.dokument_nummer, gd.id")
+                        "ORDER BY d.lieferant_id, d.typ, gd.dokument_nummer, gd.id")
         java.util.List<Object[]> findAllDuplicates();
 
         /** Sätze, die als Prozent (7) statt als Anteil (0,07) gespeichert sind (Issue #577). */
@@ -263,4 +268,13 @@ public interface LieferantGeschaeftsdokumentRepository extends JpaRepository<Lie
             + "WHERE g.id = :id AND g.bankverbindung IS NULL")
     int setzeBankverbindungWennLeer(@Param("id") Long id,
             @Param("bankverbindung") LieferantBankverbindung bankverbindung);
+
+        /**
+         * Ersetzt nur die Dokumentnummer und nur, wenn noch die alte dasteht. Kein Speichern der
+         * ganzen Zeile, damit eine gleichzeitige Freigabe oder Zahlung nicht überschrieben wird.
+         */
+        @Modifying
+        @Query("UPDATE LieferantGeschaeftsdokument gd SET gd.dokumentNummer = :neu " +
+                        "WHERE gd.id = :id AND gd.dokumentNummer = :alt")
+        int ersetzeDokumentNummer(@Param("id") Long id, @Param("alt") String alt, @Param("neu") String neu);
 }

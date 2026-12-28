@@ -164,7 +164,7 @@ public class EmailAttachmentProcessingService {
     /**
      * Nachlauf über den Altbestand ({@link ERechnungNachlauf}): Lieferanten-Dokumente, deren
      * Anzeige-Datei noch eine XML ist, zeigen danach die PDF aus derselben Mail oder – wenn es
-     * keine gibt – die Lesefassung. Idempotent, in Blöcken, je Beleg eine eigene Transaktion.
+     * keine gibt – die Lesefassung. Berichtigt auch alte {@code urn:}-Dokumentnummern. Idempotent.
      *
      * @return Anzahl der umgestellten Dokumente
      */

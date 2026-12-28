@@ -5,6 +5,7 @@ import org.example.kalkulationsprogramm.domain.EmailAttachment;
 import org.example.kalkulationsprogramm.domain.EmailDirection;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
+import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +37,9 @@ class LieferantDokumentRepositoryTest {
 
     @Autowired
     private EmailRepository emailRepository;
+
+    @Autowired
+    private LieferantGeschaeftsdokumentRepository geschaeftsdokumentRepository;
 
     @Autowired
     private EmailAttachmentRepository emailAttachmentRepository;
@@ -105,6 +109,83 @@ class LieferantDokumentRepositoryTest {
                 .containsExactly(xmlOhneVermerk.getId());
         assertThat(emailAttachmentRepository.findIdsXmlAnhaengeOhneVermerk(xmlOhneVermerk.getId(),
                 PageRequest.of(0, 50))).isEmpty();
+    }
+
+    @Test
+    void findIdsMitProfilkennungAlsNummer_findetNurUrnNummernMitOriginalXml() {
+        Lieferanten lieferant = musterlieferant("Muster GmbH");
+        LieferantDokument klein = mitNummer(lieferant, "urn:cen.eu:en16931:2017", "uuid_1.xml");
+        LieferantDokument gross = mitNummer(lieferant, "URN:CEN.EU:EN16931:2017", "uuid_2.xml");
+        mitNummer(lieferant, "RE-4711", "uuid_3.xml");
+        mitNummer(lieferant, "RE-urn:1", "uuid_4.xml");
+        mitNummer(lieferant, null, "uuid_5.xml");
+        mitNummer(lieferant, "urn:cen.eu:en16931:2017", null);
+
+        assertThat(lieferantDokumentRepository.findIdsMitProfilkennungAlsNummer(0L, PageRequest.of(0, 50)))
+                .containsExactly(klein.getId(), gross.getId());
+        assertThat(lieferantDokumentRepository.findIdsMitProfilkennungAlsNummer(0L, PageRequest.of(0, 1)))
+                .containsExactly(klein.getId());
+        assertThat(lieferantDokumentRepository.findIdsMitProfilkennungAlsNummer(klein.getId(), PageRequest.of(0, 50)))
+                .containsExactly(gross.getId());
+    }
+
+    @Test
+    void ersetzeDokumentNummer_nurWennDieAlteNochDasteht() {
+        LieferantDokument beleg = mitNummer(musterlieferant("Muster GmbH"), "urn:cen.eu:en16931:2017", "uuid_1.xml");
+
+        assertThat(geschaeftsdokumentRepository.ersetzeDokumentNummer(beleg.getId(), "RE-1", "RE-4711")).isZero();
+        assertThat(geschaeftsdokumentRepository.ersetzeDokumentNummer(beleg.getId(), "urn:cen.eu:en16931:2017",
+                "RE-4711")).isEqualTo(1);
+        assertThat(geschaeftsdokumentRepository.findByLieferantIdAndDokumentNummer(beleg.getLieferant().getId(),
+                "RE-4711")).hasSize(1);
+    }
+
+    @Test
+    void existsMitDateiname_nurAndereBelegeDesselbenLieferanten() {
+        Lieferanten lieferant = musterlieferant("Muster GmbH");
+        LieferantDokument eins = lieferantDokumentRepository.saveAndFlush(neuesDokument(lieferant, "uuid_lese.pdf"));
+        lieferantDokumentRepository.saveAndFlush(neuesDokument(musterlieferant("Muster Stahl GmbH"), "uuid_lese.pdf"));
+
+        assertThat(lieferantDokumentRepository.existsByLieferantIdAndGespeicherterDateinameAndIdNot(
+                lieferant.getId(), "uuid_lese.pdf", eins.getId())).isFalse();
+        lieferantDokumentRepository.saveAndFlush(neuesDokument(lieferant, "uuid_lese.pdf"));
+        assertThat(lieferantDokumentRepository.existsByLieferantIdAndGespeicherterDateinameAndIdNot(
+                lieferant.getId(), "uuid_lese.pdf", eins.getId())).isTrue();
+    }
+
+    @Test
+    void findEmailIdsZuAnhangDesDokuments_nurMailsMitDieserDateiAmBeleg() {
+        LieferantDokument beleg = lieferantDokumentRepository
+                .saveAndFlush(neuesDokument(musterlieferant("Muster GmbH"), "uuid_re.pdf"));
+        Email email = new Email();
+        email.setMessageId("msg-alt@example.com");
+        email.setDirection(EmailDirection.IN);
+        email = emailRepository.saveAndFlush(email);
+        EmailAttachment xml = anhangAn(email, "re.xml", beleg);
+        anhangAn(email, "re.pdf", beleg);
+        EmailAttachment lose = anhang(email, "lose.xml");
+
+        assertThat(emailAttachmentRepository.findEmailIdsZuAnhangDesDokuments(beleg.getId(), xml.getStoredFilename()))
+                .containsExactly(email.getId());
+        assertThat(emailAttachmentRepository.findEmailIdsZuAnhangDesDokuments(beleg.getId(),
+                lose.getStoredFilename())).isEmpty();
+        assertThat(emailAttachmentRepository.findEmailIdsZuAnhangDesDokuments(-1L, xml.getStoredFilename())).isEmpty();
+    }
+
+    private Lieferanten musterlieferant(String name) {
+        Lieferanten lieferant = new Lieferanten();
+        lieferant.setLieferantenname(name);
+        return lieferantenRepository.saveAndFlush(lieferant);
+    }
+
+    private LieferantDokument mitNummer(Lieferanten lieferant, String nummer, String xml) {
+        LieferantDokument dokument = neuesDokument(lieferant, "uuid_re.pdf");
+        dokument.setOriginalXmlDateiname(xml);
+        LieferantGeschaeftsdokument daten = new LieferantGeschaeftsdokument();
+        daten.setDokument(dokument);
+        daten.setDokumentNummer(nummer);
+        dokument.setGeschaeftsdaten(daten);
+        return lieferantDokumentRepository.saveAndFlush(dokument);
     }
 
     @Test
