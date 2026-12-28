@@ -1,7 +1,7 @@
-import { useId } from 'react';
-import { AlertTriangle, ArrowUp, Check, Network } from 'lucide-react';
+import { AlertTriangle, ArrowUp, Check } from 'lucide-react';
 import { Button } from '../../../ui/button';
 import { InfoAbschnitt, InfoButton } from '../../../ui/info-button';
+import { FreigabeKasten } from './FreigabeKasten';
 
 interface ContainerFreigabeHinweisProps {
     adresse: string;
@@ -19,19 +19,8 @@ interface ContainerFreigabeHinweisProps {
  * Ordner zurück. Das muss der Administrator auf dem Server lösen.
  */
 export function ContainerFreigabeHinweis({ adresse, eingetragen, abweichenderOrdner, onEintragen }: ContainerFreigabeHinweisProps) {
-    const titelId = useId();
     return (
-        <section
-            aria-labelledby={titelId}
-            className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm"
-        >
-            <div className="flex min-h-6 items-center gap-1.5">
-                <h4 id={titelId} className="flex items-center gap-2 font-semibold text-slate-900">
-                    <Network aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" />
-                    Ordner-Freigabe des ERP ist eingeschaltet
-                </h4>
-                <ContainerFreigabeInfo />
-            </div>
+        <FreigabeKasten titel="Ordner-Freigabe des ERP ist eingeschaltet" info={<ContainerFreigabeInfo />}>
             <p className="mt-1 text-slate-600">Kollegen erreichen den Ordner unter dieser Adresse:</p>
             <p className="mt-1 break-all font-mono text-slate-800">{adresse}</p>
             {abweichenderOrdner ? (
@@ -66,7 +55,7 @@ export function ContainerFreigabeHinweis({ adresse, eingetragen, abweichenderOrd
                     )}
                 </div>
             )}
-        </section>
+        </FreigabeKasten>
     );
 }
 

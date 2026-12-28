@@ -1,6 +1,12 @@
 package org.example.kalkulationsprogramm.service;
 
+import org.example.kalkulationsprogramm.service.SystemSettingsService.TestResult;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.file.Path;
 
@@ -8,6 +14,32 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class WindowsSmbShareRunnerTest {
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Windows 11", "Windows Server 2022"})
+    void istWindows_erkenntWindows(String osName) {
+        assertThat(WindowsSmbShareRunner.istWindows(osName)).isTrue();
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"Linux", "Mac OS X", "Darwin", ""})
+    void istWindows_lehntAndereSystemeAb(String osName) {
+        assertThat(WindowsSmbShareRunner.istWindows(osName)).isFalse();
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void freigeben_scheitertAusserhalbVonWindowsVorDemStartEinesProzesses() {
+        WindowsSmbShareRunner runner = new WindowsSmbShareRunner();
+        // Das Anführungszeichen ergäbe beim Bauen des Skripts eine andere Meldung:
+        // So ist sicher, dass die Prüfung vor Skript und Prozess greift.
+        TestResult result = runner.freigeben(Path.of("/tmp/Muster'Ordner"), "ERP-Dateien");
+
+        assertThat(runner.verfuegbar()).isFalse();
+        assertThat(result.success()).isFalse();
+        assertThat(result.message()).isEqualTo("Die automatische Freigabe funktioniert nur unter Windows.");
+    }
 
     @Test
     void shareScript_uebergibtPfadUndShareNameNurBase64Kodiert() {

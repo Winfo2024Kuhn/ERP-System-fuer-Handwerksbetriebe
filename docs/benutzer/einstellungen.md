@@ -68,9 +68,17 @@ Die Rechte wirken über den Mitarbeiter, mit dem ein Benutzer verknüpft ist. Ei
 
 ## Ablageort für Zeichnungen und Tabellen
 
-Unter **Einstellungen → Dateien → Ablageort** den „Ordner auf diesem Rechner“ eintragen (z. B. C:\Zeichnungen), mit „Ordner prüfen“ testen und „Speichern“. Optional die „Netzwerk-Adresse für Kollegen“ (beginnt mit \\). Dort legt das Programm Zeichnungen (HiCAD, Tenado) und Excel-Tabellen aus den Projekten ab. „So gibst du den Ordner im Netzwerk frei“ erklärt die Freigabe unter Windows.
+Unter **Einstellungen → Dateien → Ablageort** den Ordner eintragen (das Feld heißt „Ordner auf diesem Rechner“, in Docker oder unter Linux „Ordner auf dem Server“), mit „Ordner prüfen“ testen und „Speichern“. Optional die „Netzwerk-Adresse für Kollegen“ (beginnt mit \\). Dort legt das Programm Zeichnungen (HiCAD, Tenado) und Excel-Tabellen aus den Projekten ab.
 
-Läuft auf dem Server die **Ordner-Freigabe des ERP** (eingerichtet vom Admin, siehe `deployment/docker-server/README.md`), zeigt die Karte stattdessen den Kasten „Ordner-Freigabe des ERP ist eingeschaltet“ mit der Adresse (z. B. `\\erp-dateien.….ts.net\CADdrawings`). „Diese Adresse eintragen“ klicken und speichern – eine Windows-Freigabe braucht es dann nicht. Der Ordner ist nur über Tailscale erreichbar, im Büro wie unterwegs; die tägliche Sicherung nimmt ihn mit. Sicherheits-Updates für die Freigabe spielt der Server jede Nacht um 4:30 Uhr selbst ein; gibt es etwas Neues, ist der Ordner dann ein bis zwei Minuten nicht erreichbar.
+Was du als Ordner eintragen kannst, hängt vom Rechner ab, auf dem das Programm läuft. Unter Windows geht z. B. C:\Zeichnungen, ein Netzlaufwerk oder eine Netzwerk-Adresse. In Docker oder unter Linux ist es ein Ordner auf dem Server wie /app/uploads/CADdrawings; meist passt der eingetragene schon. In Docker muss er unter /app/uploads liegen. Laufwerke wie Z: gehen dort nicht.
+
+Was unter den Feldern steht, hängt davon ab, wie das Programm bei euch läuft:
+
+- **Programm auf einem Windows-Rechner:** „So gibst du den Ordner im Netzwerk frei“ erklärt die Freigabe Schritt für Schritt. „Oder: Ordner automatisch freigeben“ nimmt dir das ab.
+- **Ordner-Freigabe des ERP läuft:** Der Kasten „Ordner-Freigabe des ERP ist eingeschaltet“ zeigt die Adresse zum Eintragen (siehe unten).
+- **Programm in Docker oder unter Linux, Ordner-Freigabe läuft nicht:** Der Kasten „Ordner-Freigabe für Kollegen (optional)“ sagt, wozu sie da ist. Du brauchst sie nur, wenn ihr Zeichnungen und Tabellen direkt am PC öffnen wollt. Einschalten kann sie, wer euren Server betreut. Hochladen und Herunterladen gehen auch ohne. Ist der Ordner bei euch schon anders freigegeben, trag diese Adresse als Netzwerk-Adresse ein. Steht dort schon eine passende Adresse, musst du nichts tun.
+
+Läuft auf dem Server die **Ordner-Freigabe des ERP** (eingerichtet vom Admin, siehe `deployment/docker-server/README.md`), zeigt die Karte den Kasten „Ordner-Freigabe des ERP ist eingeschaltet“ mit der Adresse (z. B. `\\erp-dateien.….ts.net\CADdrawings`). „Diese Adresse eintragen“ klicken und speichern – eine Windows-Freigabe braucht es dann nicht. Der Ordner ist nur über Tailscale erreichbar, im Büro wie unterwegs; die tägliche Sicherung nimmt ihn mit. Sicherheits-Updates für die Freigabe spielt der Server jede Nacht um 4:30 Uhr selbst ein; gibt es etwas Neues, ist der Ordner dann ein bis zwei Minuten nicht erreichbar.
 
 ## Dateien direkt am PC öffnen (Excel, HiCAD, Tenado)
 

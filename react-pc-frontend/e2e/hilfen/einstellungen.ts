@@ -86,7 +86,7 @@ export async function stubbeEinstellungen(page: Page, optionen: { abteilungen?: 
             }],
         },
         '/api/settings/datei-ordner': {
-            pfad: 'C:\\Zeichnungen', networkUrl: '\\\\server\\zeichnungen', konfiguriert: true, containerFreigabe: null, containerFreigabePfad: null,
+            pfad: 'C:\\Zeichnungen', networkUrl: '\\\\server\\zeichnungen', konfiguriert: true, containerFreigabe: null, containerFreigabePfad: null, windowsServer: true,
         },
         '/api/settings/anfrage-funnel-spamfilter': { aktiv: true },
     };

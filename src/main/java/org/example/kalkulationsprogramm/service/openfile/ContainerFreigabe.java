@@ -85,7 +85,7 @@ public class ContainerFreigabe {
     }
 
     /**
-     * Der „Ordner auf diesem Rechner“, der zur Freigabe passt: Der Dienst gibt den gleichnamigen
+     * Der „Ordner auf dem Server“, der zur Freigabe passt: Der Dienst gibt den gleichnamigen
      * Unterordner der Uploads frei (z. B. {@code /app/uploads/CADdrawings}). Steht in den
      * Einstellungen ein anderer Ordner, zeigten die Links nach dem Umstellen ins Leere.
      */

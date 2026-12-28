@@ -25,6 +25,11 @@ public class DateiOrdnerService {
     private final SystemSettingsService settingsService;
     private final SmbShareRunner smbShareRunner;
 
+    /** Ob das Backend unter Windows läuft – nur dort gibt es die automatische Freigabe. */
+    public boolean laeuftUnterWindows() {
+        return smbShareRunner.verfuegbar();
+    }
+
     /** Prüft einen Pfad, legt den Ordner bei Bedarf an und testet Schreibrechte. */
     public TestResult pruefeOrdner(String pfad) {
         Path ordner = validiere(pfad);
@@ -97,6 +102,10 @@ public class DateiOrdnerService {
         }
         if (pfad.contains("..")) {
             return TestResult.failure("Der Pfad darf keine '..'-Bestandteile enthalten.");
+        }
+        if (!laeuftUnterWindows()) {
+            return TestResult.failure(
+                    "Bitte einen vollständigen Pfad auf dem Server angeben (z. B. /app/uploads/CADdrawings).");
         }
         return TestResult.failure(
                 "Bitte einen vollständigen Pfad angeben (z. B. C:\\Zeichnungen, Z:\\Zeichnungen oder \\\\server\\ordner).");

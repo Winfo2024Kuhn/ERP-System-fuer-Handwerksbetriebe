@@ -10,6 +10,8 @@ export interface DateiOrdner {
     containerFreigabe: string | null;
     /** Der Ordner auf dem Server, auf den die Freigabe zeigt. Nur dann passen die Links zu den Dateien. */
     containerFreigabePfad: string | null;
+    /** Läuft das Programm auf einem Windows-Rechner? Nur dort helfen Windows-Freigabe und Laufwerke. */
+    windowsServer: boolean;
 }
 
 /** Ältere Server kennen die Felder nicht – fehlt eines oder ist es leer, gilt es als nicht vorhanden. */
@@ -40,6 +42,8 @@ export function leseDateiOrdner(daten: Partial<Record<keyof DateiOrdner, unknown
         networkUrl: typeof daten?.networkUrl === 'string' ? daten.networkUrl : '',
         containerFreigabe,
         containerFreigabePfad: containerFreigabe ? alsText(daten?.containerFreigabePfad) : null,
+        // Ältere Server melden es nicht: dann gilt wie bisher Windows.
+        windowsServer: daten?.windowsServer !== false,
     };
 }
 

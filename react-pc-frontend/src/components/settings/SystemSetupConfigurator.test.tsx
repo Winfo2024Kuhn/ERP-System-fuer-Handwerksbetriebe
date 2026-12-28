@@ -38,7 +38,7 @@ function stubFetch(options: StubOptions = {}) {
         if (url.includes('/api/settings/datei-ordner/test'))
             return json({ success: true, message: 'Ordner gefunden und beschreibbar: C:\\Zeichnungen' });
         if (url.includes('/api/settings/datei-ordner'))
-            return json({ pfad: 'C:\\Zeichnungen', networkUrl: '', konfiguriert: false });
+            return json({ pfad: 'C:\\Zeichnungen', networkUrl: '', konfiguriert: false, windowsServer: true });
         if (url.includes('/api/settings/nummern/protokoll')) return json({ eintraege: [], page: 0, size: 10, gesamt: 0 });
         if (url.includes('/vorschau')) return json(testVorschau());
         if (url.includes('/api/settings/nummern'))
