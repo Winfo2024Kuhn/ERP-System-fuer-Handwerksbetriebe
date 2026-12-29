@@ -32,7 +32,9 @@ class ZeiterfassungFilterChainMatcherTest {
         assertThat(nutztMobileFilterkette("/api/kalender/mobile/tag")).isTrue();
         assertThat(nutztMobileFilterkette("/api/abwesenheit/team")).isTrue();
         assertThat(nutztMobileFilterkette("/api/push/subscribe")).isTrue();
-        assertThat(nutztMobileFilterkette("/api/buchhaltung/mobile/belege")).isTrue();
+        assertThat(nutztMobileFilterkette("/api/buchhaltung/mobile/belege/40")).isTrue();
+        assertThat(nutztMobileFilterkette("/api/scans")).isTrue();
+        assertThat(nutztMobileFilterkette("/api/scans/40/vorschau")).isTrue();
         assertThat(nutztMobileFilterkette("/api/spracheingabe/transkribieren")).isTrue();
         assertThat(nutztMobileFilterkette("/api/spracheingabe/verfuegbar")).isTrue();
     }

@@ -9,7 +9,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.mock.web.MockMultipartFile;
 
-/** Die App darf nur Fotos (bzw. Fotos und PDFs als Lieferschein) hochladen – nie SVG oder HTML. */
+/** Die App darf als Foto nur echte Bildtypen hochladen – nie PDF, SVG oder HTML. */
 class MobileUploadTypTest {
 
     private static MockMultipartFile datei(String typ) {
@@ -21,20 +21,17 @@ class MobileUploadTypTest {
             "image/jpeg; charset=binary" })
     void fotosSindErlaubt(String typ) {
         assertThat(MobileObjectAccessService.istErlaubtesMobilBild(datei(typ))).isTrue();
-        assertThat(MobileObjectAccessService.istErlaubterMobilScan(datei(typ))).isTrue();
     }
 
     @ParameterizedTest
     @ValueSource(strings = { "image/svg+xml", "text/html", "application/javascript", "application/octet-stream", "" })
     void aktiveInhalteSindVerboten(String typ) {
         assertThat(MobileObjectAccessService.istErlaubtesMobilBild(datei(typ))).isFalse();
-        assertThat(MobileObjectAccessService.istErlaubterMobilScan(datei(typ))).isFalse();
     }
 
     @Test
-    @DisplayName("PDF nur als Lieferschein-Scan, nicht als Foto; leere Dateien und null nie")
-    void pdfNurAlsScan() {
-        assertThat(MobileObjectAccessService.istErlaubterMobilScan(datei("application/pdf"))).isTrue();
+    @DisplayName("PDF ist kein Foto; leere Dateien und null nie")
+    void pdfUndLeeresNie() {
         assertThat(MobileObjectAccessService.istErlaubtesMobilBild(datei("application/pdf"))).isFalse();
         assertThat(MobileObjectAccessService.istErlaubtesMobilBild(
                 new MockMultipartFile("datei", "leer.jpg", "image/jpeg", new byte[0]))).isFalse();

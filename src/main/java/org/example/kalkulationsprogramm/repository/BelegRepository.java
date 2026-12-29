@@ -3,11 +3,14 @@ package org.example.kalkulationsprogramm.repository;
 import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.BelegKategorie;
 import org.example.kalkulationsprogramm.domain.BelegStatus;
-import org.example.kalkulationsprogramm.domain.Mitarbeiter;
+import org.example.kalkulationsprogramm.domain.ScanAblehnung;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -48,18 +51,9 @@ public interface BelegRepository extends JpaRepository<Beleg, Long> {
                            @Param("muster") String muster,
                            Pageable seite);
 
-    /** Bedingungen von {@link #findeListe}, gemeinsam für Liste und Zählabfrage. */
-    String LISTEN_FILTER = "WHERE (:nurNeue = false OR b.status = org.example.kalkulationsprogramm.domain.BelegStatus.NEU) "
-            + "AND (:ohneVerworfene = false OR b.status <> org.example.kalkulationsprogramm.domain.BelegStatus.VERWORFEN) "
-            + "AND (:muster IS NULL "
-            + "     OR lower(b.belegNummer) LIKE :muster ESCAPE '\\' "
-            + "     OR lower(b.beschreibung) LIKE :muster ESCAPE '\\' "
-            + "     OR lower(l.lieferantenname) LIKE :muster ESCAPE '\\' "
-            + "     OR lower(b.kiVorgeschlagenerLieferant) LIKE :muster ESCAPE '\\' "
-            + "     OR lower(b.originalDateiname) LIKE :muster ESCAPE '\\') ";
-
-    /** Zähler für Reiter (z. B. „Eingang“ = {@code NEU}). */
-    long countByStatus(BelegStatus status);
+    /** Zahl am Reiter „Neu“, dieselbe Bedingung wie die Liste. */
+    @Query("SELECT count(b) FROM Beleg b LEFT JOIN b.lieferant l WHERE " + IM_EINGANG)
+    long zaehleEingang();
 
     /**
      * Eine Seite von „Belegkosten zuordnen“: Belege, die Kosten tragen, noch keine Kostenstelle haben und nicht als
@@ -111,6 +105,32 @@ public interface BelegRepository extends JpaRepository<Beleg, Long> {
             + "      OR (g.betragBrutto IS NULL OR " + BUCHUNGSBETRAG_BRUTTO + " IS NULL) "
             + "        AND g.dokumentDatum = b.belegDatum)) ";
 
+    /**
+     * Lieferschein mit Nummer, der beim Lieferanten schon steht (eigenes Dokument oder {@link #DOPPEL}): Daran gibt es
+     * nichts zu prüfen oder zu buchen. Bar bezahlte gehören ins Kassenbuch und bleiben deshalb zu prüfen.
+     * Erwartet {@code l} = Lieferant des Belegs; ergibt nie {@code NULL}, darf also verneint werden.
+     */
+    String ABGELEGTER_LIEFERSCHEIN = "(b.dokumentTyp IS NOT NULL "
+            + "AND b.dokumentTyp = org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.LIEFERSCHEIN "
+            + "AND trim(coalesce(b.belegNummer, '')) <> '' "
+            + "AND b.belegKategorie NOT IN (org.example.kalkulationsprogramm.domain.BelegKategorie.KASSE_AUSGABE, "
+            + "  org.example.kalkulationsprogramm.domain.BelegKategorie.KASSE_EINNAHME) "
+            + "AND (EXISTS (SELECT ab.id FROM LieferantDokument ab WHERE ab.beleg = b) OR " + DOPPEL + ")) ";
+
+    /** Ansicht „Neu“: ungeprüft und nicht schon als Lieferschein beim Lieferanten abgelegt. */
+    String IM_EINGANG = "(b.status = org.example.kalkulationsprogramm.domain.BelegStatus.NEU "
+            + "AND NOT " + ABGELEGTER_LIEFERSCHEIN + ")";
+
+    /** Bedingungen von {@link #findeListe}, gemeinsam für Liste und Zählabfrage. */
+    String LISTEN_FILTER = "WHERE (:nurNeue = false OR " + IM_EINGANG + ") "
+            + "AND (:ohneVerworfene = false OR b.status <> org.example.kalkulationsprogramm.domain.BelegStatus.VERWORFEN) "
+            + "AND (:muster IS NULL "
+            + "     OR lower(b.belegNummer) LIKE :muster ESCAPE '\\' "
+            + "     OR lower(b.beschreibung) LIKE :muster ESCAPE '\\' "
+            + "     OR lower(l.lieferantenname) LIKE :muster ESCAPE '\\' "
+            + "     OR lower(b.kiVorgeschlagenerLieferant) LIKE :muster ESCAPE '\\' "
+            + "     OR lower(b.originalDateiname) LIKE :muster ESCAPE '\\') ";
+
     /** Bedingungen von {@link #findeOhneKostenzuordnung}. Doppel fehlen: Ihre Kosten stehen am vorhandenen Dokument. */
     String BELEGKOSTEN_FILTER = "WHERE " + KOSTENRELEVANT + OHNE_ZUORDNUNG
             + "AND NOT " + DOPPEL
@@ -141,17 +161,42 @@ public interface BelegRepository extends JpaRepository<Beleg, Long> {
     @Query("SELECT b FROM Beleg b WHERE b.id = :id")
     Optional<Beleg> findByIdZumAendern(@Param("id") Long id);
 
+    /**
+     * Letzter Ausweg, wenn sich das Ergebnis der KI nicht speichern ließ: setzt nur den Status, am Versionszähler
+     * vorbei, damit kein Mensch deshalb einen Konflikt bekommt. Fertig gelesene Belege bleiben, wie sie sind.
+     */
+    @Modifying
+    @Query("UPDATE Beleg b SET b.kiAnalyseStatus = org.example.kalkulationsprogramm.domain.BelegKiAnalyseStatus.FAILED, "
+            + "b.kiFehlerText = :grund WHERE b.id = :id "
+            + "AND b.kiAnalyseStatus IN (org.example.kalkulationsprogramm.domain.BelegKiAnalyseStatus.PENDING, "
+            + "  org.example.kalkulationsprogramm.domain.BelegKiAnalyseStatus.LAEUFT)")
+    int beendeOffenesLesen(@Param("id") Long id, @Param("grund") String grund);
+
     @Query("SELECT COALESCE(MAX(b.id), 0) FROM Beleg b")
     long findeHoechsteId();
 
-    /**
-     * Liefert die zuletzt vom angegebenen Mitarbeiter hochgeladenen Belege.
-     * Wird vom Mobile-Endpoint {@code GET /api/buchhaltung/mobile/belege}
-     * verwendet, damit der Buchhalter am Handy nach App-Wechsel/Reload seine
-     * frisch gescannten Belege wiederfindet — Limit auf 20, weil die Liste
-     * nur den Wiederfindungs-Use-Case bedient (Validierung passiert am PC).
-     */
-    List<Beleg> findTop20ByUploadedByOrderByUploadDatumDesc(Mitarbeiter uploadedBy);
+    // ===================== Dokumente scannen am Handy (service/scan) =====================
+
+    /** Eigene Scans, neueste zuerst; ohne vom Büro verworfene, Stornos und weggetippte nicht angenommene. */
+    @Query("SELECT b FROM Beleg b LEFT JOIN FETCH b.lieferant "
+            + "WHERE b.uploadedBy.id = :mitarbeiterId "
+            + "  AND b.quelle = org.example.kalkulationsprogramm.domain.BelegQuelle.SCAN "
+            + "  AND b.stornoFuerBelegId IS NULL "
+            + "  AND (b.status <> org.example.kalkulationsprogramm.domain.BelegStatus.VERWORFEN "
+            + "    OR b.scanAblehnung = org.example.kalkulationsprogramm.domain.ScanAblehnung.OFFEN) "
+            + "ORDER BY b.uploadDatum DESC, b.id DESC")
+    Slice<Beleg> findeEigeneScans(@Param("mitarbeiterId") Long mitarbeiterId, Pageable seite);
+
+    /** Dieselbe Datei desselben Mitarbeiters, neueste zuerst. Vom Büro verworfene darf er neu scannen. */
+    @Query("SELECT b FROM Beleg b WHERE b.uploadedBy.id = :mitarbeiterId AND b.dateiHash = :hash "
+            + "  AND b.quelle = org.example.kalkulationsprogramm.domain.BelegQuelle.SCAN "
+            + "  AND b.stornoFuerBelegId IS NULL "
+            + "  AND (b.status <> org.example.kalkulationsprogramm.domain.BelegStatus.VERWORFEN "
+            + "    OR b.scanAblehnung IS NOT NULL) "
+            + "ORDER BY b.id DESC")
+    List<Beleg> findeEigeneMitHash(@Param("mitarbeiterId") Long mitarbeiterId, @Param("hash") String hash, Limit limit);
+
+    long countByUploadedBy_IdAndScanAblehnung(Long mitarbeiterId, ScanAblehnung scanAblehnung);
 
     @Query("SELECT b FROM Beleg b WHERE b.status = :status AND b.belegKategorie IN :kategorien ORDER BY b.belegDatum DESC NULLS LAST, b.uploadDatum DESC")
     List<Beleg> findValidierteByKategorien(@Param("status") BelegStatus status,
@@ -270,19 +315,22 @@ public interface BelegRepository extends JpaRepository<Beleg, Long> {
      * geprueft sind. Ein Monat mit ungeprueften Belegen darf nicht
      * abgeschlossen werden -- sonst faellt die Buchung stillschweigend hinten
      * runter und das Kassenbuch hat eine Luecke, die niemand bemerkt.
+     * Abgelegte Lieferscheine zählen nicht: Sie stehen nicht unter „Neu“ und werden nie gebucht.
      */
-    @Query("SELECT COUNT(b) FROM Beleg b " +
-           "WHERE b.status = org.example.kalkulationsprogramm.domain.BelegStatus.NEU " +
+    @Query("SELECT COUNT(b) FROM Beleg b LEFT JOIN b.lieferant l " +
+           "WHERE " + IM_EINGANG +
            "  AND b.belegDatum BETWEEN :von AND :bis")
     long countUngeprueftImZeitraum(@Param("von") LocalDate von, @Param("bis") LocalDate bis);
 
     /**
      * Belege ohne Belegdatum. Die haengen in keinem Monat und wuerden von
      * jedem Abschluss uebersehen -- der Buchhalter muss sie zuerst datieren.
+     * Ohne abgelegte Lieferscheine (wie {@link #countUngeprueftImZeitraum}).
      */
-    @Query("SELECT COUNT(b) FROM Beleg b " +
+    @Query("SELECT COUNT(b) FROM Beleg b LEFT JOIN b.lieferant l " +
            "WHERE b.belegDatum IS NULL " +
-           "  AND b.status <> org.example.kalkulationsprogramm.domain.BelegStatus.VERWORFEN")
+           "  AND (" + IM_EINGANG +
+           "    OR b.status = org.example.kalkulationsprogramm.domain.BelegStatus.VALIDIERT)")
     long countOhneBelegdatum();
 
     /**

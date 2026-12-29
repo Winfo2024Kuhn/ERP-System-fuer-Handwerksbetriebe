@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Play, FolderOpen, Users, Clock, Loader2, ChevronRight, ArrowRightLeft, LogOut, Plane, AlertTriangle, Calendar, Hammer, Receipt, Wrench, Stethoscope } from 'lucide-react'
+import { Play, FolderOpen, Users, Clock, Loader2, ChevronRight, ArrowRightLeft, LogOut, Plane, AlertTriangle, Calendar, Hammer, Wrench, Stethoscope } from 'lucide-react'
 import { createOperationId, OfflineService, sendeBuchung, startZeitAusErgebnis, type FailedEntry } from '../services/OfflineService'
 import FailedEntriesModal from '../components/FailedEntriesModal'
 import { zeitkontoHinweis } from '../types/zeitkonto'
 import { useZeitkontoStatus } from '../hooks/useZeitkontoStatus'
 import { DashboardKopf } from '../features/dashboard/DashboardKopf'
+import { ScanKachel } from '../features/dokumente-scannen/ScanKachel'
 import { useToast } from '../components/ui/toast'
 import { meinAdresse } from '../auth/meinApi'
 
@@ -159,18 +160,6 @@ export default function DashboardPage({ mitarbeiter, syncStatus, abgleichNummer 
         await loadFailedEntries()
         await loadHeuteGearbeitet()
     }
-
-    // Belegerfassung: Kachel nur sichtbar, wenn Mitarbeiter zur Abteilung Buchhaltung gehört
-    // (Permission läuft über bestehendes System AbteilungDokumentBerechtigung 'BELEG').
-    const [darfBelegeScannen, setDarfBelegeScannen] = useState(false)
-    useEffect(() => {
-        const token = localStorage.getItem('zeiterfassung_token')
-        if (!token) return
-        fetch(`/api/buchhaltung/mobile/me/permissions`)
-            .then(res => res.ok ? res.json() : null)
-            .then(data => { if (data?.darfScannen) setDarfBelegeScannen(true) })
-            .catch(() => { /* offline -> Kachel bleibt versteckt, kein Drama */ })
-    }, [])
 
     // Load today's hours - OFFLINE FIRST: show local data immediately
     //
@@ -1001,21 +990,7 @@ export default function DashboardPage({ mitarbeiter, syncStatus, abgleichNummer 
                 {/* Full-width actions */}
                 <div className="space-y-3">
 
-                    {darfBelegeScannen && (
-                        <button
-                            onClick={() => navigate('/belege')}
-                            className="w-full bg-white border border-slate-200 rounded-xl p-4 hover:border-rose-200 hover:shadow-md transition-all text-left flex items-center gap-4 active:scale-[0.99]"
-                        >
-                            <div className="w-10 h-10 bg-rose-50 rounded-lg flex items-center justify-center">
-                                <Receipt className="w-5 h-5 text-rose-600" />
-                            </div>
-                            <div className="flex-1">
-                                <p className="font-semibold text-slate-900">Belege scannen</p>
-                                <p className="text-sm text-slate-500">Schnellscan – Buchhaltung validiert am PC</p>
-                            </div>
-                            <ChevronRight className="w-5 h-5 text-slate-300" />
-                        </button>
-                    )}
+                    <ScanKachel />
 
                     <button
                         onClick={() => navigate('/kalender')}

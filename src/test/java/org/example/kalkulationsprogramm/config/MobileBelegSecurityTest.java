@@ -2,7 +2,6 @@ package org.example.kalkulationsprogramm.config;
 
 import org.example.kalkulationsprogramm.controller.BelegController;
 import org.example.kalkulationsprogramm.domain.Beleg;
-import org.example.kalkulationsprogramm.domain.BelegAufteilungsModus;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
@@ -31,12 +30,10 @@ import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.util.List;
 import java.util.Optional;
 
 import static org.mockito.Mockito.*;
@@ -82,14 +79,11 @@ class MobileBelegSecurityTest {
         doReturn(caller).when(service).aufrufer(isNull(), any());
         doReturn(true).when(service).darfSehen(caller);
         doReturn(true).when(service).darfScannen(caller);
-        doReturn(BelegDto.PermissionResponse.builder().darfSehen(true).darfScannen(true).build())
-                .when(service).rechte(caller);
         org.mockito.stubbing.Answer<BelegDto.Response> dto = invocation -> {
             Beleg beleg = invocation.getArgument(0);
             return BelegDto.Response.builder().id(beleg.getId())
                     .uploadedById(beleg.getUploadedBy() == null ? null : beleg.getUploadedBy().getId()).build();
         };
-        doAnswer(dto).when(mapper).toDto(any(Beleg.class), anyBoolean());
         doAnswer(dto).when(mapper).toDto(any(Beleg.class));
         when(belege.findById(40L)).thenReturn(Optional.of(beleg(40L, 7L)));
         when(belege.findById(41L)).thenReturn(Optional.of(beleg(41L, 8L)));
@@ -130,6 +124,24 @@ class MobileBelegSecurityTest {
     }
 
     @Test
+    void entfalleneHandyAdressenBleibenZu() throws Exception {
+        for (String pfad : new String[] {"/api/buchhaltung/mobile/belege", "/api/buchhaltung/mobile/me/permissions"}) {
+            mvc.perform(get(pfad).header("X-Auth-Token", TOKEN)).andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void geprueftenBelegAendertDasHandyNichtMehr() throws Exception {
+        Beleg geprueft = beleg(40L, 7L);
+        geprueft.setStatus(org.example.kalkulationsprogramm.domain.BelegStatus.VALIDIERT);
+        when(belege.findByIdZumAendern(40L)).thenReturn(Optional.of(geprueft));
+        mvc.perform(put("/api/buchhaltung/mobile/belege/40/positionen").header("X-Auth-Token", TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"firmaPositionIds\":[12]}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.message").isNotEmpty());
+        verifyNoInteractions(split);
+    }
+
+    @Test
     void fehlendeBelegrechteSperrenAuchEigeneObjekte() throws Exception {
         doReturn(false).when(service).darfSehen(caller);
         doReturn(false).when(service).darfScannen(caller);
@@ -150,30 +162,6 @@ class MobileBelegSecurityTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"firmaPositionIds\":[12]}"))
                 .andExpect(status().isNotFound());
         verifyNoInteractions(split);
-    }
-
-    @Test
-    void rechteEndpointBrauchtGueltigeAnmeldung() throws Exception {
-        mvc.perform(get("/api/buchhaltung/mobile/me/permissions"))
-                .andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/buchhaltung/mobile/me/permissions").header("X-Auth-Token", TOKEN))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.darfSehen").value(true))
-                .andExpect(jsonPath("$.darfScannen").value(true));
-    }
-
-    @Test
-    void uploadUndListeNutzenDenTokenInhaber() throws Exception {
-        when(belege.findTop20ByUploadedByOrderByUploadDatumDesc(caller)).thenReturn(List.of(beleg(40L, 7L)));
-        doReturn(beleg(40L, 7L)).when(upload).hochladen(any(), isNull(), eq(BelegAufteilungsModus.VOLLSTAENDIG), eq(caller));
-        mvc.perform(multipart("/api/buchhaltung/mobile/belege")
-                        .file(new MockMultipartFile("datei", "test.pdf", "application/pdf", new byte[]{1, 2}))
-                        .param("uploadedById", "8").header("X-Auth-Token", TOKEN))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.uploadedById").value(7));
-        mvc.perform(get("/api/buchhaltung/mobile/belege").header("X-Auth-Token", TOKEN))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].uploadedById").value(7));
-        verify(upload).hochladen(any(), isNull(), eq(BelegAufteilungsModus.VOLLSTAENDIG), eq(caller));
-        verify(belege).findTop20ByUploadedByOrderByUploadDatumDesc(caller);
     }
 
     @Test

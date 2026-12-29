@@ -3,14 +3,12 @@ package org.example.kalkulationsprogramm.controller;
 import java.util.List;
 import java.util.Map;
 
-import org.example.kalkulationsprogramm.config.MobilePrincipal;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.service.LieferantDokumentImportService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentService;
-import org.example.kalkulationsprogramm.service.MobileObjectAccessService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -20,7 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -29,9 +26,9 @@ import org.springframework.web.server.ResponseStatusException;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Manueller Dokument-Importer beim Lieferanten (PC und Handy-Scan): Schritt 1 Auslesen,
- * Schritt 2 Speichern. Prüft Lieferant und Scan-Rechte der Handy-App; die Arbeit macht
- * {@link LieferantDokumentImportService}.
+ * Manueller Dokument-Importer beim Lieferanten am PC: Schritt 1 Auslesen, Schritt 2 Speichern. Die Arbeit macht
+ * {@link LieferantDokumentImportService}. Das Handy kommt hier nicht hin ({@code MobileApiPolicy}), es scannt über
+ * {@link ScanController}.
  */
 @RestController
 @RequestMapping("/api/lieferanten")
@@ -57,13 +54,6 @@ public class LieferantDokumentImportController {
             return ResponseEntity.notFound().build();
         }
         try {
-            var mobile = MobilePrincipal.current();
-            if (mobile != null && dokumentService.getBerechtigungen(mobile.mitarbeiterId()).getScanbarTypen().isEmpty()) {
-                return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-            }
-            if (mobile != null && !MobileObjectAccessService.istErlaubterMobilScan(datei)) {
-                return ResponseEntity.badRequest().build();
-            }
             return ResponseEntity.ok(importService.analysiere(datei));
         } catch (Exception e) {
             // Nur die Fehlerart: Die Meldung kann Pfad und Originalnamen vom Gerät enthalten (DSGVO).
@@ -82,25 +72,16 @@ public class LieferantDokumentImportController {
     public ResponseEntity<?> importDokument(
             @PathVariable Long id,
             @RequestPart("datei") MultipartFile datei,
-            @RequestPart("metadata") LieferantDokumentDto.ImportRequest request,
-            @RequestParam(value = "token", required = false) String token) {
+            @RequestPart("metadata") LieferantDokumentDto.ImportRequest request) {
         Lieferanten lieferant = lieferantenRepository.findById(id).orElse(null);
         if (lieferant == null) {
             return ResponseEntity.notFound().build();
         }
 
-        var mobile = MobilePrincipal.current();
         var typ = request.getDokumentTyp() != null ? request.getDokumentTyp() : LieferantDokumentTyp.RECHNUNG;
-        if (mobile != null && !dokumentService.getBerechtigungen(mobile.mitarbeiterId()).getScanbarTypen().contains(typ)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-        if (mobile != null && !MobileObjectAccessService.istErlaubterMobilScan(datei)) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Bitte ein Foto oder PDF hochladen."));
-        }
         // Duplikat-Prüfung: je Lieferant und Dokumentart gibt es jede Nummer nur einmal
         if (importService.nummerVergeben(id, request.getDokumentNummer(), typ, request.getBetragBrutto())) {
-            var ergaenzt = importService.ergaenzeVorhandenenBeleg(id, request.getDokumentNummer(), typ, datei,
-                    mobile != null);
+            var ergaenzt = importService.ergaenzeVorhandenenBeleg(id, request.getDokumentNummer(), typ, datei);
             if (ergaenzt.isPresent()) {
                 return ResponseEntity.ok(dokumentService.getDokumentById(ergaenzt.get().getId()));
             }
@@ -109,7 +90,7 @@ public class LieferantDokumentImportController {
                             request.getDokumentNummer() + "' existiert bereits für diesen Lieferanten."));
         }
 
-        var dokument = importService.importiere(lieferant, typ, datei, request, token);
+        var dokument = importService.importiere(lieferant, typ, datei, request);
         try {
             return ResponseEntity.ok(dokumentService.getDokumentById(dokument.getId()));
         } catch (Exception e) {

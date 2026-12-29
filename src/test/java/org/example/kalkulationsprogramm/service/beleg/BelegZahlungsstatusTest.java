@@ -13,6 +13,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.*;
@@ -109,7 +110,7 @@ class BelegZahlungsstatusTest {
         dokument.setGeschaeftsdaten(rechnung);
         when(dokumentRepository.findByBelegId(1L)).thenReturn(Optional.of(dokument));
         rechnung.markiereAutomatischBezahlt(LocalDate.of(2026, 9, 12));
-        assertThat(mapper.toDto(beleg, true).getEingangsrechnungBezahlt()).isTrue();
+        assertThat(mapper.toDto(beleg).getEingangsrechnungBezahlt()).isTrue();
     }
 
     @Test
@@ -121,7 +122,7 @@ class BelegZahlungsstatusTest {
         when(dokumentRepository.findByBelegId(1L)).thenReturn(Optional.of(dokument));
         rechnung.setBereitsGezahlt(true);
         rechnung.setBezahlt(false);
-        assertThat(mapper.toDto(beleg, true).getEingangsrechnungBezahlt()).isFalse();
+        assertThat(mapper.toDto(beleg).getEingangsrechnungBezahlt()).isFalse();
     }
 
     @Test
@@ -178,14 +179,14 @@ class BelegZahlungsstatusTest {
     }
 
     @Test
-    void listeNutztBestehendenRechnungsLookupAuchFuerZahlungsdaten() {
+    void einzelsichtNutztBestehendenRechnungsLookupAuchFuerZahlungsdaten() {
         LieferantDokument dokument = new LieferantDokument();
         dokument.setTyp(LieferantDokumentTyp.RECHNUNG);
         dokument.setGeschaeftsdaten(rechnung);
         rechnung.setBezahlt(true);
         rechnung.setBezahltAm(LocalDate.of(2026, 9, 12));
         when(dokumentRepository.findByBelegId(1L)).thenReturn(Optional.of(dokument));
-        var dto = mapper.toDto(beleg, false);
+        var dto = mapper.toDto(beleg);
         assertThat(dto.getEingangsrechnungId()).isEqualTo(90L);
         assertThat(dto.getEingangsrechnungBezahlt()).isTrue();
         assertThat(dto.getEingangsrechnungBezahltAm()).isEqualTo(LocalDate.of(2026, 9, 12));
@@ -194,7 +195,7 @@ class BelegZahlungsstatusTest {
 
     @Test
     void listeLaedtKeineVorschlaegeNach() {
-        var dto = mapper.toDto(beleg, false);
+        var dto = mapper.toListenDto(beleg, new BelegListenZusatz(Map.of(), Map.of()));
         assertThat(dto.getVorschlagSachkonto()).isNull();
         verifyNoInteractions(belegRepository, sachkontoRepository);
     }
@@ -209,7 +210,7 @@ class BelegZahlungsstatusTest {
         beleg.setKiBelegdatum(LocalDate.of(2026, 9, 12));
         beleg.setKiBetragBrutto(new BigDecimal("24.99"));
         beleg.setKiKostenkontoHinweis("Bitte prüfen");
-        var dto = mapper.toDto(beleg, false);
+        var dto = mapper.toListenDto(beleg, new BelegListenZusatz(Map.of(), Map.of()));
         assertThat(dto.getQuelle()).isEqualTo("QUITTUNG");
         assertThat(dto.getGegenpartei()).isEqualTo("Max Mustermann");
         assertThat(dto.getAusgangsrechnungId()).isEqualTo(15L);

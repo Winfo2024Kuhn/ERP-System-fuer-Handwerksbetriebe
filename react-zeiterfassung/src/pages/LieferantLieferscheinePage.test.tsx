@@ -1,29 +1,18 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
+import 'fake-indexeddb/auto'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
 import { ToastProvider } from '../components/ui/toast'
 import LieferantLieferscheinePage from './LieferantLieferscheinePage'
 import LieferantReklamationCreatePage from './LieferantReklamationCreatePage'
 import { LieferantReklamationDetailPage } from './LieferantReklamationDetailPage'
-import { releaseCameraStream } from '../services/cameraStreamService'
-vi.mock('../services/cameraStreamService', () => ({ releaseCameraStream: vi.fn() }))
-// Der echte Scanner braucht Kamera und Bildverarbeitung – hier liefert ein Knopf direkt das Ergebnis.
-vi.mock('../components/ScannerModal', () => ({
- default: ({ onSave }: { onSave: (file: File, vorschau: Blob) => Promise<void> }) => <button onClick={() => onSave(new File(['%PDF'], 'Scan_test.pdf', { type: 'application/pdf' }), new Blob(['jpeg'], { type: 'image/jpeg' }))}>Scan fertig</button>,
-}))
 const reklamation = { id: 1, erstelltAm: '2026-09-01T10:00:00', beschreibung: 'Testreklamation', status: 'OFFEN', erstellerName: 'Max Mustermann', bilder: [] }
 beforeEach(() => { vi.stubGlobal('alert', vi.fn()); vi.stubGlobal('fetch', vi.fn(async (url, options) => {
  if (options?.method === 'POST') return new Response('{}', { status: 500 })
  return new Response(JSON.stringify(String(url).includes('/api/reklamationen/1') ? reklamation : String(url).match(/lieferanten\/1\?/) ? { id: 1, lieferantenname: 'Testbetrieb' } : []), { status: 200 })
 })); URL.createObjectURL = vi.fn(() => 'blob:test'); URL.revokeObjectURL = vi.fn() })
 afterEach(() => vi.unstubAllGlobals())
-it('zeigt Analysefehler beim Lieferschein als Toast', async () => {
- const { container } = render(<MemoryRouter initialEntries={['/lieferanten/1']}><ToastProvider><Routes><Route path="/lieferanten/:lieferantId" element={<LieferantLieferscheinePage />} /></Routes></ToastProvider></MemoryRouter>)
- fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [new File(['dummy'], 'test.txt', { type: 'text/plain' })] } })
- expect(await screen.findByRole('alert')).toHaveTextContent(/Analyse/)
- expect(window.alert).not.toHaveBeenCalled()
-})
 it('meldet fehlende Reklamationsbeschreibung vor dem Speichern', async () => {
  const user = userEvent.setup()
  render(<MemoryRouter initialEntries={['/lieferanten/1']}><ToastProvider><Routes><Route path="/lieferanten/:lieferantId" element={<LieferantReklamationCreatePage />} /></Routes></ToastProvider></MemoryRouter>)
@@ -55,40 +44,36 @@ it('meldet Teilfehler nach dem Anlegen und öffnet den bestehenden Datensatz sta
  expect(screen.getByText('Bestehende Reklamation')).toBeVisible()
  expect(vi.mocked(fetch).mock.calls.filter(([url, options]) => options?.method === 'POST' && String(url).includes('/lieferant/'))).toHaveLength(1)
 })
-it('zeigt nach dem Scan die Seite als Bild statt als PDF und stoppt die Kamera', async () => {
- // Auf dem iPhone hat das eingebettete PDF plus weiterlaufende 4K-Kamera die App neu laden lassen – der Prüfen-Schritt war weg.
- vi.mocked(fetch).mockImplementation(async (url) => new Response(JSON.stringify(String(url).includes('/analyze') ? [{ pageRange: '1', analyzeResponse: { dokumentTyp: 'LIEFERSCHEIN', dokumentNummer: 'LS-4711' } }] : String(url).match(/lieferanten\/1\?/) ? { id: 1, lieferantenname: 'Testbetrieb' } : []), { status: 200 }))
- const user = userEvent.setup()
- const { container } = render(<MemoryRouter initialEntries={['/lieferanten/1']}><ToastProvider><Routes><Route path="/lieferanten/:lieferantId" element={<LieferantLieferscheinePage />} /></Routes></ToastProvider></MemoryRouter>)
- await user.click(screen.getByRole('button', { name: 'Scannen' }))
- vi.mocked(releaseCameraStream).mockClear()
- await user.click(screen.getByRole('button', { name: 'Scan fertig' }))
- expect(await screen.findByText('Prüfen & Speichern')).toBeVisible()
- expect(screen.getByDisplayValue('LS-4711')).toBeVisible()
- expect(releaseCameraStream).toHaveBeenCalled()
- expect(container.querySelector('iframe')).toBeNull()
- expect(screen.getByRole('img', { name: 'Gescannter Lieferschein, Seite 1' })).toBeVisible()
+
+function Ziel() {
+ const ort = useLocation()
+ return <output>{ort.pathname + ort.search} {JSON.stringify(ort.state)}</output>
+}
+const zeigeLieferscheine = (dokumente: object[] = [], arten: object[] = [{ typ: 'LIEFERSCHEIN', name: 'Lieferschein' }]) => {
+ vi.mocked(fetch).mockImplementation(async url => new Response(JSON.stringify(
+  String(url).endsWith('/rechte') ? { darfScannen: arten.length > 0, arten, darfAufteilen: false, nichtAngenommen: 0 }
+   : String(url).includes('/dokumente?') ? dokumente
+    : { id: 1, lieferantenname: 'Stahlhandel Muster' })))
+ return render(<MemoryRouter initialEntries={['/lieferanten/1']}><ToastProvider><Routes><Route path="/lieferanten/:lieferantId" element={<LieferantLieferscheinePage />} /><Route path="/dokumente-scannen" element={<Ziel />} /></Routes></ToastProvider></MemoryRouter>)
+}
+it('scannt über „Dokumente scannen“ mit feststehendem Lieferanten', async () => {
+ zeigeLieferscheine()
+ await screen.findByText('Stahlhandel Muster')
+ await userEvent.click(await screen.findByRole('button', { name: 'Scannen' }))
+ expect(screen.getByRole('status')).toHaveTextContent('/dokumente-scannen?art=LIEFERSCHEIN&lieferantId=1')
+ expect(screen.getByRole('status')).toHaveTextContent('"lieferantName":"Stahlhandel Muster","kamera":true')
 })
-it('zeigt ein hochgeladenes PDF weiter als PDF-Vorschau', async () => {
- vi.mocked(fetch).mockImplementation(async (url) => new Response(JSON.stringify(String(url).includes('/analyze') ? [{ pageRange: '1', analyzeResponse: { dokumentTyp: 'LIEFERSCHEIN' } }] : []), { status: 200 }))
- const { container } = render(<MemoryRouter initialEntries={['/lieferanten/1']}><ToastProvider><Routes><Route path="/lieferanten/:lieferantId" element={<LieferantLieferscheinePage />} /></Routes></ToastProvider></MemoryRouter>)
- fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [new File(['%PDF'], 'lieferschein.pdf', { type: 'application/pdf' })] } })
- expect(await screen.findByText('Prüfen & Speichern')).toBeVisible()
- expect(container.querySelector('iframe')).not.toBeNull()
+it('bietet Scannen nur mit dem Recht für Lieferscheine an', async () => {
+ zeigeLieferscheine([{ id: 5, uploadDatum: '2026-12-01T08:00:00', hatDatei: true, geschaeftsdaten: { dokumentNummer: 'LS-1' } }], [{ typ: 'ANGEBOT', name: 'Angebot' }])
+ await screen.findByRole('button', { name: /LS-1/ })
+ expect(screen.queryByRole('button', { name: 'Scannen' })).not.toBeInTheDocument()
 })
-it('schickt das gelesene Bankkonto unverändert mit in den Import', async () => {
- const bankkonto = { iban: 'DE02120300000000202051', bic: null, kontoinhaber: 'Max Mustermann', quelle: 'KI' }
- let metadata: Record<string, unknown> | undefined
- vi.mocked(fetch).mockImplementation(async (url, options) => {
-  if (String(url).includes('/import')) metadata = JSON.parse(await new Promise<string>((resolve) => {
-   const leser = new FileReader()
-   leser.onload = () => resolve(String(leser.result))
-   leser.readAsText((options?.body as FormData).get('metadata') as Blob)
-  }))
-  return new Response(JSON.stringify(String(url).includes('/analyze') ? [{ pageRange: '1', analyzeResponse: { dokumentTyp: 'RECHNUNG', bankkonto } }] : []), { status: 200 })
- })
- const { container } = render(<MemoryRouter initialEntries={['/lieferanten/1']}><ToastProvider><Routes><Route path="/lieferanten/:lieferantId" element={<LieferantLieferscheinePage />} /></Routes></ToastProvider></MemoryRouter>)
- fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [new File(['%PDF'], 'beleg.pdf', { type: 'application/pdf' })] } })
- await userEvent.setup().click(await screen.findByRole('button', { name: /Speichern/ }))
- await waitFor(() => expect(metadata).toMatchObject({ bankkonto }))
+it('öffnet auch Lieferscheine, deren Datei am Beleg liegt', async () => {
+ zeigeLieferscheine([
+  { id: 5, uploadDatum: '2026-12-01T08:00:00', hatDatei: true, geschaeftsdaten: { dokumentNummer: 'LS-1' } },
+  { id: 6, uploadDatum: '2026-12-01T08:00:00', hatDatei: false, geschaeftsdaten: { dokumentNummer: 'LS-2' } },
+ ])
+ expect(await screen.findByRole('button', { name: /LS-2/ })).toBeDisabled()
+ await userEvent.click(screen.getByRole('button', { name: /LS-1/ }))
+ expect(fetch).toHaveBeenCalledWith('/api/lieferanten/1/dokumente/5/download')
 })

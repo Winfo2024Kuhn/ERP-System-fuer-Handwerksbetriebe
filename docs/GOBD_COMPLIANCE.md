@@ -523,6 +523,8 @@ Belege durchlaufen nach dem Upload einen KI-Analyse-Workflow (`BelegKiAnalyseSta
 - Die endgültige Kontierung erfolgt beim Steuerberater in zertifizierter Buchhaltungssoftware.
 - Der Beleg selbst (Bild + Stammdaten) bleibt unverändert; nur Metadaten werden ergänzt.
 
+**Handy-Scans.** Scannt jemand eine Dokumentart, für die seine Abteilung kein Recht hat, wird der Beleg nicht angenommen: Status `VERWORFEN`, Kennzeichen `scan_ablehnung`. Datei und Beleg bleiben erhalten, das Verwerfen steht mit Grund im Protokoll (`BelegAudit`), ebenso ein späteres Wiederannehmen. Dass der Mitarbeiter die Meldung weggetippt hat, ist keine buchhalterische Änderung und wird nicht protokolliert. Lieferscheine, die mit Nummer beim Lieferanten abgelegt sind, erscheinen nicht in der Prüfliste „Neu“ und blockieren den Monatsabschluss nicht; bar bezahlte schon. Regeln: [DOKUMENTE_SCANNEN.md](DOKUMENTE_SCANNEN.md).
+
 ### 11.3 Monatsexport für den Steuerberater
 
 Der `BelegeKasseExportPdfService` erzeugt das **Monats-Kassenbuch als PDF** (Briefkopf, Festschreibungsstand, fortlaufendes Journal mit laufendem Kassenbestand, Kassenstürze und die Belegbilder – ein Beleg pro Seite mit Nummer und Fingerabdruck der Datei), das an den Steuerberater übergeben wird. Der Service setzt das PDF nur zusammen: Journal, Summenblock und Kassenstürze baut `service/kassenbuchpdf/KassenbuchJournalPdf`, den Belegbilder-Anhang `KassenbuchBelegbilderPdf`. Logo und Firmenfarbe kommen aus dem gemeinsamen Firmendesign; der Festschreibungsstand bleibt unabhängig davon grün („abgeschlossen“) bzw. rot („VORLÄUFIG“). Zusammen mit dem DATEV-Export entspricht das dem Lieferweg „Vorsystem → Buchhaltung“ und ist die GoBD-relevante Übergabestelle.

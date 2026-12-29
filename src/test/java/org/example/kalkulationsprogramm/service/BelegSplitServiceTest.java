@@ -107,6 +107,22 @@ class BelegSplitServiceTest {
 
         assertThat(p1.isIstFuerFirma()).isTrue();
         assertThat(p2.isIstFuerFirma()).isFalse();
+        assertThat(beleg.isPositionenGewaehlt()).isTrue();
+    }
+
+    @Test
+    void auswahlOhneFirmenanteilGiltAlsGetroffen_neuGelesenePositionenNicht() {
+        Beleg beleg = new Beleg();
+        beleg.setId(5L);
+        beleg.setAufteilungsModus(BelegAufteilungsModus.TEILWEISE);
+        when(belegRepository.findById(5L)).thenReturn(Optional.of(beleg));
+        when(belegRepository.save(any(Beleg.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.aktualisiereAuswahl(5L, Set.of());
+        assertThat(beleg.isPositionenGewaehlt()).isTrue();
+
+        service.speicherePositionen(beleg, List.of());
+        assertThat(beleg.isPositionenGewaehlt()).isFalse();
     }
 
     private BelegPosition pos(Long id, String beschreibung, BigDecimal brutto, BigDecimal satz, boolean firma) {

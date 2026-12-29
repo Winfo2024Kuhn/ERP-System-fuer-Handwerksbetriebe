@@ -110,3 +110,45 @@ it('stapelt identische Meldungen nicht, sondern startet nur ihre Laufzeit neu', 
     // … und danach weg.
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
 })
+
+it('ersetzt eine Meldung mit demselben Schlüssel und führt die Aktion genau einmal aus', () => {
+    const { result } = renderHook(useToast, { wrapper: ToastProvider })
+    const alt = vi.fn()
+    const ansehen = vi.fn()
+    const zu = vi.fn()
+    act(() => result.current.warning('1 Scan', { schluessel: 'scans', aktion: { label: 'Ansehen', onClick: alt } }))
+    act(() => result.current.error('2 Scans', { schluessel: 'scans', aktion: { label: 'Ansehen', onClick: ansehen }, onSchliessen: zu }))
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(screen.getByRole('alert')).toHaveTextContent('2 Scans')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ansehen' }))
+    act(() => vi.advanceTimersByTime(200))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(ansehen).toHaveBeenCalledTimes(1)
+    expect(zu).toHaveBeenCalledTimes(1)
+    expect(alt).not.toHaveBeenCalled()
+})
+
+it('holt eine ersetzte Meldung nach vorn, wenn sie unter „weitere Meldungen“ verschwunden war', () => {
+    const { result } = renderHook(useToast, { wrapper: ToastProvider })
+    act(() => {
+        result.current.warning('1 Scan', { schluessel: 'scans' })
+        for (const nr of [1, 2, 3]) result.current.error(`Fehler ${nr}`)
+    })
+    expect(screen.queryByText('1 Scan')).not.toBeInTheDocument()
+    act(() => result.current.warning('2 Scans', { schluessel: 'scans' }))
+    expect(screen.getAllByRole('alert').map(a => a.textContent)).toEqual(['Fehler 2', 'Fehler 3', '2 Scans'])
+    // Steht sie schon da, springt nichts um.
+    act(() => result.current.error('Fehler 4'))
+    act(() => result.current.warning('3 Scans', { schluessel: 'scans' }))
+    expect(screen.getAllByRole('alert').map(a => a.textContent)).toEqual(['Fehler 3', '3 Scans', 'Fehler 4'])
+})
+
+it('schließt eine Meldung über ihren Schlüssel', () => {
+    const { result } = renderHook(useToast, { wrapper: ToastProvider })
+    act(() => { result.current.warning('Alt', { schluessel: 'scans' }); result.current.warning('Bleibt') })
+    act(() => result.current.schliesse('scans'))
+    act(() => vi.advanceTimersByTime(200))
+    expect(screen.queryByText('Alt')).not.toBeInTheDocument()
+    expect(screen.getByText('Bleibt')).toBeInTheDocument()
+})

@@ -14,7 +14,7 @@ interface SeitenUebersichtProps {
     onEckenAnpassen: (id: string) => void
     onLoeschen: (id: string) => void
     onWeiterScannen: () => void
-    onFertig: () => void
+    onSpeichern: () => void
     /** PDF wird gerade erstellt */
     erstelltPdf: boolean
 }
@@ -27,7 +27,7 @@ const WISCH_PX = 50
  * blättern. Darunter der Filter für genau diese Seite und die Aktionen.
  */
 export default function SeitenUebersicht({
-    seiten, index, onIndex, onFilter, onEckenAnpassen, onLoeschen, onWeiterScannen, onFertig, erstelltPdf,
+    seiten, index, onIndex, onFilter, onEckenAnpassen, onLoeschen, onWeiterScannen, onSpeichern, erstelltPdf,
 }: SeitenUebersichtProps) {
     const seite = seiten[index]
     const wischStartRef = useRef<number | null>(null)
@@ -130,7 +130,7 @@ export default function SeitenUebersicht({
             <div className="px-4 pb-5">
                 <button
                     type="button"
-                    onClick={onFertig}
+                    onClick={onSpeichern}
                     disabled={erstelltPdf}
                     title={erstelltPdf ? PDF_LAEUFT : undefined}
                     className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-rose-600 bg-rose-600 font-semibold text-white hover:bg-rose-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 disabled:opacity-60"
@@ -138,7 +138,7 @@ export default function SeitenUebersicht({
                     {erstelltPdf
                         ? <Loader2 aria-hidden="true" className="h-5 w-5 motion-safe:animate-spin" />
                         : <Check aria-hidden="true" className="h-5 w-5" />}
-                    {erstelltPdf ? PDF_LAEUFT : `Fertig (${seiten.length})`}
+                    {erstelltPdf ? PDF_LAEUFT : `Speichern (${seiten.length})`}
                 </button>
             </div>
         </div>

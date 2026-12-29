@@ -51,7 +51,7 @@ Welcher Mitarbeiter zu welcher Abteilung gehört, legt ein Admin beim Mitarbeite
 
 Unter **Einstellungen → Abteilungen & Rechte** links bei „Rechte je Abteilung“ die Abteilung anklicken, rechts die Rechte anhaken und „Speichern“:
 
-- **„Dokumente & Belege“:** je Belegart (Angebot, Auftragsbestätigung, Lieferschein, Rechnung, Gutschrift, Sonstiges, Belege für Kasse und Bank, Werkstoffzeugnis) „Sehen“ und „Scannen“ (mit dem Handy hochladen).
+- **„Dokumente & Belege“:** je Belegart (Angebot, Auftragsbestätigung, Lieferschein, Rechnung, Gutschrift, Sonstiges, Belege für Kasse und Bank, Werkstoffzeugnis) „Sehen“ und „Scannen“. Wer eine Art scannen darf, kann sie in der Handy-App unter „Dokumente scannen“ fotografieren. Andere Arten nimmt das Programm nicht an und sagt das direkt. „Belege (Kasse, Bank)“ schließt alle Arten ein. Siehe [Dokumente scannen](dokumente-scannen.md).
 - **„Eingangsrechnungen“:** „Rechnungen genehmigen“ (sieht alle, darf freigeben, Bankverbindungen bestätigen und überweisen) oder „Genehmigte Rechnungen sehen“ (sieht nur freigegebene, darf sie überweisen und als bezahlt markieren, z. B. die Buchhaltung).
 - **„Zeiterfassung & Telefon“:** „Zeiterfassung im Menü sehen“ sowie „Anrufe & Anrufbeantworter“.
 - **„Preise“:** „Aufschläge ändern“. Wer das Recht hat (die Abteilung angehakt oder Admin), sieht in der Artikelübersicht den Knopf „Aufschläge“. Alle anderen sehen den Knopf nicht. Der Aufschlag direkt am Artikel (Reiter „Für Angebote“) bleibt davon unberührt und kann weiterhin jeder ändern. Neue Abteilungen haben das Recht zunächst nicht.

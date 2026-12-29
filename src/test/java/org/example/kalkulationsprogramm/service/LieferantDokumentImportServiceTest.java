@@ -18,20 +18,17 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 import org.example.kalkulationsprogramm.domain.BankverbindungQuelle;
 import org.example.kalkulationsprogramm.domain.GelesenesBankkonto;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
-import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.dto.BankkontoDto;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
-import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
 import org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern;
 import org.junit.jupiter.api.Test;
@@ -58,8 +55,6 @@ class LieferantDokumentImportServiceTest {
     BelegZuordnungService belegZuordnung;
     @Mock
     LieferantStandardKostenstelleAutoAssigner kostenstelle;
-    @Mock
-    AnmeldeCodes anmeldeCodes;
     @Mock
     BankverbindungNachBelegSpeichern bankverbindung;
     @InjectMocks
@@ -116,30 +111,27 @@ class LieferantDokumentImportServiceTest {
 
     @Test
     void ergaenzenMitSpeicherfehlerIst500() {
-        when(belegDateien.ordneUploadVorhandenemBelegZu(7L, "RE-1", LieferantDokumentTyp.RECHNUNG, pdf, false))
+        when(belegDateien.ordneUploadVorhandenemBelegZu(7L, "RE-1", LieferantDokumentTyp.RECHNUNG, pdf))
                 .thenThrow(new UncheckedIOException(new java.io.IOException("voll")));
-        assertThatThrownBy(() -> service.ergaenzeVorhandenenBeleg(7L, "RE-1", LieferantDokumentTyp.RECHNUNG, pdf, false))
+        assertThatThrownBy(() -> service.ergaenzeVorhandenenBeleg(7L, "RE-1", LieferantDokumentTyp.RECHNUNG, pdf))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode().value()).isEqualTo(500));
     }
 
     @Test
-    void importLegtDokumentMitGeprueftenDatenUndUploaderAn() throws Exception {
+    void importLegtDokumentMitGeprueftenDatenAn() throws Exception {
         when(belegDateien.speichereUpload(7L, pdf)).thenReturn(
                 new ERechnungBelegDateien.Upload("Rechnung.xml", "uuid.pdf", "uuid.xml", true, null, null));
         when(dokumentRepository.save(any())).thenAnswer(a -> a.getArgument(0));
         when(geschaeftsdokumentRepository.saveAndFlush(any())).thenAnswer(a -> a.getArgument(0));
-        var max = new Mitarbeiter();
-        when(anmeldeCodes.findeAktiven("tok")).thenReturn(Optional.of(max));
         doThrow(new IllegalStateException("egal")).when(kostenstelle).applyIfApplicable(any());
         var request = new LieferantDokumentDto.ImportRequest();
         request.setDokumentNummer("RE-1");
         request.setBetragBrutto(new BigDecimal("119.00"));
         request.setMwstSatz(new BigDecimal("19"));
 
-        LieferantDokument dokument = service.importiere(lieferant(), LieferantDokumentTyp.RECHNUNG, pdf, request, "tok");
+        LieferantDokument dokument = service.importiere(lieferant(), LieferantDokumentTyp.RECHNUNG, pdf, request);
 
-        assertThat(dokument.getUploadedBy()).isSameAs(max);
         assertThat(dokument.getGespeicherterDateiname()).isEqualTo("uuid.pdf");
         LieferantGeschaeftsdokument daten = dokument.getGeschaeftsdaten();
         assertThat(daten.getDokumentNummer()).isEqualTo("RE-1");
@@ -151,18 +143,17 @@ class LieferantDokumentImportServiceTest {
     }
 
     @Test
-    void importOhneTokenUndOhneLesefassung() throws Exception {
+    void importOhneLesefassung() throws Exception {
         when(belegDateien.speichereUpload(7L, pdf)).thenReturn(
                 new ERechnungBelegDateien.Upload("Rechnung.pdf", "uuid.pdf", null, false, null, null));
         when(dokumentRepository.save(any())).thenAnswer(a -> a.getArgument(0));
         when(geschaeftsdokumentRepository.saveAndFlush(any())).thenAnswer(a -> a.getArgument(0));
 
         var dokument = service.importiere(lieferant(), LieferantDokumentTyp.LIEFERSCHEIN, pdf,
-                new LieferantDokumentDto.ImportRequest(), null);
+                new LieferantDokumentDto.ImportRequest());
 
         assertThat(dokument.getTyp()).isEqualTo(LieferantDokumentTyp.LIEFERSCHEIN);
         assertThat(dokument.getGeschaeftsdaten().getDatenquelle()).isNotEqualTo("XML");
-        assertThat(dokument.getUploadedBy()).isNull();
     }
 
     @Test
@@ -170,7 +161,7 @@ class LieferantDokumentImportServiceTest {
         when(belegDateien.speichereUpload(7L, pdf)).thenThrow(new java.io.IOException("/geheim/pfad"));
 
         assertThatThrownBy(() -> service.importiere(lieferant(), LieferantDokumentTyp.RECHNUNG, pdf,
-                new LieferantDokumentDto.ImportRequest(), null))
+                new LieferantDokumentDto.ImportRequest()))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode().value()).isEqualTo(500));
         verify(dokumentRepository, never()).save(any());
@@ -183,7 +174,7 @@ class LieferantDokumentImportServiceTest {
         when(geschaeftsdokumentRepository.saveAndFlush(any())).thenAnswer(a -> a.getArgument(0));
         var request = new LieferantDokumentDto.ImportRequest();
         request.setBankkonto(konto);
-        return service.importiere(lieferant(), LieferantDokumentTyp.RECHNUNG, pdf, request, null);
+        return service.importiere(lieferant(), LieferantDokumentTyp.RECHNUNG, pdf, request);
     }
 
     @Test

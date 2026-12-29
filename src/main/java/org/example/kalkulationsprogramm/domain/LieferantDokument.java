@@ -143,6 +143,18 @@ public class LieferantDokument {
     }
 
     /**
+     * Ist eine Datei hinterlegt, am Mail-Anhang oder unter dem eigenen Namen? Dieselben zwei Namen sucht der Download
+     * ({@code LieferantDokumentDateiService}); bei Scans verweist der eigene Name auf die Datei des Belegs.
+     */
+    public boolean hatDatei() {
+        return attachment != null && hatText(attachment.getStoredFilename()) || hatText(gespeicherterDateiname);
+    }
+
+    private static boolean hatText(String wert) {
+        return wert != null && !wert.isBlank();
+    }
+
+    /**
      * Lieferant setzen; eine Bankverbindung des alten Lieferanten an den Geschäftsdaten fällt dabei weg
      * ({@link LieferantGeschaeftsdokument#entferneFremdeBankverbindung()}). Eine Stelle für alle Schreibwege.
      */

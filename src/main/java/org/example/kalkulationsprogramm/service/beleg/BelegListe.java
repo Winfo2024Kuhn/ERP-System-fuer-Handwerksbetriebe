@@ -2,7 +2,6 @@ package org.example.kalkulationsprogramm.service.beleg;
 
 import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.Beleg;
-import org.example.kalkulationsprogramm.domain.BelegStatus;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Sachkonto;
@@ -62,10 +61,10 @@ public class BelegListe {
         return Seite.aus(treffer, b -> mapper.toListenDto(b, zusatz));
     }
 
-    /** Belege mit Status NEU – Zahl am Reiter „Eingang“. */
+    /** Zahl am Reiter „Neu“: ungeprüfte Belege ohne schon abgelegte Lieferscheine. */
     @Transactional(readOnly = true)
     public long anzahlEingang() {
-        return belegRepository.countByStatus(BelegStatus.NEU);
+        return belegRepository.zaehleEingang();
     }
 
     /** Muster für {@code LIKE} (maskiert, klein) oder {@code null} ohne Suche. */

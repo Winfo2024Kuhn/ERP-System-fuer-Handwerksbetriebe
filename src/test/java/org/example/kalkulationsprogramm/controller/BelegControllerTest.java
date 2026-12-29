@@ -235,72 +235,12 @@ class BelegControllerTest {
         }
     }
 
-    /**
-     * Mobile-Liste der zuletzt vom Aufrufer hochgeladenen Belege.
-     * Bug-Szenario: ohne diesen Endpoint sieht der Buchhalter am Handy
-     * nach App-Wechsel/Reload "0 in Queue / 0 Hochgeladen / 0 Fehler",
-     * obwohl die Belege auf dem Server liegen.
-     */
     @Nested
-    @DisplayName("GET /api/buchhaltung/mobile/belege")
-    class MobileBelegeListe {
-
-        @Test
-        @DisplayName("Happy-Path: Liefert die letzten Belege des aufrufenden Mitarbeiters")
-        void liefertEigeneBelege() throws Exception {
-            Mitarbeiter caller = new Mitarbeiter();
-            caller.setId(42L);
-            willReturn(caller).given(zugriff).aufrufer(eq("mob-token"), any());
-            willReturn(true).given(zugriff).darfSehen(caller);
-
-            BelegDto.Response b = BelegDto.Response.builder()
-                    .id(7L)
-                    .originalDateiname("Scan_Max_Mustermann.pdf")
-                    .status("ERFASST")
-                    .kiAnalyseStatus("DONE")
-                    .aufteilungsModus("TEILWEISE")
-                    .lieferantName("Max Mustermann GmbH")
-                    .build();
-            given(abfrage.letzteEigeneUploads(caller)).willReturn(List.of(b));
-
-            mockMvc.perform(get("/api/buchhaltung/mobile/belege")
-                            .param("token", "mob-token"))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$[0].id").value(7))
-                    .andExpect(jsonPath("$[0].originalDateiname").value("Scan_Max_Mustermann.pdf"))
-                    .andExpect(jsonPath("$[0].aufteilungsModus").value("TEILWEISE"));
-        }
-
-        @Test
-        @DisplayName("Unbekannter Token -> 403 (Token-only-Endpoint, kein silent-Empty)")
-        void unbekannterToken_liefert403() throws Exception {
-            willReturn(null).given(zugriff).aufrufer(eq("falsch"), any());
-
-            mockMvc.perform(get("/api/buchhaltung/mobile/belege")
-                            .param("token", "falsch"))
-                    .andExpect(status().isForbidden());
-        }
-
-        @Test
-        @DisplayName("Aufrufer ohne darfSehen -> 403 (Read-only-Konten ausgeschlossen)")
-        void ohneBerechtigung_liefert403() throws Exception {
-            Mitarbeiter caller = new Mitarbeiter();
-            caller.setId(99L);
-            willReturn(caller).given(zugriff).aufrufer(eq("mob-token"), any());
-            willReturn(false).given(zugriff).darfSehen(caller);
-
-            mockMvc.perform(get("/api/buchhaltung/mobile/belege")
-                            .param("token", "mob-token"))
-                    .andExpect(status().isForbidden());
-        }
-    }
-
-    @Nested
-    @DisplayName("POST /api/buchhaltung/belege und /mobile/belege (Hochladen)")
+    @DisplayName("POST /api/buchhaltung/belege (Hochladen)")
     class Hochladen {
 
         @Test
-        @DisplayName("Unerwarteter Fehler → 500 mit verständlicher Meldung, am PC und am Handy")
+        @DisplayName("Unerwarteter Fehler → 500 mit verständlicher Meldung")
         void fehlerMeldung() throws Exception {
             Mitarbeiter caller = new Mitarbeiter();
             caller.setId(42L);
@@ -310,13 +250,10 @@ class BelegControllerTest {
             org.springframework.mock.web.MockMultipartFile datei = new org.springframework.mock.web.MockMultipartFile(
                     "datei", "quittung.pdf", "application/pdf", new byte[] {1, 2, 3});
 
-            for (String pfad : new String[] {"/api/buchhaltung/belege", "/api/buchhaltung/mobile/belege"}) {
-                mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(pfad)
-                                .file(datei).param("token", "abc").principal(testAuth()))
-                        .andExpect(status().isInternalServerError())
-                        .andExpect(jsonPath("$.message")
-                                .value("Der Beleg konnte nicht hochgeladen werden. Bitte noch einmal versuchen."));
-            }
+            mockMvc.perform(multipart("/api/buchhaltung/belege").file(datei).principal(testAuth()))
+                    .andExpect(status().isInternalServerError())
+                    .andExpect(jsonPath("$.message")
+                            .value("Der Beleg konnte nicht hochgeladen werden. Bitte noch einmal versuchen."));
         }
 
         @Test
@@ -343,7 +280,7 @@ class BelegControllerTest {
             angemeldet(true, false);
             org.springframework.mock.web.MockMultipartFile datei = new org.springframework.mock.web.MockMultipartFile(
                     "datei", "quittung.pdf", "application/pdf", new byte[] {1, 2, 3});
-            mockMvc.perform(multipart("/api/buchhaltung/mobile/belege").file(datei).param("token", "abc"))
+            mockMvc.perform(multipart("/api/buchhaltung/belege").file(datei).principal(testAuth()))
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.message").value("Keine Berechtigung zum Scannen von Belegen"));
         }
@@ -575,7 +512,7 @@ class BelegControllerTest {
             angemeldet(false, false);
             for (String pfad : new String[] {"/api/buchhaltung/belege/5", "/api/buchhaltung/belege/5/datei",
                     "/api/buchhaltung/kassenbuch", "/api/buchhaltung/steuerberater-export",
-                    "/api/buchhaltung/mobile/belege", "/api/buchhaltung/mobile/belege/5"}) {
+                    "/api/buchhaltung/mobile/belege/5"}) {
                 mockMvc.perform(get(pfad).param("token", "abc").principal(testAuth()))
                         .andExpect(status().isForbidden())
                         .andExpect(jsonPath("$.message").value(KEIN_LESERECHT));

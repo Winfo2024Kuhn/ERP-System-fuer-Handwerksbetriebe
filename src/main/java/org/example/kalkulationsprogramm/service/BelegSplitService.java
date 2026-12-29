@@ -66,6 +66,7 @@ public class BelegSplitService {
             return;
         }
         belegPositionRepository.deleteByBelegId(beleg.getId());
+        beleg.setPositionenGewaehlt(false);
         if (neue == null || neue.isEmpty()) {
             recomputeFirmaSummen(beleg, List.of());
             return;
@@ -106,6 +107,7 @@ public class BelegSplitService {
         for (BelegPosition p : positionen) {
             p.setIstFuerFirma(auswahl.contains(p.getId()));
         }
+        beleg.setPositionenGewaehlt(true);
         // Dirty-Checking innerhalb derselben Transaktion uebernimmt die Persistenz
         // der ist_fuer_firma-Flags — ein expliziter Save-Loop ist nicht noetig.
         recomputeFirmaSummen(beleg, positionen);
@@ -132,11 +134,13 @@ public class BelegSplitService {
      * und sparen sich so eine zusaetzliche DB-Query.
      *
      * Bei VOLLSTAENDIG werden die Firma-Felder geleert; die Buchhaltung liest
-     * dann wieder die Standard-Belegsummen.
+     * dann wieder die Standard-Belegsummen. Dasselbe gilt bei TEILWEISE, solange nichts zum Anhaken da ist oder noch
+     * niemand gewaehlt hat: Eine Firma-Summe von 0,00 hiesse "alles privat", und der Beleg fiele aus Kasse, DATEV und
+     * Bestellkette heraus.
      */
     void recomputeFirmaSummen(Beleg beleg, List<BelegPosition> positionen) {
         if (beleg == null) return;
-        if (beleg.getAufteilungsModus() != BelegAufteilungsModus.TEILWEISE) {
+        if (beleg.getAufteilungsModus() != BelegAufteilungsModus.TEILWEISE || auswahlFehlt(beleg, positionen)) {
             beleg.setBetragFirmaNetto(null);
             beleg.setBetragFirmaBrutto(null);
             beleg.setBetragFirmaMwst(null);
@@ -192,6 +196,12 @@ public class BelegSplitService {
         beleg.setBetragFirmaBrutto(brutto.setScale(2, RoundingMode.HALF_UP));
         beleg.setBetragFirmaMwst(mwstSumme.setScale(2, RoundingMode.HALF_UP));
         aktualisiereProzentAnteile(beleg);
+    }
+
+    /** Nichts gelesen, oder gelesen und noch nichts angehakt. "Nichts davon ist fuer die Firma" ist eine Auswahl. */
+    private static boolean auswahlFehlt(Beleg beleg, List<BelegPosition> positionen) {
+        return positionen.isEmpty()
+                || !beleg.isPositionenGewaehlt() && positionen.stream().noneMatch(BelegPosition::isIstFuerFirma);
     }
 
     /**

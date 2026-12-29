@@ -61,7 +61,7 @@ describe('EinstellungenPage', () => {
         expect(screen.getByText('Mikrofon')).toBeInTheDocument()
         expect(screen.getByText('Damit du Einträge diktieren kannst statt sie zu tippen')).toBeInTheDocument()
         expect(screen.getByText('Kamera')).toBeInTheDocument()
-        expect(screen.getByText('Für Fotos im Bautagebuch und zum Belege scannen')).toBeInTheDocument()
+        expect(screen.getByText('Für Fotos im Bautagebuch und zum Scannen von Dokumenten')).toBeInTheDocument()
     })
 
     it('erklärt per Info-Knopf, wann das Büro-Programm von sich aus eine Nachricht schickt', async () => {

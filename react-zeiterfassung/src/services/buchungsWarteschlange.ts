@@ -131,8 +131,8 @@ export function istVoruebergehenderFehler(status: number): boolean {
 export const ABGLEICH_ANFRAGE_ZEITLIMIT_MS = 20_000
 
 /** Ab hier hält ein immer wieder scheiternder Eintrag die Warteschlange nicht mehr auf. */
-const DAUERHAFT_HAENGEND_VERSUCHE = 20
-const DAUERHAFT_HAENGEND_MS = 24 * 60 * 60 * 1000
+export const DAUERHAFT_HAENGEND_VERSUCHE = 20
+export const DAUERHAFT_HAENGEND_MS = 24 * 60 * 60 * 1000
 
 /**
  * Antwortet der Server auf genau diesen Eintrag seit über einem Tag mit Serverfehlern?

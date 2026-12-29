@@ -52,7 +52,7 @@ Die `SecurityConfig` hat fünf Filterketten, geprüft in dieser Reihenfolge:
    `/api/arbeitsgaenge/**`, `/api/abwesenheit/**`, die Reklamationspfade
    `/api/reklamationen/lieferant/**`, `/api/reklamationen/*` und
    `/api/reklamationen/*/bilder`, `/api/zeitverwaltung/feiertage/zwischen`,
-   `/api/buchhaltung/mobile/**` und `/api/spracheingabe/**`.
+   `/api/buchhaltung/mobile/**`, `/api/scans/**` und `/api/spracheingabe/**`.
    Angemeldet ist man hier per PC-Sitzung **oder** per Mitarbeiter-Token
    (Header `X-Auth-Token`, Parameter `token`, Token im Pfad, bei lesenden
    Aufrufen auch Cookie `ze_token`). Mit Token sind nur die Aufrufe erlaubt,
@@ -132,17 +132,17 @@ Administratoren immer; `FirmendokumentZugriff`).
 - `GET /api/push/vapid-key`, `POST /api/push/subscribe`
 - `GET /api/kunden`, `GET /api/arbeitsgaenge`, `GET /api/anfragen`, `GET /api/anfragen/{id}`
 - `GET /api/lieferanten/{id}`, `GET /api/lieferanten/bilder/file/{datei}` (auch `/vorschau`),
-  `GET /api/lieferanten/{id}/dokumente`, `GET /api/lieferanten/{id}/dokumente/{dokId}/download`,
-  `POST /api/lieferanten/{id}/dokumente/analyze|import`
+  `GET /api/lieferanten/{id}/dokumente`, `GET /api/lieferanten/{id}/dokumente/{dokId}/download`
 - Projekte und Anfragen (`/api/projekte/{id}` bzw. `/api/anfragen/{id}`):
   `GET`/`POST …/dokumente`, `GET`/`POST …/notizen`, `PATCH`/`DELETE …/notizen/{nid}`,
   `POST`/`DELETE …/notizen/{nid}/bilder…`
 - `GET` und `POST /api/reklamationen/lieferant/{id}`, `GET /api/reklamationen/{id}`,
   `POST /api/reklamationen/{id}/bilder`
 - `GET /api/zeitverwaltung/feiertage/zwischen`
-- `GET /api/buchhaltung/mobile/me/permissions`, `GET /api/buchhaltung/mobile/belege` (auch `/{id}`),
-  `POST /api/buchhaltung/mobile/belege`, `POST /api/buchhaltung/mobile/mwst-rechner`,
-  `PUT /api/buchhaltung/mobile/belege/{id}/positionen`
+- `GET /api/scans/rechte`, `GET`/`POST /api/scans`, `GET`/`PUT /api/scans/{id}`,
+  `GET /api/scans/{id}/vorschau`, `POST /api/scans/{id}/gesehen`
+- `GET /api/buchhaltung/mobile/belege/{id}`, `PUT /api/buchhaltung/mobile/belege/{id}/positionen`,
+  `POST /api/buchhaltung/mobile/mwst-rechner`
 - `POST /api/spracheingabe/transkribieren`, `GET /api/spracheingabe/verfuegbar`
 - `GET /api/images/{datei}`, `GET /api/dokumente/{datei}` (auch `/thumbnail` und `/anzeige`)
 
@@ -676,7 +676,7 @@ Dokumente eines Lieferanten abrufen und verknüpfen – nur die Dokumenttypen, d
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `GET` | `/{id}/dokumente` | Dokumente des Lieferanten (optional `typ`) |
+| `GET` | `/{id}/dokumente` | Dokumente des Lieferanten (optional `typ`). `hatDatei` sagt, ob `…/download` eine Datei liefern kann, auch bei Dokumenten aus einem Scan |
 | `GET` | `/{id}/dokumente/positionssuche` | Dokumente über ihre Positionen suchen (Material, Charge, Abmessung …) |
 | `POST` | `/{lieferantId}/dokumente/{dokumentId}/verknuepfen` | Dokument mit anderen Dokumenten verknüpfen (Belegkette) |
 | `GET` | `/berechtigungen` | Rechte eines Mitarbeiters für Lieferanten-Dokumente (`token`) |
@@ -686,12 +686,12 @@ Dokumente eines Lieferanten abrufen und verknüpfen – nur die Dokumenttypen, d
 
 **Basis-URL:** `/api/lieferanten`
 
-Manueller Dokument-Importer (PC und Handy-Scan). Der Controller prüft Lieferant und Scan-Rechte der Handy-App; Auslesen und Speichern macht `LieferantDokumentImportService`.
+Manueller Dokument-Importer, nur am PC (die Handy-App scannt über `/api/scans`). Auslesen und Speichern macht `LieferantDokumentImportService`.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `POST` | `/{id}/dokumente/analyze` | Dokument auslesen, ohne zu speichern (Import Schritt 1). `bankkonto` (`iban`, `bic`, `kontoinhaber`, `quelle`) ist das Konto auf der Rechnung oder `null` |
-| `POST` | `/{id}/dokumente/import` | Dokument mit geprüften Daten speichern (Import Schritt 2). `bankkonto` aus Schritt 1 mitschicken: neue IBANs kommen direkt nach dem Speichern unbestätigt zum Lieferanten, ungültige oder fehlende werden übergangen; ein Fehler dabei verhindert den Import nicht. `.xml`: XML bleibt Original, Anzeige ist die Lesefassung; `datenquelle = "XML"` und `verifiziert = true` nur, wenn die Datei als E-Rechnung lesbar war. PDF zu einer Nummer, deren Beleg nur eine Lesefassung zeigt: das PDF ersetzt die Lesefassung (200 mit dem vorhandenen Beleg statt 409). XML zu einer Nummer, deren Beleg noch keine Original-XML hat: die XML wird dort vermerkt, PDF und Geschäftsdaten bleiben (200 mit dem vorhandenen Beleg). Beides nur am PC; Mobil-Scans und alle anderen Fälle bei vorhandener Nummer: 409. Dieselbe Nummer auf einem Dokument anderer Art stört nicht, ebenso ein Scan über einen anderen Betrag. Scheitert das Speichern, antwortet der Weg mit 500 und rollt vollständig zurück (kein Beleg, keine Datei) |
+| `POST` | `/{id}/dokumente/import` | Dokument mit geprüften Daten speichern (Import Schritt 2). `bankkonto` aus Schritt 1 mitschicken: neue IBANs kommen direkt nach dem Speichern unbestätigt zum Lieferanten, ungültige oder fehlende werden übergangen; ein Fehler dabei verhindert den Import nicht. `.xml`: XML bleibt Original, Anzeige ist die Lesefassung; `datenquelle = "XML"` und `verifiziert = true` nur, wenn die Datei als E-Rechnung lesbar war. PDF zu einer Nummer, deren Beleg nur eine Lesefassung zeigt: das PDF ersetzt die Lesefassung (200 mit dem vorhandenen Beleg statt 409). XML zu einer Nummer, deren Beleg noch keine Original-XML hat: die XML wird dort vermerkt, PDF und Geschäftsdaten bleiben (200 mit dem vorhandenen Beleg). Alle anderen Fälle bei vorhandener Nummer: 409. Dieselbe Nummer auf einem Dokument anderer Art stört nicht, ebenso ein Scan über einen anderen Betrag. Scheitert das Speichern, antwortet der Weg mit 500 und rollt vollständig zurück (kein Beleg, keine Datei) |
 
 Die E-Rechnungs-Endpunkte `POST /{id}/dokumente/lesefassung` und `GET /{lieferantId}/dokumente/{dokumentId}/original-xml` liegen im `LieferantERechnungController`:
 
@@ -2124,13 +2124,10 @@ Einzelne Belege. Was jemand darf, regeln die Beleg-Rechte der Abteilung (sehen, 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/me/permissions` | Beleg-Rechte des Aufrufers |
-| `GET` | `/mobile/me/permissions` | Dasselbe für die Handy-App |
-| `POST` | `/mobile/belege` | Beleg hochladen (Handy-App) |
 | `POST` | `/belege` | Beleg hochladen |
 | `PUT` | `/belege/{id}/positionen` | Auswahl „für die Firma“ je Position speichern |
-| `PUT` | `/mobile/belege/{id}/positionen` | Dasselbe für die Handy-App |
+| `PUT` | `/mobile/belege/{id}/positionen` | Dasselbe für die Handy-App; `409 {message}`, sobald das Büro den Beleg geprüft hat |
 | `GET` | `/mobile/belege/{id}` | Einzelner Beleg (Handy-App) |
-| `GET` | `/mobile/belege` | Zuletzt selbst hochgeladene Belege (Handy-App) |
 | `GET` | `/belege/{id}` | Einzelner Beleg |
 | `GET` | `/belege/{id}/datei` | Belegdatei herunterladen |
 | `PUT` | `/belege/{id}` | Beleg ändern (Felder siehe unten) |
@@ -2154,6 +2151,26 @@ Einzelne Belege. Was jemand darf, regeln die Beleg-Rechte der Abteilung (sehen, 
 | `UNVERAENDERT` | Rechnung ist genehmigt oder bezahlt, Betrag, Datum, Nummer, MwSt oder Zahlungsart wurden dort nicht übernommen (Lieferant und Art gehen immer mit) |
 | `null` | kein Lieferant oder keine Kosten |
 
+### ScanController
+
+**Basis-URL:** `/api/scans` (nur Handy-App, Anmeldung über `MobilePrincipal`, kein `token`-Parameter; PC-Sitzung → 403)
+
+„Dokumente scannen“. Fachregeln und Bedeutung von `stand`: [DOKUMENTE_SCANNEN.md](DOKUMENTE_SCANNEN.md).
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/rechte` | `darfScannen`, `arten` (`typ`, `name`), `darfAufteilen`, `nichtAngenommen` (Anzahl); antwortet auch ohne Scan-Recht |
+| `POST` | `` | Datei hochladen (`datei`, optional `lieferantId`, `art`). Dieselbe Datei noch einmal → der vorhandene Scan; war er nicht angenommen, wird er angenommen, sobald die Art erlaubt ist, und übernimmt `art` und `lieferantId`. `art` außerhalb der Rechte → 403, unbekannte `lieferantId` wird übergangen |
+| `GET` | `` | Eigene Scans, neueste zuerst (`page`, `size` Standard 25, höchstens 50): `{"eintraege": [Scan], "hatMehr": bool}`; ohne vom Büro verworfene und ohne weggetippte |
+| `GET` | `/{id}` | Ein Scan |
+| `GET` | `/{id}/vorschau` | Erste Seite als Bild; 404 ohne Vorschau (z. B. HEIC), 503 mit `Retry-After`, wenn gerade zu viele laufen |
+| `PUT` | `/{id}` | `{"art", "lieferantId" (null = keiner; aus `NICHT_ERLAUBT` heraus: gelesenen Lieferanten neu zuordnen), "aufteilung", "version"}`; `art`, `aufteilung` und `version` (aus dem Scan) sind Pflicht. Veraltete `version` → 409, die App lädt neu. Neu auf `TEILWEISE` nur mit dem Recht „Belege scannen“ und nicht für Lieferscheine |
+| `POST` | `/{id}/gesehen` | Meldung „nicht angenommen“ wegtippen: 204, bei angenommenen Scans 409 |
+
+Fehler `{message}`: 400 falsche Eingabe oder Datei, 401 nicht angemeldet, 403 kein Recht, 404 fremd oder nicht vorhanden, 409 wird gerade gelesen, vom Büro schon bearbeitet oder inzwischen geändert.
+
+Im Scan: `nachtraeglichErlaubt` (nicht angenommen, Art inzwischen erlaubt), `positionenGelesen` (nur bei `TEILWEISE`: es gibt Posten zum Anhaken), `version` (beim Ändern mitschicken).
+
 ### BelegBuchhaltungController
 
 **Basis-URL:** `/api/buchhaltung`
@@ -2176,8 +2193,8 @@ Belegliste der Seite „Belege & Kasse“. Teilt sich die Basis-URL mit `BelegCo
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `GET` | `/belege` | Belege seitenweise, neueste zuerst (`ansicht` = `eingang` (neu) \| `alle` (ohne verworfene), Standard `alle`, sonst 400 `{message: "Unbekannte Ansicht. Erlaubt sind eingang und alle."}`; `suche` über Belegnummer, Beschreibung, Lieferant, KI-Lieferant und Dateiname, höchstens 100 Zeichen, sonst 400; `seite`, `groesse` Standard 50, höchstens 100); Antwort `Seite` (siehe Legende) |
-| `GET` | `/belege/anzahl-eingang` | Anzahl der Belege im Eingang (Status `NEU`): `{"anzahl": n}` |
+| `GET` | `/belege` | Belege seitenweise, neueste zuerst (`ansicht` = `eingang` (neu, ohne beim Lieferanten abgelegte Lieferscheine) \| `alle` (ohne verworfene), Standard `alle`, sonst 400 `{message: "Unbekannte Ansicht. Erlaubt sind eingang und alle."}`; `suche` über Belegnummer, Beschreibung, Lieferant, KI-Lieferant und Dateiname, höchstens 100 Zeichen, sonst 400; `seite`, `groesse` Standard 50, höchstens 100); Antwort `Seite` (siehe Legende) |
+| `GET` | `/belege/anzahl-eingang` | Anzahl der Belege in der Ansicht `eingang`: `{"anzahl": n}` |
 
 ### KassenbuchController
 

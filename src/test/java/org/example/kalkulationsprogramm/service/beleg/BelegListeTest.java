@@ -25,6 +25,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -102,6 +103,71 @@ class BelegListeTest {
         assertThat(nummern(liste.seite(null, null, 0, 50))).hasSize(4);
         assertThat(nummern(liste.seite("  ", null, 0, 50))).hasSize(4);
         assertThat(liste.anzahlEingang()).isEqualTo(2);
+    }
+
+    private Beleg lieferschein(String nummer, Lieferanten lieferant) {
+        Beleg b = beleg(nummer, BelegStatus.NEU, BelegKategorie.UNZUGEORDNET);
+        b.setDokumentTyp(LieferantDokumentTyp.LIEFERSCHEIN);
+        b.setLieferant(lieferant);
+        return belege.save(b);
+    }
+
+    private void dokument(Beleg beleg, LieferantDokumentTyp typ, String nummer, LocalDate datum) {
+        LieferantDokument d = new LieferantDokument();
+        d.setLieferant(stahl);
+        d.setTyp(typ);
+        d.setUploadDatum(LocalDateTime.of(2026, 11, 1, 9, 0));
+        d.setBeleg(beleg);
+        LieferantGeschaeftsdokument g = new LieferantGeschaeftsdokument();
+        g.setDokument(d);
+        g.setDokumentNummer(nummer);
+        g.setDokumentDatum(datum);
+        d.setGeschaeftsdaten(g);
+        lieferantDokumente.save(d);
+    }
+
+    @Test
+    @DisplayName("Abgelegter Lieferschein mit Nummer: nicht im Eingang und Zähler, aber unter „Alle“ und nicht im Weg beim Abschluss")
+    void abgelegterLieferscheinNichtImEingang() {
+        LocalDate datum = LocalDate.of(2026, 10, 5);
+        Beleg abgelegt = lieferschein("LS-1", stahl);
+        abgelegt.setBelegDatum(datum);
+        dokument(abgelegt, LieferantDokumentTyp.LIEFERSCHEIN, "LS-1", datum);
+        Beleg doppel = lieferschein("LS-2", stahl);
+        doppel.setBelegDatum(datum);
+        dokument(null, LieferantDokumentTyp.LIEFERSCHEIN, "ls-2", datum);
+        Beleg ohneDatum = lieferschein("LS-3", stahl);
+        dokument(ohneDatum, LieferantDokumentTyp.LIEFERSCHEIN, "LS-3", null);
+
+        assertThat(nummern(liste.seite("eingang", null, 0, 50))).isEmpty();
+        assertThat(liste.seite("eingang", null, 0, 50).gesamt()).isZero();
+        assertThat(liste.anzahlEingang()).isZero();
+        assertThat(nummern(liste.seite("alle", null, 0, 50))).containsExactly("LS-3", "LS-2", "LS-1");
+        assertThat(belege.countUngeprueftImZeitraum(datum, datum)).isZero();
+        assertThat(belege.countOhneBelegdatum()).isZero();
+    }
+
+    @Test
+    @DisplayName("Unklares bleibt im Eingang: ohne Nummer, ohne Ablage, bar bezahlt oder andere Art")
+    void unklaresBleibtImEingang() {
+        LocalDate datum = LocalDate.of(2026, 10, 5);
+        for (String nummer : new String[] {null, "  "}) {
+            dokument(lieferschein(nummer, stahl), LieferantDokumentTyp.LIEFERSCHEIN, null, datum);
+        }
+        lieferschein("LS-ohne-Lieferant", null);
+        lieferschein("LS-nicht-abgelegt", stahl);
+        Beleg bar = lieferschein("LS-bar", stahl);
+        bar.setBelegKategorie(BelegKategorie.KASSE_AUSGABE);
+        dokument(bar, LieferantDokumentTyp.LIEFERSCHEIN, "LS-bar", datum);
+        Beleg rechnung = beleg("RE-1", BelegStatus.NEU, BelegKategorie.UNZUGEORDNET);
+        rechnung.setDokumentTyp(LieferantDokumentTyp.RECHNUNG);
+        rechnung.setLieferant(stahl);
+        dokument(rechnung, LieferantDokumentTyp.RECHNUNG, "RE-1", datum);
+        beleg("ohne-Art", BelegStatus.NEU, BelegKategorie.UNZUGEORDNET);
+
+        assertThat(liste.seite("eingang", null, 0, 50).gesamt()).isEqualTo(7);
+        assertThat(liste.anzahlEingang()).isEqualTo(7);
+        assertThat(belege.countOhneBelegdatum()).isEqualTo(7);
     }
 
     @Test

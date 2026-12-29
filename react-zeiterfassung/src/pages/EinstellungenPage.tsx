@@ -81,7 +81,7 @@ export default function EinstellungenPage() {
     const zeilen: { bereich: Bereich; titel: string; erklaerung: string; Icon: typeof Bell }[] = [
         { bereich: 'benachrichtigungen', titel: 'Benachrichtigungen', erklaerung: 'Damit du Termine, Freigaben, Pausen-Erinnerungen und Hinweise bei vergessenem Feierabend aufs Handy bekommst', Icon: Bell },
         { bereich: 'mikrofon', titel: 'Mikrofon', erklaerung: 'Damit du Einträge diktieren kannst statt sie zu tippen', Icon: Mic },
-        { bereich: 'kamera', titel: 'Kamera', erklaerung: 'Für Fotos im Bautagebuch und zum Belege scannen', Icon: Camera },
+        { bereich: 'kamera', titel: 'Kamera', erklaerung: 'Für Fotos im Bautagebuch und zum Scannen von Dokumenten', Icon: Camera },
     ]
 
     return (

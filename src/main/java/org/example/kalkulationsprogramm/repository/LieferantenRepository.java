@@ -45,6 +45,11 @@ public interface LieferantenRepository extends JpaRepository<Lieferanten, Long>,
     @Query("select l from Lieferanten l")
     List<Lieferanten> findAllWithEmails();
 
+    /** Namen aller aktiven Lieferanten für die Vorschläge beim Scannen; ohne Angabe gilt ein Lieferant als aktiv. */
+    @Query("SELECT new org.example.kalkulationsprogramm.repository.LieferantName(l.id, l.lieferantenname, l.aliasName) "
+            + "FROM Lieferanten l WHERE COALESCE(l.istAktiv, true) = true")
+    List<LieferantName> findNamenAktiver();
+
     List<Lieferanten> findByIstAktivTrueOrderByLieferantennameAsc();
 
     /**

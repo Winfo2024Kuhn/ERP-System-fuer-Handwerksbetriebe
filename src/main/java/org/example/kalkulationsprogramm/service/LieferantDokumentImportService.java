@@ -20,7 +20,6 @@ import org.example.kalkulationsprogramm.dto.BankkontoDto;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
-import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
 import org.example.kalkulationsprogramm.service.beleg.DoppelSuche;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
 import org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern;
@@ -53,7 +52,6 @@ public class LieferantDokumentImportService {
     private final LieferantGeschaeftsdokumentRepository geschaeftsdokumentRepository;
     private final BelegZuordnungService belegZuordnungService;
     private final LieferantStandardKostenstelleAutoAssigner standardKostenstelleAutoAssigner;
-    private final AnmeldeCodes anmeldeCodes;
     private final BankverbindungNachBelegSpeichern bankverbindung;
 
     /**
@@ -110,9 +108,9 @@ public class LieferantDokumentImportService {
      */
     @Transactional
     public Optional<LieferantDokument> ergaenzeVorhandenenBeleg(Long lieferantId, String dokumentNummer,
-            LieferantDokumentTyp typ, MultipartFile datei, boolean mobil) {
+            LieferantDokumentTyp typ, MultipartFile datei) {
         try {
-            return belegDateien.ordneUploadVorhandenemBelegZu(lieferantId, dokumentNummer, typ, datei, mobil);
+            return belegDateien.ordneUploadVorhandenemBelegZu(lieferantId, dokumentNummer, typ, datei);
         } catch (UncheckedIOException e) {
             log.warn("Datei zum vorhandenen Beleg konnte nicht gespeichert werden: {}", e.getClass().getSimpleName());
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR);
@@ -129,7 +127,7 @@ public class LieferantDokumentImportService {
      */
     @Transactional
     public LieferantDokument importiere(Lieferanten lieferant, LieferantDokumentTyp typ, MultipartFile datei,
-            LieferantDokumentDto.ImportRequest request, String token) {
+            LieferantDokumentDto.ImportRequest request) {
         try {
             // Bei einer XML-E-Rechnung zusätzlich die Lesefassung als Anzeige
             var gespeichert = belegDateien.speichereUpload(lieferant.getId(), datei);
@@ -139,7 +137,6 @@ public class LieferantDokumentImportService {
             dokument.setTyp(typ);
             gespeichert.uebertrageAuf(dokument);
             dokument.setUploadDatum(LocalDateTime.now());
-            anmeldeCodes.findeAktiven(token).ifPresent(dokument::setUploadedBy);
             dokument = lieferantDokumentRepository.save(dokument);
 
             // Mit @MapsId muss zuerst das Child gespeichert werden

@@ -1,5 +1,18 @@
 import { InfoAbschnitt, InfoButton } from '../../../ui/info-button';
 
+export function ScannenInfo() {
+    return (
+        <InfoButton titel="Dokumente scannen">
+            <InfoAbschnitt titel="Was bewirkt das?">
+                <p>
+                    Wer eine Dokumentart scannen darf, kann sie in der Handy-App unter „Dokumente scannen“ fotografieren. Andere Arten
+                    nimmt das Programm nicht an und sagt das direkt. „Belege (Kasse, Bank)“ schließt alle Arten ein.
+                </p>
+            </InfoAbschnitt>
+        </InfoButton>
+    );
+}
+
 export function ZeiterfassungSichtbarkeitInfo() {
     return (
         <InfoButton titel="Zeiterfassung im Menü sehen">
