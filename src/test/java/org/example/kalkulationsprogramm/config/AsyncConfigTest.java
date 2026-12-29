@@ -60,4 +60,13 @@ class AsyncConfigTest {
         ThreadPoolTaskExecutor pool = (ThreadPoolTaskExecutor) executor;
         assertThat(pool.getCorePoolSize()).isPositive();
     }
+
+    @Test
+    void textbezugExecutorArbeitetNacheinanderUndLehntNichtsAb() {
+        ThreadPoolTaskExecutor pool = (ThreadPoolTaskExecutor) config.textbezugExecutor();
+
+        assertThat(pool.getCorePoolSize()).isEqualTo(1);
+        assertThat(pool.getMaxPoolSize()).isEqualTo(1);
+        assertThat(pool.getQueueCapacity()).isEqualTo(Integer.MAX_VALUE);
+    }
 }

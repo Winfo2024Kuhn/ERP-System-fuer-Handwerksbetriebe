@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
@@ -64,9 +65,15 @@ public class RechnungsVorschlagService {
     public record BesterVorschlag(Vorschlag vorschlag, boolean eindeutig) {
     }
 
-    /** Neuer Merkmal-Zwischenspeicher – für viele Aufrufe hintereinander einmal anlegen. */
-    public LieferantDokumentAbgleich.Merkmalspeicher neuerSpeicher() {
-        return abgleich.neuerSpeicher();
+    /**
+     * Neuer Merkmal-Zwischenspeicher – für viele Aufrufe hintereinander einmal anlegen. Die gespeicherten
+     * Positionen der übergebenen Belege (das Umfeld der folgenden Aufrufe) werden gleich mitgeladen: So
+     * braucht die Bestellübersicht dafür eine Abfrage und nicht eine je Bestellung oder Lieferant.
+     */
+    public LieferantDokumentAbgleich.Merkmalspeicher neuerSpeicher(Collection<LieferantDokument> belege) {
+        var speicher = abgleich.neuerSpeicher();
+        abgleich.ladePositionen(belege.stream(), speicher);
+        return speicher;
     }
 
     /** Wie {@link #bewerte(Collection, Collection, Collection, LieferantDokumentAbgleich.Merkmalspeicher)}; Umfeld = Rechnungen + Bestelldokumente. */
@@ -102,6 +109,7 @@ public class RechnungsVorschlagService {
             beide.addAll(bestellungen);
             vergleich = beide;
         }
+        abgleich.ladePositionen(Stream.of(vergleich, rechnungen, bestellungen).flatMap(Collection::stream), speicher);
         LieferantDokumentAbgleich.Streuung streuung = abgleich.streuung(vergleich, speicher);
 
         List<Vorschlag> vorschlaege = new ArrayList<>();

@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -43,7 +44,8 @@ class KettenVorschlagServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new KettenVorschlagService(new LieferantDokumentAbgleich(JsonMapper.builderWithJackson2Defaults().build()), dokumentRepository,
+        service = new KettenVorschlagService(new LieferantDokumentAbgleich(JsonMapper.builderWithJackson2Defaults().build(),
+                        mock(GespeichertePositionen.class)), dokumentRepository,
                 sperreRepository);
         lieferant = new Lieferanten();
         lieferant.setId(1L);

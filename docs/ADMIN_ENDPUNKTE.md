@@ -227,7 +227,9 @@ await fetch('/api/lieferant-dokumente/duplicates',{method:'DELETE',headers:{'X-X
 
 ### Belegketten ergänzen (nur Admin)
 Ergänzt fehlende Verknüpfungen zwischen den Dokumenten eines Lieferanten.
-Vorhandene Verknüpfungen bleiben.
+Vorhandene Verknüpfungen bleiben. Danach sucht das Programm im Hintergrund noch
+in den PDFs der E-Rechnungen nach Auftrags- und Lieferscheinnummern; diese Treffer
+kommen etwas später dazu und stehen nicht in der gemeldeten Zahl.
 
 Alle Lieferanten:
 ```js

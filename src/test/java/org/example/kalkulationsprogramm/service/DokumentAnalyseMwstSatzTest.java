@@ -42,7 +42,8 @@ class DokumentAnalyseMwstSatzTest {
         JsonMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
         service = new DokumentAnalyseService(mapper, mock(LieferantDokumentRepository.class),
                 mock(ZugferdExtractorService.class), mock(LieferantGeschaeftsdokumentRepository.class),
-                mock(KiDienst.class), mock(ApplicationEventPublisher.class), new LieferantDokumentAbgleich(mapper),
+                mock(KiDienst.class), mock(ApplicationEventPublisher.class), new LieferantDokumentAbgleich(mapper,
+                        mock(GespeichertePositionen.class)),
                 mock(LieferantDokumentVerknuepfungSperreRepository.class),
                 mock(LieferantDokumentPositionService.class), new LieferantDokumentPositionLeser(mapper),
                 new TransactionTemplate(mock(PlatformTransactionManager.class)),

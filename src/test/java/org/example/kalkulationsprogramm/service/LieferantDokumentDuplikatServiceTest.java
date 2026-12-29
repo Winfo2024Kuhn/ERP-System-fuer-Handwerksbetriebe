@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -37,6 +38,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.PlatformTransactionManager;
 
 @ExtendWith(MockitoExtension.class)
@@ -58,7 +60,7 @@ class LieferantDokumentDuplikatServiceTest {
     void setUp() {
         // Echte Regeln: Geprüft wird der Aufräumlauf samt Entscheidung und Zusammenführung
         var zusammenfuehrung = new DoppelZusammenfuehrung(dokumentRepository, attachmentRepository,
-                reklamationRepository, sperreRepository, belegDateien);
+                reklamationRepository, sperreRepository, belegDateien, mock(ApplicationEventPublisher.class));
         service = new LieferantDokumentDuplikatService(dokumentRepository, attachmentRepository, anhangService,
                 zusammenfuehrung, transactionManager);
         lenient().when(dokumentRepository.findDateiDuplikate()).thenReturn(duplikatZeilen);

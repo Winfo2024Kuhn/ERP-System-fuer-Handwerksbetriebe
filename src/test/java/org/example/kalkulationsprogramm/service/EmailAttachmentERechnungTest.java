@@ -267,6 +267,8 @@ class EmailAttachmentERechnungTest {
         assertThat(pdf.getLieferantDokument()).isSameAs(beleg);
         verify(lieferantDokumentRepository).save(beleg);
         verify(lieferantDokumentRepository, never()).saveAndFlush(any(LieferantDokument.class));
+        // Die Auftragsnummer steht vielleicht nur im PDF – die Bestellung wird noch einmal gesucht.
+        verify(belegZuordnungService).ordneEin(beleg);
         // Ohne laufende Transaktion (wie hier) wird die erzeugte Lesefassung sofort gelöscht.
         assertThat(alteLesefassung).doesNotExist();
     }

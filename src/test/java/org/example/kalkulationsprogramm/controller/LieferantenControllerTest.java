@@ -20,6 +20,7 @@ import org.example.kalkulationsprogramm.repository.LieferantNotizRepository;
 
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.service.LieferantenDetailService;
+import org.example.kalkulationsprogramm.service.ZugferdExtractorService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -120,6 +121,8 @@ class LieferantenControllerTest {
   private org.example.kalkulationsprogramm.service.LieferantStandardKostenstelleAutoAssigner standardKostenstelleAutoAssigner;
   @MockitoBean
   private org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern bankverbindungNachBelegSpeichern;
+  @MockitoBean
+  private ZugferdExtractorService zugferdExtractorService;
   @MockitoBean
   private org.example.kalkulationsprogramm.service.SystemSettingsService systemSettingsService;
   @MockitoBean

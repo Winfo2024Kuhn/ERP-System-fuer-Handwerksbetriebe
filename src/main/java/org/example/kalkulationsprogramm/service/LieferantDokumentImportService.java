@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -53,6 +54,7 @@ public class LieferantDokumentImportService {
     private final BelegZuordnungService belegZuordnungService;
     private final LieferantStandardKostenstelleAutoAssigner standardKostenstelleAutoAssigner;
     private final BankverbindungNachBelegSpeichern bankverbindung;
+    private final ZugferdExtractorService zugferdExtractor;
 
     /**
      * Analysiert die Datei in einer temporären Kopie (wird danach gelöscht). Bei Sammel-PDFs
@@ -110,7 +112,10 @@ public class LieferantDokumentImportService {
     public Optional<LieferantDokument> ergaenzeVorhandenenBeleg(Long lieferantId, String dokumentNummer,
             LieferantDokumentTyp typ, MultipartFile datei) {
         try {
-            return belegDateien.ordneUploadVorhandenemBelegZu(lieferantId, dokumentNummer, typ, datei);
+            var beleg = belegDateien.ordneUploadVorhandenemBelegZu(lieferantId, dokumentNummer, typ, datei);
+            // Nach dem Ergänzen neu einordnen: Ein neues PDF nennt vielleicht die Auftragsnummer
+            beleg.ifPresent(belegZuordnungService::ordneEin);
+            return beleg;
         } catch (UncheckedIOException e) {
             log.warn("Datei zum vorhandenen Beleg konnte nicht gespeichert werden: {}", e.getClass().getSimpleName());
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR);
@@ -141,7 +146,7 @@ public class LieferantDokumentImportService {
 
             // Mit @MapsId muss zuerst das Child gespeichert werden
             var geschaeftsdaten = geschaeftsdokumentRepository.saveAndFlush(
-                    geschaeftsdaten(dokument, request, gespeichert.istXml() && gespeichert.lesefassung()));
+                    geschaeftsdaten(dokument, request, eRechnungsQuelle(gespeichert)));
             dokument.setGeschaeftsdaten(geschaeftsdaten);
             dokument = lieferantDokumentRepository.save(dokument);
 
@@ -164,8 +169,21 @@ public class LieferantDokumentImportService {
         }
     }
 
+    /**
+     * „XML“, „ZUGFERD“ oder {@code null}. Entschieden wird an der abgelegten Datei, nicht an einer Angabe
+     * des Browsers.
+     */
+    private String eRechnungsQuelle(ERechnungBelegDateien.Upload datei) {
+        if (datei.istXml()) {
+            return datei.lesefassung() ? "XML" : null;
+        }
+        boolean pdf = datei.analysePfad() != null
+                && datei.analysePfad().toString().toLowerCase(Locale.ROOT).endsWith(".pdf");
+        return pdf && zugferdExtractor.enthaeltRechnungsdaten(datei.analysePfad()) ? "ZUGFERD" : null;
+    }
+
     private static LieferantGeschaeftsdokument geschaeftsdaten(LieferantDokument dokument,
-            LieferantDokumentDto.ImportRequest request, boolean alsERechnungGelesen) {
+            LieferantDokumentDto.ImportRequest request, String eRechnungsQuelle) {
         var daten = new LieferantGeschaeftsdokument();
         daten.setDokument(dokument);
         daten.setDokumentNummer(request.getDokumentNummer());
@@ -184,9 +202,9 @@ public class LieferantDokumentImportService {
         daten.setZahlungsart(request.getZahlungsart());
         daten.setAiConfidence(1.0); // Benutzer-verifiziert = 100%
         daten.setAnalysiertAm(LocalDateTime.now());
-        if (alsERechnungGelesen) {
+        if (eRechnungsQuelle != null) {
             // Die Werte stammen aus der XML (strukturiert), nicht aus einer KI-Auswertung.
-            daten.setDatenquelle("XML");
+            daten.setDatenquelle(eRechnungsQuelle);
             daten.setVerifiziert(true);
         }
         return daten;

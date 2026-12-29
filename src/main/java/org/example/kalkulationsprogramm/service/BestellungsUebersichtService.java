@@ -112,7 +112,10 @@ public class BestellungsUebersichtService {
                 laufend.size(), anzahlAktuell(laufend, heute), abgeschlossen.size(), zugeordnet.size(),
                 ausgeblendet.size());
 
-        var speicher = rechnungsVorschlagService.neuerSpeicher();
+        // Das Umfeld aller gezeigten Bestellungen auf einmal vormerken – sonst eine Abfrage je Lieferant
+        var speicher = rechnungsVorschlagService.neuerSpeicher(laufendGekuerzt.stream()
+                .map(DokumentenKette::lieferantId).filter(Objects::nonNull).distinct()
+                .flatMap(id -> bestand.dokumenteVon(id).stream()).toList());
         List<DokumentenKette> laufendMitVorschlag = laufendGekuerzt.stream()
                 .map(kette -> kette.mitVorschlag(besterVorschlag(kette, bestand, speicher)))
                 .toList();

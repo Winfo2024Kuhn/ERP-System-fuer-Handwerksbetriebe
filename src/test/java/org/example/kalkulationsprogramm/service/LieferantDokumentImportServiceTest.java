@@ -57,6 +57,8 @@ class LieferantDokumentImportServiceTest {
     LieferantStandardKostenstelleAutoAssigner kostenstelle;
     @Mock
     BankverbindungNachBelegSpeichern bankverbindung;
+    @Mock
+    ZugferdExtractorService zugferd;
     @InjectMocks
     LieferantDokumentImportService service;
 
@@ -110,6 +112,18 @@ class LieferantDokumentImportServiceTest {
     }
 
     @Test
+    void ergaenzterBelegSuchtSeineBestellungErneut() {
+        // Kommt das PDF zu einer XML-Rechnung später, steht die Auftragsnummer vielleicht nur dort.
+        var beleg = new LieferantDokument();
+        when(belegDateien.ordneUploadVorhandenemBelegZu(7L, "RE-1", LieferantDokumentTyp.RECHNUNG, pdf))
+                .thenReturn(java.util.Optional.of(beleg));
+
+        assertThat(service.ergaenzeVorhandenenBeleg(7L, "RE-1", LieferantDokumentTyp.RECHNUNG, pdf)).contains(beleg);
+
+        verify(belegZuordnung).ordneEin(beleg);
+    }
+
+    @Test
     void ergaenzenMitSpeicherfehlerIst500() {
         when(belegDateien.ordneUploadVorhandenemBelegZu(7L, "RE-1", LieferantDokumentTyp.RECHNUNG, pdf))
                 .thenThrow(new UncheckedIOException(new java.io.IOException("voll")));
@@ -154,6 +168,28 @@ class LieferantDokumentImportServiceTest {
 
         assertThat(dokument.getTyp()).isEqualTo(LieferantDokumentTyp.LIEFERSCHEIN);
         assertThat(dokument.getGeschaeftsdaten().getDatenquelle()).isNotEqualTo("XML");
+    }
+
+    @Test
+    void zugferdPdfWirdServerseitigErkannt() throws Exception {
+        assertThat(importierePdf(true).getDatenquelle()).isEqualTo("ZUGFERD");
+        assertThat(importierePdf(true).getVerifiziert()).isTrue();
+    }
+
+    @Test
+    void pdfOhneEingebetteteDatenBleibtOhneDatenquelle() throws Exception {
+        assertThat(importierePdf(false).getDatenquelle()).isNull();
+    }
+
+    private LieferantGeschaeftsdokument importierePdf(boolean mitDaten) throws Exception {
+        Path abgelegt = Path.of("ablage", "uuid.pdf");
+        when(belegDateien.speichereUpload(7L, pdf)).thenReturn(
+                new ERechnungBelegDateien.Upload("Rechnung.pdf", "uuid.pdf", null, false, abgelegt, "Rechnung.pdf"));
+        when(zugferd.enthaeltRechnungsdaten(abgelegt)).thenReturn(mitDaten);
+        when(dokumentRepository.save(any())).thenAnswer(a -> a.getArgument(0));
+        when(geschaeftsdokumentRepository.saveAndFlush(any())).thenAnswer(a -> a.getArgument(0));
+        return service.importiere(lieferant(), LieferantDokumentTyp.RECHNUNG, pdf,
+                new LieferantDokumentDto.ImportRequest()).getGeschaeftsdaten();
     }
 
     @Test

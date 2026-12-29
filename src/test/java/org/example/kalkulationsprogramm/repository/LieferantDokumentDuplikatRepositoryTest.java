@@ -21,6 +21,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -146,7 +147,8 @@ class LieferantDokumentDuplikatRepositoryTest {
         anhang = attachmentRepository.saveAndFlush(anhang);
 
         DoppelZusammenfuehrung zusammenfuehrung = new DoppelZusammenfuehrung(dokumentRepository,
-                attachmentRepository, reklamationRepository, sperreRepository, mock(ERechnungBelegDateien.class));
+                attachmentRepository, reklamationRepository, sperreRepository, mock(ERechnungBelegDateien.class),
+                mock(ApplicationEventPublisher.class));
         LieferantDokumentDuplikatService service = new LieferantDokumentDuplikatService(dokumentRepository,
                 attachmentRepository, null, zusammenfuehrung, transactionManager);
         LieferantDokumentDuplikatService.Ergebnis ergebnis = service.bereinigeDateiDuplikate();

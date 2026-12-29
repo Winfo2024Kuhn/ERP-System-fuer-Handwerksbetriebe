@@ -33,6 +33,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
@@ -70,6 +71,7 @@ abstract class DoppelteBelegeTestBasis {
     Path temp;
 
     Lieferanten lieferant;
+    final ApplicationEventPublisher ereignisse = mock(ApplicationEventPublisher.class);
     LieferantDokumentDateiService dateien;
     ERechnungBelegDateien belegDateien;
     TransactionTemplate transaktion;
@@ -108,7 +110,7 @@ abstract class DoppelteBelegeTestBasis {
 
     DoppelZusammenfuehrung zusammenfuehrung() {
         return new DoppelZusammenfuehrung(dokumentRepository, anhangRepository, reklamationRepository,
-                sperreRepository, belegDateien);
+                sperreRepository, belegDateien, ereignisse);
     }
 
     /** Der Dienst hinter {@code /duplicates}, mit seinen echten {@code @Transactional}-Grenzen. */

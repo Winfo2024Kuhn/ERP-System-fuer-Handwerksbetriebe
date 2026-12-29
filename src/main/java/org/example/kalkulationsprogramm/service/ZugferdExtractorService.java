@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.service;
 
 import java.math.BigDecimal;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -21,6 +22,15 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Service
 public class ZugferdExtractorService {
+
+    /**
+     * Stecken in dieser PDF lesbare Rechnungsdaten (ZUGFeRD)? Dieselbe Regel wie beim Auslesen: Nummer
+     * oder Betrag muss da sein.
+     */
+    public boolean enthaeltRechnungsdaten(Path pdf) {
+        ZugferdDaten daten = extract(pdf.toString(), null);
+        return daten.getRechnungsnummer() != null || daten.getBetrag() != null;
+    }
 
     public ZugferdDaten extract(String pdfPath, String originalFilename) {
         ZugferdDaten data = new ZugferdDaten();

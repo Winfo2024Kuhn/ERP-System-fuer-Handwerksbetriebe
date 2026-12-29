@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -18,7 +19,8 @@ import tools.jackson.databind.ObjectMapper;
 
 class LieferantDokumentAbgleichTest {
 
-    private final LieferantDokumentAbgleich abgleich = new LieferantDokumentAbgleich(JsonMapper.builderWithJackson2Defaults().build());
+    private final LieferantDokumentAbgleich abgleich = new LieferantDokumentAbgleich(JsonMapper.builderWithJackson2Defaults().build(),
+                        mock(GespeichertePositionen.class));
     private long naechsteId = 1;
 
     private LieferantDokument dokument(LieferantDokumentTyp typ, String nummer, LocalDate datum) {

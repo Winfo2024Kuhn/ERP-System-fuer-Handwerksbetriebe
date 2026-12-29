@@ -35,6 +35,8 @@ import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRe
 import org.example.kalkulationsprogramm.service.LieferantDokumentPositionLeser.KiAntwort;
 import org.example.kalkulationsprogramm.service.preisuebernahme.PreisQuellen;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungSkonto;
+import org.example.kalkulationsprogramm.service.textbezug.BelegEingeordnet;
+import org.example.kalkulationsprogramm.service.textbezug.LieferantNeuVerknuepft;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungBankverbindung;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungZahlungsbedingungen;
 import org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungAbgleich;
@@ -1163,7 +1165,7 @@ public class DokumentAnalyseService {
             LieferantGeschaeftsdokument partner = findePartnerMitGleicherNummer(freshDokument, geschaeftsdaten);
             List<AusgelesenePosition> partnerPositionen = null;
             // Eine freigegebene Rechnung ändert keine andere Datei (auch kein Upload mit gleicher Nummer).
-            boolean verbesserePartner = partner != null && istStrukturiert(geschaeftsdaten)
+            boolean verbesserePartner = partner != null && geschaeftsdaten.stammtAusERechnung()
                     && !FreigegebeneRechnungSperre.istFreigegeben(partner.getDokument());
             if (partner != null) {
                 log.info("Dokumentnummer {} gibt es schon (ID={}). Gleiche die Daten ab.",
@@ -1175,10 +1177,10 @@ public class DokumentAnalyseService {
                             || geschaeftsdaten.getAiConfidence().compareTo(partner.getAiConfidence()) > 0)) {
                         partner.setAiConfidence(geschaeftsdaten.getAiConfidence());
                     }
-                    if (!istStrukturiert(partner)) {
+                    if (!partner.stammtAusERechnung()) {
                         partnerPositionen = ausgelesenePositionen;
                     }
-                } else if (!istStrukturiert(geschaeftsdaten) && istStrukturiert(partner)) {
+                } else if (!geschaeftsdaten.stammtAusERechnung() && partner.stammtAusERechnung()) {
                     // KI-Ergebnis: die Kopfdaten des strukturierten Partners haben Vorrang
                     uebernimmKopfdaten(partner, geschaeftsdaten);
                 }
@@ -1274,7 +1276,7 @@ public class DokumentAnalyseService {
             neu.setDokument(dokument);
             return neu;
         }
-        if (istKiFehlschlag(neu) || istStrukturiert(bestehendes)) {
+        if (istKiFehlschlag(neu) || bestehendes.stammtAusERechnung()) {
             // Der erkannte Typ hilft trotzdem bei einem noch offenen Dokumenttyp.
             bestehendes.setDetectedTyp(neu.getDetectedTyp());
             bestehendes.setAusgelesenePositionen(null);
@@ -1386,10 +1388,6 @@ public class DokumentAnalyseService {
         }
         LieferantDokument anderes = bestehendes.getDokument();
         return anderes == null || anderes.getTyp() == null || anderes.getTyp() == eigenerTyp;
-    }
-
-    private static boolean istStrukturiert(LieferantGeschaeftsdokument gd) {
-        return "ZUGFERD".equals(gd.getDatenquelle()) || "XML".equals(gd.getDatenquelle());
     }
 
     /**
@@ -2221,6 +2219,7 @@ public class DokumentAnalyseService {
         List<LieferantDokument> alleDokumente = dokumentRepository.findByLieferantIdOrderByUploadDatumDesc(
                 dokument.getLieferant().getId());
         performRelink(dokument, alleDokumente);
+        eventPublisher.publishEvent(new BelegEingeordnet(dokument.getId())); // sucht im PDF-Text weiter
     }
 
     /**
@@ -2883,12 +2882,26 @@ public class DokumentAnalyseService {
     /**
      * Backfill für alle Lieferanten: ergänzt fehlende Verknüpfungen in den
      * Dokumentenketten. Bestehende (auch von Hand gesetzte) Verknüpfungen bleiben
-     * erhalten – es wird nur hinzugefügt, nie gelöscht.
+     * erhalten – es wird nur hinzugefügt, nie gelöscht. Danach sucht der Hintergrund je
+     * Lieferant noch im PDF-Text der E-Rechnungen; das zählt hier nicht mit.
      *
      * @return Anzahl neu entstandener Verknüpfungen
      */
     @Transactional
     public int relinkAlleDokumente() {
+        return relinkAlleDokumente(true);
+    }
+
+    /**
+     * Wie {@link #relinkAlleDokumente()}, ohne die Suche im PDF-Text: für den Start, denn dort
+     * übernimmt sie der {@code TextbezugNachlauf}.
+     */
+    @Transactional
+    public int relinkAlleDokumenteOhneTextsuche() {
+        return relinkAlleDokumente(false);
+    }
+
+    private int relinkAlleDokumente(boolean textsuche) {
         log.info("[Backfill] Ergänze Verknüpfungen für alle Lieferanten...");
         Map<Long, List<LieferantDokument>> jeLieferant = dokumentRepository.findAll().stream()
                 .filter(d -> d.getLieferant() != null && d.getLieferant().getId() != null)
@@ -2896,6 +2909,9 @@ public class DokumentAnalyseService {
         // Sperren einmal für alle laden – es sind wenige, von Hand gelöste Paare.
         List<LieferantDokumentVerknuepfungSperre> sperren = sperreRepository.findAll();
         int neu = jeLieferant.values().stream().mapToInt(d -> verknuepfeDokumenteNeu(d, sperren)).sum();
+        if (textsuche) {
+            jeLieferant.keySet().forEach(id -> eventPublisher.publishEvent(new LieferantNeuVerknuepft(id)));
+        }
         log.info("[Backfill] Fertig: {} neue Verknüpfungen bei {} Lieferanten.", neu, jeLieferant.size());
         return neu;
     }
@@ -2908,6 +2924,7 @@ public class DokumentAnalyseService {
     @Transactional
     public int relinkDokumenteByLieferant(Long lieferantId) {
         int neu = verknuepfeDokumenteNeu(dokumentRepository.findByLieferantIdOrderByUploadDatumDesc(lieferantId));
+        eventPublisher.publishEvent(new LieferantNeuVerknuepft(lieferantId));
         log.info("[Backfill] Lieferant {}: {} neue Verknüpfungen.", lieferantId, neu);
         return neu;
     }

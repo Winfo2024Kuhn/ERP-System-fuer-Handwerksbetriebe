@@ -50,7 +50,7 @@ import jakarta.persistence.EntityManager;
  * gemockt. Alle Nummern sind erfunden, der Lieferant ist ein Dummy.
  */
 @DataJpaTest
-@Import({ DokumentAnalyseService.class, LieferantDokumentAbgleich.class,
+@Import({ DokumentAnalyseService.class, LieferantDokumentAbgleich.class, GespeichertePositionen.class,
         org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungAbgleich.class,
         org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern.class, RechnungsVorschlagService.class, KettenVorschlagService.class,
         BelegZuordnungService.class, BelegKiAnalyseService.class, SystemSettingsService.class,
@@ -274,7 +274,7 @@ class RechnungLieferscheinZuordnungIntegrationTest {
 
         // Zweiter Start: Marke steht in der Datenbank -> nichts mehr zu tun
         assertThat(runner.verknuepfeFallsNoetig()).isFalse();
-        org.mockito.Mockito.verify(analyseSpy, org.mockito.Mockito.times(1)).relinkAlleDokumente();
+        org.mockito.Mockito.verify(analyseSpy, org.mockito.Mockito.times(1)).relinkAlleDokumenteOhneTextsuche();
     }
 
     // ---------------------------------------------------------------- Uebersicht

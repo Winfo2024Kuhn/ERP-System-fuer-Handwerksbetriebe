@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import org.example.kalkulationsprogramm.domain.AusgelesenePosition;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
@@ -77,7 +78,12 @@ import lombok.extern.slf4j.Slf4j;
  *
  * <p>Kommission, weitere Referenzen und Positionen liest der Abgleich aus
  * der gespeicherten KI-Antwort. So profitieren auch bereits analysierte
- * Dokumente beim Neu-Verknüpfen, ohne dass die KI noch einmal laufen muss.
+ * Dokumente beim Neu-Verknüpfen, ohne dass die KI noch einmal laufen muss. Hat
+ * ein Beleg keine KI-Antwort (E-Rechnung), zählen seine gespeicherten
+ * Positionen ({@link GespeichertePositionen}).
+ *
+ * <p>Nummern, die nur im sichtbaren Text einer E-Rechnung stehen, sucht
+ * {@code service/textbezug/} mit denselben Regeln für Datum und Streuung.
  */
 @Slf4j
 @Component
@@ -153,9 +159,9 @@ public class LieferantDokumentAbgleich {
      */
     static final int TAGE_STREUUNG_MAX = 120;
     /** Die Rechnung darf so viele Tage vor dem Lieferschein/der AB liegen (Vorkasse, Rückdatierung). */
-    static final int TAGE_RECHNUNG_VORHER = 10;
+    public static final int TAGE_RECHNUNG_VORHER = 10;
     /** … und so viele Tage danach (Sammelrechnungen, Teilrechnungen). */
-    static final int TAGE_RECHNUNG_NACHHER = 150;
+    public static final int TAGE_RECHNUNG_NACHHER = 150;
 
     /**
      * Datumsangaben in Nummernfeldern ("telef. vom 05.08.2026", "2026-08-05").
@@ -182,6 +188,7 @@ public class LieferantDokumentAbgleich {
     private static final int MIN_KOMMISSION_TEILSTRING = 8;
 
     private final ObjectMapper objectMapper;
+    private final GespeichertePositionen gespeichertePositionen;
 
     /**
      * Welche Dokumenttypen in der Kette direkt vor dem gegebenen Typ stehen.
@@ -243,6 +250,8 @@ public class LieferantDokumentAbgleich {
     public static final class Merkmalspeicher {
         private final Map<LieferantGeschaeftsdokument, Merkmale> werte = new IdentityHashMap<>();
         private final Map<Collection<LieferantDokument>, Streuung> streuungen = new IdentityHashMap<>();
+        /** Gespeicherte Positionen der Belege ohne KI-Antwort, nach ID der Geschäftsdaten. */
+        private final Map<Long, List<AusgelesenePosition>> positionen = new HashMap<>();
         private final Set<String> gesperrt = new HashSet<>();
 
         /**
@@ -256,7 +265,8 @@ public class LieferantDokumentAbgleich {
             }
         }
 
-        boolean istGesperrt(Long a, Long b) {
+        /** Wurde dieses Paar von Hand gelöst? */
+        public boolean istGesperrt(Long a, Long b) {
             return a != null && b != null && !gesperrt.isEmpty() && gesperrt.contains(a + ":" + b);
         }
     }
@@ -330,6 +340,7 @@ public class LieferantDokumentAbgleich {
         if (vorhanden != null) {
             return vorhanden;
         }
+        ladePositionen(dokumente.stream(), speicher);
         Map<String, LocalDate[]> spannen = new HashMap<>();
         Map<String, Integer> bestellHaeufigkeit = new HashMap<>();
         for (LieferantDokument d : dokumente) {
@@ -369,6 +380,14 @@ public class LieferantDokumentAbgleich {
         return new Merkmalspeicher();
     }
 
+    /**
+     * Lädt die gespeicherten Positionen dieser Belege in den Speicher, soweit sie fehlen. Wer viele
+     * Belege nacheinander bewertet, ruft das vorher einmal für alle auf (eine Abfrage).
+     */
+    public void ladePositionen(Stream<LieferantDokument> dokumente, Merkmalspeicher speicher) {
+        gespeichertePositionen.ergaenze(dokumente, speicher.positionen);
+    }
+
     /** Wie {@link #findeVorgaenger(LieferantDokument, LieferantGeschaeftsdokument, Collection, Merkmalspeicher)} mit eigenem Speicher. */
     public Ergebnis findeVorgaenger(LieferantDokument dokument,
             LieferantGeschaeftsdokument geschaeftsdaten, Collection<LieferantDokument> kandidaten) {
@@ -395,6 +414,7 @@ public class LieferantDokumentAbgleich {
             return Ergebnis.LEER;
         }
 
+        ladePositionen(Stream.concat(kandidaten.stream(), Stream.of(dokument)), speicher);
         Merkmale ich = mitEingang(merkmale(dokument.getTyp(), geschaeftsdaten, speicher), dokument);
         Streuung streuung = streuung(kandidaten, speicher);
         List<Kandidat> bewertbar = new ArrayList<>();
@@ -542,6 +562,7 @@ public class LieferantDokumentAbgleich {
                 || nachfolger.getGeschaeftsdaten() == null || vorgaenger.getGeschaeftsdaten() == null) {
             return new Einschaetzung(0, false, List.of());
         }
+        ladePositionen(Stream.of(nachfolger, vorgaenger), speicher);
         Merkmale ich = mitEingang(merkmale(nachfolger.getTyp(), nachfolger.getGeschaeftsdaten(), speicher),
                 nachfolger);
         Merkmale vor = merkmale(vorgaenger.getTyp(), vorgaenger.getGeschaeftsdaten(), speicher);
@@ -900,11 +921,29 @@ public class LieferantDokumentAbgleich {
             Long abstand = zeugnisAbstand(rechnung, vorgaenger);
             return abstand != null && abstand <= TAGE_ZEUGNIS_MAX && !rechnung.tokens().isEmpty();
         }
-        if (rechnung.datum() == null || vorgaenger.datum() == null || rechnung.tokens().isEmpty()) {
+        return !rechnung.tokens().isEmpty() && datumImRechnungsfenster(rechnung.datum(), vorgaenger.datum());
+    }
+
+    /**
+     * Liegt die Rechnung zwischen {@link #TAGE_RECHNUNG_VORHER} Tage vor und
+     * {@link #TAGE_RECHNUNG_NACHHER} Tage nach dem Lieferschein/der AB? Fehlt ein Datum: nein.
+     */
+    public static boolean datumImRechnungsfenster(LocalDate rechnung, LocalDate vorgaenger) {
+        if (rechnung == null || vorgaenger == null) {
             return false;
         }
-        long abstand = ChronoUnit.DAYS.between(vorgaenger.datum(), rechnung.datum());
+        long abstand = ChronoUnit.DAYS.between(vorgaenger, rechnung);
         return abstand >= -TAGE_RECHNUNG_VORHER && abstand <= TAGE_RECHNUNG_NACHHER;
+    }
+
+    /**
+     * Ist die Belegnummer eines Lieferscheins/einer AB beim Lieferanten nicht über Monate verstreut
+     * (dann ist sie meist die Kundennummer)? Nummern unter {@link #MIN_ZIFFERN_KERN} Ziffern: nein.
+     */
+    public static boolean belegnummerTrennscharf(String belegnummer, LocalDate rechnung, LocalDate vorgaenger,
+            Streuung streuung) {
+        String kern = ziffernKern(ohneDatum(belegnummer));
+        return kern != null && streuung.tage(kern, rechnung, vorgaenger) <= TAGE_STREUUNG_MAX;
     }
 
     /** Die Nummer steht auf beiden Belegen und ist beim Lieferanten nicht über Monate verstreut. */
@@ -1090,10 +1129,12 @@ public class LieferantDokumentAbgleich {
     // --------------------------------------------------------------- Merkmale
 
     private Merkmale merkmale(LieferantDokumentTyp typ, LieferantGeschaeftsdokument gd, Merkmalspeicher speicher) {
-        return speicher.werte.computeIfAbsent(gd, g -> merkmale(typ, g));
+        return speicher.werte.computeIfAbsent(gd, g -> merkmale(typ, g, speicher.positionen.get(g.getId())));
     }
 
-    private Merkmale merkmale(LieferantDokumentTyp typ, LieferantGeschaeftsdokument gd) {
+    /** @param gespeichert Positionen aus der Datenbank, nur für Belege ohne KI-Antwort; sonst {@code null} */
+    private Merkmale merkmale(LieferantDokumentTyp typ, LieferantGeschaeftsdokument gd,
+            List<AusgelesenePosition> gespeichert) {
         String nummer = normalisiereNummer(gd.getDokumentNummer());
         String nummerOhneKuerzel = normalisiereNummer(ohneKuerzel(gd.getDokumentNummer()));
         // "telef. vom 05.08.2026" und "Mail vom 7.5" sind keine Bestellnummern
@@ -1113,9 +1154,7 @@ public class LieferantDokumentAbgleich {
                 .anyMatch(t -> t.felder().contains(Feld.BESTELLNUMMER));
 
         String kommission = null;
-        List<PositionsVergleich.Merkmal> positionen = List.of();
-        Set<String> chargen = Set.of();
-        Set<String> werkstoffMasse = Set.of();
+        List<AusgelesenePosition> positionen = gespeichert;
         JsonNode json = leseKiAntwort(gd.getAiRawJson());
         if (json != null) {
             JsonNode weitere = json.get("weitereReferenzen");
@@ -1132,10 +1171,7 @@ public class LieferantDokumentAbgleich {
                 }
             }
             kommission = normalisiereKommission(text(json, "kommission"));
-            List<AusgelesenePosition> ausgelesen = LieferantDokumentPositionService.ausKiAntwort(json);
-            positionen = PositionsVergleich.merkmale(ausgelesen);
-            chargen = chargen(ausgelesen);
-            werkstoffMasse = werkstoffMasse(ausgelesen);
+            positionen = LieferantDokumentPositionService.ausKiAntwort(json);
         }
         if (nummer != null) {
             referenzen.remove(nummer);
@@ -1151,8 +1187,9 @@ public class LieferantDokumentAbgleich {
         LocalDate eingang = gd.getDokument() != null ? eingangsdatum(gd.getDokument()) : null;
         return new Merkmale(typ, nummer, nummerOhneKuerzel, zerlegeNummer(gd.getDokumentNummer()), referenzen,
                 referenzenOhneKuerzel, bestellnummer,
-                kommission, gd.getDokumentDatum(), gd.getBetragNetto(), gd.getBetragBrutto(), positionen,
-                tokens, bestellnummerMitNummer, eingang, chargen, werkstoffMasse);
+                kommission, gd.getDokumentDatum(), gd.getBetragNetto(), gd.getBetragBrutto(),
+                PositionsVergleich.merkmale(positionen),
+                tokens, bestellnummerMitNummer, eingang, chargen(positionen), werkstoffMasse(positionen));
     }
 
     private static LocalDate eingangsdatum(LieferantDokument dokument) {
@@ -1291,7 +1328,8 @@ public class LieferantDokumentAbgleich {
         return ziffern * 2 >= normalisiert.length() ? normalisiert : null;
     }
 
-    static String ohneDatum(String text) {
+    /** Der Text ohne Datumsangaben („telef. vom 05.08.2026“) – ein Datum ist keine Belegnummer. */
+    public static String ohneDatum(String text) {
         return text == null ? null : DATUM.matcher(text).replaceAll(" ");
     }
 

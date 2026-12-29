@@ -21,6 +21,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import org.example.kalkulationsprogramm.service.textbezug.BelegEingeordnet;
 import tools.jackson.databind.json.JsonMapper;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
@@ -43,6 +44,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import org.mockito.Mock;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.only;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -81,7 +83,8 @@ class DokumentAnalyseServiceTest {
                 lieferantGeschaeftsdokumentRepository,
                 kiDienst,
                 eventPublisher,
-                new LieferantDokumentAbgleich(JsonMapper.builderWithJackson2Defaults().build()),
+                new LieferantDokumentAbgleich(JsonMapper.builderWithJackson2Defaults().build(),
+                        mock(GespeichertePositionen.class)),
                 sperreRepository,
                 positionService,
                 new LieferantDokumentPositionLeser(JsonMapper.builderWithJackson2Defaults().build()),
@@ -1103,7 +1106,8 @@ class DokumentAnalyseServiceTest {
                     lieferantGeschaeftsdokumentRepository,
                     echterKiDienst,
                     eventPublisher,
-                    new LieferantDokumentAbgleich(JsonMapper.builderWithJackson2Defaults().build()),
+                    new LieferantDokumentAbgleich(JsonMapper.builderWithJackson2Defaults().build(),
+                        mock(GespeichertePositionen.class)),
                     sperreRepository,
                     positionService,
                     new LieferantDokumentPositionLeser(JsonMapper.builderWithJackson2Defaults().build()),
@@ -1208,7 +1212,8 @@ class DokumentAnalyseServiceTest {
 
             serviceMitEchtemMapper.analysiereDokument(dokument);
 
-            verifyNoInteractions(eventPublisher);
+            // Kein Preis-Ereignis – nur die Einordnung in die Dokumentenkette wird gemeldet
+            verify(eventPublisher, only()).publishEvent(new BelegEingeordnet(502L));
         }
 
         @org.junit.jupiter.params.ParameterizedTest

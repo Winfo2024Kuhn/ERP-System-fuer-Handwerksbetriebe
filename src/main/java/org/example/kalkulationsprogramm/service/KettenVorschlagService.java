@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
@@ -110,6 +111,7 @@ public class KettenVorschlagService {
             beide.addAll(kettenDokumente);
             vergleich = beide;
         }
+        abgleich.ladePositionen(Stream.of(vergleich, kandidaten, kettenDokumente).flatMap(Collection::stream), speicher);
         LieferantDokumentAbgleich.Streuung streuung = abgleich.streuung(vergleich, speicher);
         // Über das ganze Umfeld zählen, nicht über die (gefilterten) Kandidaten – sonst
         // änderte ein Filter-Chip die Quote desselben Dokuments. Die eigene Kette zählt

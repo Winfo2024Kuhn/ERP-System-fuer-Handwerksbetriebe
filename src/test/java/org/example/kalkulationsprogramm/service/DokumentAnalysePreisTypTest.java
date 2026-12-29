@@ -61,7 +61,8 @@ class DokumentAnalysePreisTypTest {
     void setUp() throws Exception {
         JsonMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
         service = new DokumentAnalyseService(objectMapper, dokumentRepository, zugferdExtractorService,
-                geschaeftsdokumentRepository, kiDienst, eventPublisher, new LieferantDokumentAbgleich(mapper),
+                geschaeftsdokumentRepository, kiDienst, eventPublisher, new LieferantDokumentAbgleich(mapper,
+                        mock(GespeichertePositionen.class)),
                 sperreRepository, positionService, new LieferantDokumentPositionLeser(mapper),
                 new TransactionTemplate(mock(PlatformTransactionManager.class)),
                 new LieferantDokumentDateiService(ablage.toString(), ablage.toString(),

@@ -64,7 +64,7 @@ Eine XML-E-Rechnung (XRechnung, CII oder UBL) ist immer das maßgebliche Origina
 - **Skonto** steht in der XML als `#SKONTO#TAGE=7#PROZENT=2.00#` in den Zahlungsbedingungen (UBL `PaymentTerms/Note`, CII `SpecifiedTradePaymentTerms/Description`) oder in CII strukturiert (`ApplicableTradePaymentDiscountTerms`). `ERechnungSkonto` erkennt es – für die Lesefassung und für `skontoTage`/`skontoProzent` der Geschäftsdaten. 0 Tage oder 0 Prozent ist kein Skonto: nichts wird gedruckt, die Felder bleiben leer. Bei mehreren Stufen zählt die mit der kürzesten Frist. Für die Geschäftsdaten zählt zusätzlich Freitext wie „8 Tage 2 % Skonto, 30 Tage netto“ (CII auch aus `SpecifiedTradeSettlementPaymentMeans/Information`, UBL aus `PaymentMeans/InstructionNote`); die Lesefassung druckt den Freitext so, wie er dasteht.
 - **Rechnungsdatum, Zahlungsziel, Netto-Tage, Skonto** liest `ERechnungZahlungsbedingungen` – für reine XML und für die XML in ZUGFeRD-PDFs (CII `IssueDateTime/DateTimeString`, `DueDateDateTime/DateTimeString`; UBL `IssueDate`, `DueDate` bzw. `PaymentMeans/PaymentDueDate`). Netto-Tage kommen aus dem Text („30 Tage netto“, „zahlbar innerhalb 30 Tagen“, „sofort netto Kasse“ = 0), sonst aus Fälligkeit − Rechnungsdatum. Plausibilität: Nennen mehrere Zahlungsbedingungen eine Fälligkeit, zählt die späteste. Nennt der Text Netto-Tage und fehlt die Fälligkeit oder liegt sie vor Rechnungsdatum + Netto-Tage, gilt Rechnungsdatum + Netto-Tage; sonst die Fälligkeit aus der XML.
 - **Keine verwaisten Dateien:** Rollt die Transaktion zurück oder wird der Beleg nach dem Erzeugen der Lesefassung doch nicht gespeichert, löscht `ERechnungBelegDateien` die erzeugte Datei wieder (`TransactionSynchronization`).
-- Die Geschäftsdaten kommen immer aus der XML (`datenquelle = "XML"`). Im Import-Fenster gilt eine hochgeladene `.xml` nur dann als E-Rechnung (`datenquelle = "XML"`, `verifiziert = true`), wenn aus ihr eine Lesefassung entstanden ist – eine beliebige andere XML-Datei nicht. Die Lesefassung wird nie ausgelesen – weder beim Import noch bei „neu auslesen“.
+- Die Geschäftsdaten kommen immer aus der XML (`datenquelle = "XML"`). Im Import-Fenster gilt eine hochgeladene `.xml` nur dann als E-Rechnung (`datenquelle = "XML"`, `verifiziert = true`), wenn aus ihr eine Lesefassung entstanden ist – eine beliebige andere XML-Datei nicht. Enthält eine importierte PDF ZUGFeRD-Daten, stellt der Server das selbst fest (`datenquelle = "ZUGFERD"`, `verifiziert = true`); gespeichert werden die im Fenster geprüften Werte. Die Lesefassung wird nie ausgelesen – weder beim Import noch bei „neu auslesen“.
 - Die Original-XML gibt es über `GET /api/lieferanten/{lieferantId}/dokumente/{dokumentId}/original-xml` (immer als Download). `LieferantDokumentDto.Response` und die Eingangsrechnungs-Zeilen nennen den Link in `originalXmlUrl` (`null` ohne XML) und das Kennzeichen `lesefassung`.
 - Altbestand: `POST /api/emails/admin/backfill-xml-to-pdf` (siehe [ADMIN_ENDPUNKTE.md](ADMIN_ENDPUNKTE.md)). Bei alten PDF+XML-Paaren erscheint `originalXmlUrl` erst nach diesem Lauf. Er berichtigt auch alte Dokumentnummern: Steht bei einem Beleg mit vermerkter Original-XML die Profilkennung (`urn:…`) statt der Rechnungsnummer, wird sie durch die Nummer aus der XML ersetzt, auch bei bezahlten und genehmigten Rechnungen. Alles andere am Beleg bleibt. Gibt es die richtige Nummer beim Lieferanten schon (z. B. weil das PDF später als eigener Beleg kam), stehen danach zwei Belege mit derselben Nummer da; `GET /api/lieferant-dokumente/duplicates` zeigt sie an.
 
@@ -146,7 +146,7 @@ Ergänzend erkennt das Programm den Dokumenttyp aus dem Nummern-Präfix (z. B. R
 |---|---|
 | `ZUGFERD` | Strukturierte Daten aus dem PDF |
 | `XML` | XRechnung als XML-Datei |
-| `null` | Erfolgreich per KI ausgelesen |
+| `null` | Erfolgreich per KI ausgelesen oder ohne E-Rechnungsdaten von Hand importiert (früher auch jedes importierte ZUGFeRD-PDF) |
 | `AI_FAILED` | Keine KI-Antwort – z. B. weil kein KI-Schlüssel eingerichtet ist |
 | `AI_PARSE_FAILED` | KI-Antwort war nicht lesbar |
 | `AI_ERROR` | Fehler beim KI-Aufruf |
@@ -218,7 +218,7 @@ Die Geschäftsdaten teilen sich den Primärschlüssel mit dem Dokument (`@MapsId
 | `analysiertAm` | `LocalDateTime` | Zeitpunkt der Analyse |
 | `datenquelle` | `String` | siehe 3.2 |
 | `manuellePruefungErforderlich` | `boolean` | Pflichtangaben fehlen oder das Auslesen ist gescheitert → Hinweis „Manuelle Prüfung erforderlich“ |
-| `verifiziert` | `Boolean` | Wird nur bei ZUGFeRD automatisch auf `true` gesetzt; es gibt keinen Knopf, um es von Hand zu setzen |
+| `verifiziert` | `Boolean` | Wird nur bei E-Rechnungen (ZUGFeRD, beim Import auch XML) automatisch auf `true` gesetzt; es gibt keinen Knopf, um es von Hand zu setzen |
 
 **Status-Flags:**
 
@@ -400,7 +400,27 @@ Neue Dokumente werden per Punktwertung in ihre Kette eingeordnet (`BelegZuordnun
 - **Sicher** (wird automatisch verknüpft): Ein Dokument nennt die Nummer des anderen, beide tragen dieselbe Bestellnummer, oder – bei Rechnung zu AB/Lieferschein – eine gemeinsame mindestens fünfstellige Nummer, die nicht wie eine Kundennummer aussieht, bei passendem Datum. Beim Werkstoffzeugnis zählt die gleiche Charge.
 - **Hinweis** (Kommission, Betrag, Positionen, gleicher Nummernstamm): reicht nicht für eine automatische Verknüpfung. Rechnungen werden nie nur auf Hinweise hin verknüpft – sie erscheinen in der Bestellübersicht als Vorschlag („Wahrscheinlich: Rechnung …“).
 
+Positionen kommen aus der gespeicherten KI-Antwort. Hat ein Beleg keine (E-Rechnung), zählen seine gespeicherten Positionen (`GespeichertePositionen`, gesammelt geladen).
+
 Beim Start läuft der Abgleich einmal je Programmversion über den Bestand (`LieferantDokumentAbgleichBackfillRunner`).
+
+**Nummer nur im PDF-Text (`service/textbezug/`).** Manche ZUGFeRD-Rechnungen nennen den Auftrag nur im sichtbaren PDF („Ursprünglicher Auftrag AU-2026-1234“), nicht in den eingebetteten Daten. Nach dem Einordnen sucht das Programm deshalb im Hintergrund auch dort, ohne KI:
+
+- **Welche Rechnungen:** Typ Rechnung, Daten aus ZUGFeRD oder XML, mit PDF des Lieferanten. Eine Lesefassung zählt nicht; kommt das echte PDF später, wird erneut gesucht. Gelesen werden höchstens 50 Seiten und 30 MB. Ein Scan ohne Text ergibt nichts.
+- **Wonach:** nach den eigenen Nummern der Auftragsbestätigungen und Lieferscheine desselben Lieferanten. Nennt der Text mehrere, werden alle verknüpft. Kommt die AB oder ein Lieferschein erst nach der Rechnung, werden die passenden Rechnungen dann geprüft.
+- **Was als Treffer zählt:** nur die ganze Nummer in einer Zeile, mit mindestens fünf Ziffern; Groß-/Kleinschreibung und Trennzeichen dürfen abweichen. Teile längerer Nummern, Beträge, Datumsangaben, die eigene Rechnungsnummer und Zahlen hinter „Kunden-Nr.“, „USt-IdNr.“, „IBAN“, „Telefon“, „Durchwahl“, „Artikel-Nr.“ und Ähnlichem zählen nicht – auch wenn die Beschriftung in der Zeile darüber steht.
+- **Kurze reine Zahlen** (bis sieben Ziffern, „70001“) könnten auch Postleitzahl, Menge oder Artikel sein. Sie zählen nur mit „Auftrag“, „AB“, „Lieferschein“, „LS“, „Bestellung“, „Kommission“ oder Ähnlichem davor (`AuftragsBeschriftung`), auch in einer Aufzählung: „Lieferscheine 70001, 70002 und 70003“, „70001,70002“ oder „70001/70002“ (gleich lange Zahlen). Steht die Beschriftung in der Zeile darüber, dann nur, wenn dort genau diese eine steht. Nummern mit Buchstaben („AU-2026-1234“) brauchen keine Beschriftung.
+- **Jahreszahl am Anfang:** „2026-15“ oder „2026-1234“ zählt nur mit sichtbarem Trennzeichen. „Zeitraum 2026 15 Tage“ ist kein Treffer.
+- **Was außerdem gilt:** Rechnungsdatum 10 Tage vor bis 150 Tage nach dem Beleg, Nummer nicht über mehr als 120 Tage verstreut (sonst Kundennummer), Nummer je Belegart eindeutig, von Hand gelöste Paare bleiben gelöst.
+- **Wann gesucht wird:** nach jedem Einordnen, nach dem Zusammenführen von Doppeln, wenn der Beleg dabei ein neues PDF bekommt, und nach dem Neu-Verknüpfen von Hand (`/relink-all`, `/lieferant/{id}/relink`) für alle E-Rechnungen des Lieferanten. Alles läuft nacheinander in einem eigenen Hintergrund-Thread (`textbezugExecutor`); das Ergebnis steht deshalb erst etwas später da und ist in der gemeldeten Zahl `neuVerknuepft` nicht enthalten. Wird das Programm vorher beendet, verfällt der Rest – dann noch einmal von Hand neu verknüpfen.
+- **Altbestand:** `TextbezugNachlaufRunner` holt die Suche einmal beim Start für alle E-Rechnungen ohne Bestell- und Referenznummer nach (Merker `lieferant.textbezug.nachlauf.fertig`). Im Log stehen nur Zahlen (zugeordnet, offen, ohne Datei, nicht lesbar, Fehler) und IDs. Nach einem technischen Fehler oder wenn kein einziges gesuchtes PDF da war (Upload-Ordner fehlt), läuft er beim nächsten Start noch einmal; einzelne fehlende oder defekte PDFs lösen das nicht aus.
+- **Grenzen:**
+  - ZUGFeRD-PDFs, die vor dieser Änderung über „Dokument importieren“ kamen, haben keine `datenquelle` und werden nicht durchsucht. „Neu auslesen“ trägt sie nach, ersetzt dabei aber die gespeicherten Rechnungsdaten durch die aus der Datei.
+  - Eine Nummer wie „26-07-1234“ gilt als Datum mit Rest und wird nicht gesucht.
+  - Tabellen, in denen mehrere Beschriftungen über mehreren Zahlen stehen („Kunden-Nr.  Auftrags-Nr.“), sind für kurze reine Zahlen nicht eindeutig: kein Treffer.
+  - In einer Aufzählung mit Schrägstrich zählen nur gleich lange Zahlen ab fünf Ziffern; „70001/02“ ist eine einzige Nummer.
+  - Reine Zahlen ab acht Ziffern zählen auch ohne Beschriftung davor; ein Zufallstreffer ist dort sehr unwahrscheinlich.
+  - Der einmalige Nachlauf prüft nur E-Rechnungen ohne Bestell- und Referenznummer. Alle E-Rechnungen eines Lieferanten durchsucht „Neu verknüpfen“; das automatische Neu-Verknüpfen beim Start durchsucht keine PDFs.
 
 ---
 
@@ -444,7 +464,7 @@ In Offene Posten › Eingangsrechnungen zeigen die Spalten „Fällig“, „Sko
 | `GET` | `/api/lieferanten/{id}/dokumente` | Dokumente eines Lieferanten |
 | `GET` | `/api/lieferanten/{id}/dokumente/positionssuche` | „Intelligente Suche“ in Nummern, Material, Charge, Kommission |
 | `POST` | `/api/lieferanten/{id}/dokumente/analyze` | Datei vorab auslesen (Import-Fenster, erkennt auch mehrere Rechnungen in einer Datei) |
-| `POST` | `/api/lieferanten/{id}/dokumente/import` | Geprüftes Dokument speichern (XML-E-Rechnung: mit Lesefassung, `datenquelle = "XML"`) |
+| `POST` | `/api/lieferanten/{id}/dokumente/import` | Geprüftes Dokument speichern (XML-E-Rechnung: mit Lesefassung, `datenquelle = "XML"`; PDF mit ZUGFeRD-Daten: `datenquelle = "ZUGFERD"`, geprüft am Server) |
 | `POST` | `/api/lieferanten/{id}/dokumente/lesefassung` | Vorschau der Lesefassung zu einer XML, ohne zu speichern |
 | `GET` | `/api/lieferanten/{lid}/dokumente/{did}/original-xml` | Original-XML einer E-Rechnung herunterladen |
 | `POST` | `/api/lieferanten/{lid}/dokumente/{did}/verknuepfen` | Dokumente von Hand verknüpfen |
@@ -476,6 +496,8 @@ Die Endpunkte der Bestellübersicht (`/api/bestellungen-uebersicht/...`) stehen 
 | `LieferantDokumentService` | Upload, Rechte je Abteilung, Löschen (GoBD) |
 | `LieferantDokumentZugriffService` | Welche Dokumentarten jemand sehen darf |
 | `BelegZuordnungService`, `LieferantDokumentAbgleich` | Neues Dokument in die Kette einordnen |
+| `service/textbezug/*` | Auftrags- und Lieferscheinnummern im PDF-Text von E-Rechnungen finden und verknüpfen (Abschnitt 8.3) |
+| `service/pdf/PdfText` | Sichtbaren Text einer PDF lesen, ohne KI |
 | `service/beleg/BelegKette` | Gescannte Belege mit Lieferant als Dokument führen (Abschnitt 3.6) |
 | `RechnungsVorschlagService`, `KettenVorschlagService` | Vorschläge in der Bestellübersicht |
 | `LieferantDokumentZuordnungService` | Kosten auf Projekte/Kostenstellen verteilen |
