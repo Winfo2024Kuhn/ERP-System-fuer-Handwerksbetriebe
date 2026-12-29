@@ -13,7 +13,7 @@ import type { TestResult } from '../../settingsApi';
 import { PasswordField, TestResultBanner } from '../../settingsUi';
 import type { Einstellung } from '../../useEinstellung';
 import { useEntwurf } from '../../useEntwurf';
-import { FritzboxAnleitung } from './FritzboxAnleitung';
+import { AndererRouterHinweis, FritzboxAnleitung } from './FritzboxAnleitung';
 import { FritzboxAuswahl } from './FritzboxAuswahl';
 import { entwurfAus, fuerServer, gleicherEntwurf, mitGemeldeten, pruefeEntwurf, type FritzboxEntwurf } from './fritzboxEntwurf';
 import { FritzboxStand } from './FritzboxStand';
@@ -93,7 +93,10 @@ export function FritzboxKarte({ einstellung, onSaved }: FritzboxKarteProps) {
                         </label>
                         <FritzboxStand stand={stand} />
                     </div>
-                    <FritzboxAnleitung startOffen={!stand.passwortGesetzt} />
+                    <div className="flex flex-wrap gap-x-6 gap-y-1">
+                        <FritzboxAnleitung startOffen={!stand.passwortGesetzt} />
+                        <AndererRouterHinweis />
+                    </div>
                     <div className="space-y-3">
                         <div className="grid items-end gap-4 md:grid-cols-3 xl:grid-cols-[1fr_1fr_1fr_auto]">
                             <div>
