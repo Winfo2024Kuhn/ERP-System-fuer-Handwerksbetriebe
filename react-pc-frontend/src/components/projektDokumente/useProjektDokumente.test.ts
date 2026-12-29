@@ -93,6 +93,15 @@ describe('useProjektDokumente', () => {
         expect(result.current.deletingIds.size).toBe(0);
     });
 
+    it('sagt vor dem Löschen, dass aufgehobene Stände mitgelöscht werden', async () => {
+        fetchMock.mockImplementation(() => json([dok({ originalDateiname: 'Tor.sza', staendeAktiv: true })]));
+        const { result } = renderHook(() => useProjektDokumente({ projektId: 5 }));
+        await waitFor(() => expect(result.current.loading).toBe(false));
+        bestaetigen.mockResolvedValueOnce(false);
+        await act(() => result.current.loeschen(result.current.documents[0]));
+        expect(bestaetigen).toHaveBeenLastCalledWith(expect.objectContaining({ message: expect.stringContaining('Die aufgehobenen früheren Stände werden mitgelöscht.') }));
+    });
+
     it('meldet einen gescheiterten Löschversuch und behält die Datei', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         const { result } = renderHook(() => useProjektDokumente({ anfrageId: 8 }));
@@ -104,6 +113,19 @@ describe('useProjektDokumente', () => {
         expect(fetchMock).toHaveBeenCalledWith('/api/anfragen/8/dokumente/1', { method: 'DELETE' });
         expect(toast.error).toHaveBeenCalledWith('Fehler beim Löschen der Datei');
         expect(result.current.documents).toHaveLength(1);
+    });
+
+    it('zeigt beim Löschen die Meldung des Servers, z. B. wenn gerade Stände gesichert werden', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const { result } = renderHook(() => useProjektDokumente({ projektId: 5 }));
+        await waitFor(() => expect(result.current.loading).toBe(false));
+        bestaetigen.mockResolvedValueOnce(true);
+        fetchMock.mockImplementation(() => json({ message: 'Die Stände werden gerade gesichert. Versuch es gleich noch einmal.' }, false));
+
+        await act(() => result.current.loeschen(result.current.documents[0]));
+        expect(toast.error).toHaveBeenCalledWith('Die Stände werden gerade gesichert. Versuch es gleich noch einmal.');
+        expect(result.current.documents).toHaveLength(1);
+        expect(result.current.deletingIds.size).toBe(0);
     });
 
     it('meldet einen Ladefehler, zeigt den Fehlerzustand und lädt auf Wunsch neu', async () => {

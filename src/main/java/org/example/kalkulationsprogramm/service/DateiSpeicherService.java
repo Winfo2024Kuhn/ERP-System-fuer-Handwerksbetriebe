@@ -34,8 +34,10 @@ import org.example.kalkulationsprogramm.repository.AnfrageRepository;
 import org.example.kalkulationsprogramm.repository.ProduktkategorieRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
+import org.example.kalkulationsprogramm.service.dateistaende.StaendeVerwaltung;
 import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
 import org.example.kalkulationsprogramm.util.Rechnungsnummern;
+import org.example.kalkulationsprogramm.util.DateiLoeschung;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
@@ -71,6 +73,7 @@ public class DateiSpeicherService {
     /** Leitet Auftragspreis und Bezahlt-Status aus den Dokumenten ab. */
     private final AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService;
     private final ProjektpreisService projektpreisService;
+    private final StaendeVerwaltung staendeVerwaltung;
     /** Cache der Datei-Ordner-Auflösung; invalidiert sich, wenn der Einstellungs-String wechselt. */
     private volatile String zuletztAufgeloesterDateiOrdner;
     private volatile Path dateiOrdnerCache;
@@ -98,7 +101,9 @@ public class DateiSpeicherService {
             ProduktkategorieMapper produktkategorieMapper,
             SystemSettingsService systemSettingsService,
             AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService,
-            ProjektpreisService projektpreisService) {
+            ProjektpreisService projektpreisService,
+            StaendeVerwaltung staendeVerwaltung) {
+        this.staendeVerwaltung = staendeVerwaltung;
         this.ausgangsGeschaeftsDokumentService = ausgangsGeschaeftsDokumentService;
         this.projektpreisService = projektpreisService;
         this.dokumentRepository = projektDokumentRepository;
@@ -593,13 +598,9 @@ public class DateiSpeicherService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Dieses Dokument gibt es nicht mehr. Vielleicht wurde es inzwischen gelöscht."));
         Long projektId = dokument.getProjekt() != null ? dokument.getProjekt().getId() : null;
-        try {
-            Path dateipfad = this.dokumentenSpeicherplatz.resolve(dokument.getGespeicherterDateiname());
-            Files.deleteIfExists(dateipfad);
-        } catch (IOException e) {
-            // Nur die ID nennen: Originaldateinamen enthalten oft Kunden- oder Personennamen (DSGVO, Log).
-            throw new IllegalStateException("Datei zu Projektdokument " + dokumentID + " konnte nicht gelöscht werden.", e);
-        }
+        staendeVerwaltung.loescheMitDokument(dokument.getGespeicherterDateiname());
+        DateiLoeschung.ersteNachCommit("Projektdokument " + dokumentID,
+                List.of(this.dokumentenSpeicherplatz.resolve(dokument.getGespeicherterDateiname())));
         this.dokumentRepository.delete(dokument);
         if (projektId != null) {
             aktualisiereProjektFinanzstatus(projektId);
@@ -610,19 +611,12 @@ public class DateiSpeicherService {
     public void loescheAnfrageDatei(Long dokumentID) {
         AnfrageDokument dokument = this.anfrageDokumentRepository.findById(dokumentID)
                 .orElseThrow(() -> new RuntimeException("Anfragesdokument konnte nicht gefunden werden!"));
-        try {
-            Path dateipfad = this.anfragenSpeicherplatz.resolve(dokument.getGespeicherterDateiname());
-            if (!Files.deleteIfExists(dateipfad)) {
-                Path hicadPfad = hicadSpeicherplatz().resolve(dokument.getGespeicherterDateiname());
-                if (!Files.deleteIfExists(hicadPfad)) {
-                    Path fallbackPfad = this.dokumentenSpeicherplatz.resolve(dokument.getGespeicherterDateiname());
-                    Files.deleteIfExists(fallbackPfad);
-                }
-            }
-        } catch (IOException e) {
-            throw new RuntimeException("Fehler beim löschen der phyisischen Datei: " + dokument.getOriginalDateiname(),
-                    e);
-        }
+        String dateiname = dokument.getGespeicherterDateiname();
+        staendeVerwaltung.loescheMitDokument(dateiname);
+        Path anfrageDatei = this.anfragenSpeicherplatz.resolve(dateiname);
+        DateiLoeschung.ersteNachCommit("Anfragedokument " + dokumentID, Files.exists(anfrageDatei)
+                ? List.of(anfrageDatei)
+                : List.of(hicadSpeicherplatz().resolve(dateiname), this.dokumentenSpeicherplatz.resolve(dateiname)));
         this.anfrageDokumentRepository.delete(dokument);
     }
 

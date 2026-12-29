@@ -255,7 +255,7 @@ Antworten mit einer Anfrage tragen neben `betrag` (brutto) auch `betragNetto`; b
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `POST` | `/{anfrageID}/dokumente` | Dokumente zur Anfrage hochladen |
+| `POST` | `/{anfrageID}/dokumente` | Dokumente zur Anfrage hochladen (optional `staende=true`: frühere Stände aufheben) |
 | `GET` | `/{anfrageID}/dokumente` | Dokumente der Anfrage (optional `gruppe`) |
 | `GET` | `/{anfrageID}/email-dokumente` | Versendbare Dokumente (Anfrage, AB) für den Mail-Dialog |
 | `DELETE` | `/{anfrageID}/dokumente/{dokumentID}` | Dokument der Anfrage löschen |
@@ -316,7 +316,7 @@ Antworten mit einem Projekt tragen neben `bruttoPreis` auch `nettoPreis`; beim K
 | `DELETE` | `/{projektID}/produktkategorien/{kategorieID}` | Produktkategorie aus dem Projekt entfernen |
 | `GET` | `/{projektID}/produktkategorien/{ppkId}/referenziert` | Hängen Zeitbuchungen an dieser Projekt-Kategorie? |
 | `DELETE` | `/{projektID}` | Projekt löschen |
-| `POST` | `/{projektID}/dokumente` | Dokumente zum Projekt hochladen |
+| `POST` | `/{projektID}/dokumente` | Dokumente zum Projekt hochladen (optional `staende=true`: frühere Stände aufheben) |
 | `GET` | `/{projektID}/dokumente` | Dokumente des Projekts |
 | `GET` | `/{projektID}/rechnungen` | Rechnungen des Projekts |
 | `GET` | `/{projektID}/eingangsrechnungen` | Zugeordnete Lieferanten-Rechnungen (Nachkalkulation „Materialkosten“) |
@@ -343,6 +343,17 @@ Antworten mit einem Projekt tragen neben `bruttoPreis` auch `nettoPreis`; beim K
 | `DELETE` | `/{projektId}/notizen/{notizId}` | Notiz löschen |
 | `POST` | `/{projektId}/notizen/{notizId}/bilder` | Bild zu einer Notiz hochladen |
 | `DELETE` | `/{projektId}/notizen/{notizId}/bilder/{bildId}` | Bild einer Notiz löschen |
+
+### DateiStaendeController
+
+**Basis-URL:** `/api/datei-staende/{dateiname}` – frühere Stände von Excel-, HiCAD- und Tenado-Dateien, Regeln und Felder in `docs/datei-staende-api.md`
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/` | Aufgehobene Stände, Speicherbedarf und `letzterFehler` (`null`, `KEIN_PLATZ`, `NICHT_LESBAR`) |
+| `PUT` | `/` | Aufheben ein- oder ausschalten (`{"aktiv": true}`); Ausschalten löscht alle Stände |
+| `GET` | `/{standId}/download` | Stand herunterladen (409, wenn er beschädigt ist) |
+| `POST` | `/{standId}/wiederherstellen` | Stand in den Datei-Ordner zurückholen |
 
 ### BaustellenblattController
 

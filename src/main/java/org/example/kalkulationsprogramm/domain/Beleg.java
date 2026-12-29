@@ -288,7 +288,7 @@ public class Beleg {
     @Column(name = "ki_kostenkonto_hinweis", length = 255)
     private String kiKostenkontoHinweis;
 
-    // ===================== Scan aus der Handy-App (V485) =====================
+    // ===================== Scan aus der Handy-App (V486) =====================
 
     /**
      * Gesetzt, wenn der Scan nicht angenommen wurde, weil der Mitarbeiter diese Dokumentart nicht scannen darf. Der

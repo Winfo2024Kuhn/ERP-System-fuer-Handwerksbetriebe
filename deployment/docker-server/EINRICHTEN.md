@@ -224,6 +224,8 @@ So erfährst du als Betreuer von Problemen, auch wenn beim Kunden niemand ins ER
 - [ ] [Tailscale](https://tailscale.com) auf dem PC installieren und mit dem Konto des
       Betriebs anmelden. In der Tailscale-Verwaltung unter *DNS* „MagicDNS“ und „HTTPS
       Certificates“ einschalten.
+- [ ] Nutzen Mitarbeiter die Handy-App schon unter einer anderen Adresse: jetzt alle Handys
+      abgleichen lassen. Offline-Buchungen gehören zur alten Adresse.
 - [ ] In der `.env`:
 
   ```ini

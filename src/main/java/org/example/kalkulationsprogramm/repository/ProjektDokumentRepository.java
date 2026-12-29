@@ -264,5 +264,8 @@ public interface ProjektDokumentRepository extends JpaRepository<ProjektDokument
 
   Optional<ProjektDokument> findByGespeicherterDateinameIgnoreCase(String gespeicherterDateiname);
 
+  /** Gibt es überhaupt ein Dokument? Hört beim ersten Treffer auf. */
+  boolean existsByIdIsNotNull();
+
   Optional<ProjektDokument> findByOriginalDateinameIgnoreCase(String originalDateiname);
 }

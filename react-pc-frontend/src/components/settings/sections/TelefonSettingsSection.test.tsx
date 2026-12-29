@@ -167,6 +167,17 @@ describe('TelefonSettingsSection', () => {
         expect(await screen.findByRole('button', { name: 'So richtest du die FRITZ!Box ein' })).toHaveAttribute('aria-expanded', 'false');
     });
 
+    it('erklärt auch bei eingerichteter Anbindung, wie es mit einem anderen Router geht', async () => {
+        stubbe();
+        zeige();
+        fireEvent.click(await screen.findByRole('button', { name: 'Keine FRITZ!Box als Router?' }));
+        expect(screen.getByText(/hinter deinen Router hängen/)).toHaveTextContent(/Telefonie-Zugangsdaten von deinem Anbieter/);
+        expect(screen.getByText(/Betriebsart „IP-Client“/)).toHaveTextContent(/feste IP-Adresse/);
+        expect(screen.getByText(/Weitere Ausnahmen/)).toHaveTextContent(/im ERP-Ordner.*mit Komma/);
+        expect(screen.getByText('NETZSPERRE_AUSNAHMEN=192.168.1.20:49000,192.168.1.20:1012')).toBeInTheDocument();
+        expect(screen.getByText(/Ohne FRITZ!Box bleibt nur die Telefon-Anbindung aus/)).toBeInTheDocument();
+    });
+
     it('enthält den Bereich „FRITZ!Box-Telefonbuch“', async () => {
         stubbe();
         zeige('telefonbuch');

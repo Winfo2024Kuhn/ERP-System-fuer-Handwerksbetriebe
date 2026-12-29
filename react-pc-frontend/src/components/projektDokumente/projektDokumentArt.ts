@@ -14,17 +14,12 @@ export const isPdfFile = (doc: ProjektDokument): boolean => {
     return filename.endsWith('.pdf');
 };
 
-/** Excel, HiCAD (`.sza`) und Tenado (`.tcd`) öffnen im Programm über den Netzwerkpfad. */
-export const shouldOpenViaNetwork = (doc: ProjektDokument): boolean => {
-    const filename = doc.originalDateiname?.toLowerCase() || '';
-    return (
-        filename.endsWith('.xls') ||
-        filename.endsWith('.xlsx') ||
-        filename.endsWith('.xlsm') ||
-        filename.endsWith('.sza') ||
-        filename.endsWith('.tcd')
-    );
-};
+/** Excel, HiCAD (`.sza`) und Tenado (`.tcd`): Dateien, die man unter demselben Namen weiterbearbeitet. */
+export const istBearbeitbareDatei = (dateiname: string | undefined): boolean =>
+    /\.(xls|xlsx|xlsm|sza|tcd)$/i.test(dateiname ?? '');
+
+/** Bearbeitbare Dateien öffnen im Programm über den Netzwerkpfad. */
+export const shouldOpenViaNetwork = (doc: ProjektDokument): boolean => istBearbeitbareDatei(doc.originalDateiname);
 
 /** Öffnet die Datei über das openfile://-Protokoll; `false`, wenn kein Netzwerkpfad bekannt ist. */
 export const openViaNetworkPath = (doc: ProjektDokument): boolean => {

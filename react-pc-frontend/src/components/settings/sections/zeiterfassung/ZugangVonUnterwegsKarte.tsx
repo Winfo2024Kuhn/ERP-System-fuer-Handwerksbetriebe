@@ -1,12 +1,10 @@
 import type { ReactNode } from 'react';
 import { AlertTriangle, Globe } from 'lucide-react';
 import { KartenFuss } from '../../../themen/KartenFuss';
-import { Aufklappbar } from '../../../ui/aufklappbar';
 import { AuswahlKarten } from '../../AuswahlKarten';
 import { EinstellungsKarte } from '../../EinstellungsKarte';
 import type { Einstellung } from '../../useEinstellung';
 import { useEntwurf } from '../../useEntwurf';
-import { AndereWege } from './AndereWege';
 import { zeiterfassungApi, type ZugangStand } from './zeiterfassungApi';
 
 function wann(iso: string): string {
@@ -14,7 +12,7 @@ function wann(iso: string): string {
 }
 
 function Befehl({ children }: { children: ReactNode }) {
-    return <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-800 [overflow-wrap:anywhere]">{children}</code>;
+    return <code className="inline-block max-w-full rounded bg-slate-100 px-1.5 font-mono text-slate-800 [overflow-wrap:anywhere]">{children}</code>;
 }
 
 /**
@@ -66,39 +64,62 @@ export function ZugangVonUnterwegsKarte({ einstellung, onSaved }: { einstellung:
                     { wert: 'funnel', titel: 'Über Tailscale Funnel freigeben', text: 'Die Zeiterfassung ist ohne App aus dem Internet erreichbar. Der Rest des ERP bleibt gesperrt.' },
                 ]}
             />
-            <Schritte funnel={funnel} />
-            <p className="text-xs text-slate-500">
-                Letzte Anfrage über Funnel:{' '}
-                {stand?.letzteFunnelAnfrage
-                    ? `${wann(stand.letzteFunnelAnfrage)}, ${stand.letzteFunnelAnfrageAbgewiesen ? 'abgewiesen' : 'angenommen'}`
-                    : 'keine seit dem Start des ERP'}
-            </p>
-            <Aufklappbar titel="Andere Wege ohne Tailscale"><AndereWege /></Aufklappbar>
+            {funnel ? <FunnelSchritte /> : <AppSchritte />}
+            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+                {funnel && (
+                    <p className="text-sm text-slate-700">
+                        Zurück zur App-Lösung: am Server <Befehl>tailscale serve --bg 8080</Befehl>, dann hier umstellen.
+                    </p>
+                )}
+                <p className="text-xs text-slate-500">
+                    Letzte Anfrage über Funnel:{' '}
+                    {stand?.letzteFunnelAnfrage
+                        ? `${wann(stand.letzteFunnelAnfrage)}, ${stand.letzteFunnelAnfrageAbgewiesen ? 'abgewiesen' : 'angenommen'}`
+                        : 'keine seit dem Start des ERP'}
+                </p>
+            </div>
         </EinstellungsKarte>
     );
 }
 
-function Schritte({ funnel }: { funnel: boolean }) {
-    const adresse = <Befehl>{`${window.location.origin}/zeiterfassung`}</Befehl>;
+const SCHRITTE = 'list-inside list-decimal space-y-1 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700';
+
+function AppSchritte() {
     return (
-        <ol className="list-inside list-decimal space-y-1.5 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
-            {funnel ? (
-                <>
-                    <li>
-                        Am Server einmal in der Eingabeaufforderung: <Befehl>tailscale funnel --bg 8080</Befehl>.
-                        {' '}Beim ersten Mal führt Tailscale durch das Einschalten von Funnel.
-                    </li>
-                    <li>Hier „Über Tailscale Funnel freigeben“ wählen und speichern.</li>
-                    <li>Testen: Handy <strong>ohne</strong> Tailscale im Mobilfunk, Adresse {adresse} öffnen und den QR-Code scannen.</li>
-                    <li>Zurück zur App-Lösung: am Server <Befehl>tailscale serve --bg 8080</Befehl>, dann hier umstellen.</li>
-                </>
-            ) : (
-                <>
-                    <li>Tailscale-App auf dem Handy installieren (App Store bzw. Google Play).</li>
-                    <li>Mit dem Firmen-Konto anmelden oder in der Tailscale-Verwaltung einladen lassen.</li>
-                    <li>Zeiterfassung öffnen: {adresse} und den QR-Code scannen.</li>
-                </>
-            )}
+        <ol className={SCHRITTE}>
+            <li>Tailscale-App auf dem Handy installieren (App Store bzw. Google Play).</li>
+            <li>Mit dem Firmen-Konto anmelden oder in der Tailscale-Verwaltung einladen lassen.</li>
+            <li>Zeiterfassung öffnen: <Befehl>{`${window.location.origin}/zeiterfassung`}</Befehl> und den QR-Code scannen.</li>
+        </ol>
+    );
+}
+
+/** Kurzfassung von docs/INSTALLATION.md, Variante 1b. Die Funnel-Adresse kennt nur Tailscale, deshalb steht hier keine aus dem Browser. */
+function FunnelSchritte() {
+    return (
+        <ol className={SCHRITTE}>
+            <li>Zuerst alle Handys abgleichen lassen. Noch nicht übertragene Buchungen gehören zur alten Adresse.</li>
+            <li>
+                Tailscale am Server installieren und mit dem Firmenkonto anmelden. In der Tailscale-Verwaltung unter „DNS“
+                MagicDNS und HTTPS Certificates einschalten.
+            </li>
+            <li>
+                Am Server einmal in der Eingabeaufforderung (als Administrator): <Befehl>tailscale funnel --bg 8080</Befehl>{' '}
+                (bei geändertem <Befehl>APP_PORT</Befehl> dessen Wert). Beim ersten Mal führt Tailscale durch das Einschalten
+                von Funnel. <Befehl>tailscale funnel status</Befehl> zeigt danach die Adresse.
+            </li>
+            <li>Hier „Über Tailscale Funnel freigeben“ wählen und speichern.</li>
+            <li>
+                Im Docker-Paket in der <Befehl>.env</Befehl> im ERP-Ordner eintragen: <Befehl>APP_ADRESSE=127.0.0.1</Befehl>,{' '}
+                <Befehl>LOKALER_PROXY=ja</Befehl> und die Adresse für die QR-Codes, ohne /zeiterfassung am Ende:{' '}
+                <Befehl>{'ZEITERFASSUNG_URL=https://<rechnername>.<tailnet>.ts.net'}</Befehl>. Danach im selben
+                Ordner <Befehl>docker compose up -d app</Befehl>. Andere Büro-PCs erreichen das ERP ab dann nur noch über Tailscale.
+                {' '}Ohne Docker: die Adresse als <Befehl>zeiterfassung.base-url</Befehl> in
+                {' '}<Befehl>application-local.properties</Befehl> eintragen und das ERP neu starten.
+            </li>
+            <li>
+                Testen: Am Handy <strong>ohne WLAN und ohne Tailscale</strong> den QR-Code neu scannen. Die Zeiterfassung muss sich öffnen.
+            </li>
         </ol>
     );
 }

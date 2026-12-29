@@ -71,6 +71,9 @@ class ProjektControllerTest {
         private DateiSpeicherService dateiSpeicherService;
 
         @MockitoBean
+        private org.example.kalkulationsprogramm.service.dateistaende.DokumentStaende dokumentStaende;
+
+        @MockitoBean
         private ProjektManagementService projektManagementService;
 
         @MockitoBean

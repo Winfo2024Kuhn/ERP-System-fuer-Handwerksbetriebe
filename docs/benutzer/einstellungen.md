@@ -116,7 +116,7 @@ Unter **Einstellungen → Zeiterfassung**:
 - „Stunden für den Steuerberater“: Iststunden oder Sollstunden im monatlichen Versand aus dem Report Centre.
 - „DATEV“: siehe [DATEV-Export](datev-lodas-export.md). Oben rechts in der Karte schaltest du zwischen „Zugang & Stunden“, „Lohnarten“ und „Mitarbeiter“ um; ein „Speichern“ gilt für alle drei.
 - „Link und QR-Codes“: die Adresse der Handy-App zum Kopieren und der Weg zum Mitarbeiter, dort „QR-Code“.
-- „Zugang von unterwegs“: wie die Handys die App außerhalb des Büros erreichen (empfohlen über die Tailscale-App).
+- „Zugang von unterwegs“: wie die Handys die App außerhalb des Büros erreichen. Empfohlen ist die Tailscale-App auf jedem Handy. Ohne App geht es mit „Über Tailscale Funnel freigeben“: Dann ist nur die Zeiterfassung aus dem Internet erreichbar, der Rest des ERP bleibt gesperrt. Die Schritte für beide Wege stehen in der Karte, Einzelheiten in der [Installationsanleitung](../INSTALLATION.md#variante-1b-tailscale-funnel--handys-ohne-tailscale-app).
 
 ## Kalender: Website-Anfragen und wer was sieht
 
@@ -176,6 +176,8 @@ Unter **Einstellungen → Telefon → FRITZ!Box**:
 2. „Telefon-Anbindung aktiv“ anhaken, „Adresse der FRITZ!Box“, „Benutzer“ und „Passwort“ eintragen.
 3. „Verbindung testen“. Danach die „Geschäftsnummern“ und „Anrufbeantworter“ anhaken, die das Programm abrufen soll.
 4. „Speichern“.
+
+**Keine FRITZ!Box als Router?** Du kannst eine FRITZ!Box hinter deinen Router hängen und nur zum Telefonieren nutzen. Dafür brauchst du die Telefonie-Zugangsdaten von deinem Anbieter. Stell die Box so ein, dass sie den Internetzugang deines Routers mitbenutzt (Betriebsart „IP-Client“), und gib ihr eine feste IP-Adresse. Sonst hat sie ein eigenes Netz und das ERP erreicht sie nicht. Diese Adresse trägst du als „Adresse der FRITZ!Box“ ein. Im Docker-Paket muss sie auch in der `.env` im ERP-Ordner bei `NETZSPERRE_AUSNAHMEN` stehen (Ports 49000 und 1012). Weitere Ausnahmen, die dort schon stehen, mit Komma getrennt behalten. Danach im selben Ordner `docker compose up -d netzsperre`. Ohne FRITZ!Box bleibt nur die Telefon-Anbindung aus, alles andere funktioniert normal.
 
 Links gibt es drei weitere Themen. „Ältere Anrufe abrufen“ holt einmalig frühere Anrufe, „FRITZ!Box-Telefonbuch“ überträgt die Kontakte auf die Telefone. Unter „Telefon an diesem Rechner“ wählt man, welches Telefon bei „Zurückrufen“ klingelt. Wer die Anrufe sieht, regelt das Abteilungsrecht „Anrufe & Anrufbeantworter“.
 
