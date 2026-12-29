@@ -29,6 +29,11 @@ describe('SeitenPanel', () => {
         expect(screen.getByRole('button', { name: 'Bearbeiten' })).toBeInTheDocument();
     });
 
+    it('zeigt einen Zusatz neben dem Titel, ohne ihn in den Namen zu nehmen', () => {
+        render(<SeitenPanel offen onOffenChange={vi.fn()} titel="Frühere Stände" titelZusatz={<button type="button">Info</button>}>x</SeitenPanel>);
+        expect(screen.getByRole('dialog', { name: 'Frühere Stände' })).toContainElement(screen.getByRole('button', { name: 'Info' }));
+    });
+
     it('schließt mit Escape und gibt den Fokus an den Auslöser zurück', async () => {
         const onOffenChange = vi.fn();
         render(<Beispiel onOffenChange={onOffenChange} />);

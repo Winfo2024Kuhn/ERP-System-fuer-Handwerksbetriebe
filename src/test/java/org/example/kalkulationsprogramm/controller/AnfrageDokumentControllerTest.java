@@ -2,6 +2,7 @@ package org.example.kalkulationsprogramm.controller;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.example.kalkulationsprogramm.domain.AnfrageDokument;
@@ -12,14 +13,17 @@ import org.example.kalkulationsprogramm.dto.Anfrage.AnfrageDokumentResponseDto;
 import org.example.kalkulationsprogramm.mapper.AnfrageDokumentMapper;
 import org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService;
 import org.example.kalkulationsprogramm.service.DateiSpeicherService;
+import org.example.kalkulationsprogramm.service.dateistaende.DokumentStaende;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.server.ResponseStatusException;
 
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
@@ -38,7 +42,13 @@ class AnfrageDokumentControllerTest {
 
     private static AnfrageDokumentController neuerController(AngemeldeterMitarbeiterService angemeldet,
             DateiSpeicherService dateiSpeicher) {
-        return new AnfrageDokumentController(dateiSpeicher, angemeldet, new AnfrageDokumentMapper(dateiSpeicher));
+        return neuerController(angemeldet, dateiSpeicher, mock(DokumentStaende.class));
+    }
+
+    private static AnfrageDokumentController neuerController(AngemeldeterMitarbeiterService angemeldet,
+            DateiSpeicherService dateiSpeicher, DokumentStaende staende) {
+        return new AnfrageDokumentController(dateiSpeicher, angemeldet, new AnfrageDokumentMapper(dateiSpeicher),
+                staende);
     }
 
     private static Mitarbeiter mitarbeiter(long id) {
@@ -60,7 +70,7 @@ class AnfrageDokumentControllerTest {
         when(dateiSpeicher.speichereAnfragesDatei(any(), eq(1L), any(), any())).thenAnswer(inv -> gespeichertesDokument());
         var datei = new MockMultipartFile("datei", "plan.pdf", "application/pdf", "data".getBytes());
 
-        var antwort = controller.uploadDokument(1L, List.of(datei), null, auth);
+        var antwort = controller.uploadDokument(1L, List.of(datei), null, false, auth);
 
         assertEquals(200, antwort.getStatusCode().value());
         verify(dateiSpeicher).speichereAnfragesDatei(datei, 1L,
@@ -78,7 +88,7 @@ class AnfrageDokumentControllerTest {
         var datei = new MockMultipartFile("datei", "foto.jpg", "image/jpeg", "data".getBytes());
 
         var antwort = controller.uploadDokument(1L, List.of(datei),
-                DokumentGruppe.BILDER, auth);
+                DokumentGruppe.BILDER, false, auth);
 
         assertEquals(200, antwort.getStatusCode().value());
         verify(dateiSpeicher).speichereAnfragesDatei(datei, 1L,
@@ -102,7 +112,7 @@ class AnfrageDokumentControllerTest {
         var datei = new MockMultipartFile("datei", "Kalkulation_Mustermann." + endung,
                 "application/octet-stream", "data".getBytes());
 
-        var antwort = controller.uploadDokument(1L, List.of(datei), null, auth);
+        var antwort = controller.uploadDokument(1L, List.of(datei), null, false, auth);
 
         assertEquals(200, antwort.getStatusCode().value());
         assertEquals("\\\\SERVER\\Zeichnungen\\abc_Kalkulation_Mustermann." + endung,
@@ -119,7 +129,7 @@ class AnfrageDokumentControllerTest {
         when(dateiSpeicher.speichereAnfragesDatei(any(), eq(1L), any(), any())).thenAnswer(inv -> gespeichertesDokument());
         var datei = new MockMultipartFile("datei", "plan.pdf", "application/pdf", "data".getBytes());
 
-        var antwort = controller.uploadDokument(1L, List.of(datei), null, auth);
+        var antwort = controller.uploadDokument(1L, List.of(datei), null, false, auth);
 
         assertEquals(200, antwort.getStatusCode().value());
         assertNull(erstesDokument(antwort).getNetzwerkPfad());
@@ -142,8 +152,9 @@ class AnfrageDokumentControllerTest {
     // ==================== Dokumente über HTTP: Felder, Filter, Sortierung ====================
 
     private final DateiSpeicherService dateien = mock(DateiSpeicherService.class);
+    private final DokumentStaende staende = mock(DokumentStaende.class);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(neuerController(
-            mock(AngemeldeterMitarbeiterService.class), dateien)).build();
+            mock(AngemeldeterMitarbeiterService.class), dateien, staende)).build();
 
     private static <T extends AnfrageDokument> T dokument(T dokument, long id, String name, String typ, LocalDate datum) {
         dokument.setId(id);
@@ -207,7 +218,8 @@ class AnfrageDokumentControllerTest {
                 .andExpect(jsonPath("$[0].keys()", containsInAnyOrder("id", "originalDateiname",
                         "gespeicherterDateiname", "dateityp", "url", "thumbnailUrl", "dokumentGruppe", "uploadDatum",
                         "emailVersandDatum", "anrede", "rechnungsnummer", "rechnungsdatum", "faelligkeitsdatum",
-                        "geschaeftsdokumentart", "rechnungsbetrag", "bezahlt", "netzwerkPfad")))
+                        "geschaeftsdokumentart", "rechnungsbetrag", "bezahlt", "netzwerkPfad", "staendeMoeglich",
+                        "staendeAktiv")))
                 .andExpect(jsonPath("$[0].url").value("/api/dokumente/abc_1"))
                 .andExpect(jsonPath("$[0].thumbnailUrl").value(nullValue()))
                 .andExpect(jsonPath("$[0].dokumentGruppe").value("DIVERSE_DOKUMENTE"))
@@ -256,6 +268,41 @@ class AnfrageDokumentControllerTest {
         mvc.perform(delete("/api/anfragen/1/dokumente/9")).andExpect(status().isNotFound());
 
         verify(dateien).loescheAnfrageDatei(5L);
+    }
+
+    /** Ein Zeitlimit an der Sperre ist kein „nicht gefunden“: Der Nutzer soll es noch einmal versuchen. */
+    @Test
+    void dokumentLoeschenWaehrendGesichertWirdGibt409() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.CONFLICT, "Warte kurz")).when(dateien).loescheAnfrageDatei(5L);
+
+        mvc.perform(delete("/api/anfragen/1/dokumente/5")).andExpect(status().isConflict());
+    }
+
+    @Test
+    void hochladenUndListeZeigenFruehereStaende() throws Exception {
+        var tabelle = dokument(new AnfrageDokument(), 1L, "Kalkulation.xlsx", null, null);
+        when(dateien.speichereAnfragesDatei(any(), eq(1L), any(), any())).thenReturn(tabelle);
+        when(dateien.holeDokumenteZuAnfrage(1L)).thenReturn(List.of(tabelle));
+        doAnswer(inv -> markiere(inv.getArgument(1))).when(staende).nachHochladen(eq(true), any());
+        doAnswer(inv -> markiere(inv.getArgument(0))).when(staende).ergaenze(any());
+
+        mvc.perform(multipart("/api/anfragen/1/dokumente").file(pdf("Kalkulation.xlsx")).param("staende", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].staendeMoeglich").value(true))
+                .andExpect(jsonPath("$[0].staendeAktiv").value(true));
+        mvc.perform(get("/api/anfragen/1/dokumente"))
+                .andExpect(jsonPath("$[0].staendeAktiv").value(true));
+        mvc.perform(multipart("/api/anfragen/1/dokumente").file(pdf("Kalkulation.xlsx")))
+                .andExpect(status().isOk());
+        verify(staende).nachHochladen(eq(false), any());
+    }
+
+    private static Object markiere(Collection<AnfrageDokumentResponseDto> dtos) {
+        dtos.forEach(d -> {
+            d.setStaendeMoeglich(true);
+            d.setStaendeAktiv(true);
+        });
+        return null;
     }
 
     @Test

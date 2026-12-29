@@ -1,5 +1,7 @@
 package org.example.kalkulationsprogramm.dto.Projekt;
 
+import org.example.kalkulationsprogramm.dto.dateistaende.DokumentMitStaenden;
+
 import lombok.Getter;
 import lombok.Setter;
 
@@ -8,9 +10,11 @@ import java.time.LocalDate;
 
 @Getter
 @Setter
-public class ProjektDokumentResponseDto {
+public class ProjektDokumentResponseDto implements DokumentMitStaenden {
     private Long id;
     private String originalDateiname;
+    /** Name auf dem Server (UUID + Endung), Schlüssel für die früheren Stände. */
+    private String gespeicherterDateiname;
     private String dateityp;
     private String url;
     /** Verkleinertes Vorschaubild (max. 300 px) für die Kachelansicht. */
@@ -51,5 +55,9 @@ public class ProjektDokumentResponseDto {
     // Upload-Tracking: Wer hat das Dokument hochgeladen?
     private String uploadedByVorname;
     private String uploadedByNachname;
+
+    /** Frühere Stände: passende Dateiart bzw. eingeschaltet. Nur in Dokumentliste und Antwort beim Hochladen. */
+    private boolean staendeMoeglich;
+    private boolean staendeAktiv;
 }
 

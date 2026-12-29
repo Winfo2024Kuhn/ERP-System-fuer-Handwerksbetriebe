@@ -125,7 +125,8 @@ class FlywayMigrationenTest {
             Map.entry("V481__krankheitstage_automatisch.sql", -149034803),
             Map.entry("V482__kunde_ansprechpartner.sql", 23157762),
             Map.entry("V483__mahnung_per_post.sql", -866126939),
-            Map.entry("V484__anfrage_zugang_mail.sql", 1151892795));
+            Map.entry("V484__anfrage_zugang_mail.sql", 1151892795),
+            Map.entry("V485__datei_staende.sql", 1930130396));
 
     private static final char BOM = 0xFEFF;
 

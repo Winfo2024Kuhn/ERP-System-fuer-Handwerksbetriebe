@@ -57,6 +57,7 @@ import org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentKette;
 import org.example.kalkulationsprogramm.service.nachkalkulation.Lieferantenanteile;
 import org.example.kalkulationsprogramm.service.PdfAiExtractorService;
+import org.example.kalkulationsprogramm.service.dateistaende.DokumentStaende;
 import org.example.kalkulationsprogramm.service.erfolgsanalyse.ErfolgsanalyseAbfrage;
 import org.example.kalkulationsprogramm.service.nummern.AuftragsnummerVorschau;
 import org.example.kalkulationsprogramm.service.nummern.StandardAuftragsnummer;
@@ -119,6 +120,7 @@ public class ProjektController {
     private final DokumentFreigabeService dokumentFreigabeService;
     private final ErfolgsanalyseAbfrage erfolgsanalyseAbfrage;
     private final AuftragsnummerVorschau auftragsnummerVorschau;
+    private final DokumentStaende dokumentStaende;
 
     /**
      * Liefert pro angefragter Projekt-ID die jüngste relevante digitale Freigabe
@@ -375,6 +377,7 @@ public class ProjektController {
     public ResponseEntity<List<ProjektDokumentResponseDto>> uploadDokument(@PathVariable Long projektID,
             @RequestParam("datei") List<MultipartFile> dateien,
             @RequestParam(value = "gruppe", required = false) DokumentGruppe gruppe,
+            @RequestParam(value = "staende", defaultValue = "false") boolean staende,
             @RequestHeader(value = "X-Lieferant-Id", required = false) Long lieferantId,
             Authentication authentication) {
         try {
@@ -407,6 +410,7 @@ public class ProjektController {
                         finalUploadedBy, finalLieferant, overrideFilename);
                 return mappeDokumentZuDto(dokument);
             }).toList();
+            dokumentStaende.nachHochladen(staende, dtos);
             return ResponseEntity.ok(dtos);
         } catch (Exception exception) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(null);
@@ -463,6 +467,7 @@ public class ProjektController {
         List<ProjektDokumentResponseDto> dtos = dokumente.stream()
                 .map(this::mappeDokumentZuDto)
                 .toList();
+        dokumentStaende.ergaenze(dtos);
         return ResponseEntity.ok(dtos);
     }
 
@@ -806,6 +811,7 @@ public class ProjektController {
         ProjektDokumentResponseDto dto = new ProjektDokumentResponseDto();
         dto.setId(dokument.getId());
         dto.setOriginalDateiname(dokument.getOriginalDateiname());
+        dto.setGespeicherterDateiname(dokument.getGespeicherterDateiname());
         dto.setDateityp(dokument.getDateityp());
         // AusgangsGeschaeftsDokument-Einträge: PDF-Datei noch nicht gespeichert → Fallback-URL
         String gespeichert = dokument.getGespeicherterDateiname();

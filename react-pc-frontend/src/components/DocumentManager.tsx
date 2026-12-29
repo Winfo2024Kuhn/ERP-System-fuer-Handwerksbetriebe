@@ -6,6 +6,9 @@ import { DokumentGruppenKarte } from './projektDokumente/DokumentGruppenKarte';
 import { ProjektDokumentVorschau } from './projektDokumente/ProjektDokumentVorschau';
 import { ladeDokumentHerunter, oeffneDokumentExtern } from './projektDokumente/dokumentOeffnen';
 import { gruppiereDokumente, isImageFile, openViaNetworkPath, shouldOpenViaNetwork } from './projektDokumente/projektDokumentArt';
+import { DateiStaendePanel } from './projektDokumente/staende/DateiStaendePanel';
+import { StaendeHochladenDialog } from './projektDokumente/staende/StaendeHochladenDialog';
+import { useStaendeFrage } from './projektDokumente/staende/useStaendeFrage';
 import { LADEFEHLER_DOKUMENTE, useProjektDokumente } from './projektDokumente/useProjektDokumente';
 import { VerbindungsHinweis } from './ui/lade-anzeige';
 
@@ -20,9 +23,12 @@ interface DocumentManagerProps {
  * Setzt nur zusammen; Teile und Logik liegen in `components/projektDokumente/`.
  */
 export default function DocumentManager({ projektId, anfrageId, className }: DocumentManagerProps) {
-    const { documents, loading, fehler, neuLaden, uploadingGroups, deletingIds, hochladen, loeschen } = useProjektDokumente({ projektId, anfrageId });
+    const { documents, loading, fehler, neuLaden, uploadingGroups, deletingIds, hochladen, loeschen, merkeStaende } = useProjektDokumente({ projektId, anfrageId });
     const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
     const [previewDoc, setPreviewDoc] = useState<ProjektDokument | null>(null);
+
+    const [staendeDoc, setStaendeDoc] = useState<ProjektDokument | null>(null);
+    const staendeFrage = useStaendeFrage(hochladen);
 
     const groupedDocuments = gruppiereDokumente(documents);
 
@@ -75,12 +81,31 @@ export default function DocumentManager({ projektId, anfrageId, className }: Doc
                     isUploading={uploadingGroups.has(gruppe)}
                     deletingIds={deletingIds}
                     onToggle={() => toggleGroup(gruppe)}
-                    onUpload={(files) => hochladen(files, gruppe)}
+                    onUpload={(files) => staendeFrage.hochladen(files, gruppe)}
                     onDelete={loeschen}
                     onOpen={handleOpen}
                     onDownload={ladeDokumentHerunter}
+                    onStaende={setStaendeDoc}
                 />
             ))}
+
+            {staendeFrage.dateien && (
+                <StaendeHochladenDialog
+                    dateien={staendeFrage.dateien}
+                    onHochladen={staendeFrage.antworte}
+                    onAbbrechen={staendeFrage.abbrechen}
+                />
+            )}
+
+            {staendeDoc?.gespeicherterDateiname && (
+                <DateiStaendePanel
+                    key={staendeDoc.id}
+                    doc={staendeDoc}
+                    dateiname={staendeDoc.gespeicherterDateiname}
+                    onAktiv={merkeStaende}
+                    onSchliessen={() => setStaendeDoc(null)}
+                />
+            )}
 
             {previewDoc && (
                 <ProjektDokumentVorschau
