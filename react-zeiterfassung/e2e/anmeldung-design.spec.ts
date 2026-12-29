@@ -59,7 +59,7 @@ test('Anleitung iPhone ist vorgewählt und auf kleinem Bildschirm bis zum Ende s
     const anleitung = await oeffneAnleitung(page)
     await expect(anleitung.getByRole('button', { name: 'iPhone' })).toHaveAttribute('aria-pressed', 'true')
     await designPruefung(page, testInfo, 'anleitung-iphone-klein')
-    const letzterSchritt = anleitung.getByText('Scanne dort deinen QR-Code.')
+    const letzterSchritt = anleitung.getByText('Bist du dort nicht angemeldet, scanne deinen QR-Code.')
     await letzterSchritt.scrollIntoViewIfNeeded()
     await expect(letzterSchritt).toBeInViewport({ ratio: 1 })
 })

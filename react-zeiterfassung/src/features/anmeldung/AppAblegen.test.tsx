@@ -15,13 +15,13 @@ afterEach(() => {
 })
 
 describe('AppAblegen', () => {
-    it('zeigt ohne Android-Kennung die iPhone-Schritte und den Hinweis zur Reihenfolge', () => {
+    it('zeigt ohne Android-Kennung die iPhone-Schritte', () => {
         render(<AppAblegen />)
         const anleitung = oeffne()
         expect(anleitung.getByRole('button', { name: 'iPhone' })).toHaveAttribute('aria-pressed', 'true')
         expect(anleitung.getByText('Diese Seite in Safari öffnen')).toBeInTheDocument()
         expect(anleitung.getByText('„Zu Home-Bildschirm hinzufügen“ antippen')).toBeInTheDocument()
-        expect(anleitung.getByText(/Erst ablegen, dann anmelden/)).toBeInTheDocument()
+        expect(anleitung.getByText('Bist du dort nicht angemeldet, scanne deinen QR-Code.')).toBeInTheDocument()
         expect(anleitung.getAllByRole('listitem')).toHaveLength(5)
     })
 
@@ -31,7 +31,6 @@ describe('AppAblegen', () => {
         const anleitung = oeffne()
         expect(anleitung.getByRole('button', { name: 'Android' })).toHaveAttribute('aria-pressed', 'true')
         expect(anleitung.getByText('Diese Seite in Chrome öffnen')).toBeInTheDocument()
-        expect(anleitung.queryByText(/Erst ablegen, dann anmelden/)).not.toBeInTheDocument()
         expect(anleitung.getAllByRole('listitem')).toHaveLength(4)
     })
 

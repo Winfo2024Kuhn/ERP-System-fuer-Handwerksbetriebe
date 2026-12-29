@@ -23,7 +23,7 @@ export const ABLEGEN_SCHRITTE: Record<AnleitungsGeraet, Schritt[]> = {
         },
         {
             titel: '„Handwerkerprogramm“ vom Home-Bildschirm öffnen',
-            text: 'Scanne dort deinen QR-Code.',
+            text: 'Bist du dort nicht angemeldet, scanne deinen QR-Code.',
             symbol: QrCode,
         },
     ],
@@ -37,7 +37,7 @@ export const ABLEGEN_SCHRITTE: Record<AnleitungsGeraet, Schritt[]> = {
         },
         {
             titel: '„Handwerkerprogramm“ vom Startbildschirm öffnen',
-            text: 'Melde dich dort an.',
+            text: 'Bist du dort nicht angemeldet, scanne deinen QR-Code.',
             symbol: Smartphone,
         },
     ],

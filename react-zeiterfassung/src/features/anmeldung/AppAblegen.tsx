@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronRight, Info, Smartphone, X } from 'lucide-react'
+import { ChevronRight, Smartphone, X } from 'lucide-react'
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle, DrawerTrigger } from '../../components/ui/drawer'
 import { cn } from '../../lib/utils'
 import { ABLEGEN_SCHRITTE } from './appAblegenSchritte'
@@ -59,15 +59,6 @@ export function AppAblegen() {
                     ))}
                 </div>
                 <div className="min-h-0 overflow-y-auto overscroll-contain px-5 pb-6">
-                    {geraet === 'iphone' && (
-                        <p className="mb-5 flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
-                            <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
-                            <span>
-                                <strong className="font-semibold text-slate-900">Erst ablegen, dann anmelden.</strong>{' '}
-                                Auf dem iPhone merkt sich die App die Anmeldung getrennt von Safari.
-                            </span>
-                        </p>
-                    )}
                     <SchrittListe schritte={ABLEGEN_SCHRITTE[geraet]} />
                 </div>
             </DrawerContent>
