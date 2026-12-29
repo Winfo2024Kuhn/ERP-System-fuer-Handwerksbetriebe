@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { ArrowLeft, RefreshCw, type LucideIcon } from 'lucide-react'
 
 /** Kopf-Knöpfe: 44 px Tippfläche, nur Farbrückmeldung. */
@@ -8,6 +9,8 @@ interface Props {
     titel: string
     untertitel?: string | null
     onZurueck: () => void
+    /** (i) neben dem Titel, ein `InfoButton`. */
+    info?: ReactNode
     /** Nur in der Liste: Knopf zum Abgleichen, dreht sich beim Laden. */
     aktualisieren?: { label: string; onClick: () => void; dreht: boolean }
 }
@@ -17,7 +20,7 @@ interface Props {
  * Lieferanten): Zurück, Symbol, Titel mit Untertitel und in der Liste
  * „aktualisieren“. Lange Titel brechen um, statt den Kopf zu verbreitern.
  */
-export function ListenKopf({ icon: Icon, titel, untertitel, onZurueck, aktualisieren }: Props) {
+export function ListenKopf({ icon: Icon, titel, untertitel, onZurueck, info, aktualisieren }: Props) {
     return (
         <header className="bg-white border-b border-slate-200 px-4 py-4 safe-area-top">
             {/* min-w-0 + break-words: Ein langer Name bricht im Kopf um, statt ihn breiter als
@@ -35,12 +38,13 @@ export function ListenKopf({ icon: Icon, titel, untertitel, onZurueck, aktualisi
                         {untertitel && <p className="text-sm text-slate-500 break-words">{untertitel}</p>}
                     </div>
                 </div>
+                {info && <div className="ml-auto shrink-0">{info}</div>}
                 {aktualisieren && (
                     <button
                         type="button"
                         onClick={aktualisieren.onClick}
                         aria-label={aktualisieren.label}
-                        className={`ml-auto ${KOPF_KNOPF}`}
+                        className={`${info ? '' : 'ml-auto'} ${KOPF_KNOPF}`}
                     >
                         <RefreshCw aria-hidden="true" className={`w-5 h-5 ${aktualisieren.dreht ? 'animate-sync-spin text-rose-600' : 'text-slate-500'}`} />
                     </button>

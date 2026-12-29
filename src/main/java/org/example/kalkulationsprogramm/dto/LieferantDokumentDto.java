@@ -27,6 +27,8 @@ public class LieferantDokumentDto {
         private LieferantDokumentTyp typ;
         private String originalDateiname;
         private String gespeicherterDateiname;
+        /** {@code true}: Zum Dokument ist eine Datei hinterlegt, {@code …/download} liefert sie (auch bei Scans). */
+        private boolean hatDatei;
         private LocalDateTime uploadDatum;
         private String uploadedByName;
         private String url; // PDF-Download URL für Preview

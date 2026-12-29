@@ -95,6 +95,10 @@ In der Lieferantenansicht, Reiter „Dokumente“ → „Dokument importieren“
 
 Eine Dokumentnummer, die es bei diesem Lieferanten schon gibt, lehnt das Programm ab. Bei Lieferanten mit „Wird immer im Voraus bezahlt“ setzt das Programm „Bereits bezahlt“ beim Hochladen selbst. Wer den Haken im Import von Hand setzt, bekommt als Zahltag das Rechnungsdatum (ohne Datum: heute).
 
+## Lieferschein mit dem Handy scannen
+
+In der Handy-App auf der Startseite „Dokumente scannen“ antippen und das Blatt fotografieren. Das Programm erkennt den Lieferanten und legt den Lieferschein dort ab. Steht der Lieferant schon fest, geht es auch über **Lieferanten → Lieferant antippen → Lieferscheine → „Scannen“**. Alles Weitere steht unter [Dokumente scannen](dokumente-scannen.md).
+
 ## E-Rechnung vom Lieferanten: Lesefassung und Original-XML
 
 Manche Lieferanten schicken ihre Rechnung als E-Rechnung. Das ist eine XML-Datei, die für Programme gedacht ist und sich nicht wie ein PDF lesen lässt.
@@ -148,6 +152,6 @@ Löschen darf nur ein Admin: in der Lieferantenansicht, Reiter „Dokumente“, 
 
 ## Wer sieht welche Belege?
 
-Ein Admin legt unter **Einstellungen → Abteilungen & Rechte** je Abteilung fest, welche Belegarten ihre Mitarbeiter sehen dürfen („Sehen“) und welche sie mit dem Handy hochladen dürfen („Scannen“). Admins sehen alles. Wer keinem Mitarbeiter zugeordnet ist, sieht keine Belege. Ohne das Recht für Rechnungen stehen die „Gesamtkosten“ eines Lieferanten auf 0.
+Ein Admin legt unter **Einstellungen → Abteilungen & Rechte** je Abteilung fest, welche Belegarten ihre Mitarbeiter sehen dürfen („Sehen“) und welche sie in der Handy-App unter „Dokumente scannen“ fotografieren dürfen („Scannen“, siehe [Dokumente scannen](dokumente-scannen.md)). Admins sehen alles. Wer keinem Mitarbeiter zugeordnet ist, sieht keine Belege. Ohne das Recht für Rechnungen stehen die „Gesamtkosten“ eines Lieferanten auf 0.
 
 Preise eines Lieferanten pflegt man beim Artikel (siehe [Artikel](artikel.md)). Neue Artikelnummern aus Belegen ordnet man im Reiter „Artikelnummern“ zu (siehe oben).

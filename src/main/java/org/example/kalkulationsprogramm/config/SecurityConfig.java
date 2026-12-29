@@ -164,6 +164,8 @@ public class SecurityConfig {
             // Mobile Belegerfassung: Token-Prüfung im Filter plus fachliche Controller-Rechte.
             // Desktop-Buchhaltung bleibt in der apiFilterChain (Session + CSRF).
             "/api/buchhaltung/mobile/**",
+            // Dokumente scannen in der Handy-App; ohne Handy-Anmeldung 403 (HandyAnmeldung).
+            "/api/scans", "/api/scans/**",
             // Mobiles Diktat mit zentraler Token-Prüfung und zusätzlichen Controller-Rechten.
             "/api/spracheingabe/**"
     };

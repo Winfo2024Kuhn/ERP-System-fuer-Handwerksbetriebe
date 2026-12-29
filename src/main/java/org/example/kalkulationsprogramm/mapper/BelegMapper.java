@@ -42,19 +42,6 @@ public class BelegMapper {
 
     /** Einzelsicht mit Positionen – für Detail-Ansichten und die Antwort direkt nach dem Hochladen. */
     public BelegDto.Response toDto(Beleg b) {
-        return toDto(b, true);
-    }
-
-    /** Listenzeile ohne Abfrage je Zeile (siehe Klassenkommentar). */
-    public BelegDto.Response toListenDto(Beleg b, BelegListenZusatz zusatz) {
-        return toDto(b, false, zusatz.eingangsrechnungen().get(b.getId()),
-                bezeichnung(zusatz.sachkonten(), b.getKiVorgeschlagenerSachkontoId()));
-    }
-
-    /**
-     * @param mitPositionen {@code false} für die kleine Handy-Liste: ohne Positionen und Vorschlag
-     */
-    public BelegDto.Response toDto(Beleg b, boolean mitPositionen) {
         // Verknüpfte Eingangsrechnung per Abfrage auf lieferant_dokument(beleg_id).
         LieferantGeschaeftsdokument eingangsrechnung = b.getLieferant() == null ? null
                 : lieferantDokumentRepository.findByBelegId(b.getId()).filter(BelegMapper::istEingangsrechnung)
@@ -63,7 +50,13 @@ public class BelegMapper {
                 ? sachkontoRepository.findById(b.getKiVorgeschlagenerSachkontoId())
                         .map(Sachkonto::getBezeichnung).orElse(null)
                 : null;
-        return toDto(b, mitPositionen, eingangsrechnung, kiSachkonto);
+        return toDto(b, true, eingangsrechnung, kiSachkonto);
+    }
+
+    /** Listenzeile ohne Abfrage je Zeile (siehe Klassenkommentar). */
+    public BelegDto.Response toListenDto(Beleg b, BelegListenZusatz zusatz) {
+        return toDto(b, false, zusatz.eingangsrechnungen().get(b.getId()),
+                bezeichnung(zusatz.sachkonten(), b.getKiVorgeschlagenerSachkontoId()));
     }
 
     private static String bezeichnung(Map<Long, String> bezeichnungen, Long id) {

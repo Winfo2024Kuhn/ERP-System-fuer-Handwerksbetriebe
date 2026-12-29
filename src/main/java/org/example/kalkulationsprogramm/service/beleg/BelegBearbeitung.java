@@ -21,8 +21,10 @@ import org.example.kalkulationsprogramm.service.KasseSaldoService;
 import org.example.kalkulationsprogramm.service.KassenbuchGesperrtException;
 import org.example.kalkulationsprogramm.service.KassenbuchSchreibschutz;
 import org.example.kalkulationsprogramm.util.MwstSatz;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -71,6 +73,19 @@ public class BelegBearbeitung {
      */
     @Transactional
     public BelegDto.Response aendern(Long id, BelegDto.UpdateRequest req, Mitarbeiter validierer) {
+        return aendere(id, req, validierer, false);
+    }
+
+    /**
+     * Wie {@link #aendern} für „Dokumente scannen“ in der Handy-App: Dort gibt es auch Kassenbon und Werkstoffzeugnis.
+     * Welche Art der Mitarbeiter wählen darf, hat {@code service/scan} vorher geprüft.
+     */
+    @Transactional
+    public BelegDto.Response aendernAmHandy(Long id, BelegDto.UpdateRequest req, Mitarbeiter erfasser) {
+        return aendere(id, req, erfasser, true);
+    }
+
+    private BelegDto.Response aendere(Long id, BelegDto.UpdateRequest req, Mitarbeiter validierer, boolean jedeArt) {
         Beleg beleg = belegRepository.findByIdZumAendern(id).orElse(null);
         if (beleg == null) {
             return null;
@@ -80,7 +95,7 @@ public class BelegBearbeitung {
         if (zahlungswahl != null && !zahlungswahl.bezahlt() && lieferant == null) {
             throw new IllegalArgumentException("Bitte wähle aus, von wem die Rechnung ist.");
         }
-        LieferantDokumentTyp art = artNachher(beleg, req);
+        LieferantDokumentTyp art = artNachher(beleg, req, jedeArt);
         // Erst die Sperren prüfen, bevor irgendein Feld angefasst ist.
         if (beleg.istFestgeschrieben()) {
             FestgeschriebenerBeleg.pruefeNurKontierungGeaendert(beleg, req);
@@ -125,16 +140,22 @@ public class BelegBearbeitung {
     /**
      * Speichert die Positionsauswahl Firma/Privat vom Handy (vollständige Ist-Auswahl) und rechnet die
      * Firmen-Summen neu. Steht der Beleg schon in der Bestellkette, läuft der neue Firmenanteil dorthin weiter. Am
-     * Handy nur am eigenen Beleg.
+     * Handy nur am eigenen Beleg und nur, solange das Büro ihn nicht geprüft hat (sonst 409).
      */
     @Transactional
     public BelegDto.Response setzePositionsAuswahl(Long belegId, List<Long> firmaPositionIds) {
-        if (MobilePrincipal.current() != null) {
+        boolean amHandy = MobilePrincipal.current() != null;
+        if (amHandy) {
             // Vor jeder Änderung prüfen; der PC behält seine Abteilungsrechte.
             abfrage.sichtbarerBeleg(belegId);
         }
         Set<Long> ids = firmaPositionIds == null ? Set.of() : Set.copyOf(firmaPositionIds);
-        KettenStand vorher = belegRepository.findByIdZumAendern(belegId).map(KettenStand::von).orElse(null);
+        Beleg gesperrt = belegRepository.findByIdZumAendern(belegId).orElse(null);
+        if (amHandy && gesperrt != null && gesperrt.getStatus() != BelegStatus.NEU) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Das Büro hat diesen Beleg schon bearbeitet. Du kannst ihn nicht mehr ändern.");
+        }
+        KettenStand vorher = gesperrt == null ? null : KettenStand.von(gesperrt);
         Beleg beleg = belegSplitService.aktualisiereAuswahl(belegId, ids);
         if (vorher != null) {
             BelegAenderungen aenderungen = new BelegAenderungen();
@@ -209,6 +230,9 @@ public class BelegBearbeitung {
                     && neuerStatus == BelegStatus.VALIDIERT;
             aenderungen.merke("Status", beleg.getStatus(), neuerStatus);
             beleg.setStatus(neuerStatus);
+            if (neuerStatus != BelegStatus.VERWORFEN) {
+                beleg.setScanAblehnung(null); // wieder angenommen
+            }
             if (wechselAufValidiert) {
                 beleg.setValidiertAm(LocalDateTime.now());
                 beleg.setValidiertVon(validierer);
@@ -278,13 +302,13 @@ public class BelegBearbeitung {
     }
 
     /** Art nach dem Speichern: nicht gesendet = wie bisher. An festgeschriebenen Belegen ist sie gesperrt. */
-    private static LieferantDokumentTyp artNachher(Beleg beleg, BelegDto.UpdateRequest req) {
+    private static LieferantDokumentTyp artNachher(Beleg beleg, BelegDto.UpdateRequest req, boolean jedeArt) {
         LieferantDokumentTyp bisher = beleg.getDokumentTyp();
         String gesendet = req.getDokumentTyp();
         if (gesendet == null || bisher != null && bisher.name().equals(gesendet)) {
             return bisher;
         }
-        if (!WAEHLBARE_ARTEN.contains(gesendet)) {
+        if (!jedeArt && !WAEHLBARE_ARTEN.contains(gesendet)) {
             throw new IllegalArgumentException("Diese Art gibt es nicht. Bitte wähle sie neu aus.");
         }
         return LieferantDokumentTyp.valueOf(gesendet);

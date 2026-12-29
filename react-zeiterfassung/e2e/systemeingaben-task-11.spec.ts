@@ -76,10 +76,6 @@ for (const base of ['projekte', 'anfragen']) test(`${base}: Notiz und Bild mit e
     await photo(page, info, `${base}-speicherfehler`, page.getByRole('button', { name: 'Eintrag speichern' }))
     const toast = await page.getByRole('alert').boundingBox(), save = await page.getByRole('button', { name: 'Eintrag speichern' }).boundingBox(); expect(toast!.y + toast!.height).toBeLessThan(save!.y)
 })
-test('Lieferschein: Offlinefehler als Toast', async ({ page }, info) => {
-    await page.route('**/api/**/analyze*', route => route.abort('internetdisconnected'))
-    await page.goto('lieferanten/1/lieferscheine'); await page.locator('input[type=file]').setInputFiles({ name: 'test.txt', mimeType: 'text/plain', buffer: Buffer.from('dummy') }); await expect(page.getByRole('alert')).toContainText('Netzwerkfehler'); await photo(page, info, 'lieferschein-offline')
-})
 test('Zeitbuchung: Serverfehler bleibt sichtbar und startet keine Sitzung', async ({ page }, info) => {
     await page.route('**/api/zeiterfassung/start', route => route.fulfill({ status: 409, json: { error: 'Buchung ist gesperrt' } }))
     await page.goto('zeiterfassung'); await page.getByText('Testprojekt', { exact: true }).tap(); await page.getByText('Testkategorie', { exact: true }).tap(); await page.getByText('Montage', { exact: true }).tap(); await page.getByRole('button', { name: /Starten|Zeit erfassen|Buchung starten/i }).tap(); await expect(page.getByRole('alert')).toContainText('Buchung ist gesperrt'); expect(await page.evaluate(() => localStorage.getItem('zeiterfassung_active_session'))).toBeNull(); await photo(page, info, 'zeitbuchung-fehler', page.getByRole('button', { name: /Starten|Zeit erfassen|Buchung starten/i }))
@@ -103,27 +99,13 @@ test('Meldungen schweben über dem Inhalt, ohne ihn zu verschieben; gleiche stap
 })
 // Seit 13.10.2026 schweben Meldungen über dem Inhalt (Nutzerwunsch) und Fehler bleiben bis X:
 // Knöpfe darunter sind erreichbar, sobald die Meldung geschlossen ist.
-test('Lieferscheinformular: nach dem Schließen der Meldung sind Schließen und Speichern erreichbar', async ({ page }, info) => {
-    await page.route('**/api/**/analyze*', route => route.fulfill({ json: [{ pageRange: '1', analyzeResponse: { dokumentTyp: 'LIEFERSCHEIN', dokumentDatum: '2026-09-01', dokumentNummer: 'TEST-1' } }] }))
-    await page.route('**/api/lieferanten/1/dokumente/import*', route => route.fulfill({ status: 500, json: { message: 'Testbeleg konnte nicht gespeichert werden.' } }))
-    await page.goto('lieferanten/1/lieferscheine'); await page.locator('input[type=file]').setInputFiles({ name: 'test.txt', mimeType: 'text/plain', buffer: Buffer.from('dummy') })
-    await page.getByRole('button', { name: 'Speichern', exact: true }).tap(); await expect(page.getByRole('alert')).toContainText('Testbeleg')
-    await photo(page, info, 'lieferschein-formular-fehler-toast', page.getByRole('button', { name: 'Speichern', exact: true }))
-    await meldungenSchliessen(page)
-    const close = page.getByRole('heading', { name: 'Prüfen & Speichern' }).locator('..').getByRole('button')
-    await close.click({ trial: true })
-    const reference = page.getByPlaceholder('z.B. AB-12345'); await reference.scrollIntoViewIfNeeded()
-    expect((await reference.boundingBox())!.y + (await reference.boundingBox())!.height).toBeLessThanOrEqual((await page.getByRole('button', { name: 'Speichern', exact: true }).boundingBox())!.y)
-    await photo(page, info, 'lieferschein-formular-fehler', page.getByRole('button', { name: 'Speichern', exact: true }))
-    await page.getByRole('button', { name: 'Belegdatum', exact: true }).tap(); const calendar = page.getByRole('dialog', { name: 'Belegdatum' }); await photo(page, info, 'lieferschein-formular-kalender-toast', calendar.getByRole('button', { name: 'Schließen' })); await calendar.getByRole('button', { name: 'Schließen' }).tap()
-})
 test('Reklamation: nach dem Schließen der Meldung ist Speichern wieder frei', async ({ page }, info) => {
     await page.goto('lieferanten/1/reklamation/neu'); const save = page.getByRole('button', { name: 'Speichern', exact: true }); await save.tap(); await expect(page.getByRole('alert')).toContainText('Beschreibung'); await photo(page, info, 'reklamation-pflichtfehler', save)
     await meldungenSchliessen(page); await save.click({ trial: true })
 })
 test('Scanner: Kamerafehler bleibt sichtbar, Schließen bleibt erreichbar', async ({ page }, info) => {
     await page.addInitScript(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Permission denied', 'NotAllowedError') } })
-    await page.goto('lieferanten/1/lieferscheine'); await page.getByRole('button', { name: 'Scannen', exact: true }).tap()
+    await page.goto('dokumente-scannen'); await page.getByRole('button', { name: 'Scannen', exact: true }).tap()
     await expect(page.getByRole('alert')).toContainText('Zugriff auf die Kamera')
     // Die schwebende Fehlermeldung liegt über dem oberen Rand des Scanners. Wie in
     // FRONTEND_UI.md beschrieben: erst per X schließen, dann den Scanner bedienen.

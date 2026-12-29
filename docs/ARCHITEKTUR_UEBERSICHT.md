@@ -105,7 +105,7 @@ Beide Frontends werden mit Vite gebaut. Die Build-Ausgabe liegt eingecheckt unte
 - **Technologie:** React 19 + TypeScript + Vite 7 + Tailwind CSS 4, PWA mit eigenem Service Worker (`src/sw.ts`)
 - **Seiten:** 23 Seiten-Komponenten unter `src/pages/` (Stand 12.10.2026)
 - **Zweck:** Zeiterfassung und Baustellen-Alltag für Mitarbeiter im Feld, erreichbar unter `/zeiterfassung/`
-- **Features:** Start/Stop-Stempeluhr, Offline-Sync, Urlaub und Abwesenheiten, Saldenübersicht, Kalender mit Erinnerungen (Web Push), Projekt- und Anfrage-Notizen mit Fotos, Belege scannen, Lieferscheine und Reklamationen, Spracheingabe (nur mit KI-Schlüssel), MwSt-Rechner
+- **Features:** Start/Stop-Stempeluhr, Offline-Sync, Urlaub und Abwesenheiten, Saldenübersicht, Kalender mit Erinnerungen (Web Push), Projekt- und Anfrage-Notizen mit Fotos, Dokumente scannen mit Erkennung im Hintergrund ([DOKUMENTE_SCANNEN.md](DOKUMENTE_SCANNEN.md)), Lieferscheine und Reklamationen, Spracheingabe (nur mit KI-Schlüssel), MwSt-Rechner
 - **Offline-Fähigkeit:** IndexedDB für lokale Speicherung (`OfflineService`), automatischer Sync bei Reconnect
 - **QR-Code:** Anmeldung per QR-Code mit dem persönlichen Mitarbeiter-Token. Die Adresse im QR-Code kommt aus `zeiterfassung.base-url` (Docker: `ZEITERFASSUNG_URL`), z. B. die Tailscale-Adresse des ERP-Rechners
 

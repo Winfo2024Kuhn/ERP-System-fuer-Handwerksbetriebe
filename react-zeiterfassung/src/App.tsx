@@ -90,7 +90,8 @@ import TagesbuchungenPage from './pages/TagesbuchungenPage'
 import LieferantReklamationCreatePage from './pages/LieferantReklamationCreatePage'
 import { LieferantReklamationenPage } from './pages/LieferantReklamationenPage'
 import LieferantLieferscheinePage from './pages/LieferantLieferscheinePage'
-import BelegScannerPage from './pages/BelegScannerPage'
+import DokumenteScannenPage from './pages/DokumenteScannenPage'
+import { ScanImHintergrund } from './features/dokumente-scannen/ScanImHintergrund'
 import BelegPositionenAuswahlPage from './pages/BelegPositionenAuswahlPage'
 import MwstRechnerPage from './pages/MwstRechnerPage'
 import { LieferantReklamationDetailPage } from './pages/LieferantReklamationDetailPage'
@@ -379,6 +380,7 @@ function App() {
 
   return (
     <div className="h-full w-full bg-slate-50 flex flex-col">
+      <ScanImHintergrund />
       <Routes>
         <Route path="/" element={<DashboardPage mitarbeiter={mitarbeiter} onLogout={handleLogout} syncStatus={syncStatus} abgleichNummer={abgleichNummer} onSync={syncData} />} />
         <Route path="/zeiterfassung" element={<ZeiterfassungPage mitarbeiter={mitarbeiter} />} />
@@ -401,7 +403,8 @@ function App() {
         <Route path="/tagesbuchungen" element={<TagesbuchungenPage syncStatus={syncStatus} onSync={syncData} />} />
         <Route path="/kalender" element={<KalenderPage mitarbeiter={mitarbeiter} token={localStorage.getItem('zeiterfassung_token')} syncStatus={syncStatus} onSync={syncData} />} />
         <Route path="/kalender/termin/:datum/:key" element={<TerminDetailPage token={localStorage.getItem('zeiterfassung_token')} />} />
-        <Route path="/belege" element={<BelegScannerPage />} />
+        <Route path="/dokumente-scannen" element={<DokumenteScannenPage />} />
+        <Route path="/belege" element={<Navigate to="/dokumente-scannen" replace />} /> {/* frühere Adresse */}
         <Route path="/belege/:id/positionen" element={<BelegPositionenAuswahlPage />} />
         <Route path="/mwst-rechner" element={<MwstRechnerPage />} />
         <Route path="/einstellungen" element={<EinstellungenPage />} />

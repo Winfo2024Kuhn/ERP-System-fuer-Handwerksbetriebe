@@ -17,7 +17,7 @@ import static org.mockito.Mockito.when;
 
 class ZeiterfassungNetworkBoundaryTest {
     @Test void alleMobilenBereicheErreichenAuchVonAussenDieAuthentifizierung() throws Exception {
-        for (String path : new String[]{"/api/buchhaltung/mobile/me/permissions", "/api/reklamationen/12", "/api/zeitverwaltung/feiertage/zwischen"}) {
+        for (String path : new String[]{"/api/buchhaltung/mobile/belege/40", "/api/scans/rechte", "/api/reklamationen/12", "/api/zeitverwaltung/feiertage/zwischen"}) {
             var filter = enabledFilter();
             var request = new MockHttpServletRequest("GET", path); request.setRemoteAddr("203.0.113.8");
             var reachedSecurity = new AtomicBoolean();

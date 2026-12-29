@@ -113,7 +113,7 @@ async function seiteVonHandScannen(user: ReturnType<typeof userEvent.setup>, anz
     fireEvent.load(await screen.findByAltText('Aufgenommenes Foto zum Zuschneiden'))
     expect(await screen.findByText('Ecken erkannt – bei Bedarf verschieben')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Übernehmen' }))
-    expect(await screen.findByRole('button', { name: `Fertig (${anzahlDanach})` })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: `Speichern (${anzahlDanach})` })).toBeEnabled()
 }
 
 it('zeigt Kamerafehler zusätzlich zum Inlinehinweis im eigenen Toast', async () => {
@@ -138,11 +138,11 @@ describe('Automatische Aufnahme', () => {
         vi.mocked(detectDocumentCornersLive).mockResolvedValue(LIVE_BLATT)
         oeffneScanner()
 
-        expect(screen.getByRole('button', { name: 'Fertig (0)' })).toBeDisabled()
+        expect(screen.getByRole('button', { name: 'Speichern (0)' })).toBeDisabled()
 
         const vorschau = await screen.findByRole('button', { name: 'Seiten ansehen und bearbeiten (1 Seite)' }, { timeout: 4000 })
         expect(within(vorschau).getByText('1')).toBeInTheDocument()
-        expect(await screen.findByRole('button', { name: 'Fertig (1)' })).toBeEnabled()
+        expect(await screen.findByRole('button', { name: 'Speichern (1)' })).toBeEnabled()
         expect(screen.getByText('Seite 2 scannen')).toBeVisible()
         expect(await screen.findByText('Seite 1 erfasst – nächstes Blatt hinlegen')).toBeVisible()
 
@@ -158,7 +158,7 @@ describe('Automatische Aufnahme', () => {
         const aufrufeBisher = vi.mocked(detectDocumentCornersLive).mock.calls.length
         await waitFor(() => expect(vi.mocked(detectDocumentCornersLive).mock.calls.length).toBeGreaterThan(aufrufeBisher + 8), { timeout: 4000 })
         expect(schneideZu).toHaveBeenCalledTimes(1)
-        expect(screen.getByRole('button', { name: 'Fertig (1)' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Speichern (1)' })).toBeInTheDocument()
     })
 })
 
@@ -177,10 +177,10 @@ describe('Automatische Aufnahme ohne Kamerabild', () => {
 
         // Mehr als zwei Auslöse-Runden (je 6 ruhige Bilder) ohne Bild: keine Seite
         await waitFor(() => expect(vi.mocked(detectDocumentCornersLive).mock.calls.length).toBeGreaterThan(14), { timeout: 4000 })
-        expect(screen.getByRole('button', { name: 'Fertig (0)' })).toBeDisabled()
+        expect(screen.getByRole('button', { name: 'Speichern (0)' })).toBeDisabled()
 
         kameraAttrappe.bildBereit = true
-        expect(await screen.findByRole('button', { name: 'Fertig (1)' }, { timeout: 4000 })).toBeEnabled()
+        expect(await screen.findByRole('button', { name: 'Speichern (1)' }, { timeout: 4000 })).toBeEnabled()
     })
 })
 
@@ -212,7 +212,7 @@ describe('Auslöser von Hand', () => {
         await user.click(screen.getByRole('button', { name: 'Foto von Hand aufnehmen' }))
         await user.click(await screen.findByRole('button', { name: 'Zurück' }))
         expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:test-1')
-        expect(screen.getByRole('button', { name: 'Fertig (0)' })).toBeDisabled()
+        expect(screen.getByRole('button', { name: 'Speichern (0)' })).toBeDisabled()
     })
 })
 
@@ -269,7 +269,7 @@ describe('Seitenübersicht', () => {
         await user.click(within(await screen.findByRole('dialog', { name: 'Seite löschen?' })).getByRole('button', { name: 'Löschen' }))
 
         expect(await screen.findByText('Seite 1 scannen')).toBeVisible()
-        expect(screen.getByRole('button', { name: 'Fertig (0)' })).toBeDisabled()
+        expect(screen.getByRole('button', { name: 'Speichern (0)' })).toBeDisabled()
     })
 
     it('schneidet eine Seite mit angepassten Ecken neu zu', async () => {
@@ -290,13 +290,13 @@ describe('Seitenübersicht', () => {
     })
 })
 
-describe('Fertig', () => {
+describe('Speichern', () => {
     it('erzeugt das PDF aus allen Seiten in Reihenfolge, übergibt es und schließt', async () => {
         const { user, onSave, onClose } = oeffneScanner()
         await seiteVonHandScannen(user, 1)
         await seiteVonHandScannen(user, 2)
 
-        await user.click(screen.getByRole('button', { name: 'Fertig (2)' }))
+        await user.click(screen.getByRole('button', { name: 'Speichern (2)' }))
 
         await waitFor(() => expect(onClose).toHaveBeenCalled())
         const bilder = vi.mocked(erstelleScanPdf).mock.calls[0][0]
@@ -314,7 +314,7 @@ describe('Fertig', () => {
         await seiteVonHandScannen(user, 1)
         await user.click(screen.getByRole('button', { name: /Seiten ansehen und bearbeiten/ }))
 
-        await user.click(screen.getByRole('button', { name: 'Fertig (1)' }))
+        await user.click(screen.getByRole('button', { name: 'Speichern (1)' }))
 
         const pdfKnopf = await screen.findByRole('button', { name: 'PDF wird erstellt…' })
         expect(pdfKnopf).toBeDisabled()
@@ -334,12 +334,12 @@ describe('Fertig', () => {
     it('nimmt eine gerade laufende Aufnahme noch mit ins PDF', async () => {
         const { user, onSave } = oeffneScanner()
         await seiteVonHandScannen(user, 1)
-        // Zweite Aufnahme läuft noch (Kamerabild wird gespeichert), da tippt der Nutzer auf „Fertig“
+        // Zweite Aufnahme läuft noch (Kamerabild wird gespeichert), da tippt der Nutzer auf „Speichern“
         let fertigKodiert: () => void = () => {}
         kameraAttrappe.kodiert = new Promise<void>(resolve => { fertigKodiert = resolve })
         vi.mocked(detectDocumentCornersLive).mockResolvedValue(LIVE_BLATT)
         await waitFor(() => expect(vi.mocked(detectDocumentCornersLive).mock.calls.length).toBeGreaterThan(8), { timeout: 4000 })
-        await user.click(screen.getByRole('button', { name: 'Fertig (1)' }))
+        await user.click(screen.getByRole('button', { name: 'Speichern (1)' }))
         fertigKodiert()
         await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
         expect(vi.mocked(erstelleScanPdf).mock.calls[0][0]).toHaveLength(2)
@@ -351,10 +351,28 @@ describe('Fertig', () => {
         vi.spyOn(console, 'error').mockImplementation(() => {})
         await seiteVonHandScannen(user, 1)
 
-        await user.click(screen.getByRole('button', { name: 'Fertig (1)' }))
+        await user.click(screen.getByRole('button', { name: 'Speichern (1)' }))
 
         expect(await screen.findByRole('alert')).toHaveTextContent('Scan konnte nicht gespeichert werden.')
         expect(onClose).not.toHaveBeenCalled()
+    })
+
+    it('übergibt beim erneuten Speichern dieselbe Datei, mit neuer Seite eine neue', async () => {
+        const { user, onSave, onClose } = oeffneScanner()
+        onSave.mockRejectedValueOnce(new Error('voll')).mockRejectedValueOnce(new Error('voll'))
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        await seiteVonHandScannen(user, 1)
+        await user.click(screen.getByRole('button', { name: 'Speichern (1)' }))
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Speichern (1)' })).toBeEnabled())
+        await user.click(screen.getByRole('button', { name: 'Speichern (1)' }))
+        await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2))
+        const dateien = () => (vi.mocked(onSave).mock.calls as unknown as [File][]).map(([datei]) => datei)
+        expect(dateien()[1]).toBe(dateien()[0])
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Speichern (1)' })).toBeEnabled())
+        await seiteVonHandScannen(user, 2)
+        await user.click(screen.getByRole('button', { name: 'Speichern (2)' }))
+        await waitFor(() => expect(onClose).toHaveBeenCalled())
+        expect(dateien()[2]).not.toBe(dateien()[0])
     })
 })
 

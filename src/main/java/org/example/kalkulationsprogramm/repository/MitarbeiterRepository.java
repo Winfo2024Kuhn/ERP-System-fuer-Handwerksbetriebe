@@ -6,10 +6,12 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 
 import java.util.Collection;
 import java.util.Optional;
@@ -100,6 +102,15 @@ public interface MitarbeiterRepository extends JpaRepository<Mitarbeiter, Long>,
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT m FROM Mitarbeiter m WHERE m.anmeldeCodeHash = :hash AND m.aktiv = true AND m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH")
     Optional<Mitarbeiter> findAktivenMenschZumAnmeldeCodeHashForUpdate(@Param("hash") String hash);
+
+    /**
+     * Sperrt den Mitarbeiter, damit sein Handy dieselbe Datei nicht zweimal gleichzeitig ablegt. Wartet höchstens
+     * fünf Sekunden, sonst {@code PessimisticLockingFailureException}.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "5000"))
+    @Query("SELECT m FROM Mitarbeiter m WHERE m.id = :id")
+    Optional<Mitarbeiter> sperreFuerScan(@Param("id") Long id);
 
     /**
      * Aktive Mitarbeiter (nur Menschen) für das FRITZ!Box-Telefonbuch, nur mit Nummer.

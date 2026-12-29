@@ -220,14 +220,6 @@ export const NotificationService = {
     },
 
     /**
-     * Called after a Lieferschein was successfully uploaded from the mobile app.
-     */
-    async onLieferscheinUploaded(token: string): Promise<void> {
-        await this.storeTokenForSW(token)
-        console.log('[NotificationService] Lieferschein uploaded – PC will pick it up on next poll')
-    },
-
-    /**
      * Called after a Reklamation was successfully created from the mobile app.
      */
     async onReklamationCreated(token: string): Promise<void> {

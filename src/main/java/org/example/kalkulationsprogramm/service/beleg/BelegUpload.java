@@ -7,6 +7,7 @@ import org.example.kalkulationsprogramm.domain.BelegAufteilungsModus;
 import org.example.kalkulationsprogramm.domain.BelegKategorie;
 import org.example.kalkulationsprogramm.domain.BelegKiAnalyseStatus;
 import org.example.kalkulationsprogramm.domain.BelegStatus;
+import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
@@ -25,7 +26,9 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
+import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
@@ -72,6 +75,17 @@ public class BelegUpload {
     @Transactional
     public Beleg hochladen(MultipartFile datei, Long lieferantId, BelegAufteilungsModus aufteilungsModus,
                            Mitarbeiter uploader) throws IOException {
+        return hochladen(datei, lieferantId, aufteilungsModus, uploader, null);
+    }
+
+    /**
+     * Wie {@link #hochladen(MultipartFile, Long, BelegAufteilungsModus, Mitarbeiter)}, mit schon bekannter Art.
+     *
+     * @param art {@code null} = die KI erkennt sie; sonst geht sie der KI vor
+     */
+    @Transactional
+    public Beleg hochladen(MultipartFile datei, Long lieferantId, BelegAufteilungsModus aufteilungsModus,
+                           Mitarbeiter uploader, LieferantDokumentTyp art) throws IOException {
         String originalFilename = pruefeDatei(datei);
         String mimeType = datei.getContentType().toLowerCase(Locale.ROOT);
 
@@ -94,6 +108,7 @@ public class BelegUpload {
         beleg.setMimeType(mimeType);
         beleg.setUploadDatum(LocalDateTime.now());
         beleg.setUploadedBy(uploader);
+        beleg.setDokumentTyp(art);
         if (lieferantId != null) {
             lieferantenRepository.findById(lieferantId).ifPresent(beleg::setLieferant);
         }
@@ -167,26 +182,29 @@ public class BelegUpload {
     }
 
     /**
-     * SHA-256 der gespeicherten Datei, blockweise gelesen (ein 25-MB-Scan muss nicht in den Speicher). Scheitert das
-     * Lesen, bleibt der Fingerabdruck leer – ein verlorener Beleg wäre schlimmer.
+     * SHA-256 als Hex-Text, blockweise gelesen (ein 25-MB-Scan muss nicht in den Speicher). Derselbe Wert steht als
+     * {@code dateiHash} am Beleg.
      */
-    private static String berechneDateiHash(Path datei) {
-        try (InputStream in = Files.newInputStream(datei)) {
+    public static String fingerabdruck(InputStream in) throws IOException {
+        try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             byte[] puffer = new byte[8192];
             int gelesen;
             while ((gelesen = in.read(puffer)) > 0) {
                 md.update(puffer, 0, gelesen);
             }
-            StringBuilder sb = new StringBuilder(64);
-            for (byte b : md.digest()) {
-                sb.append(Character.forDigit((b >> 4) & 0xF, 16));
-                sb.append(Character.forDigit(b & 0xF, 16));
-            }
-            return sb.toString();
+            return HexFormat.of().formatHex(md.digest());
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e); // SHA-256 gehört zu jedem Java
+        }
+    }
+
+    /** Scheitert das Lesen, bleibt der Fingerabdruck leer – ein verlorener Beleg wäre schlimmer. */
+    private static String berechneDateiHash(Path datei) {
+        try (InputStream in = Files.newInputStream(datei)) {
+            return fingerabdruck(in);
         } catch (Exception e) {
-            log.warn("Datei-Fingerabdruck fuer {} konnte nicht berechnet werden: {}",
-                    datei.getFileName(), e.getMessage());
+            log.warn("Datei-Fingerabdruck konnte nicht berechnet werden: {}", e.getClass().getSimpleName());
             return null;
         }
     }

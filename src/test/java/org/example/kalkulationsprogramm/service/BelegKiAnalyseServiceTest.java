@@ -87,6 +87,12 @@ class BelegKiAnalyseServiceTest {
         // sonst NPE in Paths.get(null, ...) bzw. NPE bei JSON-Serialisierung.
         setField("uploadPath", "uploads");
         setField("objectMapper", objectMapper);
+        setField("transaktion", new org.springframework.transaction.support.TransactionTemplate(
+                org.mockito.Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class)));
+        // Rechteprüfung echt; die Belege hier haben keinen Hochlader, dann gilt die Art laut KI (BelegKiAnalyseScanTest).
+        setField("scanAnnahme", new org.example.kalkulationsprogramm.service.scan.ScanAnnahme(
+                org.mockito.Mockito.mock(org.example.kalkulationsprogramm.service.scan.ScanZugriff.class),
+                org.mockito.Mockito.mock(org.example.kalkulationsprogramm.service.scan.LieferantVorschlaege.class)));
         // Echte zentrale Zuordnung mit den Mocks: So prüfen die Tests weiter, was
         // beim Scannen tatsächlich gespeichert wird.
         setField("belegKette", new BelegKette(lieferantDokumentRepository, new DoppelSuche(lieferantGeschaeftsdokumentRepository),
@@ -497,33 +503,6 @@ class BelegKiAnalyseServiceTest {
 
         assertThat(beleg.getMwstSatz()).isEqualByComparingTo("19");
         assertThat(csv.split("\r\n")[2].split(";", -1)[8]).isEqualTo("9");
-    }
-
-    @Test
-    @DisplayName("Positionen eines Mischbons stehen in Prozent, auch wenn die KI einen Anteil liefert")
-    void positionen_mwstSatzInProzent(@org.junit.jupiter.api.io.TempDir java.nio.file.Path uploads) throws Exception {
-        java.nio.file.Files.createDirectories(uploads.resolve("belege"));
-        java.nio.file.Files.writeString(uploads.resolve("belege/UUID_abc.pdf"), "pdf");
-        setField("uploadPath", uploads.toString());
-        BelegSplitService splitService = org.mockito.Mockito.mock(BelegSplitService.class);
-        setField("belegSplitService", splitService);
-        Beleg beleg = beleg(7L, null);
-        beleg.setAufteilungsModus(org.example.kalkulationsprogramm.domain.BelegAufteilungsModus.TEILWEISE);
-        given(dokumentAnalyseService.rufKiMitPrompt(any(), anyString(), anyString())).willReturn("""
-                {"positionen":[{"beschreibung":"Schrauben","betragBrutto":11.90,"mwstSatz":0.19},
-                 {"beschreibung":"Brot","betragBrutto":2.14,"mwstSatz":7.00}, {"beschreibung":"Pfand","betragBrutto":0.25}]}
-                """);
-
-        analysiere(beleg, analyzeResponseRechnung("RE-MUSTER-001"));
-
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<java.util.List<org.example.kalkulationsprogramm.domain.BelegPosition>> positionen =
-                ArgumentCaptor.forClass(java.util.List.class);
-        verify(splitService).speicherePositionen(any(), positionen.capture());
-        assertThat(positionen.getValue()).hasSize(3);
-        assertThat(positionen.getValue().get(0).getMwstSatz()).isEqualByComparingTo("19");
-        assertThat(positionen.getValue().get(1).getMwstSatz()).isEqualByComparingTo("7");
-        assertThat(positionen.getValue().get(2).getMwstSatz()).isNull();
     }
 
     private void analysiere(Beleg beleg, LieferantDokumentDto.AnalyzeResponse ergebnis) {

@@ -7,7 +7,7 @@ import { ThemenKarte } from '../../../themen/ThemenKarte';
 import { useEntwurf } from '../../useEntwurf';
 import { DOKUMENT_TYP_LABELS, schalteDokument, speichereRechte, type AbteilungBerechtigung, type Schalter } from './abteilungsRechte';
 import { FinanzenRechtInfo, LohnRechtInfo } from './finanzRechteInfos';
-import { AufschlaegeInfo, KostenstellenInfo, ZeiterfassungSichtbarkeitInfo } from './rechteInfos';
+import { AufschlaegeInfo, KostenstellenInfo, ScannenInfo, ZeiterfassungSichtbarkeitInfo } from './rechteInfos';
 
 const HAEKCHEN = 'h-4 w-4 shrink-0 accent-rose-600 focus:ring-2 focus:ring-rose-500';
 
@@ -75,9 +75,12 @@ export function AbteilungsRechteKarte({ abteilung, onGespeichert }: AbteilungsRe
                                 })}
                             </tbody>
                         </table>
-                        <p className="px-3 py-2 text-xs text-slate-500">
-                            Sehen: Der Mitarbeiter sieht diese Dokumente in der App. Scannen: Er darf sie auch hochladen, das schließt „Sehen“ mit ein.
-                        </p>
+                        <div className="flex items-start gap-2 px-3 py-2">
+                            <p className="min-w-0 flex-1 text-xs text-slate-500">
+                                Sehen: Der Mitarbeiter sieht diese Dokumente in der App. Scannen: Er darf sie auch hochladen, das schließt „Sehen“ mit ein.
+                            </p>
+                            <ScannenInfo />
+                        </div>
                     </Gruppe>
                     <Gruppe icon={<Wallet aria-hidden="true" className="h-4 w-4 text-slate-500" />} titel="Eingangsrechnungen">
                         <RechtZeile {...recht('darfRechnungenGenehmigen')}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { X } from 'lucide-react'
 import Camera, { type CameraHandle } from './Camera'
 import { useToast } from './ui/toast'
@@ -14,9 +14,18 @@ import KameraLeiste from './scanner/KameraLeiste'
 import LiveStatusPille from './scanner/LiveStatusPille'
 import SeitenUebersicht from './scanner/SeitenUebersicht'
 import ZuschneidenAnsicht from './scanner/ZuschneidenAnsicht'
+import { ScanNichtGespeichert } from '../features/dokumente-scannen/scanWarteschlange'
 import { PDF_LAEUFT } from './scanner/texte'
 
+/** Für „Zurück“ am Handy: Die Seite fragt den Scanner, ob noch Seiten verloren gingen. */
+export interface ScannerHandle {
+    hatSeiten: () => boolean
+    /** Wie ein Tipp auf X: fragt nach, wenn schon Seiten da sind. */
+    schliessen: () => void
+}
+
 interface ScannerModalProps {
+    ref?: Ref<ScannerHandle>
     onClose: () => void
     /** `vorschau` ist die erste Seite als JPEG – auf dem Handy viel leichter anzuzeigen als das PDF. */
     onSave: (file: File, vorschau: Blob) => Promise<void>
@@ -38,10 +47,10 @@ const KOPF_TITEL: Record<Schritt, string> = {
 /**
  * Dokumentenscanner wie in der Apple-Scanner-App: Die Kamera bleibt offen,
  * erkennt ein Blatt und nimmt es automatisch auf, sobald es ruhig liegt.
- * Jede Seite wird im Hintergrund zugeschnitten und verbessert. „Fertig“
+ * Jede Seite wird im Hintergrund zugeschnitten und verbessert. „Speichern“
  * macht aus allen Seiten ein PDF.
  */
-export default function ScannerModal({ onClose, onSave }: ScannerModalProps) {
+export default function ScannerModal({ ref, onClose, onSave }: ScannerModalProps) {
     const toast = useToast()
     const confirm = useConfirm()
     const kameraRef = useRef<CameraHandle>(null)
@@ -57,6 +66,9 @@ export default function ScannerModal({ onClose, onSave }: ScannerModalProps) {
         setErstelltPdfState(wert)
     }, [])
     const aufnahmeLaeuftRef = useRef(false)
+    // Klappt das Speichern nicht, geht beim nächsten Tipp dieselbe Datei raus. Ein neu erzeugtes PDF
+    // sähe für den Server anders aus, und er könnte einen schon angekommenen Scan nicht wiedererkennen.
+    const letztesPdfRef = useRef<{ bilder: (Blob | undefined | null)[]; datei: File } | null>(null)
     // Das Kamerabild wird asynchron kodiert; schließt der Scanner in der Zeit, darf keine Seite mehr entstehen.
     const eingehaengtRef = useRef(true)
     useEffect(() => {
@@ -201,7 +213,9 @@ export default function ScannerModal({ onClose, onSave }: ScannerModalProps) {
         onClose()
     }
 
-    const fertig = async () => {
+    useImperativeHandle(ref, () => ({ hatSeiten: () => seiten.length > 0, schliessen: () => { void schliessen() } }))
+
+    const speichern = async () => {
         if (erstelltPdfRef.current || seiten.length === 0) return
         setErstelltPdf(true)
         try {
@@ -215,12 +229,21 @@ export default function ScannerModal({ onClose, onSave }: ScannerModalProps) {
                 setSchritt('SEITEN')
                 return
             }
-            const datei = await erstelleScanPdf(alle.map(s => ({ bild: s.bild as Blob, breite: s.breite ?? 0, hoehe: s.hoehe ?? 0 })))
+            const bilder = alle.map(s => s.bild)
+            const letztes = letztesPdfRef.current
+            const unveraendert = letztes?.bilder.length === bilder.length && letztes.bilder.every((bild, i) => bild === bilder[i])
+            const datei = letztes && unveraendert
+                ? letztes.datei
+                : await erstelleScanPdf(alle.map(s => ({ bild: s.bild as Blob, breite: s.breite ?? 0, hoehe: s.hoehe ?? 0 })))
+            letztesPdfRef.current = { bilder, datei }
             await onSave(datei, alle[0].bild as Blob)
             onClose()
         } catch (err) {
-            console.error('[Scanner] PDF konnte nicht erstellt werden', err)
-            toast.error('Scan konnte nicht gespeichert werden. Bitte noch einmal auf „Fertig“ tippen.')
+            console.error('[Scanner] Speichern fehlgeschlagen:', err instanceof Error ? err.name : 'unbekannt')
+            // Der Scanner bleibt mit allen Seiten offen, das Foto ist nicht verloren.
+            toast.error(err instanceof ScanNichtGespeichert
+                ? err.message
+                : 'Scan konnte nicht gespeichert werden. Tippe bitte noch einmal auf „Speichern“.')
         } finally {
             setErstelltPdf(false)
         }
@@ -316,7 +339,7 @@ export default function ScannerModal({ onClose, onSave }: ScannerModalProps) {
                         seiten={seiten}
                         onAufnehmen={aufnahmeVonHand}
                         onSeitenOeffnen={oeffneSeiten}
-                        onFertig={fertig}
+                        onSpeichern={speichern}
                         erstelltPdf={erstelltPdf}
                     />
                 </div>
@@ -340,7 +363,7 @@ export default function ScannerModal({ onClose, onSave }: ScannerModalProps) {
                         onEckenAnpassen={eckenAnpassen}
                         onLoeschen={seiteLoeschen}
                         onWeiterScannen={() => setSchritt('KAMERA')}
-                        onFertig={fertig}
+                        onSpeichern={speichern}
                         erstelltPdf={erstelltPdf}
                     />
                 )}

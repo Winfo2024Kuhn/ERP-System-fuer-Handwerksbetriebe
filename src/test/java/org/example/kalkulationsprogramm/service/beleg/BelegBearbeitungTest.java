@@ -1,6 +1,8 @@
 package org.example.kalkulationsprogramm.service.beleg;
 
 import org.example.kalkulationsprogramm.domain.Beleg;
+import org.example.kalkulationsprogramm.domain.ScanAblehnung;
+import org.example.kalkulationsprogramm.domain.BelegStatus;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.mapper.BelegMapper;
@@ -64,6 +66,21 @@ class BelegBearbeitungTest {
         req.setDokumentTyp("LIEFERSCHEIN");
         assertThatThrownBy(() -> bearbeitung.aendern(13L, req, null)).hasMessageContaining("Art des Belegs");
         assertThat(beleg.getDokumentTyp()).isEqualTo(LieferantDokumentTyp.RECHNUNG);
+    }
+
+    /** Holt das Büro einen nicht angenommenen Scan zurück, zeigt das Handy ihn wieder als normalen Beleg. */
+    @Test
+    void zurueckgeholterScanGiltWiederAlsAngenommen() {
+        Beleg beleg = belegMitSatz("19", false);
+        beleg.setStatus(BelegStatus.VERWORFEN);
+        beleg.setScanAblehnung(ScanAblehnung.OFFEN);
+        var req = new BelegDto.UpdateRequest();
+        req.setStatus("NEU");
+
+        bearbeitung.aendern(13L, req, null);
+
+        assertThat(beleg.getStatus()).isEqualTo(BelegStatus.NEU);
+        assertThat(beleg.getScanAblehnung()).isNull();
     }
 
     @Test

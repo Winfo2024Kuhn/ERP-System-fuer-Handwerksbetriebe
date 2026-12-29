@@ -288,6 +288,24 @@ public class Beleg {
     @Column(name = "ki_kostenkonto_hinweis", length = 255)
     private String kiKostenkontoHinweis;
 
+    // ===================== Scan aus der Handy-App (V486) =====================
+
+    /**
+     * Gesetzt, wenn der Scan nicht angenommen wurde, weil der Mitarbeiter diese Dokumentart nicht scannen darf. Der
+     * Status ist dann {@code VERWORFEN}; ohne diesen Wert hat das Büro den Beleg verworfen.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "scan_ablehnung", length = 20)
+    private ScanAblehnung scanAblehnung;
+
+    /** Beginn eines späteren Lesevorgangs (Positionen nachlesen); {@code null} = die KI liest seit dem Hochladen. */
+    @Column(name = "ki_gestartet_am")
+    private LocalDateTime kiGestartetAm;
+
+    /** Die Auswahl Firma/Privat ist gespeichert, auch wenn keine Position für die Firma dabei ist. */
+    @Column(name = "positionen_gewaehlt", nullable = false)
+    private boolean positionenGewaehlt;
+
     // ===================== Festschreibung (GoBD / § 146 Abs. 4 AO) =====================
 
     /**
@@ -351,6 +369,12 @@ public class Beleg {
     @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "datei_hash", columnDefinition = "CHAR(64)")
     private String dateiHash;
+
+    /** Der Mitarbeiter darf diese Dokumentart nicht scannen; der Status ist dann {@code VERWORFEN}. */
+    @Transient
+    public boolean istNichtAngenommen() {
+        return scanAblehnung != null;
+    }
 
     /** Kurzform fuer die vielen Null-Pruefungen auf dem Flag. */
     @Transient

@@ -67,6 +67,12 @@ it('zeigt Dokumenttypen in Klartext und koppelt Scannen an Sehen', async () => {
     fireEvent.click(scannen);
     expect(screen.getByRole('checkbox', { name: 'Gutschrift sehen' })).toBeChecked();
 });
+it('erklärt am Haken „Scannen“, was in der Handy-App passiert', async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => [abteilung] });
+    zeige('abteilung-1');
+    fireEvent.click(await screen.findByRole('button', { name: /Dokumente scannen/ }));
+    expect(await screen.findByText(/Andere Arten\s+nimmt das Programm nicht an/)).toBeInTheDocument();
+});
 it('lädt das Häkchen für Webseiten-Anfragen und speichert es mit', async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => [{ ...abteilung, darfWebseitenAnfragenPushen: true }] });
     zeige('abteilung-1');

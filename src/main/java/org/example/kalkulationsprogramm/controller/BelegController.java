@@ -35,13 +35,12 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
 /**
- * Einzelne Belege: hochladen (Handy und PC), ansehen, Datei laden, prüfen/ändern, Positionsauswahl Firma/Privat und
- * verwerfen. Kassenbuch, Steuerberater-Export, MwSt-Rechner und Umbuchung liegen in
+ * Einzelne Belege: hochladen (PC), ansehen, Datei laden, prüfen/ändern, Positionsauswahl Firma/Privat und verwerfen.
+ * Das Handy lädt über {@link ScanController} hoch. Kassenbuch, Steuerberater-Export, MwSt-Rechner und Umbuchung liegen in
  * {@link BelegBuchhaltungController}, die Seitenliste in {@link BelegListeController}.
  *
  * <p>Anmeldung: Handy über den Anmelde-Code (Pfade unter {@code /mobile/}, die mobile Filterkette prüft ihn), PC über
@@ -54,7 +53,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class BelegController {
 
-    /** Meldung, wenn das Hochladen unerwartet scheitert (am PC und am Handy). */
+    /** Meldung, wenn das Hochladen unerwartet scheitert. */
     static final String UPLOAD_FEHLER = "Der Beleg konnte nicht hochgeladen werden. Bitte noch einmal versuchen.";
     /** Meldung, wenn beim Hochladen niemand angemeldet ist (401). */
     static final String NICHT_ANGEMELDET = "Nicht angemeldet";
@@ -81,25 +80,7 @@ public class BelegController {
         return ResponseEntity.ok(zugriff.rechte(m));
     }
 
-    // Handy-Spiegel unter /mobile/: Die mobile Filterkette prüft den Anmelde-Code (MobileApiPolicy), /api/buchhaltung/**
-    // braucht eine Sitzung, die die Handy-App nicht hat.
-
-    @GetMapping("/mobile/me/permissions")
-    public ResponseEntity<BelegDto.PermissionResponse> myPermissionsMobile(
-            @RequestParam(value = "token", required = false) String token) {
-        return myPermissions(token, null);
-    }
-
-    // ===================== Hochladen (Handy + PC) =====================
-
-    @PostMapping(value = "/mobile/belege", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<BelegDto.Response> uploadBelegMobile(
-            @RequestPart("datei") MultipartFile datei,
-            @RequestParam(value = "lieferantId", required = false) Long lieferantId,
-            @RequestParam(value = "aufteilungsModus", required = false) String aufteilungsModus,
-            @RequestParam(value = "token", required = false) String token) {
-        return uploadBeleg(datei, lieferantId, aufteilungsModus, token, null);
-    }
+    // ===================== Hochladen (PC) =====================
 
     /**
      * Speichert die Datei, legt den Beleg im Status NEU an und startet die KI-Auswertung nach dem Speichern.
@@ -156,25 +137,14 @@ public class BelegController {
         return setzePositionsAuswahl(id, req, token, null);
     }
 
-    // ===================== Liste (Handy) / Detail =====================
+    // ===================== Detail =====================
 
-    /** Detail am Handy, z. B. beim Warten auf die KI-Auswertung; nur eigene Belege. */
+    /** Detail am Handy für die Positionsauswahl; nur eigene Belege. */
     @GetMapping("/mobile/belege/{id}")
     public ResponseEntity<BelegDto.Response> getBelegMobile(
             @PathVariable Long id,
             @RequestParam(value = "token", required = false) String token) {
         return getBeleg(id, token, null);
-    }
-
-    /**
-     * Die letzten eigenen Uploads am Handy („ist mein Scan angekommen?“). Bewusst nur eigene – die Firmen-Liste gibt
-     * es nur am PC über {@link BelegListeController#belege}.
-     */
-    @GetMapping("/mobile/belege")
-    public ResponseEntity<List<BelegDto.Response>> listBelegeMobile(
-            @RequestParam(value = "token", required = false) String token) {
-        Mitarbeiter caller = zugriff.mitLeserecht(token, null);
-        return ResponseEntity.ok(abfrage.letzteEigeneUploads(caller));
     }
 
     @GetMapping("/belege/{id}")

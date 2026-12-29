@@ -1,28 +1,33 @@
 package org.example.kalkulationsprogramm.service;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.BelegAufteilungsModus;
 import org.example.kalkulationsprogramm.domain.BelegKategorie;
 import org.example.kalkulationsprogramm.domain.BelegKiAnalyseStatus;
-import org.example.kalkulationsprogramm.domain.BelegPosition;
+import org.example.kalkulationsprogramm.domain.BelegStatus;
+import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
+import org.example.kalkulationsprogramm.domain.ScanAblehnung;
+import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
-import org.example.kalkulationsprogramm.service.beleg.BelegKette;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
+import org.example.kalkulationsprogramm.service.beleg.BelegKette;
+import org.example.kalkulationsprogramm.service.scan.LieferantVorschlaege;
+import org.example.kalkulationsprogramm.service.scan.ScanAnnahme;
+import org.example.kalkulationsprogramm.service.scan.ScanAnnahme.Entscheidung;
+import org.example.kalkulationsprogramm.service.scan.ScanArt;
 import org.example.kalkulationsprogramm.util.MwstSatz;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
-import java.nio.file.Files;
+import java.math.RoundingMode;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Asynchrone Belegextraktion via DokumentAnalyseService.
@@ -31,11 +36,19 @@ import java.util.List;
  * Geschäftsdaten + KI-Vorschlag-Felder am Beleg. Der Mitarbeiter am Handy
  * scannt währenddessen schon den nächsten Beleg — diese Methode darf den
  * Upload-Request nicht blockieren.
+ *
+ * <p>Während die KI das Bild liest, ist der Beleg nicht gesperrt. Speichert in dieser Zeit ein Mensch, gilt sein
+ * Stand: Die gelesenen Werte verfallen, und der Beleg ist sofort von Hand ausfüllbar ({@link #beendeLesen}).
+ * Beim anschließenden Konto-Vorschlag kann die Zeile schon gesperrt sein: Eine Abfrage auf die Beleg-Tabelle schreibt
+ * die offenen Änderungen vorher weg. Wer dann speichert, wartet bis zum Ende der Transaktion.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class BelegKiAnalyseService {
+
+    private static final String NICHT_GESPEICHERT = "Die gelesenen Werte wurden nicht übernommen, meist weil der Beleg "
+            + "gleichzeitig geändert wurde. Bitte trage Fehlendes von Hand ein.";
 
     private final BelegRepository belegRepository;
     private final LieferantenRepository lieferantenRepository;
@@ -45,47 +58,46 @@ public class BelegKiAnalyseService {
     private final BelegSplitService belegSplitService;
     private final BelegAuditService auditService;
     private final ObjectMapper objectMapper;
-
-    /**
-     * Prompt fuer die Positions-Extraktion bei aufgeteilten Belegen.
-     * Wird nur ausgefuehrt, wenn der Nutzer am Handy "Teilweise" gewaehlt hat.
-     * Bewusst kurz gehalten — wir brauchen pro Position nur das Wichtigste,
-     * damit der Mitarbeiter im Checkbox-UI eine klare Liste sieht.
-     */
-    private static final String POSITIONS_PROMPT = """
-            Extrahiere ALLE einzelnen Posten/Zeilen dieses Belegs als JSON.
-            Antworte AUSSCHLIESSLICH mit gueltigem JSON (keine Erklaerungen, kein Markdown).
-
-            Format:
-            {
-              "positionen": [
-                {
-                  "beschreibung": "Artikelname wie auf dem Bon",
-                  "menge": 1.0,
-                  "einheit": "St" | "kg" | "l" | null,
-                  "einzelpreis": 4.99,
-                  "betragBrutto": 4.99,
-                  "mwstSatz": 19.00
-                }
-              ]
-            }
-
-            Regeln:
-            - JEDE Zeile, die einen Preis hat, ist eine Position (auch Pfand, Rabatt).
-            - Rabatte als negativen Betrag.
-            - mwstSatz aus dem Bon ablesen (oft als A=19%, B=7% gekennzeichnet).
-              Wenn nicht erkennbar: Lebensmittel/Grundnahrung -> 7, sonst -> 19.
-            - betragBrutto = was tatsaechlich fuer diese Zeile gezahlt wird.
-            - Wenn der Bon nur eine Gesamtsumme ohne Einzelposten hat: leeres Array.
-            - Beschreibung kurz halten (max 80 Zeichen), Original-Schreibweise behalten.
-            """;
+    private final BelegPositionenLeser positionenLeser;
+    private final ScanAnnahme scanAnnahme;
+    private final TransactionTemplate transaktion;
 
     @Value("${upload.path:uploads}")
     private String uploadPath;
 
+    /** Liest den Beleg genau einmal aus. Danach wartet er in keinem Fall mehr auf die KI. */
     @Async
-    @Transactional
     public void analysiereBelegAsync(Long belegId) {
+        try {
+            transaktion.executeWithoutResult(s -> analysiere(belegId));
+        } catch (RuntimeException e) {
+            log.warn("KI-Ergebnis fuer Beleg {} nicht gespeichert: {}", belegId, e.getClass().getSimpleName());
+            beendeLesen(belegId);
+        }
+    }
+
+    /**
+     * Das Ergebnis ließ sich nicht speichern, meist wegen des Versionszählers ({@code @Version}). Hier werden bewusst
+     * keine gelesenen Werte nachgetragen, auch nicht in leere Felder: Mit Lieferant steht der Beleg schon in der
+     * Bestellkette, und Art, Rechte und Doppel wären gegen den neuen Stand noch einmal zu prüfen. Klappt auch das
+     * nicht, setzt eine einzelne Anweisung nur den Status, ohne Versionszähler.
+     */
+    private void beendeLesen(Long belegId) {
+        try {
+            transaktion.executeWithoutResult(s -> belegRepository.findByIdZumAendern(belegId)
+                    .filter(beleg -> beleg.getKiAnalyseStatus() != null && beleg.getKiAnalyseStatus().istOffen())
+                    .ifPresent(beleg -> {
+                        beleg.setKiAnalyseStatus(BelegKiAnalyseStatus.FAILED);
+                        beleg.setKiFehlerText(NICHT_GESPEICHERT);
+                        belegRepository.save(beleg);
+                    }));
+        } catch (RuntimeException e) {
+            log.warn("Lesen von Beleg {} im zweiten Versuch nicht beendet: {}", belegId, e.getClass().getSimpleName());
+            transaktion.executeWithoutResult(s -> belegRepository.beendeOffenesLesen(belegId, NICHT_GESPEICHERT));
+        }
+    }
+
+    private void analysiere(Long belegId) {
         Beleg beleg = belegRepository.findById(belegId).orElse(null);
         if (beleg == null) {
             log.warn("KI-Analyse: Beleg {} nicht gefunden", belegId);
@@ -97,93 +109,20 @@ public class BelegKiAnalyseService {
         try {
             Path datei = Path.of(uploadPath, "belege", beleg.getGespeicherterDateiname());
             var ergebnis = dokumentAnalyseService.analyzeFile(datei, beleg.getOriginalDateiname());
-
             if (ergebnis == null) {
-                beleg.setKiAnalyseStatus(BelegKiAnalyseStatus.FAILED);
-                beleg.setKiFehlerText("KI-Analyse lieferte kein Ergebnis");
-                belegRepository.save(beleg);
+                schliesseOhneLesungAb(beleg, "KI-Analyse lieferte kein Ergebnis");
                 return;
             }
-
-            // Geschäftsdaten übernehmen (alle nullable — Buchhalter korrigiert am PC)
-            beleg.setBelegNummer(ergebnis.getDokumentNummer());
-            beleg.setBelegDatum(ergebnis.getDokumentDatum());
-            beleg.setBetragNetto(ergebnis.getBetragNetto());
-            beleg.setBetragBrutto(ergebnis.getBetragBrutto());
-            beleg.setMwstSatz(MwstSatz.alsProzent(ergebnis.getMwstSatz())); // KI liefert 0.19
-            beleg.setZahlungsart(ZahlungsartMapper.zuStammdaten(ergebnis.getZahlungsart()));
-
-            // Unveraenderte KI-Lesung getrennt von den korrigierbaren Geschaeftsdaten sichern.
-            beleg.setKiZahlungsart(ergebnis.getZahlungsart());
-            beleg.setKiBelegdatum(ergebnis.getDokumentDatum());
-            beleg.setKiBetragBrutto(ergebnis.getBetragBrutto());
-            // KI-Klassifikation auf den Beleg uebernehmen — bestimmt, ob nachgelagert
-            // ein LieferantGeschaeftsdokument auto-erstellt wird (siehe unten).
-            beleg.setDokumentTyp(ergebnis.getDokumentTyp());
-            if (ergebnis.getAiConfidence() != null) {
-                beleg.setKiConfidence(java.math.BigDecimal.valueOf(ergebnis.getAiConfidence())
-                        .setScale(2, java.math.RoundingMode.HALF_UP));
+            uebernehmeLesung(beleg, ergebnis);
+            // Vor Kontierung und Lieferanten-Dokument: Ein nicht erlaubter Scan loest beides nicht aus.
+            Entscheidung entscheidung = scanAnnahme.entscheide(beleg, ergebnis.getDokumentTyp());
+            if (entscheidung == Entscheidung.NICHT_ERLAUBT) {
+                nimmNichtAn(beleg);
+                return;
             }
-            // Einen noch nicht zugeordneten Lieferanten aus den aktiven Stammdaten ergaenzen.
-            if (ergebnis.getLieferantName() != null && !ergebnis.getLieferantName().isBlank()
-                    && beleg.getLieferant() == null) {
-                lieferantenRepository.findByLieferantennameIgnoreCase(ergebnis.getLieferantName().trim())
-                        .filter(l -> !Boolean.FALSE.equals(l.getIstAktiv()))
-                        .ifPresent(beleg::setLieferant);
-            }
-            // Immer die reine KI-Lesung sichern, damit Abweichungen vom am Handy
-            // gewaehlten Lieferanten bei der Pruefung sichtbar bleiben.
-            if (ergebnis.getLieferantName() != null && !ergebnis.getLieferantName().isBlank()) {
-                beleg.setKiVorgeschlagenerLieferant(ergebnis.getLieferantName().trim());
-            }
-
-            // "Wo gezahlt" (BelegKategorie) aus der erkannten Zahlungsart ableiten,
-            // solange der Buchhalter noch nichts vorgegeben hat. Karte/Lastschrift/
-            // PayPal/Ueberweisung gehen ueber die Bank- oder Kreditkarten-Kategorie,
-            // Bargeld geht in die Kasse. Damit verschwindet die Doppel-Eingabe
-            // "Wo gezahlt" + "Zahlungsart" im Validier-Dialog.
-            if (beleg.getBelegKategorie() == null
-                    || beleg.getBelegKategorie() == BelegKategorie.UNZUGEORDNET) {
-                BelegKategorie abgeleitet = ZahlungsartMapper.zuKategorie(beleg.getZahlungsart(), true);
-                if (abgeleitet != null) {
-                    beleg.setBelegKategorie(abgeleitet);
-                }
-            }
-
-            // Komplettes Extraktions-JSON für Debug / spätere Re-Analyse
-            try {
-                beleg.setKiExtraktionJson(objectMapper.writeValueAsString(ergebnis));
-            } catch (Exception ignored) {
-                // Nicht kritisch — Hauptfelder sind bereits gesetzt
-            }
-
-            beleg.setKiAnalyseStatus(BelegKiAnalyseStatus.DONE);
-            beleg.setKiFehlerText(null);
-
-            // Wenn der Beleg auf TEILWEISE steht (Mischbon mit privatem + geschaeftlichem
-            // Einkauf), extrahieren wir zusaetzlich die Einzelposten und persistieren sie
-            // ueber den BelegSplitService — damit hat der Mitarbeiter im Handy die
-            // Checkbox-Liste, mit der er die geschaeftlichen Positionen anhakt.
-            if (beleg.getAufteilungsModus() == BelegAufteilungsModus.TEILWEISE) {
-                try {
-                    extrahiereUndSpeicherePositionen(beleg, datei);
-                } catch (Exception e) {
-                    log.warn("Positions-Extraktion fuer Beleg {} fehlgeschlagen: {}",
-                            belegId, e.getMessage());
-                }
-            }
-
-            // KI-Agent fuer Kostenstelle + Sachkonto: liest die im System
-            // angelegten Optionen aus der Datenbank und schlaegt die passende
-            // Zuordnung vor. Das Sachkonto traegt er bei sehr hoher Sicherheit
-            // selbst ein, die Kostenstelle bleibt immer ein Vorschlag.
-            // Best-effort: ein KI-Fehler hier darf die Beleg-Extraktion nicht
-            // zurueckdrehen, deshalb nur loggen.
-            try {
-                kostenkontoService.klassifiziereBeleg(beleg);
-            } catch (Exception e) {
-                log.warn("Kostenkonto-Klassifizierung fuer Beleg {} fehlgeschlagen: {}",
-                        belegId, e.getMessage());
+            liesPositionenBeiAufteilung(beleg, datei);
+            if (entscheidung == Entscheidung.ANGENOMMEN) {
+                schlageKontierungVor(beleg);
             }
             belegRepository.save(beleg);
 
@@ -195,99 +134,148 @@ public class BelegKiAnalyseService {
             // Maschine kamen und welche der Buchhalter selbst gesetzt hat.
             auditService.protokolliereAenderung(beleg, beleg.getUploadedBy(),
                     "Werte automatisch vom Belegbild ausgelesen", null);
-
-            // Auto-Erstellung Lieferanten-Dokument:
-            // Ist ein Lieferant vorhanden (per Mobile-Auswahl oder Namens-Match),
-            // entsteht das Lieferanten-Dokument in der Bestellkette, wie bei einer
-            // E-Mail (Regeln: BelegKette). Datei + Vorschau werden weiterhin ueber den
-            // Beleg-Endpoint ausgeliefert; das LD haelt nur Geschaeftsdaten + Lieferant.
-            try {
-                // Erst jetzt sperren, nicht während des KI-Aufrufs: Der Nachlauf oder das Prüf-Fenster könnten
-                // gerade dasselbe Dokument anlegen.
-                belegRepository.findByIdZumAendern(belegId);
-                belegKette.nachAuslesung(beleg, ergebnis);
-            } catch (Exception e) {
-                // Best effort — wenn das fehlschlaegt (z.B. Duplikat), aendern wir nichts
-                // am Beleg. Buchhalter kann manuell nacharbeiten.
-                log.warn("Auto-Erzeugung Eingangsrechnung fuer Beleg {} fehlgeschlagen: {}",
-                        belegId, e.getMessage());
+            if (entscheidung == Entscheidung.ANGENOMMEN) {
+                legeInKetteAb(beleg, ergebnis);
             }
-
+        } catch (OptimisticLockingFailureException e) {
+            throw e; // Ein Mensch hat gespeichert; in dieser Transaktion geht nichts mehr.
         } catch (Exception e) {
             log.error("KI-Analyse fuer Beleg {} fehlgeschlagen: {}", belegId, e.getMessage(), e);
-            beleg.setKiAnalyseStatus(BelegKiAnalyseStatus.FAILED);
             String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-            if (msg.length() > 1000) {
-                msg = msg.substring(0, 1000);
+            schliesseOhneLesungAb(beleg, msg.length() > 1000 ? msg.substring(0, 1000) : msg);
+        }
+    }
+
+    /** Werte der KI an den Beleg schreiben (alle nullable, das Büro korrigiert sie beim Prüfen). Die Art fehlt hier. */
+    private void uebernehmeLesung(Beleg beleg, LieferantDokumentDto.AnalyzeResponse ergebnis) {
+        beleg.setBelegNummer(ergebnis.getDokumentNummer());
+        beleg.setBelegDatum(ergebnis.getDokumentDatum());
+        beleg.setBetragNetto(ergebnis.getBetragNetto());
+        beleg.setBetragBrutto(ergebnis.getBetragBrutto());
+        beleg.setMwstSatz(MwstSatz.alsProzent(ergebnis.getMwstSatz())); // KI liefert 0.19
+        beleg.setZahlungsart(ZahlungsartMapper.zuStammdaten(ergebnis.getZahlungsart()));
+
+        // Unveraenderte KI-Lesung getrennt von den korrigierbaren Geschaeftsdaten sichern.
+        beleg.setKiZahlungsart(ergebnis.getZahlungsart());
+        beleg.setKiBelegdatum(ergebnis.getDokumentDatum());
+        beleg.setKiBetragBrutto(ergebnis.getBetragBrutto());
+        if (ergebnis.getAiConfidence() != null) {
+            beleg.setKiConfidence(BigDecimal.valueOf(ergebnis.getAiConfidence()).setScale(2, RoundingMode.HALF_UP));
+        }
+        uebernehmeLieferant(beleg, ergebnis.getLieferantName());
+
+        // "Wo gezahlt" (BelegKategorie) aus der erkannten Zahlungsart ableiten,
+        // solange der Buchhalter noch nichts vorgegeben hat. Karte/Lastschrift/
+        // PayPal/Ueberweisung gehen ueber die Bank- oder Kreditkarten-Kategorie,
+        // Bargeld geht in die Kasse. Damit verschwindet die Doppel-Eingabe
+        // "Wo gezahlt" + "Zahlungsart" im Validier-Dialog.
+        if (beleg.getBelegKategorie() == null
+                || beleg.getBelegKategorie() == BelegKategorie.UNZUGEORDNET) {
+            BelegKategorie abgeleitet = ZahlungsartMapper.zuKategorie(beleg.getZahlungsart(), true);
+            if (abgeleitet != null) {
+                beleg.setBelegKategorie(abgeleitet);
             }
-            beleg.setKiFehlerText(msg);
-            belegRepository.save(beleg);
+        }
+
+        // Komplettes Extraktions-JSON für Debug / spätere Re-Analyse
+        try {
+            beleg.setKiExtraktionJson(objectMapper.writeValueAsString(ergebnis));
+        } catch (Exception ignored) {
+            // Nicht kritisch — Hauptfelder sind bereits gesetzt
+        }
+        beleg.setKiAnalyseStatus(BelegKiAnalyseStatus.DONE);
+        beleg.setKiFehlerText(null);
+    }
+
+    private void uebernehmeLieferant(Beleg beleg, String gelesen) {
+        if (gelesen == null || gelesen.isBlank()) {
+            return;
+        }
+        // Einen noch nicht zugeordneten Lieferanten aus den aktiven Stammdaten ergaenzen.
+        if (beleg.getLieferant() == null) {
+            LieferantVorschlaege.eindeutig(gelesen, lieferantenRepository).ifPresent(beleg::setLieferant);
+        }
+        // Immer die reine KI-Lesung sichern, damit Abweichungen vom am Handy
+        // gewaehlten Lieferanten bei der Pruefung sichtbar bleiben.
+        beleg.setKiVorgeschlagenerLieferant(gelesen.trim());
+    }
+
+    /**
+     * Die KI ist abgeschaltet oder gescheitert. Das Bild bleibt. Steht die Art trotzdem fest (mitgeschickt oder die
+     * einzige erlaubte), geht der Beleg mit bekanntem Lieferanten normal weiter.
+     */
+    private void schliesseOhneLesungAb(Beleg beleg, String fehler) {
+        beleg.setKiAnalyseStatus(BelegKiAnalyseStatus.FAILED);
+        beleg.setKiFehlerText(fehler);
+        LieferantDokumentTyp vorher = beleg.getDokumentTyp();
+        Entscheidung entscheidung = scanAnnahme.entscheide(beleg, null);
+        if (entscheidung == Entscheidung.NICHT_ERLAUBT) {
+            nimmNichtAn(beleg);
+            return;
+        }
+        belegRepository.save(beleg);
+        if (entscheidung == Entscheidung.ANGENOMMEN) {
+            if (vorher == null) {
+                auditService.protokolliereAenderung(beleg, beleg.getUploadedBy(),
+                        "Nicht automatisch ausgelesen, Art des Belegs laut Scan-Rechten: " + beleg.getDokumentTyp(), null);
+            }
+            legeInKetteAb(beleg, null);
         }
     }
 
     /**
-     * Ruft die KI nochmal mit dem dedizierten Positions-Prompt auf und legt die
-     * extrahierten Posten als {@link BelegPosition} am Beleg an. Alle Positionen
-     * starten mit {@code istFuerFirma=false} — der Nutzer haakt im Handy-UI an,
-     * was zur Firma gehoert.
-     *
-     * Fehlerfall: Wenn der KI-Call scheitert oder kein gueltiges JSON liefert,
-     * legen wir keine Positionen an — der Mitarbeiter kann den Beleg dann
-     * trotzdem manuell als VOLLSTAENDIG validieren oder die Positionen am PC
-     * eintippen.
+     * Diese Art darf der Mitarbeiter nicht scannen: Der Beleg wird verworfen und bleibt mit Datei und Grund im
+     * Protokoll. Am Handy steht er mit einer Meldung ({@code ScanStand.NICHT_ERLAUBT}).
      */
-    private void extrahiereUndSpeicherePositionen(Beleg beleg, Path datei) throws Exception {
-        byte[] bytes = Files.readAllBytes(datei);
-        String mimeType = beleg.getMimeType() != null ? beleg.getMimeType() : "application/pdf";
-        String json = dokumentAnalyseService.rufKiMitPrompt(bytes, mimeType, POSITIONS_PROMPT);
-        if (json == null || json.isBlank()) {
-            log.info("Positions-Extraktion fuer Beleg {} lieferte kein JSON", beleg.getId());
+    private void nimmNichtAn(Beleg beleg) {
+        beleg.setStatus(BelegStatus.VERWORFEN);
+        beleg.setScanAblehnung(ScanAblehnung.OFFEN);
+        belegRepository.save(beleg);
+        auditService.protokolliereVerwerfen(beleg, beleg.getUploadedBy(), "Scan automatisch nicht angenommen: "
+                + ScanArt.von(beleg.getDokumentTyp()).mehrzahl() + " darf der Mitarbeiter nicht scannen", null);
+    }
+
+    /** Mischbon mit privatem Anteil: die Posten zum Anhaken. Ohne sie bleibt der Beleg trotzdem ausgelesen. */
+    private void liesPositionenBeiAufteilung(Beleg beleg, Path datei) {
+        if (beleg.getAufteilungsModus() != BelegAufteilungsModus.TEILWEISE) {
             return;
         }
-        JsonNode root = objectMapper.readTree(json);
-        JsonNode positionen = root.path("positionen");
-        if (!positionen.isArray() || positionen.isEmpty()) {
-            log.info("Beleg {} hat keine extrahierten Positionen (Bon ohne Einzelposten)", beleg.getId());
-            return;
-        }
-
-        List<BelegPosition> ergebnis = new ArrayList<>();
-        int sortIdx = 0;
-        for (JsonNode n : positionen) {
-            BelegPosition p = new BelegPosition();
-            p.setSortierung(sortIdx++);
-            p.setBeschreibung(textOrFallback(n.path("beschreibung"), "Position " + sortIdx));
-            p.setMenge(numericOrNull(n.path("menge")));
-            p.setEinheit(textOrNull(n.path("einheit")));
-            p.setEinzelpreis(numericOrNull(n.path("einzelpreis")));
-            p.setBetragBrutto(numericOrNull(n.path("betragBrutto")));
-            p.setMwstSatz(MwstSatz.alsProzent(numericOrNull(n.path("mwstSatz"))));
-            p.setIstFuerFirma(false);
-            ergebnis.add(p);
-        }
-        belegSplitService.speicherePositionen(beleg, ergebnis);
-        log.info("Beleg {}: {} Positionen aus KI-Extraktion gespeichert", beleg.getId(), ergebnis.size());
-    }
-
-    private static String textOrNull(JsonNode n) {
-        if (n == null || n.isNull() || n.isMissingNode()) return null;
-        String v = n.asString(null);
-        return (v == null || v.isBlank()) ? null : v.trim();
-    }
-
-    private static String textOrFallback(JsonNode n, String fallback) {
-        String v = textOrNull(n);
-        return v != null ? (v.length() > 500 ? v.substring(0, 500) : v) : fallback;
-    }
-
-    private static BigDecimal numericOrNull(JsonNode n) {
-        if (n == null || n.isNull() || n.isMissingNode()) return null;
         try {
-            String raw = n.asString("").trim().replace(',', '.');
-            if (raw.isEmpty()) return null;
-            return new BigDecimal(raw);
-        } catch (NumberFormatException e) {
-            return null;
+            positionenLeser.lies(datei, beleg.getMimeType()).filter(positionen -> !positionen.isEmpty())
+                    .ifPresent(positionen -> belegSplitService.speicherePositionen(beleg, positionen));
+        } catch (Exception e) {
+            log.warn("Positions-Extraktion fuer Beleg {} fehlgeschlagen: {}", beleg.getId(),
+                    e.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * KI-Agent fuer Kostenstelle + Sachkonto: liest die im System angelegten Optionen aus der Datenbank und schlaegt
+     * die passende Zuordnung vor. Das Sachkonto traegt er bei sehr hoher Sicherheit selbst ein, die Kostenstelle
+     * bleibt immer ein Vorschlag. Ein Fehler hier darf die Beleg-Extraktion nicht zurueckdrehen.
+     */
+    private void schlageKontierungVor(Beleg beleg) {
+        try {
+            kostenkontoService.klassifiziereBeleg(beleg);
+        } catch (Exception e) {
+            log.warn("Kostenkonto-Klassifizierung fuer Beleg {} fehlgeschlagen: {}", beleg.getId(), e.getMessage());
+        }
+    }
+
+    /**
+     * Ist ein Lieferant vorhanden (per Mobile-Auswahl oder Namens-Match), entsteht das Lieferanten-Dokument in der
+     * Bestellkette, wie bei einer E-Mail (Regeln: {@link BelegKette}). Datei und Vorschau bleiben am Beleg. Scheitert
+     * das (z. B. Duplikat), bleibt der Beleg, wie er ist; das Buero arbeitet von Hand nach.
+     */
+    private void legeInKetteAb(Beleg beleg, LieferantDokumentDto.AnalyzeResponse ergebnis) {
+        try {
+            // Erst jetzt sperren, nicht während des KI-Aufrufs: Der Nachlauf oder das Prüf-Fenster könnten
+            // gerade dasselbe Dokument anlegen.
+            belegRepository.findByIdZumAendern(beleg.getId());
+            belegKette.nachAuslesung(beleg, ergebnis);
+        } catch (Exception e) {
+            log.warn("Auto-Erzeugung Eingangsrechnung fuer Beleg {} fehlgeschlagen: {}",
+                    beleg.getId(), e.getMessage());
         }
     }
 }

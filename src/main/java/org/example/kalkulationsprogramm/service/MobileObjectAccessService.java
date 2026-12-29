@@ -33,18 +33,10 @@ public class MobileObjectAccessService {
     /** Fotos, die die mobile App hochladen darf. SVG ist bewusst nicht dabei (Skript im Bild). */
     private static final java.util.Set<String> MOBILE_BILD_TYPEN = java.util.Set.of(
             "image/jpeg", "image/png", "image/gif", "image/webp", "image/heic", "image/heif");
-    /** Lieferschein-Scans aus der App: Fotos oder PDF. */
-    private static final java.util.Set<String> MOBILE_SCAN_TYPEN = java.util.Set.of(
-            "image/jpeg", "image/png", "image/gif", "image/webp", "image/heic", "image/heif", "application/pdf");
 
     /** Darf die App diese Datei als Foto hochladen? Leere Dateien und unbekannte Typen nicht. */
     public static boolean istErlaubtesMobilBild(org.springframework.web.multipart.MultipartFile datei) {
-        return hatTyp(datei, MOBILE_BILD_TYPEN);
-    }
-
-    /** Darf die App diese Datei als Lieferschein-Scan hochladen? */
-    public static boolean istErlaubterMobilScan(org.springframework.web.multipart.MultipartFile datei) {
-        return hatTyp(datei, MOBILE_SCAN_TYPEN);
+        return datei != null && !datei.isEmpty() && MOBILE_BILD_TYPEN.contains(normalisiereTyp(datei.getContentType()));
     }
 
     /** Dateiendung passend zum geprüften Bildtyp, damit kein .html/.svg-Name auf der Platte landet. */
@@ -58,10 +50,6 @@ public class MobileObjectAccessService {
             case "image/heif" -> ".heif";
             default -> throw new IllegalArgumentException("Ungültiger Bildtyp.");
         };
-    }
-
-    private static boolean hatTyp(org.springframework.web.multipart.MultipartFile datei, java.util.Set<String> erlaubt) {
-        return datei != null && !datei.isEmpty() && erlaubt.contains(normalisiereTyp(datei.getContentType()));
     }
 
     private static String normalisiereTyp(String contentType) {

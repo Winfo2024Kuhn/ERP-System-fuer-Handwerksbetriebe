@@ -6,22 +6,22 @@ interface KameraLeisteProps {
     seiten: ScanSeite[]
     onAufnehmen: () => void
     onSeitenOeffnen: () => void
-    onFertig: () => void
+    onSpeichern: () => void
     erstelltPdf: boolean
 }
 
 /**
  * Untere Leiste der Kamera wie in der Apple-Scanner-App: links die zuletzt
  * gescannte Seite (öffnet die Seitenübersicht), Mitte der Auslöser von Hand,
- * rechts „Fertig“.
+ * rechts „Speichern“.
  */
-export default function KameraLeiste({ seiten, onAufnehmen, onSeitenOeffnen, onFertig, erstelltPdf }: KameraLeisteProps) {
+export default function KameraLeiste({ seiten, onAufnehmen, onSeitenOeffnen, onSpeichern, erstelltPdf }: KameraLeisteProps) {
     const letzte = seiten.at(-1)
     const anzahl = seiten.length
-    const fertigGesperrt = anzahl === 0 || erstelltPdf
+    const gesperrt = anzahl === 0 || erstelltPdf
 
     return (
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 bg-black px-5 py-5 text-white">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 bg-black px-3 py-5 min-[360px]:gap-4 text-white">
             <div className="flex justify-start">
                 {letzte ? (
                     <button
@@ -68,15 +68,17 @@ export default function KameraLeiste({ seiten, onAufnehmen, onSeitenOeffnen, onF
             <div className="flex justify-end">
                 <button
                     type="button"
-                    onClick={onFertig}
-                    disabled={fertigGesperrt}
+                    onClick={onSpeichern}
+                    disabled={gesperrt}
+                    // Die Zahl steht sichtbar links am Vorschaubild; hier fehlt auf schmalen Handys der Platz.
+                    aria-label={`Speichern (${anzahl})`}
                     title={erstelltPdf ? PDF_LAEUFT : anzahl === 0 ? 'Erst eine Seite scannen' : undefined}
-                    className="flex min-h-11 items-center gap-1.5 rounded-full border border-rose-600 bg-rose-600 px-4 text-sm font-semibold text-white hover:bg-rose-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 disabled:border-slate-700 disabled:bg-slate-800 disabled:text-slate-400"
+                    className="flex min-h-12 items-center gap-1.5 rounded-full border border-rose-600 bg-rose-600 px-3 text-sm font-semibold text-white hover:bg-rose-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 disabled:border-slate-700 disabled:bg-slate-800 disabled:text-slate-400"
                 >
                     {erstelltPdf
                         ? <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" />
-                        : <Check aria-hidden="true" className="h-4 w-4" />}
-                    Fertig ({anzahl})
+                        : <Check aria-hidden="true" className="hidden h-4 w-4 min-[360px]:block" />}
+                    Speichern
                 </button>
             </div>
         </div>

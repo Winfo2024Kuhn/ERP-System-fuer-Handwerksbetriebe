@@ -63,6 +63,8 @@ import tools.jackson.databind.ObjectMapper;
         org.example.kalkulationsprogramm.service.beleg.BelegKostenUmzug.class,
         org.example.kalkulationsprogramm.service.beleg.BelegKettenNachlauf.class,
         LieferantVorauskasseAutoAssigner.class,
+        BelegPositionenLeser.class, org.example.kalkulationsprogramm.service.scan.ScanAnnahme.class,
+        org.example.kalkulationsprogramm.service.scan.LieferantVorschlaege.class,
         org.example.kalkulationsprogramm.service.beleg.BelegAbfrage.class,
         org.example.kalkulationsprogramm.service.beleg.BelegZugriff.class,
         org.example.kalkulationsprogramm.mapper.BelegMapper.class, BelegKiAnalyseService.class, BelegZuordnungService.class,
@@ -116,6 +118,8 @@ abstract class BelegKettenTestBasis {
     @MockitoBean protected BelegAuditService auditService;
     @MockitoBean protected KassenbuchSchreibschutz schreibschutz;
     @MockitoBean protected BelegVorschlagService vorschlagService;
+    // Belege hier haben keinen Hochlader, dann gilt die Art laut KI
+    @MockitoBean protected org.example.kalkulationsprogramm.service.scan.ScanZugriff scanZugriff;
 
     protected TransactionTemplate tx;
 

@@ -9,5 +9,10 @@ public enum BelegKiAnalyseStatus {
     PENDING,
     LAEUFT,
     DONE,
-    FAILED
+    FAILED;
+
+    /** Die KI wartet noch oder liest gerade. */
+    public boolean istOffen() {
+        return this == PENDING || this == LAEUFT;
+    }
 }

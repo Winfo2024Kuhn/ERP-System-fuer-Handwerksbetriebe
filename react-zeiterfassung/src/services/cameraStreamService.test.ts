@@ -54,6 +54,18 @@ describe('cameraStreamService', () => {
         expect(getUserMedia).toHaveBeenCalledTimes(1)
     })
 
+    it('stoppt eine Kamera, die erst nach dem Schließen startet', async () => {
+        let starte: (s: MediaStream) => void = () => {}
+        getUserMedia.mockReturnValueOnce(new Promise<MediaStream>(r => { starte = r }))
+        const anfrage = acquireCameraStream({ video: true })
+        releaseCameraStream()
+        const spaet = makeFakeStream()
+        starte(spaet)
+        await expect(anfrage).rejects.toThrow()
+        expect(spaet.getVideoTracks()[0].readyState).toBe('ended')
+        expect(getActiveCameraStream()).toBeNull()
+    })
+
     it('parallele acquire-Aufrufe loesen nur einmal getUserMedia aus (Race-Guard)', async () => {
         const [a, b, c] = await Promise.all([
             acquireCameraStream({ video: true }),

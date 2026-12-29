@@ -421,6 +421,7 @@ public class LieferantDokumentService {
                                 .typ(dok.getTyp())
                                 .originalDateiname(dok.getEffektiverDateiname())
                                 .gespeicherterDateiname(dok.getEffektiverGespeicherterDateiname())
+                                .hatDatei(dok.hatDatei())
                                 .uploadDatum(dok.getUploadDatum())
                                 .url(url)
                                 .ausgeblendet(dok.isAusgeblendet())

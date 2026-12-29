@@ -330,26 +330,10 @@ class ERechnungBelegDateienTest {
 
             var ergaenzt = belegDateien.ordneUploadVorhandenemBelegZu(LIEFERANT_ID, "RE-5",
                     LieferantDokumentTyp.RECHNUNG,
-                    new MockMultipartFile("datei", "Rechnung.pdf", "application/pdf", PDF), false);
+                    new MockMultipartFile("datei", "Rechnung.pdf", "application/pdf", PDF));
 
             assertThat(ergaenzt).containsSame(beleg);
             assertThat(beleg.isLesefassung()).isFalse();
-        }
-
-        @Test
-        @DisplayName("Import mit vorhandener Nummer vom Handy: bleibt ein Doppel – kein Beleg zurück, nichts gespeichert")
-        void zuordnungMobilBleibtDoppel() throws Exception {
-            LieferantDokument beleg = lesefassungsBeleg("RE-6");
-
-            var ergaenzt = belegDateien.ordneUploadVorhandenemBelegZu(LIEFERANT_ID, "RE-6",
-                    LieferantDokumentTyp.RECHNUNG,
-                    new MockMultipartFile("datei", "Rechnung.pdf", "application/pdf", PDF), true);
-
-            assertThat(ergaenzt).isEmpty();
-            assertThat(beleg.isLesefassung()).isTrue();
-            try (var dateien = Files.list(lieferantOrdner())) {
-                assertThat(dateien).hasSize(1);
-            }
         }
 
         @Test
@@ -485,15 +469,12 @@ class ERechnungBelegDateienTest {
             LieferantDokument beleg = pdfBeleg("RE-2026-0814");
 
             assertThat(belegDateien.ordneUploadVorhandenemBelegZu(LIEFERANT_ID, "RE-2026-0814", null,
-                    new MockMultipartFile("datei", "foto.jpg", "image/jpeg", new byte[] { 1, 2, 3 }), false))
-                    .isEmpty();
-            assertThat(belegDateien.ordneUploadVorhandenemBelegZu(LIEFERANT_ID, "RE-2026-0814", null,
-                    new MockMultipartFile("datei", "xrechnung.xml", "application/xml", muster), true))
+                    new MockMultipartFile("datei", "foto.jpg", "image/jpeg", new byte[] { 1, 2, 3 })))
                     .isEmpty();
             assertThat(beleg.getOriginalXmlDateiname()).isNull();
 
             assertThat(belegDateien.ordneUploadVorhandenemBelegZu(LIEFERANT_ID, "RE-2026-0814", null,
-                    new MockMultipartFile("datei", "xrechnung.xml", "application/xml", muster), false))
+                    new MockMultipartFile("datei", "xrechnung.xml", "application/xml", muster)))
                     .containsSame(beleg);
             assertThat(beleg.getOriginalXmlDateiname()).endsWith("xrechnung.xml");
         }

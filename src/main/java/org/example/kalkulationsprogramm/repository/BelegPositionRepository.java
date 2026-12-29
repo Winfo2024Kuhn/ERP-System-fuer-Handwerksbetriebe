@@ -14,6 +14,10 @@ public interface BelegPositionRepository extends JpaRepository<BelegPosition, Lo
 
     List<BelegPosition> findByBelegIdOrderBySortierungAsc(Long belegId);
 
+    /** Zu welchen dieser Belege gibt es Positionen? Eine Abfrage für eine ganze Liste. */
+    @Query("SELECT DISTINCT p.beleg.id FROM BelegPosition p WHERE p.beleg.id IN :belegIds")
+    List<Long> findBelegIdsMitPositionen(@Param("belegIds") Collection<Long> belegIds);
+
     void deleteByBelegId(Long belegId);
 
     /** Positionen eines Belegs mit einem der Sätze – nur gelesen, ohne die Entität zu laden (Issue #577). */

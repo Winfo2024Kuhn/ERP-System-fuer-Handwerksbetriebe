@@ -35,8 +35,8 @@ Lieferanten-Dokumente können aus drei Quellen stammen:
 | Quelle | Handling |
 |---|---|
 | **E-Mail-Anhang** | Das Dokument zeigt auf die bereits gespeicherte Anhangsdatei (`gespeicherterDateiname` = Dateiname des `EmailAttachment`). Die Datei wird **nicht** kopiert. Der Anhang verweist umgekehrt über `EmailAttachment.lieferantDokument` auf das Dokument. |
-| **Upload am PC / Handy** | Datei wird unter `uploads/lieferanten/{lieferantId}/{UUID}_{Originalname}` gespeichert. Auf dem Handy lassen sich Lieferscheine über die Lieferanten-Seite der Zeiterfassungs-App hochladen. |
-| **Beleg-Scan** | Ein Beleg aus „Belege & Kasse“ (Handy-Scanner) kann über `LieferantDokument.beleg` ein Lieferanten-Dokument bekommen, damit eine Rechnung auch in den Rechnungsübersichten erscheint. |
+| **Upload am PC** | Datei wird unter `uploads/lieferanten/{lieferantId}/{UUID}_{Originalname}` gespeichert. |
+| **Beleg-Scan** | Alles, was am Handy über „Dokumente scannen“ oder am PC unter „Belege & Kasse“ hereinkommt, ist zuerst ein `Beleg`. Mit Lieferant bekommt er ein Lieferanten-Dokument, das über `LieferantDokument.beleg` auf ihn verweist. Die Datei bleibt am Beleg (`gespeicherterDateiname` = `belege/<Datei>`), Liste und Download finden sie dort. Siehe Abschnitt 3.6 und [DOKUMENTE_SCANNEN.md](DOKUMENTE_SCANNEN.md). |
 
 ### 1.1a E-Rechnung: Original-XML und Lesefassung
 
@@ -169,6 +169,8 @@ Dokumenttyp, Dokumentnummer, Datum, Beträge (netto/brutto), MwSt-Satz, Bestelln
 - Nach dem Speichern sucht `BelegZuordnungService` die passende Kette (Abschnitt 8). Ist beim Lieferanten eine Standard-Kostenstelle hinterlegt, wird eine Rechnung automatisch zu 100 % dorthin gebucht. Ist der Lieferant auf **„Zahlung im Voraus“** gestellt, gilt die Rechnung sofort als bezahlt (Haken „Bereits bezahlt“ gesetzt, `bezahlt` + `bezahltAm` = Rechnungsdatum, zusätzlich `bereitsGezahlt` als Hinweis, Zahlungsart „VORAUSKASSE“) und steht nicht unter Offene Posten. Wer den Haken herausnimmt, holt sie zurück in die Offenen Posten. Schaltet man „Zahlung im Voraus“ am Lieferanten wieder ab, ändert das bereits eingegangene Rechnungen nicht.
 
 ### 3.6 Gescannte Belege (`service/beleg/BelegKette`)
+
+Was vorher am Handy passiert (Art erkennen, Rechte prüfen, nicht angenommene Scans): [DOKUMENTE_SCANNEN.md](DOKUMENTE_SCANNEN.md).
 
 Ein Beleg aus „Belege & Kasse“ mit Lieferant bekommt ein `LieferantDokument` (`beleg_id`), beim Auslesen oder sobald jemand den Lieferanten einträgt. Anlegen, Nachziehen und Entfernen laufen in derselben Transaktion wie das Speichern des Belegs, nur das Suchen der passenden Kette läuft danach.
 

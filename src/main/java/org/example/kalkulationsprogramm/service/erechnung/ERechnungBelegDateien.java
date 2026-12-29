@@ -160,19 +160,13 @@ public class ERechnungBelegDateien {
      * vorhandenen Beleg? Ein PDF ersetzt dessen Lesefassung ({@link #ersetzeLesefassungDurchUpload}),
      * eine XML wird als Original vermerkt ({@link #vermerkeSpaetereXmlAusUpload}).
      *
-     * <p>Nur am PC: Ein Mobil-Scan darf Typen hochladen, die sein Nutzer nicht sehen darf – er
-     * bekäme sonst den vorhandenen Beleg zurück. Für ihn bleibt jede vorhandene Nummer ein Doppel.
-     *
      * <p>Der Beleg ist in der laufenden Transaktion geladen; die Änderung wird mit ihr
      * festgeschrieben. Lässt sich die Datei nicht ablegen, rollt die Ausnahme sie zurück.
      *
      * @return der ergänzte Beleg – leer, wenn der Upload ein Doppel ist
      */
     public Optional<LieferantDokument> ordneUploadVorhandenemBelegZu(Long lieferantId, String dokumentNummer,
-            LieferantDokumentTyp typ, MultipartFile datei, boolean mobil) {
-        if (mobil) {
-            return Optional.empty();
-        }
+            LieferantDokumentTyp typ, MultipartFile datei) {
         try {
             Optional<LieferantDokument> beleg = ersetzeLesefassungDurchUpload(lieferantId, dokumentNummer, typ, datei);
             return beleg.isPresent() ? beleg

@@ -21,6 +21,8 @@ Dann „Prüfen & speichern“. Die Meldung sagt, wo der Beleg jetzt steht.
 - **Mit Lieferant und „noch nicht bezahlt“** steht die Rechnung zusätzlich unter **Offene Posten**, Reiter „Eingangsrechnungen“.
 - **Ohne Lieferant** (z. B. Tankquittung) findest du ihn unter **Bestellungen** oben rechts hinter „Belegkosten zuordnen“, siehe [Bestellungen](bestellungen.md).
 
+Ein Lieferschein mit Nummer, der schon beim Lieferanten liegt, steht nicht unter „Neu“, denn daran gibt es nichts zu prüfen. Du findest ihn unter „Alle Belege“. Bar bezahlte Lieferscheine bleiben unter „Neu“, weil sie ins Kassenbuch gehören.
+
 Trägst du den Lieferanten später ein, wandert der Beleg in die Liste. Entfernst du ihn wieder, steht der Beleg wieder oben rechts. Der Beleg selbst bleibt immer in „Belege & Kasse“. Die Kosten zählen nur einmal.
 
 ## Meldungen beim Speichern
