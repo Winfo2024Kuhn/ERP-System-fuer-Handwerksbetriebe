@@ -238,21 +238,34 @@ Die Bestellübersicht baut aus den Lieferanten-Dokumenten Ketten wie `Angebot �
 
 | Reiter | Was steht drin |
 |---|---|
-| **Angebote** | „Angebote von Lieferanten, zu denen noch keine Bestellung kam.“ Ältere Angebote sind eingeklappt. |
-| **Bestellt** | „Bestellt oder geliefert – die Rechnung fehlt noch.“ Getrennt nach aktuellen Bestellungen und „Seit über 2 Monaten keine Rechnung“. |
-| **Rechnung zuordnen** | „Die Rechnung ist da – ordne die Kosten jetzt einem Projekt oder einer Kostenstelle zu.“ |
-| **Erledigt** | „Bestellungen, deren Kosten schon zugeordnet sind.“ |
-| **Ausgeblendet** | „Ausgeblendete Einträge. Sie lassen sich jederzeit wieder einblenden.“ |
+| **Angebote** | „Angebote von Lieferanten, zu denen noch keine Bestellung kam.“ Ältere stehen zugeklappt unter „Ältere Angebote ohne Bestellung“. |
+| **Bestellt** | „Bestellt oder geliefert, die Rechnung fehlt noch.“ Oben steht, was „Seit über 2 Monaten keine Rechnung“ hat, darunter das Aktuelle. |
+| **Rechnung zuordnen** | „Die Rechnung ist da. Ordne die Kosten einem Projekt oder einer Kostenstelle zu.“ |
+| **Vergangene** (rechts, ohne Zahl) | Alles, woran nichts mehr zu tun ist: jede Rechnung ist zugeordnet, fürs Lager oder abgelegt – oder die ganze Bestellung ist abgelegt. Filter: Zeitraum, Lieferant und Abschluss. |
 
-Oben sucht das Feld „Lieferant, Nummer, Betrag oder Datum suchen …“ über alle Reiter.
+Die ersten drei Reiter zeigen nur, was noch zu tun ist. Bei „Vergangene“ steht an jeder Bestellung, warum sie dort ist:
+
+| Abschluss | Bedeutung |
+|---|---|
+| **Bezahlt** (`BEZAHLT`) | Es gibt mindestens eine Rechnung, und alle Rechnungen sind als bezahlt markiert. |
+| **Zugeordnet** (`ZUGEORDNET`) | Es gibt mindestens eine Rechnung, und jede gehört zu einem Projekt oder einer Kostenstelle oder ist eine Lagerbestellung. |
+| **Abgelegt** (`ABGELEGT`) | Keins von beiden: Jemand hat sie von Hand abgelegt. |
+
+„Bezahlt“ und „zugeordnet“ können zusammen gelten. „Bezahlt“ allein macht eine Bestellung nicht vergangen: Eine bezahlte Rechnung ohne Projekt oder Kostenstelle bleibt unter „Rechnung zuordnen“, bis sie zugeordnet oder abgelegt ist. Der Zeitraum gilt für das neueste Datum der Bestellung (Belegdatum, sonst Eingang), beide Tage eingeschlossen.
+
+Das Suchfeld über den Reitern durchsucht alle Bestellungen nach Lieferant, Nummer, Betrag oder Datum. Die Treffer stehen in zwei Abschnitten, „Laufend“ und „Vergangene“.
 
 ### 7.2 Was man auf einer Karte tun kann
 
-- **Rechnungsvorschlag:** Bei laufenden Bestellungen schlägt das Programm die wahrscheinlichste Rechnung vor („Wahrscheinlich: Rechnung …“) – mit „Vorschau“ ansehen, mit „Übernehmen“ anhängen.
-- **„Suchen“ / „Rechnung hochladen“:** Am offenen Ende der Kette lässt sich die fehlende Rechnung selbst aussuchen (Fenster „Rechnung suchen“) oder eine Papierrechnung (PDF, JPG, PNG bis 25 MB) hochladen; sie wird beim Lieferanten angelegt und im Hintergrund ausgelesen.
-- **„Dokument hinzufügen“:** ein fehlendes Dokument – z. B. ein Werkstoffzeugnis oder einen Lieferschein – nachträglich in die Kette hängen (Fenster „Dokument zur Kette hinzufügen“).
+Jede Karte ist eine Bestellung: oben Lieferant und Betrag, dann der Fortschritt, die Belege (neuester zuerst, zwei sichtbar) und der Kasten mit dem nächsten Schritt. Darunter steht ein Knopf für genau diesen Schritt, alles Seltene steckt hinter den drei Punkten.
+
+- **Belege und Artikel:** Ein Klick auf einen Beleg öffnet ihn. „4 Artikel“ klappt die ausgelesenen Artikel auf (`positionenAnzahl`); bei 0 steht dort „Keine Artikel erkannt“.
+- **„Rechnung gefunden“** (Reiter „Bestellt“): Das Programm schlägt die wahrscheinlichste Rechnung vor und nennt, was übereinstimmt. „Passt sicher“ steht dort nur, wenn sie gut passt, keine andere genauso gut passt und sie noch zu keiner anderen Bestellung gehört, sonst „Bitte prüfen“. Ein Klick auf die Nummer öffnet das PDF, **„Rechnung zuordnen“** hängt sie an die Bestellung.
+- **„Rechnung suchen“ / „Rechnung hochladen“:** Fehlt die Rechnung, lässt sie sich selbst aussuchen (Fenster „Rechnung suchen“) oder als Papierrechnung (PDF, JPG, PNG bis 25 MB) hochladen; sie wird beim Lieferanten angelegt und im Hintergrund ausgelesen. „Rechnung suchen“ ist der Knopf der Karte, solange es keinen Vorschlag gibt, sonst steht es wie das Hochladen hinter den drei Punkten.
+- **„Dokument hinzufügen“** (drei Punkte, nicht bei Angeboten): ein fehlendes Dokument, z. B. ein Werkstoffzeugnis oder einen Lieferschein, nachträglich in die Kette hängen (Fenster „Dokument zur Kette hinzufügen“).
+- **„Beleg abhängen“** (drei Punkte): einen Beleg, der nicht dazugehört, von der Bestellung lösen.
 - **„Projekten zuordnen“** (Reiter „Rechnung zuordnen“): die Rechnung prozentual, mit festen Beträgen oder Position für Position auf Projekte und Kostenstellen verteilen. Bei Kostenstellen lassen sich Kosten über mehrere Jahre verteilen („Kosten verteilen über …“).
-- **„Ausblenden“ / „Wieder einblenden“.**
+- **„Ablegen“ / „Zurückholen“:** „Ablegen“ (drei Punkte, für alte Angebote und Bestellungen auch gesammelt mit „Alle ablegen“) nimmt eine Bestellung von Hand aus der Arbeitsliste, z. B. ein Angebot, aus dem nichts wurde. Sie steht danach unter „Vergangene“; gelöscht wird nichts, und Zuordnungen und Zahlungen bleiben, wie sie sind. Automatisch legt das Programm nichts ab. „Zurückholen“ hebt das auf; wo die Bestellung dann steht, ergibt sich neu aus ihren Belegen (Rechnung offen → „Rechnung zuordnen“, Rechnung fehlt → „Bestellt“, nur Angebot → „Angebote“). Den Knopf gibt es nur, wenn etwas abgelegt ist und noch nicht alle Rechnungen zugeordnet sind; zugeordnete Bestellungen bleiben unter „Vergangene“. Kommt zu einer abgelegten Bestellung eine neue Rechnung dazu, erscheint sie von selbst unter „Rechnung zuordnen“. Beides gilt nur für Belege, die man selbst sehen darf.
 
 Die Markierung einer Rechnung als **Lagerbestellung** (kein Projekt nötig) gibt es nur über die API (`POST /lagerbestellung/{dokId}`), nicht als Knopf in der Oberfläche.
 
@@ -298,13 +311,14 @@ Welche Dokumentarten jemand in der Übersicht sieht, richtet sich nach den Recht
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `GET` | `/` | Alle Dokumentenketten, gruppiert nach Status |
+| `GET` | `/` | Offene Bestellungen (Angebote, Bestellt, Rechnung zuordnen), je Gruppe die neuesten |
+| `GET` | `/vergangene` | Vergangene Bestellungen seitenweise, mit Suche, Zeitraum, Lieferant und Abschluss (siehe `API_REFERENZ.md`) |
 | `POST` | `/rechnung-verknuepfen` | Rechnung an ein Bestelldokument hängen (auch Teillieferungen und Teilrechnungen) |
 | `GET` | `/ketten-vorschlaege` | Passende Dokumente für „Dokument zur Kette hinzufügen“ |
 | `POST` | `/ketten-verknuepfen` | Dokument an ein Kettenglied hängen |
 | `POST` | `/abhaengen` | „Gehört nicht dazu“: Verknüpfungen eines Dokuments lösen |
 | `POST` | `/rechnung-hochladen` | Papierrechnung zu einer Bestellung hochladen |
-| `POST` | `/ausblenden`, `/einblenden` | Kette aus- bzw. wieder einblenden |
+| `POST` | `/ausblenden`, `/einblenden` | Kette ablegen bzw. zurückholen (setzt `ausgeblendet` an ihren Dokumenten) |
 | `GET` | `/geschaeftsdaten/{dokId}` | Geschäftsdaten eines Dokuments lesen; bei einem Scan mit `vorschlagKostenstelle` |
 | `POST` | `/zuordnen` | Rechnung anteilig Projekten und Kostenstellen zuordnen |
 | `POST` | `/lagerbestellung/{dokId}` | Rechnung als Lagerbestellung markieren |
@@ -356,7 +370,8 @@ Welche Dokumentarten jemand in der Übersicht sieht, richtet sich nach den Recht
 | `BestellungService` | Offene Positionen laden, Bestellstatus setzen, Gesamtpreis einfrieren |
 | `BestellungPdfService` | Bestell-PDF je Lieferant bzw. je Projekt |
 | `ProjektManagementService` | Material ins Projekt aufnehmen (`fuegeArtikelMaterialkosten`) |
-| `BestellungsUebersichtService` | Dokumentenketten bilden und nach Status gruppieren |
+| `BestellungsUebersichtService` | Offene Bestellungen nach Status gruppieren, mit Rechnungsvorschlägen |
+| `VergangeneBestellungenService`, `KettenBau`, `KettenBereich` (`service/bestelluebersicht/`) | Vergangene Bestellungen seitenweise; Ketten bilden; Regel, wo eine Kette steht (für „vergangen“ zusätzlich als SQL in `VergangeneKettenSql`) |
 | `RechnungsVorschlagService`, `KettenVorschlagService` | Rechnungs- und Dokumentvorschläge für die Ketten |
 | `LieferantDokumentZuordnungService` | Kosten einer Rechnung auf Projekte und Kostenstellen verteilen |
 | `BelegKette`, `BelegkostenZuordnung`, `KostenstellenVorschlag` (`service/beleg/`) | Gescannte Belege in der Kette bzw. unter „Belegkosten zuordnen“ |

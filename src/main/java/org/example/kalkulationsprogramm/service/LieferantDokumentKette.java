@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.function.Function;
 
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
@@ -81,26 +81,41 @@ public final class LieferantDokumentKette {
      * Verknüpfungen auf Dokumente außerhalb von {@code kette} fallen weg.
      */
     public static List<Verbindung> verbindungen(Collection<LieferantDokument> kette) {
-        Set<Long> ids = kette.stream().map(LieferantDokument::getId).collect(Collectors.toSet());
+        Map<Long, LieferantDokument> nachId = new LinkedHashMap<>();
+        kette.forEach(d -> nachId.putIfAbsent(d.getId(), d));
+        return verbindungen(nachId.keySet(), id -> vorgaengerIds(nachId.get(id)));
+    }
+
+    /**
+     * Wie {@link #verbindungen(Collection)}, aber nur mit IDs – für Aufrufer, die die Verknüpfungen
+     * gesammelt geladen haben. Ist eine Kante in beiden Richtungen gespeichert, zählt die des Dokuments,
+     * das in {@code kette} zuerst kommt.
+     */
+    public static List<Verbindung> verbindungen(Collection<Long> kette, Function<Long, Collection<Long>> vorgaenger) {
+        Set<Long> ids = new HashSet<>(kette);
         Set<String> gesehen = new HashSet<>();
         List<Verbindung> verbindungen = new ArrayList<>();
-        for (LieferantDokument d : kette) {
-            if (d.getVerknuepfteDokumente() == null) {
-                continue;
-            }
-            for (LieferantDokument vorgaenger : d.getVerknuepfteDokumente()) {
-                Long zu = vorgaenger == null ? null : vorgaenger.getId();
-                if (zu == null || zu.equals(d.getId()) || !ids.contains(zu)) {
+        for (Long von : kette) {
+            for (Long zu : vorgaenger.apply(von)) {
+                if (zu == null || zu.equals(von) || !ids.contains(zu)) {
                     continue;
                 }
-                String kante = Math.min(d.getId(), zu) + ":" + Math.max(d.getId(), zu);
-                if (gesehen.add(kante)) {
-                    verbindungen.add(new Verbindung(d.getId(), zu));
+                if (gesehen.add(Math.min(von, zu) + ":" + Math.max(von, zu))) {
+                    verbindungen.add(new Verbindung(von, zu));
                 }
             }
         }
         verbindungen.sort(Comparator.comparing(Verbindung::vonId).thenComparing(Verbindung::zuId));
         return verbindungen;
+    }
+
+    /** IDs der Dokumente, auf die {@code dokument} verweist (Rechnung → Lieferschein). */
+    public static List<Long> vorgaengerIds(LieferantDokument dokument) {
+        if (dokument.getVerknuepfteDokumente() == null) {
+            return List.of();
+        }
+        return dokument.getVerknuepfteDokumente().stream().filter(Objects::nonNull)
+                .map(LieferantDokument::getId).toList();
     }
 
     /** Ablauf-Stufe wie in der Linie im Frontend ({@code kettenLinieLogik.ts}). */

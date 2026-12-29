@@ -24,19 +24,16 @@ const VERBINDUNGEN = [{ vonId: 2, zuId: 1 }, { vonId: 3, zuId: 1 }, { vonId: 4, 
 
 function zeige(props: Partial<KettenLinieProps> = {}, mitProvidern = true) {
     const onOpenPdf = vi.fn();
-    const onGeaendert = vi.fn();
-    const onRechnungSuchen = vi.fn();
     const linie = (
         <KettenLinie
             dokumente={[RE, LS2, WZ, AB, LS1]}
             verbindungen={VERBINDUNGEN}
             onOpenPdf={onOpenPdf}
-            onGeaendert={onGeaendert}
             {...props}
         />
     );
     render(mitProvidern ? <ToastProvider><ConfirmProvider>{linie}</ConfirmProvider></ToastProvider> : linie);
-    return { onOpenPdf, onGeaendert, onRechnungSuchen };
+    return { onOpenPdf };
 }
 
 const zeilenTexte = () => within(screen.getByTestId('ketten-linie')).getAllByRole('listitem').map(z => z.textContent ?? '');
@@ -84,11 +81,11 @@ describe('KettenLinie', () => {
         expect(hinweis.parentElement?.textContent).toMatch(/20\.0?3\.2026/);
     });
 
-    it('zeigt ausgeblendete Belege gedämpft mit Hinweis und öffnet sie trotzdem', async () => {
+    it('zeigt abgelegte Belege gedämpft mit Hinweis und öffnet sie trotzdem', async () => {
         const versteckt = dok(9, 'RECHNUNG', 'RE-9', '2026-09-02', { ausgeblendet: true });
         const versteckterLs = dok(8, 'LIEFERSCHEIN', 'LS-8', '2026-09-01', { ausgeblendet: true });
         const { onOpenPdf } = zeige({ dokumente: [AB, versteckterLs, versteckt], verbindungen: [] });
-        expect(screen.getAllByText('ausgeblendet')).toHaveLength(2);
+        expect(screen.getAllByText('abgelegt')).toHaveLength(2);
         const linie = screen.getByTestId('ketten-linie');
         expect(linie.querySelector('[data-punkt="rechnung"]')).toHaveClass('bg-slate-300');
         expect(linie.querySelectorAll('[data-punkt="beleg"]')[1]).toHaveClass('border-slate-300');
@@ -121,7 +118,7 @@ describe('KettenLinie', () => {
         expect(onZeileKlick).toHaveBeenCalledWith(expect.objectContaining({ id: 7 }));
     });
 
-    it('zeigt unlesbare Daten als Strich, lässt ungültige Beträge weg und dämpft ausgeblendete ABs', () => {
+    it('zeigt unlesbare Daten als Strich, lässt ungültige Beträge weg und dämpft abgelegte ABs', () => {
         zeige({
             dokumente: [
                 dok(20, 'AUFTRAGSBESTAETIGUNG', 'AB-9', '2026-03-01', { ausgeblendet: true, liefertermin: '2026-03-10', betragBrutto: 50 }),
@@ -141,88 +138,6 @@ describe('KettenLinie', () => {
         zeige({ dokumente: [dok(7, 'RECHNUNG', 'RE-7', '2026-08-01', { betragBrutto: 119, betragNetto: 100 })], betrag: 'netto' }, false);
         expect(screen.getByText('100,00 €')).toHaveAttribute('title', 'Betrag netto');
         expect(screen.queryByText('119,00 €')).not.toBeInTheDocument();
-    });
-
-    it('bietet Abhängen nur bei verknüpften Belegen an und ruft nach Bestätigung die API', async () => {
-        vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ geloest: 1 }) } as Response);
-        const lose = dok(10, 'SONSTIG', 'SO-1', '2026-03-30');
-        const { onGeaendert } = zeige({ dokumente: [AB, LS1, lose], verbindungen: [{ vonId: 2, zuId: 1 }], abhaengbar: true });
-        expect(screen.queryByRole('button', { name: /Sonstiges SO-1 von der Bestellung abhängen/ })).not.toBeInTheDocument();
-
-        await userEvent.click(screen.getByRole('button', { name: 'Lieferschein LS-1 von der Bestellung abhängen' }));
-        const frage = await screen.findByRole('dialog', { name: 'Beleg abhängen?' });
-        expect(within(frage).getByText('Dieser Beleg wird von der Bestellung gelöst und nicht mehr automatisch zugeordnet.')).toBeInTheDocument();
-        await userEvent.click(within(frage).getByRole('button', { name: 'Abhängen' }));
-
-        await waitFor(() => expect(onGeaendert).toHaveBeenCalled());
-        const [url, init] = vi.mocked(fetch).mock.calls[0];
-        expect(url).toBe('/api/bestellungen-uebersicht/abhaengen');
-        expect(JSON.parse((init as RequestInit).body as string)).toEqual({ dokumentId: 2 });
-        expect(await screen.findByText('Lieferschein LS-1 abgehängt.')).toBeInTheDocument();
-    });
-
-    it('hängt nichts ab, wenn die Rückfrage abgebrochen wird, und meldet Fehler', async () => {
-        const { onGeaendert } = zeige({ dokumente: [AB, LS1], verbindungen: [{ vonId: 2, zuId: 1 }], abhaengbar: true });
-        await userEvent.click(screen.getByRole('button', { name: 'Auftragsbestätigung AB-55 von der Bestellung abhängen' }));
-        await userEvent.click(within(await screen.findByRole('dialog', { name: 'Beleg abhängen?' })).getByRole('button', { name: 'Abbrechen' }));
-        await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Beleg abhängen?' })).not.toBeInTheDocument());
-        expect(fetch).not.toHaveBeenCalled();
-
-        vi.mocked(fetch).mockResolvedValueOnce({ ok: false, json: async () => ({ message: 'Beleg nicht gefunden' }) } as Response);
-        await userEvent.click(screen.getByRole('button', { name: 'Auftragsbestätigung AB-55 von der Bestellung abhängen' }));
-        await userEvent.click(within(await screen.findByRole('dialog', { name: 'Beleg abhängen?' })).getByRole('button', { name: 'Abhängen' }));
-        expect(await screen.findByText('Beleg nicht gefunden')).toBeInTheDocument();
-        expect(onGeaendert).not.toHaveBeenCalled();
-    });
-
-    it('meldet einen unbekannten Abhängen-Fehler mit eigenem Text und sperrt währenddessen alle Knöpfe', async () => {
-        let fertig: (wert: Response) => void = () => undefined;
-        vi.mocked(fetch).mockReturnValueOnce(new Promise<Response>(resolve => { fertig = resolve; }));
-        zeige({ dokumente: [AB, LS1], verbindungen: [{ vonId: 2, zuId: 1 }], abhaengbar: true, onGeaendert: undefined });
-        await userEvent.click(screen.getByRole('button', { name: 'Lieferschein LS-1 von der Bestellung abhängen' }));
-        await userEvent.click(within(await screen.findByRole('dialog', { name: 'Beleg abhängen?' })).getByRole('button', { name: 'Abhängen' }));
-        await waitFor(() => expect(screen.getByRole('button', { name: 'Auftragsbestätigung AB-55 von der Bestellung abhängen' })).toBeDisabled());
-        fertig({ ok: true, json: async () => ({}) } as Response);
-        await waitFor(() => expect(screen.getByRole('button', { name: 'Auftragsbestätigung AB-55 von der Bestellung abhängen' })).toBeEnabled());
-
-        vi.mocked(fetch).mockRejectedValueOnce('kaputt');
-        await userEvent.click(screen.getByRole('button', { name: 'Lieferschein LS-1 von der Bestellung abhängen' }));
-        await userEvent.click(within(await screen.findByRole('dialog', { name: 'Beleg abhängen?' })).getByRole('button', { name: 'Abhängen' }));
-        expect(await screen.findByText('Der Beleg konnte nicht abgehängt werden.')).toBeInTheDocument();
-    });
-
-    it('zeigt ohne Rechnung ein gestricheltes offenes Ende und lädt zum jüngsten Bestelldokument hoch', async () => {
-        vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ id: 99, typ: 'RECHNUNG' }) } as Response);
-        const onRechnungSuchen = vi.fn();
-        const { onGeaendert } = zeige({ dokumente: [AB, LS1, WZ, LS2], offenesEnde: true, onRechnungSuchen });
-        expect(screen.getByText('Rechnung fehlt noch')).toBeInTheDocument();
-        const linie = screen.getByTestId('ketten-linie');
-        expect(linie.querySelectorAll('[data-punkt="offen"]')).toHaveLength(1);
-        // Letzter Beleg unten und offenes Ende oben: gestrichelt
-        expect(linie.querySelectorAll('[data-linie="gestrichelt"]')).toHaveLength(2);
-
-        await userEvent.click(screen.getByRole('button', { name: 'Suchen' }));
-        expect(onRechnungSuchen).toHaveBeenCalled();
-
-        await userEvent.upload(screen.getByTestId('rechnung-datei'), new File(['%PDF'], 'rechnung.pdf', { type: 'application/pdf' }));
-        await waitFor(() => expect(onGeaendert).toHaveBeenCalled());
-        const [url, init] = vi.mocked(fetch).mock.calls[0];
-        expect(url).toBe('/api/bestellungen-uebersicht/rechnung-hochladen');
-        expect(((init as RequestInit).body as FormData).get('bestellDokumentId')).toBe('3');
-    });
-
-    it('lädt auch ohne Rückmeldungs-Funktion hoch', async () => {
-        vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ id: 99, typ: 'RECHNUNG' }) } as Response);
-        zeige({ dokumente: [LS1], offenesEnde: true, onRechnungSuchen: vi.fn(), onGeaendert: undefined });
-        await userEvent.upload(screen.getByTestId('rechnung-datei'), new File(['%PDF'], 'rechnung.pdf', { type: 'application/pdf' }));
-        expect(await screen.findByText(/Rechnung hochgeladen und zugeordnet/)).toBeInTheDocument();
-    });
-
-    it('zeigt das offene Ende ohne Knöpfe, wenn keine Suche angeboten wird', () => {
-        zeige({ dokumente: [AB], offenesEnde: true }, false);
-        expect(screen.getByText('Rechnung fehlt noch')).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /Rechnung hochladen/ })).not.toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Suchen' })).not.toBeInTheDocument();
     });
 
     it('nennt die Liste wie gewünscht und zeigt ohne Belege nichts', () => {

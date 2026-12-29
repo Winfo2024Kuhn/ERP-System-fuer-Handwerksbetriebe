@@ -94,7 +94,7 @@ describe('KettenZuordnung – mehrere Rechnungen einer Bestellung', () => {
         expect(chip('RE-4712')).toHaveAttribute('aria-pressed', 'true');
         expect(chip('RE-4712')).toHaveTextContent('offen');
         expect(chip('RE-4713')).toHaveTextContent('Lager');
-        expect(chip('RE-4714')).toHaveTextContent('ausgeblendet');
+        expect(chip('RE-4714')).toHaveTextContent('abgelegt');
         expect(screen.getByText('noch 1 offen')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Mehr zu: Mehrere Rechnungen zu einer Bestellung' })).toBeInTheDocument();
 

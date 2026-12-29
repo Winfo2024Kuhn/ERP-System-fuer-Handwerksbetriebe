@@ -1,4 +1,4 @@
-import { useRef, type HTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
+import { useRef, type HTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { Check } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
@@ -22,6 +22,8 @@ export interface ReiterEintrag<T extends string = string> {
     /** Zahl in einem kleinen Kästchen, z. B. die Anzahl der Lieferanten. */
     anzahl?: number;
     kennzeichen?: ReiterKennzeichen;
+    /** Rückt diesen Reiter (und alle danach) an den rechten Rand, z. B. ein Archiv neben der offenen Arbeit. */
+    rechts?: boolean;
 }
 
 /** IDs von Reiter-Knopf und zugehörigem Bereich – beide verweisen per ARIA aufeinander. */
@@ -31,7 +33,8 @@ function reiterIds(idPrefix: string, id: string) {
 
 interface ReiterProps<T extends string> {
     reiter: ReiterEintrag<T>[];
-    aktiv: T;
+    /** `null`: gerade keiner, z. B. solange eine Suche über alle Reiter läuft. */
+    aktiv: T | null;
     /**
      * Wechselt den Reiter. Kann eine Rückfrage den Wechsel verhindern, liefert sie
      * `false` (auch als Promise): Der Tastaturfokus wandert dann nicht mit.
@@ -84,12 +87,13 @@ export function Reiter<T extends string>({ reiter, aktiv, onWechsel, ariaLabel, 
                         id={ids.reiter}
                         aria-selected={istAktiv}
                         aria-controls={ids.panel}
-                        tabIndex={istAktiv ? 0 : -1}
+                        tabIndex={istAktiv || (aktiv === null && index === 0) ? 0 : -1}
                         onClick={() => onWechsel(r.id)}
                         onKeyDown={(e) => beiTaste(e, index)}
                         className={cn(
                             'flex items-center text-sm font-medium border-b-2 transition-colors -mb-px', dicht ? 'gap-1.5 px-2 py-2.5' : 'gap-2 px-4 py-3',
                             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-rose-500 rounded-t-md',
+                            r.rechts && 'ml-auto',
                             istAktiv
                                 ? 'border-rose-600 text-rose-700'
                                 : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-200',
@@ -130,6 +134,7 @@ export function Kennzeichen({ art, text }: ReiterKennzeichen) {
 }
 
 interface ReiterPanelProps extends HTMLAttributes<HTMLDivElement> {
+    ref?: Ref<HTMLDivElement>;
     idPrefix: string;
     id: string;
 }

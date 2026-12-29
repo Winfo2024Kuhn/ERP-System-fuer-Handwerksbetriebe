@@ -33,7 +33,10 @@ describe('brauchtRueckfrage / rueckfrageText', () => {
     });
 
     it('nennt den Grund und die Rechnung', () => {
-        expect(rueckfrageText({ ...vorschlag, trefferquote: 45 })).toContain('nur bei 45 %');
+        const unsicher = { ...vorschlag, trefferquote: 45 };
+        expect(rueckfrageText({ ...unsicher, gruende: ['Gleicher Betrag', 'Datum fehlt'] })).toContain('Es stimmt nur wenig überein: Gleicher Betrag.');
+        expect(rueckfrageText({ ...unsicher, gruende: ['Datum fehlt'] })).toContain('Es stimmt fast nichts überein.');
+        expect(rueckfrageText(unsicher)).not.toMatch(/%|quote/i);
         expect(rueckfrageText({ ...vorschlag, eindeutig: false })).toContain('Eine andere Rechnung passt genauso gut.');
         expect(rueckfrageText(vorschlag)).toContain('Rechnung RE-123');
         expect(rueckfrageText({ ...vorschlag, rechnung: { ...vorschlag.rechnung, dokumentNummer: null } })).toContain('Rechnung re.pdf');

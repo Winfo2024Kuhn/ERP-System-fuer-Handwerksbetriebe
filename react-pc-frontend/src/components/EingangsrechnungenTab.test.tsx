@@ -168,6 +168,19 @@ describe('EingangsrechnungenTab – Fehler beim Speichern und Laden', () => {
         expect(within(dialog).getByRole('button', { name: 'Als bezahlt markieren' })).toBeEnabled();
     });
 
+    it('leere Liste: behauptet nicht, dass alles bezahlt ist, denn manche sehen nur genehmigte Rechnungen', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { status: 200 })));
+        renderTab();
+        expect(await screen.findByText('Keine offenen Eingangsrechnungen')).toBeInTheDocument();
+        expect(screen.getByText('Für dich ist gerade keine offene Rechnung sichtbar.')).toBeInTheDocument();
+        expect(screen.queryByText(/sind bezahlt/)).not.toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole('checkbox', { name: 'Bezahlte anzeigen' }));
+        expect(await screen.findByText('Noch keine Eingangsrechnungen')).toBeInTheDocument();
+        expect(screen.queryByText('Keine offenen Eingangsrechnungen')).not.toBeInTheDocument();
+        expect(screen.queryByText('Für dich ist gerade keine offene Rechnung sichtbar.')).not.toBeInTheDocument();
+    });
+
     it('zeigt einen Ladefehler als Fehler und nicht als „alles bezahlt“', async () => {
         const user = userEvent.setup();
         let listeKlappt = false;

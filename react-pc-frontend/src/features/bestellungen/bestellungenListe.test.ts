@@ -3,7 +3,7 @@ import {
     ALTER_GRENZE_TAGE,
     TYP_LABELS,
     formatiereAlter,
-    fortschrittsStufe,
+    fortschritt,
     istAlt,
     kettenBetrag,
     letzteBewegung,
@@ -90,24 +90,26 @@ describe('formatiereAlter', () => {
         expect(formatiereAlter(tage(1), HEUTE)).toBe('gestern');
         expect(formatiereAlter(tage(5), HEUTE)).toBe('vor 5 Tagen');
         expect(formatiereAlter(tage(21), HEUTE)).toBe('vor 3 Wochen');
-        expect(formatiereAlter(tage(90), HEUTE)).toBe('vor 3 Monaten');
+        expect(formatiereAlter(tage(63), HEUTE)).toBe('vor 9 Wochen');
+        expect(formatiereAlter(tage(90), HEUTE)).toBe('vor 12 Wochen');
+        expect(formatiereAlter(tage(126), HEUTE)).toBe('vor 4 Monaten');
         expect(formatiereAlter(tage(400), HEUTE)).toBe('vor über einem Jahr');
         expect(formatiereAlter(tage(800), HEUTE)).toBe('vor 2 Jahren');
     });
 });
 
-describe('fortschrittsStufe', () => {
-    it('zählt den weitesten Schritt', () => {
-        expect(fortschrittsStufe(kette([]))).toBe(0);
-        expect(fortschrittsStufe(kette([dok({ typ: 'SONSTIG' })]))).toBe(0);
-        // Ein Werkstoffzeugnis ist weder Lieferung noch Rechnung
-        expect(fortschrittsStufe(kette([dok({ typ: 'WERKSTOFFZEUGNIS' })]))).toBe(0);
-        expect(fortschrittsStufe(kette([dok({ typ: 'LIEFERSCHEIN' }), dok({ typ: 'WERKSTOFFZEUGNIS' })]))).toBe(3);
-        expect(fortschrittsStufe(kette([dok({ typ: 'ANGEBOT' })]))).toBe(1);
-        expect(fortschrittsStufe(kette([dok({ typ: 'ANGEBOT' }), dok({ typ: 'AUFTRAGSBESTAETIGUNG' })]))).toBe(2);
-        expect(fortschrittsStufe(kette([dok({ typ: 'LIEFERSCHEIN' })]))).toBe(3);
-        expect(fortschrittsStufe(kette([dok({ typ: 'RECHNUNG' })]))).toBe(4);
-        expect(fortschrittsStufe(kette([dok({ typ: 'GUTSCHRIFT' })]))).toBe(4);
+describe('fortschritt', () => {
+    const erreicht = (...typen: KettenDokument['typ'][]) => fortschritt(kette(typen.map(typ => dok({ typ })))).filter(s => s.erreicht).map(s => s.name);
+    it('färbt nur Schritte, zu denen wirklich ein Beleg da ist', () => {
+        expect(fortschritt(kette([])).map(s => s.name)).toEqual(['Angebot', 'Bestellt', 'Geliefert', 'Rechnung']);
+        expect(erreicht()).toEqual([]);
+        // Lieferschein ohne Auftragsbestätigung: „Bestellt“ bleibt grau
+        expect(erreicht('LIEFERSCHEIN')).toEqual(['Geliefert']);
+        expect(erreicht('ANGEBOT', 'RECHNUNG')).toEqual(['Angebot', 'Rechnung']);
+        expect(erreicht('AUFTRAGSBESTAETIGUNG', 'LIEFERSCHEIN', 'LIEFERSCHEIN')).toEqual(['Bestellt', 'Geliefert']);
+    });
+    it('Zeugnis, Sonstiges und Gutschrift sind kein Schritt', () => {
+        expect(erreicht('WERKSTOFFZEUGNIS', 'SONSTIG', 'GUTSCHRIFT')).toEqual([]);
     });
 });
 

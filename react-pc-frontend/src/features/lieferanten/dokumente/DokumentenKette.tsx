@@ -10,7 +10,7 @@ import { cn } from '../../../lib/utils';
 import { formatEur } from '../../../lib/dezimalZahl';
 import { getConfig } from './dokumentTypConfig';
 import { alsLinienDokument, kettenVerbindungen } from './dokumentGruppen';
-import { AusgeblendetBadge, AusgeblendetInfo } from './Ausgeblendet';
+import { AbgelegtBadge, AbgelegtInfo } from './Abgelegt';
 import { ZuordnungsAnzeige } from './ZuordnungsAnzeige';
 import { ERechnungHinweis } from './ERechnungHinweis';
 import { erechnungArt } from './erechnungRegeln';
@@ -61,8 +61,8 @@ export function DokumentenKette({ kette, onBearbeiten, onNavigate, onDokumentHin
                 {/* Die Zeilen sind Klickflächen – das (i) zum Kennzeichen steht deshalb hier im Kopf. */}
                 {kette.dokumente.some(dok => dok.ausgeblendet) && (
                     <span className="inline-flex items-center gap-0.5">
-                        <AusgeblendetBadge />
-                        <AusgeblendetInfo />
+                        <AbgelegtBadge />
+                        <AbgelegtInfo />
                     </span>
                 )}
                 {kette.gesamtBetrag != null && (
@@ -80,7 +80,7 @@ export function DokumentenKette({ kette, onBearbeiten, onNavigate, onDokumentHin
                     if (!referenz && !dok?.uploadedByName && !dok?.ausgeblendet) return null;
                     return (
                         <span className="flex min-w-0 items-center gap-2">
-                            {dok?.ausgeblendet && <AusgeblendetBadge />}
+                            {dok?.ausgeblendet && <AbgelegtBadge />}
                             {referenz && <span className="truncate" title={referenz} data-kuerzung-erlaubt="">Ref: {referenz}</span>}
                             {dok?.uploadedByName && (
                                 <span className="inline-flex min-w-0 items-center gap-1">

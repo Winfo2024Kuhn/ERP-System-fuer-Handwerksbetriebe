@@ -111,9 +111,9 @@ function rechnung(id: number, nummer: string, datum: string, extra: Record<strin
 
 function bestellungen(dokumente: ReturnType<typeof rechnung>[]) {
     return {
-        offeneAnfragen: [], laufendeBestellungen: [], zugeordnet: [], ausgeblendet: [],
+        offeneAnfragen: [], laufendeBestellungen: [],
         abgeschlossen: [{ id: 'a1', lieferantId: 1, lieferantName: 'Musterstahl Handel GmbH', rechnungsVorschlag: null, verbindungen: [], dokumente }],
-        gesamt: { offeneAnfragen: 0, offeneAnfragenAktuell: 0, laufendeBestellungen: 0, laufendeBestellungenAktuell: 0, abgeschlossen: 1, zugeordnet: 0, ausgeblendet: 0 },
+        gesamt: { offeneAnfragen: 0, offeneAnfragenAktuell: 0, laufendeBestellungen: 0, laufendeBestellungenAktuell: 0, abgeschlossen: 1 },
     };
 }
 
@@ -449,7 +449,7 @@ test.describe('Rechnung nach Positionen auf Projekte aufteilen', () => {
         await expect(leiste.getByRole('button', { name: /^RE-2026-0816/ })).toContainText('595,00 €');
         await expect(erste.getByText('noch 2 offen')).toBeVisible();
         await erste.getByRole('button', { name: 'Mehr zu: Mehrere Rechnungen zu einer Bestellung' }).click();
-        await expect(page.getByRole('dialog', { name: 'Mehrere Rechnungen zu einer Bestellung' })).toContainText('Reiter ‚Erledigt‘');
+        await expect(page.getByRole('dialog', { name: 'Mehrere Rechnungen zu einer Bestellung' })).toContainText('Reiter „Vergangene“');
         await designPruefung(page, testInfo, 'zuordnung-mehrere-rechnungen', { primaerAktion: erste.getByRole('button', { name: 'Speichern' }) });
         await page.keyboard.press('Escape');
         await expect(page.getByRole('dialog', { name: 'Mehrere Rechnungen zu einer Bestellung' })).toHaveCount(0);

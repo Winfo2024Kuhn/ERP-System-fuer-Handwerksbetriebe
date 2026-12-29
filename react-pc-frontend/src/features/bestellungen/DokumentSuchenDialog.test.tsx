@@ -222,7 +222,7 @@ describe('DokumentSuchenDialog', () => {
         const { onVerknuepft } = zeige();
         await screen.findByRole('button', { name: /WZ-100/, pressed: true });
         expect(screen.getByText('Hängt schon an Lieferschein LS-9')).toBeInTheDocument();
-        expect(screen.getByText('ausgeblendet')).toBeInTheDocument();
+        expect(screen.getByText('abgelegt')).toBeInTheDocument();
 
         await userEvent.click(screen.getByRole('button', { name: 'Werkstoffzeugnis WZ-100 gehört dazu' }));
         const frage = await screen.findByRole('dialog', { name: 'Dokument hängt schon an einer anderen Bestellung' });

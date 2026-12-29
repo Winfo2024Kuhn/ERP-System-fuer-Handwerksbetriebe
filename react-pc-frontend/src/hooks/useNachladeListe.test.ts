@@ -36,6 +36,78 @@ describe('useNachladeListe', () => {
         expect(melde).not.toHaveBeenCalled();
     });
 
+    it('aktualisiere: holt alle geladenen Seiten nacheinander frisch, die Liste bleibt bis dahin stehen', async () => {
+        const { lader, offen } = steuerbarerLader();
+        const { result, rerender } = renderHook(({ k }) => useNachladeListe(k, lader, vi.fn()), { initialProps: { k: 'a' } });
+        await act(async () => { offen[0].loesen(seite([1, 2], 5)); });
+        act(() => result.current.mehrLaden());
+        await act(async () => { offen[1].loesen(seite([3, 4], 5)); });
+
+        act(() => result.current.aktualisiere());
+        expect(offen.slice(2).map((o) => o.seite)).toEqual([0]);
+        await act(async () => { offen[2].loesen(seite([1, 3], 4)); });
+        expect(offen.slice(3).map((o) => o.seite)).toEqual([1]);
+        expect(result.current.eintraege.map((e) => e.id)).toEqual([1, 2, 3, 4]);
+        await act(async () => { offen[3].loesen(seite([4, 5], 4)); });
+        expect(result.current.eintraege.map((e) => e.id)).toEqual([1, 3, 4, 5]);
+        expect(result.current.gesamt).toBe(4);
+        expect(result.current.laedt).toBe(false);
+
+        // neuer Schlüssel: wieder nur die erste Seite
+        rerender({ k: 'b' });
+        expect(offen.slice(4).map((o) => o.seite)).toEqual([0]);
+    });
+
+    it('während aktualisiere ist „Mehr laden“ gesperrt, danach geht es mit der nächsten Seite weiter', async () => {
+        const { lader, offen } = steuerbarerLader();
+        const { result } = renderHook(() => useNachladeListe('a', lader, vi.fn()));
+        await act(async () => { offen[0].loesen(seite([1, 2], 6)); });
+        act(() => result.current.aktualisiere());
+        expect(result.current.laedtMehr).toBe(true);
+        act(() => result.current.mehrLaden());
+        expect(offen).toHaveLength(2);
+        await act(async () => { offen[1].loesen(seite([1, 2], 6)); });
+        expect(result.current.laedtMehr).toBe(false);
+
+        act(() => result.current.mehrLaden());
+        expect(offen[2].seite).toBe(1);
+        await act(async () => { offen[2].loesen(seite([3, 4], 6)); });
+        expect(result.current.eintraege.map((e) => e.id)).toEqual([1, 2, 3, 4]);
+    });
+
+    it('neuLaden sperrt „Mehr laden“ nicht', async () => {
+        const { lader, offen } = steuerbarerLader();
+        const { result } = renderHook(() => useNachladeListe('a', lader, vi.fn()));
+        await act(async () => { offen[0].loesen(seite([1], 3)); });
+        act(() => result.current.neuLaden());
+        expect(result.current.laedtMehr).toBe(false);
+    });
+
+    it('aktualisiere hört auf, sobald alles da ist, und lädt danach ohne Lücke nach', async () => {
+        const { lader, offen } = steuerbarerLader();
+        const { result } = renderHook(() => useNachladeListe('a', lader, vi.fn()));
+        await act(async () => { offen[0].loesen(seite([1, 2], 3)); });
+        act(() => result.current.mehrLaden());
+        await act(async () => { offen[1].loesen(seite([3], 3)); });
+        act(() => result.current.aktualisiere());
+        await act(async () => { offen[2].loesen(seite([1, 2], 2)); });
+        expect(offen).toHaveLength(3);
+        expect(result.current.eintraege.map((e) => e.id)).toEqual([1, 2]);
+        expect(result.current.laedt).toBe(false);
+    });
+
+    it('aktualisiere bricht ein laufendes Nachladen ab, auch wenn es selbst scheitert', async () => {
+        const { lader, offen } = steuerbarerLader();
+        const { result } = renderHook(() => useNachladeListe('a', lader, vi.fn()));
+        await act(async () => { offen[0].loesen(seite([1], 3)); });
+        act(() => result.current.mehrLaden());
+        act(() => result.current.aktualisiere());
+        expect(offen[1].signal.aborted).toBe(true);
+        await act(async () => { offen[2].ablehnen(new Error('weg')); });
+        expect(result.current.laedtMehr).toBe(false);
+        expect(result.current.eintraege.map((e) => e.id)).toEqual([1]);
+    });
+
     it('beginnt bei neuem Schlüssel leer und verwirft späte Antworten', async () => {
         const { lader, offen } = steuerbarerLader();
         const { result, rerender } = renderHook(({ k }) => useNachladeListe(k, lader, vi.fn()), { initialProps: { k: 'ordner:1' as string | null } });

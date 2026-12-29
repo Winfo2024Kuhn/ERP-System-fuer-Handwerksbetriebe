@@ -41,6 +41,13 @@ describe('Reiter', () => {
         expect(panel).toHaveTextContent('Inhalt eins');
     });
 
+    it('ohne aktiven Reiter ist keiner ausgewählt, der erste bleibt per Tastatur erreichbar', () => {
+        render(<Reiter reiter={REITER} aktiv={null} ariaLabel="Bereiche" idPrefix="probe" onWechsel={() => {}} />);
+        const tabs = screen.getAllByRole('tab');
+        expect(tabs.map((t) => t.getAttribute('aria-selected'))).toEqual(['false', 'false', 'false']);
+        expect(tabs.map((t) => t.getAttribute('tabindex'))).toEqual(['0', '-1', '-1']);
+    });
+
     it('zeigt Zusatz, Anzahl und Kennzeichen auch für Screenreader', () => {
         render(<Leiste />);
         const tabs = screen.getAllByRole('tab');
@@ -103,5 +110,19 @@ describe('Reiter', () => {
         await user.keyboard('{ArrowRight}');
         await act(async () => antwort(true));
         expect(zwei).toHaveFocus();
+    });
+
+    it('setzt einen Reiter rechts ab und lässt ihn in derselben Leiste', async () => {
+        const user = userEvent.setup();
+        const onWechsel = vi.fn();
+        render(<Reiter aktiv="eins" ariaLabel="Bereiche" idPrefix="probe" onWechsel={onWechsel}
+            reiter={[{ id: 'eins', label: 'Offen' }, { id: 'zwei', label: 'Vergangene', rechts: true }]} />);
+        const rechts = screen.getByRole('tab', { name: 'Vergangene' });
+        expect(rechts).toHaveClass('ml-auto');
+        expect(screen.getByRole('tab', { name: 'Offen' })).not.toHaveClass('ml-auto');
+        screen.getByRole('tab', { name: 'Offen' }).focus();
+        await user.keyboard('{ArrowRight}');
+        expect(onWechsel).toHaveBeenCalledWith('zwei');
+        expect(rechts).toHaveFocus();
     });
 });

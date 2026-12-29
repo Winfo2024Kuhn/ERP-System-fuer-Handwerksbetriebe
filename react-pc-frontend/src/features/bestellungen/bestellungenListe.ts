@@ -90,33 +90,39 @@ export function teileNachAlter<T extends Kette>(
     return { aktuell, aelter };
 }
 
+/** Wie lange etwas her ist, passend hinter „seit“ und „vor“: „9 Wochen“, „4 Monaten“, „über einem Jahr“. */
+export function alterText(datum: Date | null, heute: Date): string {
+    if (!datum) return 'unbekannter Zeit';
+    const tage = tageZwischen(datum, heute);
+    if (tage === 1) return 'einem Tag';
+    if (tage < 14) return `${Math.max(tage, 0)} Tagen`;
+    if (tage < 120) return `${Math.floor(tage / 7)} Wochen`;
+    if (tage < 365) return `${Math.floor(tage / 30)} Monaten`;
+    const jahre = Math.floor(tage / 365);
+    return jahre === 1 ? 'über einem Jahr' : `${jahre} Jahren`;
+}
+
 /** „heute“, „vor 3 Wochen“, „vor 2 Jahren“ – grob genug, um auf einen Blick zu sehen, wie alt etwas ist. */
 export function formatiereAlter(datum: Date | null, heute: Date): string {
     if (!datum) return 'Datum unbekannt';
     const tage = tageZwischen(datum, heute);
     if (tage <= 0) return 'heute';
-    if (tage === 1) return 'gestern';
-    if (tage < 14) return `vor ${tage} Tagen`;
-    if (tage < 60) return `vor ${Math.floor(tage / 7)} Wochen`;
-    if (tage < 365) return `vor ${Math.floor(tage / 30)} Monaten`;
-    const jahre = Math.floor(tage / 365);
-    return jahre === 1 ? 'vor über einem Jahr' : `vor ${jahre} Jahren`;
+    return tage === 1 ? 'gestern' : `vor ${alterText(datum, heute)}`;
 }
 
-const STUFE: Partial<Record<KettenDokumentTyp, number>> = {
-    ANGEBOT: 1,
-    AUFTRAGSBESTAETIGUNG: 2,
-    LIEFERSCHEIN: 3,
-    RECHNUNG: 4,
-    GUTSCHRIFT: 4,
-};
+const SCHRITTE: { name: string; typ: KettenDokumentTyp }[] = [
+    { name: 'Angebot', typ: 'ANGEBOT' },
+    { name: 'Bestellt', typ: 'AUFTRAGSBESTAETIGUNG' },
+    { name: 'Geliefert', typ: 'LIEFERSCHEIN' },
+    { name: 'Rechnung', typ: 'RECHNUNG' },
+];
 
 /**
- * Wie weit die Bestellung ist: 1 Angebot, 2 bestellt, 3 geliefert, 4 Rechnung da (0 = unklar).
- * Ein Werkstoffzeugnis bringt die Bestellung nicht weiter – es zählt weder als Lieferung noch als Rechnung.
+ * Die vier Schritte einer Bestellung. Erreicht ist ein Schritt nur, wenn wirklich ein
+ * Beleg dieser Art da ist: Ein Lieferschein ohne Auftragsbestätigung lässt „Bestellt“ offen.
  */
-export function fortschrittsStufe(kette: Kette): number {
-    return kette.dokumente.reduce((max, dok) => Math.max(max, STUFE[dok.typ] ?? 0), 0);
+export function fortschritt(kette: Kette): { name: string; erreicht: boolean }[] {
+    return SCHRITTE.map(({ name, typ }) => ({ name, erreicht: kette.dokumente.some(d => d.typ === typ) }));
 }
 
 const BETRAG_VORRANG: KettenDokumentTyp[] = ['RECHNUNG', 'AUFTRAGSBESTAETIGUNG', 'ANGEBOT', 'LIEFERSCHEIN', 'GUTSCHRIFT'];

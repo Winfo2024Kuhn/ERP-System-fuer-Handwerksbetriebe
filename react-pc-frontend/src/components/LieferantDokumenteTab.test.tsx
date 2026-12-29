@@ -354,7 +354,7 @@ describe('LieferantDokumenteTab – Kette als gerade Linie', () => {
     });
 });
 
-describe('LieferantDokumenteTab – Beleg löschen und Ausgeblendet', () => {
+describe('LieferantDokumenteTab – Beleg löschen und Abgelegt', () => {
     let fetchMock: ReturnType<typeof vi.fn>;
 
     beforeEach(() => {
@@ -399,14 +399,14 @@ describe('LieferantDokumenteTab – Beleg löschen und Ausgeblendet', () => {
         expect(screen.getByText('RE-3003')).toBeInTheDocument();
     });
 
-    it('kennzeichnet ausgeblendete Belege und erklärt das Kennzeichen', async () => {
+    it('kennzeichnet abgelegte Belege und erklärt das Kennzeichen', async () => {
         vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(antwort([]))));
         const user = userEvent.setup();
         rendere([{ ...dokument(5, 'LIEFERSCHEIN', 'LS-5005'), ausgeblendet: true }, dokument(6, 'LIEFERSCHEIN', 'LS-6006')]);
 
-        expect(screen.getAllByText('Ausgeblendet')).toHaveLength(1);
-        await user.click(screen.getByRole('button', { name: /Ausgeblendet/ }));
-        expect(await screen.findByText(/als erledigt ausgeblendet/)).toBeInTheDocument();
+        expect(screen.getAllByText('Abgelegt')).toHaveLength(1);
+        await user.click(screen.getByRole('button', { name: /Abgelegt/ }));
+        expect(await screen.findByText(/wurde auf der Seite Bestellungen abgelegt/)).toBeInTheDocument();
     });
 });
 

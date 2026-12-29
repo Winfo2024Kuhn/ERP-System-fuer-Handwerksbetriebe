@@ -98,4 +98,15 @@ public interface LieferantDokumentPositionRepository extends JpaRepository<Liefe
 
     /** Anzahl der Positionen eines Dokuments. */
     long countByGeschaeftsdokumentId(Long geschaeftsdokumentId);
+
+    /** Anzahl der Positionen je Dokument, eine Abfrage für viele Dokumente. Dokumente ohne Positionen fehlen. */
+    @Query("SELECT p.geschaeftsdokument.id AS dokumentId, COUNT(p) AS anzahl FROM LieferantDokumentPosition p "
+            + "WHERE p.geschaeftsdokument.id IN :dokumentIds GROUP BY p.geschaeftsdokument.id")
+    List<DokumentAnzahl> zaehleJeDokument(@Param("dokumentIds") Collection<Long> dokumentIds);
+
+    interface DokumentAnzahl {
+        Long getDokumentId();
+
+        Long getAnzahl();
+    }
 }

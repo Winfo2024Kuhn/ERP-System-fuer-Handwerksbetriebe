@@ -8,7 +8,7 @@ Unterpaket `miete`) und der `SecurityConfig`.
 
 - **Port:** `8080` (`server.port` in `application.properties`, im Docker-Image
   ebenso). Lokal also `http://localhost:8080`.
-- **Umfang:** 161 Controller mit zusammen 921 Endpunkt-Methoden
+- **Umfang:** 162 Controller mit zusammen 922 Endpunkt-Methoden
   (Stand 27.12.2026; einige Pfade gibt es zweimal, getrennt nach JSON oder multipart bzw. nach
   Query-Parameter). Dazu kommt `RestExceptionHandler` (`@ControllerAdvice`,
   wandelt Fehler in Antworten um, keine eigenen Endpunkte).
@@ -898,14 +898,15 @@ Belegketten (Bestellung, AB, Lieferschein, Rechnung), Kostenstellen und Projektz
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `GET` | `/` | Alle Belegketten, nach Status gruppiert |
+| `GET` | `/?anzahl=25&suche=` | Offene Belegketten: `offeneAnfragen`, `laufendeBestellungen`, `abgeschlossen` (Rechnung zuordnen), dazu `gesamt` je Gruppe (siehe unten) |
+| `GET` | `/vergangene` | Vergangene Belegketten seitenweise (siehe unten) |
 | `POST` | `/rechnung-verknuepfen` | Rechnung an eine Bestellung hängen (auch Teillieferungen und Teilrechnungen) |
 | `GET` | `/ketten-vorschlaege` | Passende Dokumente für eine Kette vorschlagen, beste zuerst |
 | `POST` | `/ketten-verknuepfen` | Beliebiges Dokument an die Kette hängen |
 | `POST` | `/abhaengen` | „Gehört nicht dazu“: alle Verknüpfungen eines Dokuments lösen |
 | `POST` | `/rechnung-hochladen` | Papierrechnung zu einer Bestellung hochladen (wird im Hintergrund gelesen) |
-| `POST` | `/ausblenden` | Kette aus der Übersicht ausblenden |
-| `POST` | `/einblenden` | Ausgeblendete Kette wieder einblenden |
+| `POST` | `/ausblenden` | Kette ablegen: alle genannten sichtbaren Dokumente bekommen `ausgeblendet = true` (höchstens 500 IDs) |
+| `POST` | `/einblenden` | Abgelegte Kette zurückholen (`ausgeblendet = false`); sie wird danach neu eingeordnet |
 | `GET` | `/geschaeftsdaten/{dokId}` | Geschäftsdaten eines Dokuments für das Zuordnungs-Fenster, bei einem Scan mit `vorschlagKostenstelle`, sonst `null` (ändern: `PUT /api/lieferant-dokumente/{dokumentId}`) |
 | `GET` | `/kostenstellen` | Aktive Kostenstellen |
 | `GET` | `/belege-offen` | „Belegkosten zuordnen“: Belege mit Kosten, ohne Kostenstelle und ohne Lieferanten-Dokument, seitenweise (siehe unten) |
@@ -918,6 +919,21 @@ Belegketten (Bestellung, AB, Lieferschein, Rechnung), Kostenstellen und Projektz
 | `GET` | `/zuordnungen/{dokId}` | Zuordnungen eines Dokuments (u. a. `streckungJahre`, `streckungStartJahr`; bei Projekten neben `projektName` (Bauvorhaben) auch `projektAuftragsnummer` und `projektKunde`, bei Kostenstellen und in `/beleg-zuordnungen` immer `null`) |
 
 Die Auswertung der Kostenstellen (`/kostenstellen/auswertung`) und die Buchungen einer Kostenstelle stehen im nächsten Abschnitt. Den früheren Endpunkt `GET /zuordnungen/kostenstelle/{kostenstelleId}` (alle Zuordnungen aller Jahre auf einmal) gibt es nicht mehr; ihn ersetzt `GET /api/kostenstellen-auswertung/{kostenstelleId}/buchungen`.
+
+**Offene Ketten (`GET /`):** `anzahl` je Gruppe 1–1000 (Standard 25), `suche` ab 2 bis 200 Zeichen (länger: 400). `gesamt` zählt nach der Suche: `offeneAnfragen`, `offeneAnfragenAktuell`, `laufendeBestellungen`, `laufendeBestellungenAktuell`, `abgeschlossen`. Fertige und abgelegte Ketten sind hier nicht dabei.
+
+**Vergangene Ketten (`VergangeneBestellungenController`, `GET /vergangene`, gleiche Basis-URL):** antwortet mit `Seite` (`seite` ab 0, `groesse` Standard 25, höchstens 100), neueste Kette zuerst, dann höhere ID. Rechte wie `GET /`: nur Dokumentarten, die der Angemeldete sehen darf, ohne Anmeldung 401. Filter, alle freiwillig und mit UND verbunden:
+
+| Parameter | Bedeutung |
+|---|---|
+| `suche` | wie bei `GET /`: jedes Wort muss in Lieferant, Art, Nummer, Dateiname, Betrag oder Datum der Kette vorkommen |
+| `von`, `bis` | `yyyy-MM-dd`, einschließlich; gilt für das neueste Datum der Kette (Belegdatum, sonst Eingang) |
+| `lieferantId` | Lieferant, unter dem die Kette angezeigt wird (der ihres Dokuments mit der kleinsten ID) |
+| `abschluss` | `BEZAHLT`, `ZUGEORDNET` oder `ABGELEGT` (Bedeutung: `BESTELLWESEN.md` 7.1) |
+
+400 `{message}` bei zu langer Suche, ungültigem Datum, Von nach Bis, unbekanntem `abschluss` und `lieferantId` unter 1.
+
+**Kette:** `id` (kleinste ID der sichtbaren Dokumente als Text, bleibt zwischen Aufrufen gleich), `lieferantId`, `lieferantName`, `dokumente`, `verbindungen`, `rechnungsVorschlag` (nur laufende Bestellungen), `abschluesse` (nur `/vergangene`, sonst leer). Jedes Dokument nennt u. a. `positionenAnzahl` (ausgelesene Artikel, 0 = keine) und `bezahlt`. In anderen Antworten mit Dokumenten (`/ketten-vorschlaege`, `/rechnung-hochladen`) ist `positionenAnzahl` `null`.
 
 **„Belegkosten zuordnen“ (`BelegkostenController`, gleiche Basis-URL):** Lesen mit dem Recht „Belege sehen“, `/beleg-zuordnen` mit dem Recht zum Erfassen; ohne Recht 403, ohne Anmeldung 401. `GET /belege-offen?seite=0&groesse=20&suche=` antwortet mit `Seite` (höchstens 100 je Seite, neueste zuerst; `suche` über Nummer, Beschreibung und Dateiname, höchstens 100 Zeichen, sonst 400). Es fehlen Verworfenes, Stornos, Privates und Umbuchungen, Belege mit Lieferanten-Dokument und Doppel (gibt es bei dem Lieferanten schon mit gleicher Nummer, Art und gleichem Bruttobetrag, beim Mischbon Firmenanteil oder voller Betrag; ohne Betrag zählt das gleiche Datum). `POST /beleg-zuordnen` antwortet mit 409 `{message}`, wenn der Beleg inzwischen storniert oder verworfen ist, unter Bestellungen steht (außer als Lieferschein) oder ein Doppel ist; die übrigen Eingabefehler bleiben 400 `{error}`. `vorschlagKostenstelle` ist `{id, bezeichnung, quelle, begruendung}` oder `null`, `quelle` ist `KI`, `LIEFERANT_STANDARD` oder `HISTORIE`; gespeichert wird der Vorschlag nie von selbst.
 
@@ -2742,6 +2758,7 @@ Alphabetisch, noch nicht alle Controller sind eingetragen. „Endpunkte“ zähl
 | 17 | `BestellungController` | `/api/bestellungen` | 4 | 7 |
 | 18 | `BestellungsUebersichtController` | `/api/bestellungen-uebersicht` | 16 | 7 |
 | 18a | `BelegkostenController` | `/api/bestellungen-uebersicht` | 4 | 7 |
+| 18b | `VergangeneBestellungenController` | `/api/bestellungen-uebersicht` | 1 | 7 |
 | 19 | `BwaController` | `/api/bwa` | 12 | 13 |
 | 20 | `DateiController` | `/api/dokumente`, `/api/images` (ohne Klassen-Mapping) | 4 | 19 |
 | 21 | `DatensatzLockController` | `/api/datensatz-locks` | 3 | 1 |
