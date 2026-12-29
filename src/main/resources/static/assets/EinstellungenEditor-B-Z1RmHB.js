@@ -1,0 +1,1 @@
+import{t as e}from"./PageLayout-Beh5v9vL.js";import{t}from"./SystemSetupConfigurator-D8A3Aq5t.js";import{_ as n}from"./diagramme-B9srUn8T.js";var r=n();function i(){return(0,r.jsx)(e,{kompakt:!0,ribbonCategory:`Administration`,title:`System-Einstellungen`,subtitle:`Hier stellst du das Programm für deinen Betrieb ein.`,children:(0,r.jsx)(t,{})})}export{i as default};

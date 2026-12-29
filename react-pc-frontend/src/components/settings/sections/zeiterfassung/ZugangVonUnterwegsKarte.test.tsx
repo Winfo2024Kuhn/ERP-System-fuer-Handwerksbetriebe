@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ToastProvider } from '../../../ui/toast';
 import { MitEinstellung } from '../../testHilfen';
 import { ZugangVonUnterwegsKarte } from './ZugangVonUnterwegsKarte';
@@ -77,5 +77,32 @@ describe('ZugangVonUnterwegsKarte', () => {
 
         expect(await screen.findByText(/Am Server läuft ein Funnel, der hier nicht freigegeben ist/)).toBeInTheDocument();
         expect(screen.getByText(/abgewiesen/)).toBeInTheDocument();
+    });
+
+    it('führt mit Funnel in der richtigen Reihenfolge vom Abgleich der Handys bis zum neuen QR-Code', async () => {
+        stubFetch({ funnelFreigegeben: true, letzteFunnelAnfrage: null, letzteFunnelAnfrageAbgewiesen: false });
+        renderKarte();
+
+        const schritte = within(await screen.findByRole('list')).getAllByRole('listitem').map((li) => li.textContent);
+        expect(schritte).toEqual([
+            expect.stringMatching(/Zuerst alle Handys abgleichen.*alten Adresse/),
+            expect.stringMatching(/Tailscale am Server installieren.*DNS.*MagicDNS.*HTTPS Certificates/),
+            expect.stringMatching(/tailscale funnel --bg 8080.*APP_PORT.*tailscale funnel status/),
+            // Vor der .env: Danach erreichen andere Büro-PCs diese Seite ohne Tailscale nicht mehr.
+            expect.stringMatching(/Funnel freigeben.*speichern/),
+            expect.stringMatching(/\.env im ERP-Ordner.*APP_ADRESSE=127\.0\.0\.1.*LOKALER_PROXY=ja.*ZEITERFASSUNG_URL=https:\/\/<rechnername>\.<tailnet>\.ts\.net.*docker compose up -d app.*Büro-PCs.*nur noch über Tailscale.*Ohne Docker.*zeiterfassung\.base-url/),
+            expect.stringMatching(/ohne WLAN und ohne Tailscale.*QR-Code neu scannen/),
+        ]);
+        // Im Büro ist die Adresse des Browsers oft localhost, am Handy führt sie ins Leere.
+        expect(screen.queryByText(new RegExp(window.location.origin))).not.toBeInTheDocument();
+        expect(screen.getByText('tailscale serve --bg 8080').closest('li')).toBeNull();
+    });
+
+    it('empfiehlt keine Wege mehr, die den Server ungeschützt ins Internet stellen', async () => {
+        stubFetch({ funnelFreigegeben: false, letzteFunnelAnfrage: null, letzteFunnelAnfrageAbgewiesen: false });
+        renderKarte();
+
+        expect(await screen.findByText(`${window.location.origin}/zeiterfassung`)).toBeInTheDocument();
+        expect(screen.queryByText(/Andere Wege/)).not.toBeInTheDocument();
     });
 });
