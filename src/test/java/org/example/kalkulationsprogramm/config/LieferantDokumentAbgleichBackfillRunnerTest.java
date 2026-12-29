@@ -35,11 +35,11 @@ class LieferantDokumentAbgleichBackfillRunnerTest {
     @ValueSource(strings = { "0", "1", "kaputt", " " })
     void laeuftBeiAelterOderUnlesbarerVersionUndMerktSichDieNeue(String gespeichert) {
         when(einstellungen.get(LieferantDokumentAbgleichBackfillRunner.EINSTELLUNG, "0")).thenReturn(gespeichert);
-        when(analyseService.relinkAlleDokumente()).thenReturn(12);
+        when(analyseService.relinkAlleDokumenteOhneTextsuche()).thenReturn(12);
 
         assertThat(runner().verknuepfeFallsNoetig()).isTrue();
 
-        verify(analyseService).relinkAlleDokumente();
+        verify(analyseService).relinkAlleDokumenteOhneTextsuche();
         verify(einstellungen).save(eq(LieferantDokumentAbgleichBackfillRunner.EINSTELLUNG), eq(VERSION), anyString());
     }
 
@@ -49,14 +49,14 @@ class LieferantDokumentAbgleichBackfillRunnerTest {
 
         assertThat(runner().verknuepfeFallsNoetig()).isFalse();
 
-        verify(analyseService, never()).relinkAlleDokumente();
+        verify(analyseService, never()).relinkAlleDokumenteOhneTextsuche();
         verify(einstellungen, never()).save(anyString(), anyString(), anyString());
     }
 
     @Test
     void fehlerWerdenNurProtokolliertUndDieVersionBleibtOffen() {
         when(einstellungen.get(LieferantDokumentAbgleichBackfillRunner.EINSTELLUNG, "0")).thenReturn("1");
-        when(analyseService.relinkAlleDokumente()).thenThrow(new IllegalStateException("DB weg"));
+        when(analyseService.relinkAlleDokumenteOhneTextsuche()).thenThrow(new IllegalStateException("DB weg"));
 
         assertThat(runner().verknuepfeFallsNoetig()).isFalse();
 
@@ -72,9 +72,9 @@ class LieferantDokumentAbgleichBackfillRunnerTest {
 
         // Nichts blockiert den Start: die Arbeit liegt nur in der Warteschlange
         assertThat(aufgaben).hasSize(1);
-        verify(analyseService, never()).relinkAlleDokumente();
+        verify(analyseService, never()).relinkAlleDokumenteOhneTextsuche();
         when(einstellungen.get(LieferantDokumentAbgleichBackfillRunner.EINSTELLUNG, "0")).thenReturn(VERSION);
         aufgaben.get(0).run();
-        verify(analyseService, never()).relinkAlleDokumente();
+        verify(analyseService, never()).relinkAlleDokumenteOhneTextsuche();
     }
 }

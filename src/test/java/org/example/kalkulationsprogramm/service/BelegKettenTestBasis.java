@@ -68,7 +68,7 @@ import tools.jackson.databind.ObjectMapper;
         org.example.kalkulationsprogramm.service.beleg.BelegAbfrage.class,
         org.example.kalkulationsprogramm.service.beleg.BelegZugriff.class,
         org.example.kalkulationsprogramm.mapper.BelegMapper.class, BelegKiAnalyseService.class, BelegZuordnungService.class,
-        DokumentAnalyseService.class, LieferantDokumentAbgleich.class,
+        DokumentAnalyseService.class, LieferantDokumentAbgleich.class, GespeichertePositionen.class,
         org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungAbgleich.class,
         org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern.class, SystemSettingsService.class,
         LieferantDokumentPositionService.class, LieferantDokumentPositionLeser.class,
@@ -86,6 +86,11 @@ abstract class BelegKettenTestBasis {
 
         @Bean(name = "taskExecutor")
         TaskExecutor taskExecutor() {
+            return new SyncTaskExecutor();
+        }
+
+        @Bean(name = "textbezugExecutor")
+        TaskExecutor textbezugExecutor() {
             return new SyncTaskExecutor();
         }
 

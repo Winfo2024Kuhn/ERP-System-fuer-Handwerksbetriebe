@@ -325,6 +325,11 @@ public class LieferantGeschaeftsdokument {
         aendereGezahlt(gezahltBrutto);
     }
 
+    /** Kommen die Daten aus einer E-Rechnung (ZUGFeRD oder XML) und nicht von KI oder Hand? */
+    public boolean stammtAusERechnung() {
+        return "ZUGFERD".equals(datenquelle) || "XML".equals(datenquelle);
+    }
+
     /** Betrag einer schon bezahlten Rechnung ändern; das Bezahldatum bleibt. */
     public void aendereGezahlt(BigDecimal gezahltBrutto) {
         this.tatsaechlichGezahlt = gezahltBrutto;

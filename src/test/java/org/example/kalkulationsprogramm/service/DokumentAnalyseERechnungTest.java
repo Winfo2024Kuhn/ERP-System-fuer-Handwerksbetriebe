@@ -66,7 +66,8 @@ class DokumentAnalyseERechnungTest {
         JsonMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
         service = new DokumentAnalyseService(mapper, dokumentRepository,
                 zugferdExtractorService, geschaeftsdokumentRepository, kiDienst, eventPublisher,
-                new LieferantDokumentAbgleich(mapper), sperreRepository, positionService,
+                new LieferantDokumentAbgleich(mapper,
+                        mock(GespeichertePositionen.class)), sperreRepository, positionService,
                 new LieferantDokumentPositionLeser(mapper),
                 new TransactionTemplate(mock(PlatformTransactionManager.class)),
                 new LieferantDokumentDateiService(ablage.toString(), ablage.toString(),

@@ -24,7 +24,9 @@ import lombok.extern.slf4j.Slf4j;
  * Lieferanten-Dokument wird, regelt {@code service/beleg/BelegKette}.
  *
  * <p>Fehler beim Zuordnen werden nur protokolliert: Der Beleg selbst ist dann
- * trotzdem gespeichert, und das Neu-Verknüpfen beim Start holt die Zuordnung nach.
+ * trotzdem gespeichert. Von allein nachgeholt wird die Zuordnung nicht (beim Start läuft das Neu-Verknüpfen
+ * nur einmal je Abgleich-Version): Der Beleg steht weiter als Vorschlag in der Bestellübersicht, und ein
+ * Admin kann mit {@code POST /api/lieferant-dokumente/relink-all} neu verknüpfen.
  */
 @Slf4j
 @Service
@@ -66,7 +68,7 @@ public class BelegZuordnungService {
                 neueTransaktion.executeWithoutResult(status -> lieferantDokumentRepository.findById(dokumentId)
                         .ifPresent(analyseService::performRelink));
             } catch (RuntimeException e) {
-                // Nur ID und Fehlertyp (DSGVO) – das Neu-Verknüpfen beim Start holt es nach.
+                // Nur ID und Fehlertyp (DSGVO). Wird nicht von allein nachgeholt, siehe Klasse.
                 log.warn("[Zuordnung] Dokument {} konnte nicht eingeordnet werden: {}",
                         dokumentId, e.getClass().getSimpleName());
             }

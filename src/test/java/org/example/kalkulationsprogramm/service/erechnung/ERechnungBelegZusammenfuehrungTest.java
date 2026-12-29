@@ -1,13 +1,18 @@
 package org.example.kalkulationsprogramm.service.erechnung;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.nio.file.Files;
+import java.util.List;
 
 import org.example.kalkulationsprogramm.domain.EmailAttachment;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
+import org.example.kalkulationsprogramm.service.lieferantduplikat.DoppelZusammenfuehrung;
+import org.example.kalkulationsprogramm.service.textbezug.BelegEingeordnet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -67,6 +72,33 @@ class ERechnungBelegZusammenfuehrungTest extends DoppelteBelegeTestBasis {
         assertThat(lade(bleibt).getOriginalDateiname()).isEqualTo("Anzeige " + LESE_B);
         assertThat(datei(LESE_B)).exists();
         assertThat(datei(XML_A)).exists();
+    }
+
+    private void fuehreMitDienstZusammen(LieferantDokument bleibt, LieferantDokument doppel) {
+        transaktion.executeWithoutResult(status -> {
+            LieferantDokument behalten = lade(bleibt);
+            behalten.getGeschaeftsdaten().setDatenquelle("XML");
+            zusammenfuehrung().fuehreZusammen(new DoppelZusammenfuehrung.Entscheidung(behalten,
+                    List.of(lade(doppel)), null), DoppelZusammenfuehrung.Art.GLEICHE_NUMMER);
+        });
+    }
+
+    @Test
+    @DisplayName("Kommt so das PDF des Lieferanten an den Beleg, wird im PDF-Text nach Belegen gesucht")
+    void lieferantenPdfLoestTextsucheAus() {
+        var bleibt = beleg(LESE_A, XML_A, true);
+        fuehreMitDienstZusammen(bleibt, beleg(PDF, null, false));
+
+        pruefe(bleibt, PDF, XML_A, false);
+        verify(ereignisse).publishEvent(new BelegEingeordnet(bleibt.getId()));
+    }
+
+    @Test
+    @DisplayName("Bleibt die Anzeige-Datei gleich, wird nicht erneut gesucht")
+    void gleicheAnzeigeLoestKeineTextsucheAus() {
+        fuehreMitDienstZusammen(beleg(PDF, null, false), beleg(LESE_B, XML_B, true));
+
+        verifyNoInteractions(ereignisse);
     }
 
     @Test

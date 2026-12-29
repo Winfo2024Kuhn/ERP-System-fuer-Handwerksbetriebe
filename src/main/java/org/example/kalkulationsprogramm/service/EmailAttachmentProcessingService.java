@@ -315,6 +315,8 @@ public class EmailAttachmentProcessingService {
                 }
                 if (mitLesefassung != null) {
                     lieferantDokumentRepository.save(mitLesefassung);
+                    // Neu einordnen: PDF oder XML kam dazu, ein neues PDF nennt vielleicht die Auftragsnummer
+                    belegZuordnungService.ordneEin(mitLesefassung);
                 } else {
                     log.info("Duplikat erkannt: Dokumentnummer existiert bereits bei Lieferant {}. Überspringe.",
                             lieferantId);

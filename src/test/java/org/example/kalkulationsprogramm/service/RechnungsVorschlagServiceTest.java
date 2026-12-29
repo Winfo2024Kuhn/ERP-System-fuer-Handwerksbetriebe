@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -44,7 +45,8 @@ class RechnungsVorschlagServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new RechnungsVorschlagService(new LieferantDokumentAbgleich(JsonMapper.builderWithJackson2Defaults().build()), dokumentRepository,
+        service = new RechnungsVorschlagService(new LieferantDokumentAbgleich(JsonMapper.builderWithJackson2Defaults().build(),
+                        mock(GespeichertePositionen.class)), dokumentRepository,
                 sperreRepository);
         lieferant = lieferant(1L, "Max Mustermann GmbH");
         andererLieferant = lieferant(2L, "Erika Musterfrau KG");
@@ -59,7 +61,7 @@ class RechnungsVorschlagServiceTest {
             LieferantDokument rechnung = dokument(LieferantDokumentTyp.RECHNUNG, "RE-9", LocalDate.of(2026, 4, 20));
             rechnung.getGeschaeftsdaten().setReferenzNummer("AB 77001");
 
-            var vorschlag = service.bewerte(List.of(ab), List.of(rechnung), service.neuerSpeicher()).get(0);
+            var vorschlag = service.bewerte(List.of(ab), List.of(rechnung), service.neuerSpeicher(List.of())).get(0);
 
             assertThat(vorschlag.trefferquote()).isGreaterThanOrEqualTo(LieferantDokumentAbgleich.QUOTE_SICHER);
             assertThat(vorschlag.einschaetzung().sicher()).isTrue();
@@ -74,7 +76,7 @@ class RechnungsVorschlagServiceTest {
             LieferantDokument rechnung = dokument(LieferantDokumentTyp.RECHNUNG, "RE-1", LocalDate.of(2026, 4, 10));
             rechnung.getGeschaeftsdaten().setBestellnummer("b 4711");
 
-            var vorschlag = service.bewerte(List.of(ab), List.of(rechnung), service.neuerSpeicher()).get(0);
+            var vorschlag = service.bewerte(List.of(ab), List.of(rechnung), service.neuerSpeicher(List.of())).get(0);
 
             assertThat(vorschlag.trefferquote()).isGreaterThanOrEqualTo(LieferantDokumentAbgleich.QUOTE_SICHER);
             assertThat(vorschlag.einschaetzung().gruende()).contains("Gleiche Bestellnummer");
@@ -94,7 +96,7 @@ class RechnungsVorschlagServiceTest {
                 rechnungen.add(r);
             }
 
-            var vorschlaege = service.bewerte(List.of(ab), rechnungen, service.neuerSpeicher());
+            var vorschlaege = service.bewerte(List.of(ab), rechnungen, service.neuerSpeicher(List.of()));
 
             assertThat(vorschlaege).hasSize(4).allSatisfy(v -> {
                 assertThat(v.einschaetzung().sicher()).isFalse();
@@ -114,7 +116,7 @@ class RechnungsVorschlagServiceTest {
                 rechnungen.add(r);
             }
 
-            var vorschlaege = service.bewerte(List.of(ab), rechnungen, service.neuerSpeicher());
+            var vorschlaege = service.bewerte(List.of(ab), rechnungen, service.neuerSpeicher(List.of()));
 
             assertThat(vorschlaege).hasSize(4).allSatisfy(v -> {
                 assertThat(v.einschaetzung().sicher()).isTrue();
@@ -129,7 +131,7 @@ class RechnungsVorschlagServiceTest {
             LieferantDokument rechnung = dokument(LieferantDokumentTyp.RECHNUNG, "RE-77", LocalDate.of(2026, 8, 20));
             rechnung.getGeschaeftsdaten().setReferenzNummer("98700017");
 
-            var vorschlag = service.bewerte(List.of(ab), List.of(rechnung), service.neuerSpeicher()).get(0);
+            var vorschlag = service.bewerte(List.of(ab), List.of(rechnung), service.neuerSpeicher(List.of())).get(0);
 
             assertThat(vorschlag.einschaetzung().sicher()).isTrue();
             assertThat(vorschlag.einschaetzung().gruende()).contains("Rechnung nennt Auftragsbestätigung 98700017");
@@ -142,7 +144,7 @@ class RechnungsVorschlagServiceTest {
             LieferantDokument rechnung = dokument(LieferantDokumentTyp.RECHNUNG, "RE-1", LocalDate.of(2026, 4, 15));
             rechnung.getGeschaeftsdaten().setBetragBrutto(new BigDecimal("1234.50"));
 
-            var vorschlag = service.bewerte(List.of(ab), List.of(rechnung), service.neuerSpeicher()).get(0);
+            var vorschlag = service.bewerte(List.of(ab), List.of(rechnung), service.neuerSpeicher(List.of())).get(0);
 
             assertThat(vorschlag.trefferquote()).isBetween(RechnungsVorschlagService.MIN_QUOTE_KARTE, 94);
             assertThat(vorschlag.einschaetzung().sicher()).isFalse();
@@ -158,7 +160,7 @@ class RechnungsVorschlagServiceTest {
             LieferantDokument ohneDatum = dokument(LieferantDokumentTyp.RECHNUNG, "RE-2", null);
             ohneDatum.getGeschaeftsdaten().setBetragBrutto(new BigDecimal("99.00"));
 
-            var vorschlaege = service.bewerte(List.of(ab), List.of(ohneDatum, mitDatum), service.neuerSpeicher());
+            var vorschlaege = service.bewerte(List.of(ab), List.of(ohneDatum, mitDatum), service.neuerSpeicher(List.of()));
 
             assertThat(vorschlaege.get(0).rechnung()).isSameAs(mitDatum);
             assertThat(vorschlaege.get(1).trefferquote()).isLessThan(vorschlaege.get(0).trefferquote());
@@ -172,7 +174,7 @@ class RechnungsVorschlagServiceTest {
             LieferantDokument rechnung = dokument(LieferantDokumentTyp.RECHNUNG, "RE-1", LocalDate.of(2025, 1, 1));
             rechnung.getGeschaeftsdaten().setBetragBrutto(new BigDecimal("50.00"));
 
-            var vorschlag = service.bewerte(List.of(ab), List.of(rechnung), service.neuerSpeicher()).get(0);
+            var vorschlag = service.bewerte(List.of(ab), List.of(rechnung), service.neuerSpeicher(List.of())).get(0);
 
             assertThat(vorschlag.trefferquote()).isZero();
             assertThat(vorschlag.einschaetzung().gruende()).contains("Datum passt nicht zur Bestellung");
@@ -185,7 +187,7 @@ class RechnungsVorschlagServiceTest {
             fremd.setLieferant(andererLieferant);
             fremd.getGeschaeftsdaten().setReferenzNummer("AB-77001");
 
-            var vorschlag = service.bewerte(List.of(ab), List.of(fremd), service.neuerSpeicher()).get(0);
+            var vorschlag = service.bewerte(List.of(ab), List.of(fremd), service.neuerSpeicher(List.of())).get(0);
 
             assertThat(vorschlag.trefferquote()).isLessThan(LieferantDokumentAbgleich.QUOTE_SICHER);
             assertThat(vorschlag.einschaetzung().sicher()).isFalse();
@@ -204,7 +206,7 @@ class RechnungsVorschlagServiceTest {
             passend.getGeschaeftsdaten().setReferenzNummer("LS-5");
             LieferantDokument unpassend = dokument(LieferantDokumentTyp.RECHNUNG, "RE-2", LocalDate.of(2026, 4, 21));
 
-            var vorschlaege = service.bewerte(List.of(ab, lieferschein), List.of(unpassend, passend), service.neuerSpeicher());
+            var vorschlaege = service.bewerte(List.of(ab, lieferschein), List.of(unpassend, passend), service.neuerSpeicher(List.of()));
 
             assertThat(vorschlaege).extracting(RechnungsVorschlagService.Vorschlag::rechnung)
                     .containsExactly(passend, unpassend);
@@ -217,7 +219,7 @@ class RechnungsVorschlagServiceTest {
             LieferantDokument spaet = dokument(LieferantDokumentTyp.RECHNUNG, "RE-1", LocalDate.of(2026, 4, 30));
             LieferantDokument nah = dokument(LieferantDokumentTyp.RECHNUNG, "RE-2", LocalDate.of(2026, 4, 4));
 
-            var vorschlaege = service.bewerte(List.of(ab), List.of(spaet, nah), service.neuerSpeicher());
+            var vorschlaege = service.bewerte(List.of(ab), List.of(spaet, nah), service.neuerSpeicher(List.of()));
 
             assertThat(vorschlaege.get(0).trefferquote()).isEqualTo(vorschlaege.get(1).trefferquote());
             assertThat(vorschlaege).extracting(RechnungsVorschlagService.Vorschlag::rechnung).containsExactly(nah, spaet);
@@ -228,7 +230,7 @@ class RechnungsVorschlagServiceTest {
             LieferantDokument angebot = dokument(LieferantDokumentTyp.ANGEBOT, "AN-1", LocalDate.of(2026, 4, 1));
             LieferantDokument rechnung = dokument(LieferantDokumentTyp.RECHNUNG, "RE-1", LocalDate.of(2026, 4, 2));
 
-            assertThat(service.bewerte(List.of(angebot), List.of(rechnung), service.neuerSpeicher())).isEmpty();
+            assertThat(service.bewerte(List.of(angebot), List.of(rechnung), service.neuerSpeicher(List.of()))).isEmpty();
         }
 
         @Test
@@ -236,7 +238,7 @@ class RechnungsVorschlagServiceTest {
             LieferantDokument ab = dokument(LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG, "AB-1", LocalDate.of(2026, 4, 1));
             LieferantDokument gutschrift = dokument(LieferantDokumentTyp.GUTSCHRIFT, "GS-1", LocalDate.of(2026, 4, 2));
 
-            assertThat(service.bewerte(List.of(ab), List.of(gutschrift), service.neuerSpeicher())).isEmpty();
+            assertThat(service.bewerte(List.of(ab), List.of(gutschrift), service.neuerSpeicher(List.of()))).isEmpty();
         }
 
         @Test
@@ -244,7 +246,7 @@ class RechnungsVorschlagServiceTest {
             LieferantDokument ab = dokument(LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG, "AB-1", LocalDate.of(2026, 4, 1));
             LieferantDokument nurZeitlichNah = dokument(LieferantDokumentTyp.RECHNUNG, "RE-1", LocalDate.of(2026, 4, 5));
 
-            assertThat(service.besterVorschlag(List.of(ab), List.of(nurZeitlichNah), service.neuerSpeicher())).isEmpty();
+            assertThat(service.besterVorschlag(List.of(ab), List.of(nurZeitlichNah), service.neuerSpeicher(List.of()))).isEmpty();
         }
 
         @Test
@@ -256,7 +258,7 @@ class RechnungsVorschlagServiceTest {
             LieferantDokument b = dokument(LieferantDokumentTyp.RECHNUNG, "RE-2", LocalDate.of(2026, 4, 6));
             b.getGeschaeftsdaten().setBetragBrutto(new BigDecimal("10.00"));
 
-            var bester = service.besterVorschlag(List.of(ab), List.of(a, b), service.neuerSpeicher());
+            var bester = service.besterVorschlag(List.of(ab), List.of(a, b), service.neuerSpeicher(List.of()));
 
             assertThat(bester).isPresent();
             assertThat(bester.get().eindeutig()).isFalse();
@@ -269,7 +271,7 @@ class RechnungsVorschlagServiceTest {
             treffer.getGeschaeftsdaten().setReferenzNummer("AB-77001");
             LieferantDokument anderer = dokument(LieferantDokumentTyp.RECHNUNG, "RE-2", LocalDate.of(2026, 4, 6));
 
-            var bester = service.besterVorschlag(List.of(ab), List.of(anderer, treffer), service.neuerSpeicher());
+            var bester = service.besterVorschlag(List.of(ab), List.of(anderer, treffer), service.neuerSpeicher(List.of()));
 
             assertThat(bester).isPresent();
             assertThat(bester.get().vorschlag().rechnung()).isSameAs(treffer);

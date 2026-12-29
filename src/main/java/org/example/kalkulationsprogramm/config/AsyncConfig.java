@@ -59,6 +59,22 @@ public class AsyncConfig {
     }
 
     /**
+     * Ein Thread für die Suche nach Belegnummern im PDF-Text ({@code service/textbezug/}), damit das
+     * Lesen vieler PDFs keine anderen Aufgaben aufhält. Die Warteschlange ist unbegrenzt: Es warten nur
+     * IDs, und keine Zuordnung geht verloren, weil gerade viel ansteht. Beim Herunterfahren verfällt der Rest.
+     */
+    @Bean(name = "textbezugExecutor")
+    public TaskExecutor textbezugExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(1);
+        executor.setMaxPoolSize(1);
+        executor.setThreadNamePrefix("textbezug-");
+        executor.setWaitForTasksToCompleteOnShutdown(false);
+        executor.initialize();
+        return executor;
+    }
+
+    /**
      * TaskScheduler für @Scheduled-Methoden.
      * Default-Pool wäre 1 Thread → ein hängender @Scheduled-Job blockiert
      * alle anderen. Mit 4 Threads bleibt der Email-Import unabhängig von

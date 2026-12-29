@@ -65,7 +65,7 @@ public class LieferantDokumentAbgleichBackfillRunner {
             }
             log.info("[AbgleichBackfill] Verknüpfe Lieferanten-Dokumente neu (Abgleich-Version {} -> {})...",
                     erledigt, ABGLEICH_VERSION);
-            int neu = analyseService.relinkAlleDokumente();
+            int neu = analyseService.relinkAlleDokumenteOhneTextsuche();
             einstellungen.save(EINSTELLUNG, String.valueOf(ABGLEICH_VERSION),
                     "Stand des automatischen Neu-Verknüpfens der Lieferanten-Dokumente");
             log.info("[AbgleichBackfill] Fertig: {} neue Verknüpfungen.", neu);

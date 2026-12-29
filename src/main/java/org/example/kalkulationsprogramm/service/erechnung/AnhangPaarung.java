@@ -7,10 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-import org.apache.pdfbox.Loader;
-import org.apache.pdfbox.io.IOUtils;
-import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.text.PDFTextStripper;
+import org.example.kalkulationsprogramm.service.pdf.PdfText;
 import org.example.kalkulationsprogramm.util.SicheresXml;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -110,7 +107,7 @@ public final class AnhangPaarung {
         }
         List<Anhang> treffer = new ArrayList<>();
         for (Anhang pdf : pdfs) {
-            if (normalisiere(textDerErstenSeiten(pdf.pfad())).contains(gesucht)) {
+            if (normalisiere(PdfText.ersteSeiten(pdf.pfad(), MAX_SEITEN, MAX_PDF_BYTES)).contains(gesucht)) {
                 treffer.add(pdf);
             }
         }
@@ -175,27 +172,6 @@ public final class AnhangPaarung {
         }
         String nummer = SicheresXml.kinder(dokument.getDocumentElement()).get("ID");
         return nummer == null || nummer.isBlank() ? null : nummer.trim();
-    }
-
-    /** Text der ersten Seiten – leer, wenn die Datei fehlt, zu groß oder keine lesbare PDF ist. */
-    private static String textDerErstenSeiten(Path pdf) {
-        if (pdf == null || !Files.isRegularFile(pdf)) {
-            return "";
-        }
-        try {
-            if (Files.size(pdf) > MAX_PDF_BYTES) {
-                return "";
-            }
-            try (PDDocument dokument = Loader.loadPDF(pdf.toFile(), IOUtils.createTempFileOnlyStreamCache())) {
-                PDFTextStripper leser = new PDFTextStripper();
-                leser.setStartPage(1);
-                leser.setEndPage(MAX_SEITEN);
-                return leser.getText(dokument);
-            }
-        } catch (IOException | RuntimeException e) {
-            log.debug("PDF-Text für die Paarung nicht lesbar: {}", e.getClass().getSimpleName());
-            return "";
-        }
     }
 
     /** Nur Buchstaben und Ziffern, klein – für den Vergleich von Nummern, Dateinamen und Text. */

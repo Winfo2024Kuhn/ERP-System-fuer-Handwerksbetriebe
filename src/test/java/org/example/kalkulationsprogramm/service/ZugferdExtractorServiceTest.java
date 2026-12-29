@@ -293,6 +293,15 @@ class ZugferdExtractorServiceTest {
         }
 
         @Test
+        void enthaeltRechnungsdatenNurBeiEingebetteterRechnung() throws Exception {
+            java.nio.file.Path ohneDaten = java.nio.file.Files.write(tempDir.resolve("ohne.pdf"),
+                    "%PDF-1.7 kein ZUGFeRD".getBytes());
+
+            assertThat(service.enthaeltRechnungsdaten(erzeugeBezahlteRechnungOhneFaelligkeit())).isTrue();
+            assertThat(service.enthaeltRechnungsdaten(ohneDaten)).isFalse();
+        }
+
+        @Test
         void liestBetragTrotzFehlendemFaelligkeitsdatum() throws Exception {
             java.nio.file.Path pdf = erzeugeBezahlteRechnungOhneFaelligkeit();
 

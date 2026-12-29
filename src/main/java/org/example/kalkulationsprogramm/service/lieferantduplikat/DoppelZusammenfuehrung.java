@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -18,6 +19,8 @@ import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfungSperreRepository;
 import org.example.kalkulationsprogramm.repository.LieferantReklamationRepository;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
+import org.example.kalkulationsprogramm.service.textbezug.BelegEingeordnet;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,6 +51,7 @@ public class DoppelZusammenfuehrung {
     private final LieferantReklamationRepository reklamationRepository;
     private final LieferantDokumentVerknuepfungSperreRepository sperreRepository;
     private final ERechnungBelegDateien belegDateien;
+    private final ApplicationEventPublisher eventPublisher;
 
     /** Woran die Belege als Doppel erkannt wurden. Davon hängt ab, welche Dateien übergehen. */
     public enum Art {
@@ -113,6 +117,8 @@ public class DoppelZusammenfuehrung {
         Set<Long> gruppenIds = Stream.concat(Stream.of(behalten), entscheidung.loeschen().stream())
                 .map(LieferantDokument::getId).collect(Collectors.toSet());
         Set<Long> gesperrtMitBehalten = sperrPartner(behalten.getId());
+        String anzeigeVorher = behalten.getEffektiverGespeicherterDateiname();
+        boolean lesefassungVorher = behalten.isLesefassung();
         for (LieferantDokument duplikat : entscheidung.loeschen()) {
             try {
                 uebernimmSperren(duplikat, behalten, gruppenIds, gesperrtMitBehalten);
@@ -125,6 +131,11 @@ public class DoppelZusammenfuehrung {
             }
         }
         dokumentRepository.save(behalten);
+        if (!behalten.isLesefassung() && (lesefassungVorher
+                || !Objects.equals(anzeigeVorher, behalten.getEffektiverGespeicherterDateiname()))) {
+            // Das PDF des Lieferanten ist neu am Beleg und nennt vielleicht die Auftragsnummer
+            eventPublisher.publishEvent(new BelegEingeordnet(behalten.getId()));
+        }
         return entscheidung.loeschen().size();
     }
 

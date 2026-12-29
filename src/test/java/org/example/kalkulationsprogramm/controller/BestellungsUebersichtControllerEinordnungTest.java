@@ -1,4 +1,5 @@
 package org.example.kalkulationsprogramm.controller;
+import org.example.kalkulationsprogramm.service.GespeichertePositionen;
 import tools.jackson.databind.json.JsonMapper;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
@@ -33,6 +34,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -61,9 +63,11 @@ class BestellungsUebersichtControllerEinordnungTest {
     @BeforeEach
     void setUp() {
         RechnungsVorschlagService vorschlagService = new RechnungsVorschlagService(
-                new LieferantDokumentAbgleich(JsonMapper.builderWithJackson2Defaults().build()), dokumentRepository, sperreRepository);
+                new LieferantDokumentAbgleich(JsonMapper.builderWithJackson2Defaults().build(),
+                        mock(GespeichertePositionen.class)), dokumentRepository, sperreRepository);
         KettenVorschlagService kettenVorschlagService = new KettenVorschlagService(
-                new LieferantDokumentAbgleich(JsonMapper.builderWithJackson2Defaults().build()), dokumentRepository, sperreRepository);
+                new LieferantDokumentAbgleich(JsonMapper.builderWithJackson2Defaults().build(),
+                        mock(GespeichertePositionen.class)), dokumentRepository, sperreRepository);
         controller = new BestellungsUebersichtController(
                 dokumentRepository, geschaeftsdokumentRepository, projektAnteilRepository,
                 null, null, null,

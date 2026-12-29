@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -75,7 +76,8 @@ class BestellungsUebersichtServiceTest {
     void setUp() {
         service = new BestellungsUebersichtService(dokumentRepository, geschaeftsdokumentRepository,
                 projektAnteilRepository, rechnungsVorschlagService, new KettenVorschlagService(
-                        new LieferantDokumentAbgleich(JsonMapper.builderWithJackson2Defaults().build()), dokumentRepository, sperreRepository));
+                        new LieferantDokumentAbgleich(JsonMapper.builderWithJackson2Defaults().build(),
+                        mock(GespeichertePositionen.class)), dokumentRepository, sperreRepository));
         lieferant = lieferant(1L, "Max Mustermann GmbH");
         andererLieferant = lieferant(2L, "Erika Musterfrau KG");
         lenient().when(projektAnteilRepository.findAll()).thenReturn(List.of());

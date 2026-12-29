@@ -6,6 +6,7 @@ import java.util.List;
 
 import org.example.kalkulationsprogramm.domain.LieferantDokumentPosition;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
+import org.example.kalkulationsprogramm.dto.GespeichertePosition;
 import org.example.kalkulationsprogramm.dto.PositionsSuchtreffer;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -62,6 +63,18 @@ public interface LieferantDokumentPositionRepository extends JpaRepository<Liefe
             + "ORDER BY p.positionNr")
     List<LieferantDokumentPosition> findByGeschaeftsdokumentId(
             @Param("geschaeftsdokumentId") Long geschaeftsdokumentId);
+
+    /**
+     * Positionen vieler Dokumente auf einmal in Belegreihenfolge, nur mit den Spalten für den Vergleich
+     * zweier Belege ({@code service/GespeichertePositionen}). Der Aufrufer begrenzt die Anzahl der IDs.
+     */
+    @Query("SELECT new org.example.kalkulationsprogramm.dto.GespeichertePosition("
+            + "p.geschaeftsdokument.id, p.positionsArt, p.externeArtikelnummer, p.bezeichnung, p.menge, "
+            + "p.mengeneinheit, p.werkstoff, p.charge, p.abmessung) "
+            + "FROM LieferantDokumentPosition p WHERE p.geschaeftsdokument.id IN :geschaeftsdokumentIds "
+            + "ORDER BY p.geschaeftsdokument.id, p.positionNr")
+    List<GespeichertePosition> findeFuerVergleich(
+            @Param("geschaeftsdokumentIds") Collection<Long> geschaeftsdokumentIds);
 
     @Modifying(flushAutomatically = true)
     @Query("DELETE FROM LieferantDokumentPosition p WHERE p.geschaeftsdokument.id = :geschaeftsdokumentId")

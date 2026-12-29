@@ -97,8 +97,7 @@ public class BelegPreisUebernahme {
      * ausweist; ohne Datei oder TypeCode keiner (Beleg wird übersprungen).
      */
     private LieferantDokumentTyp preisTyp(LieferantDokument dokument) {
-        String datenquelle = dokument.getGeschaeftsdaten().getDatenquelle();
-        if (!"ZUGFERD".equals(datenquelle) && !"XML".equals(datenquelle)) {
+        if (!dokument.getGeschaeftsdaten().stammtAusERechnung()) {
             return dokument.getTyp();
         }
         LieferantDokumentTyp ausgewiesen = ausgewiesenerTyp.lese(dokument).orElse(null);

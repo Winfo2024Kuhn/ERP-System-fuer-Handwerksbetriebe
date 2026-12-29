@@ -61,9 +61,7 @@ public class PreisUebernahmeNachBelegSpeichern {
     }
 
     private static LieferantDokumentTyp preisTyp(LieferantGeschaeftsdokument analyse) {
-        String quelle = analyse.getDatenquelle();
-        boolean strukturiert = "ZUGFERD".equals(quelle) || "XML".equals(quelle);
-        return strukturiert ? analyse.getPreisTyp() : analyse.getDetectedTyp();
+        return analyse.stammtAusERechnung() ? analyse.getPreisTyp() : analyse.getDetectedTyp();
     }
 
     static Date alsDatum(LocalDate datum) {
