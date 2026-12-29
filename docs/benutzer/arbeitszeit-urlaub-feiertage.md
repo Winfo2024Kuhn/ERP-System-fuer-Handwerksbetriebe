@@ -22,6 +22,21 @@ Abteilungen selbst legt ein Admin unter **Einstellungen → Abteilungen & Rechte
 
 Beim Mitarbeiter (**Vorlagen & Stammdaten → Mitarbeiter**, Mitarbeiter öffnen) oben auf „Code erstellen“ klicken, bzw. auf „QR-Code“, wenn schon einer besteht. Der Dialog „QR-Code für die Handy-App“ zeigt den QR-Code und darunter den Code zum Abtippen („Code kopieren“, „Herunterladen“ speichert den QR-Code als Bild). Der Mitarbeiter öffnet die Handy-App, tippt „Kamera öffnen & QR-Code scannen“ und scannt den Code, oder er tippt „Code von Hand eingeben“. Danach bleibt er angemeldet; der Code läuft nicht ab. Den QR-Code sehen nur Admins und der Mitarbeiter selbst, und er lässt sich jederzeit wieder anzeigen.
 
+**Als App aufs Handy legen:** Die Anmeldeseite der Handy-App zeigt die Anleitung unter „Als App aufs Handy legen“, umschaltbar zwischen iPhone und Android. Läuft die Seite schon als App, fehlt die Zeile.
+
+iPhone:
+1. Die Adresse der Handy-App in Safari öffnen.
+2. „Teilen“ antippen (Quadrat mit Pfeil nach oben). Ist es nicht zu sehen, zuerst das Seitenmenü in der Adressleiste oder „…“ antippen und dort „Teilen“ wählen.
+3. Nach unten scrollen und „Zu Home-Bildschirm hinzufügen“ antippen (auf manchen iPhones „Zum Home-Bildschirm“). Fehlt der Eintrag, ganz unten „Aktionen bearbeiten“ antippen.
+4. „Als Web-App öffnen“ eingeschaltet lassen und „Hinzufügen“ antippen.
+5. „Handwerkerprogramm“ vom Home-Bildschirm öffnen. Wer dort nicht angemeldet ist, scannt den QR-Code.
+
+Android:
+1. Die Adresse der Handy-App in Chrome öffnen.
+2. Oben rechts die drei Punkte antippen.
+3. „Installieren und Verknüpfung erstellen“ antippen, dann „Installieren“ (in manchen Versionen „App installieren“ oder „Zum Startbildschirm hinzufügen“).
+4. „Handwerkerprogramm“ vom Startbildschirm öffnen. Wer dort nicht angemeldet ist, scannt den QR-Code.
+
 Handy verloren oder Code in falschen Händen: im selben Dialog „Neuen Code erstellen“ klicken und die Rückfrage bestätigen. Der alte Code gilt sofort nicht mehr. Ein Handy, das noch mit dem alten Code angemeldet war, meldet sich ab und zeigt „Dieses Handy ist abgemeldet. Bitte im Büro einen neuen QR-Code holen und scannen.“ Bei manchen Codes zeigt das Programm den Code nur einmal direkt nach dem Erstellen an; dann steht im Dialog, dass er jetzt notiert oder gleich am Handy eingegeben werden sollte. Wird ein Code später nicht mehr angezeigt, hilft „Neuen Code erstellen“.
 
 Die Adresse der Handy-App steht unter **Einstellungen → Zeiterfassung → Link und QR-Codes**. Auf dem Startbildschirm heißt die App „Handwerkerprogramm“. Steht auf einem iPhone noch der alte Name „Zeiterfassung“, die App vom Startbildschirm entfernen und im Browser neu zum Home-Bildschirm hinzufügen.
