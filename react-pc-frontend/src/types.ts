@@ -701,6 +701,10 @@ export interface ProjektDokument {
   /** Verkleinertes Vorschaubild (max. 300 px) für die Kachelansicht. */
   thumbnailUrl?: string;
   netzwerkPfad?: string;
+  /** Excel, HiCAD oder Tenado: Frühere Stände lassen sich aufheben. */
+  staendeMoeglich?: boolean;
+  /** Frühere Stände werden für diese Datei aufgehoben. */
+  staendeAktiv?: boolean;
   dokumentGruppe: DokumentGruppe;
   uploadDatum?: string;
   emailVersandDatum?: string;

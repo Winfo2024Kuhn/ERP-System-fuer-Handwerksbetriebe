@@ -48,7 +48,7 @@ Hat der Betrieb einen eigenen Dienst zum Freischalten von Zugängen eingerichtet
 Reiter:
 - **„E-Mails“:** alle E-Mails zu dieser Anfrage, mit Suche, Filter „Alle“ / „Eingang“ / „Ausgang“, „Neue E-Mail“ und „Antworten“. Antworten sind zu einem Verlauf zusammengefasst; der Verlauf mit der neuesten Nachricht steht oben. Angezeigt werden zuerst 25 Verläufe, „Mehr laden“ holt die nächsten 25 (darunter steht z. B. „25 von 140 angezeigt“). Suche und Filter durchsuchen alle E-Mails, nicht nur die angezeigten; die Suche sucht in Absender, Empfänger, Betreff, Anhangnamen und Text. Ein Klick (oder Tab und Enter) öffnet den ganzen Verlauf, Escape schließt ihn. Beim Antworten steht oben „Antwort“ mit dem Betreff; der Pfeil links oben oder „Zurück zum Verlauf“ unten führen zurück zum Verlauf, die angefangene Antwort bleibt als Entwurf gespeichert. Das X schließt den ganzen Verlauf. Einen Entwurf im Verlauf löscht der Papierkorb daneben; „Rückgängig“ in der Meldung holt ihn einige Sekunden lang zurück.
 - **„Geschäftsdokumente“:** Angebot bzw. Auftragsbestätigung (siehe unten).
-- **„Dateien“:** Ordner für Bilder, Pläne, Kalkulationen und sonstige Dateien; hochladen per Ziehen oder „durchsuchen“.
+- **„Dateien“:** Ordner für Bilder, Pläne, Kalkulationen und sonstige Dateien; hochladen per Ziehen oder „durchsuchen“. Bei Excel-, HiCAD- und Tenado-Dateien hebt das Programm auf Wunsch die fünf letzten Stände auf (siehe [Projekte](projekte.md#frühere-stände-von-excel--hicad--und-tenado-dateien)). Wird aus der Anfrage ein Projekt, wandern die Stände mit.
 - **„Beschreibung“:** freier Text zur Anfrage mit „Speichern“.
 - **„Tagebuch“:** Notizen mit Fotos, wie im Projekt („Neuer Eintrag“, „Bild hinzufügen“).
 

@@ -27,6 +27,7 @@ import org.example.kalkulationsprogramm.repository.ProduktkategorieRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
+import org.example.kalkulationsprogramm.service.dateistaende.StaendeVerwaltung;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -35,6 +36,9 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.junit.jupiter.api.extension.ExtendWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -75,7 +79,8 @@ class DateiSpeicherServiceTest {
         return new DateiSpeicherService(path, path, path, path, "",
                 dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
                 settingsMock(path, networkUrl), mock(AusgangsGeschaeftsDokumentService.class),
-                mock(ProjektpreisService.class));
+                mock(ProjektpreisService.class),
+                mock(StaendeVerwaltung.class));
     }
 
     /** Wie {@link #createService(Path, String, ProjektDokumentRepository)}, aber mit greifbarer Preis-Automatik. */
@@ -87,7 +92,8 @@ class DateiSpeicherServiceTest {
                 mock(AnfrageDokumentRepository.class), mock(AnfrageRepository.class),
                 mock(ProduktkategorieRepository.class),
                 mock(ZugferdExtractorService.class), mock(ProduktkategorieMapper.class),
-                settingsMock(path, ""), mock(AusgangsGeschaeftsDokumentService.class), preisAutomatik);
+                settingsMock(path, ""), mock(AusgangsGeschaeftsDokumentService.class), preisAutomatik,
+                mock(StaendeVerwaltung.class));
     }
 
     @Test
@@ -154,7 +160,8 @@ class DateiSpeicherServiceTest {
                 iconRoot.toString(), "",
                 dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
                 settingsMock(hicadRoot.toString(), networkUrl), preisAutomatik,
-                mock(ProjektpreisService.class));
+                mock(ProjektpreisService.class),
+                mock(StaendeVerwaltung.class));
         return new ServiceSetup(service, dokRepo, projRepo, preisAutomatik, docRoot);
     }
 
@@ -215,7 +222,8 @@ class DateiSpeicherServiceTest {
         DateiSpeicherService service = new DateiSpeicherService(path, path, path, path, "",
                 dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
                 settingsMock(path, networkUrl), mock(AusgangsGeschaeftsDokumentService.class),
-                mock(ProjektpreisService.class));
+                mock(ProjektpreisService.class),
+                mock(StaendeVerwaltung.class));
 
         Projekt projekt = new Projekt();
         projekt.setId(1L);
@@ -272,7 +280,8 @@ class DateiSpeicherServiceTest {
                 iconRoot.toString(), "",
                 dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
                 settingsMock(hicadRoot.toString(), networkUrl), mock(AusgangsGeschaeftsDokumentService.class),
-                mock(ProjektpreisService.class));
+                mock(ProjektpreisService.class),
+                mock(StaendeVerwaltung.class));
 
         MockMultipartFile file = new MockMultipartFile(
                 "datei", "zeichnung.sza", "application/octet-stream", "data".getBytes());
@@ -315,7 +324,8 @@ class DateiSpeicherServiceTest {
                 iconRoot.toString(), "",
                 dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
                 settingsMock(hicadRoot.toString(), networkUrl), mock(AusgangsGeschaeftsDokumentService.class),
-                mock(ProjektpreisService.class));
+                mock(ProjektpreisService.class),
+                mock(StaendeVerwaltung.class));
 
         MockMultipartFile file = new MockMultipartFile(
                 "datei", "anfrage.pdf", "application/pdf", "data".getBytes());
@@ -344,7 +354,8 @@ class DateiSpeicherServiceTest {
                 mock(ProduktkategorieRepository.class),
                 mock(ZugferdExtractorService.class), mock(ProduktkategorieMapper.class),
                 settingsMock(iconRoot.toString(), ""), mock(AusgangsGeschaeftsDokumentService.class),
-                mock(ProjektpreisService.class));
+                mock(ProjektpreisService.class),
+                mock(StaendeVerwaltung.class));
 
         Mitarbeiter maxMustermann = new Mitarbeiter();
         maxMustermann.setVorname("Max");
@@ -388,7 +399,8 @@ class DateiSpeicherServiceTest {
                 iconRoot.toString(), "",
                 dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
                 settingsMock(hicadRoot.toString(), networkUrl), mock(AusgangsGeschaeftsDokumentService.class),
-                mock(ProjektpreisService.class));
+                mock(ProjektpreisService.class),
+                mock(StaendeVerwaltung.class));
 
         MockMultipartFile file = new MockMultipartFile(
                 "datei", "tabelle.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -440,7 +452,8 @@ class DateiSpeicherServiceTest {
                 iconRoot.toString(), "",
                 dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
                 settingsMock(hicadRoot.toString(), networkUrl), mock(AusgangsGeschaeftsDokumentService.class),
-                mock(ProjektpreisService.class));
+                mock(ProjektpreisService.class),
+                mock(StaendeVerwaltung.class));
 
         MockMultipartFile file = new MockMultipartFile(
                 "datei", "rechnung.pdf", "application/pdf", "data".getBytes());
@@ -478,7 +491,8 @@ class DateiSpeicherServiceTest {
                 dokRepo, projRepo, mock(AnfrageDokumentRepository.class), mock(AnfrageRepository.class),
                 mock(ProduktkategorieRepository.class), zugferd,
                 mock(ProduktkategorieMapper.class), settingsMock(path, ""), mock(AusgangsGeschaeftsDokumentService.class),
-                mock(ProjektpreisService.class));
+                mock(ProjektpreisService.class),
+                mock(StaendeVerwaltung.class));
 
         ProjektDokument gespeichert = service.speichereDatei(new MockMultipartFile(
                 "datei", "rechnung.pdf", "application/pdf", "data".getBytes()), 1L, DokumentGruppe.GESCHAEFTSDOKUMENTE);
@@ -525,7 +539,8 @@ class DateiSpeicherServiceTest {
                 iconRoot.toString(), "",
                 dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
                 settingsMock(hicadRoot.toString(), networkUrl), mock(AusgangsGeschaeftsDokumentService.class),
-                mock(ProjektpreisService.class));
+                mock(ProjektpreisService.class),
+                mock(StaendeVerwaltung.class));
 
         MockMultipartFile file = new MockMultipartFile(
                 "datei", "eingang.pdf", "application/pdf", "data".getBytes());
@@ -568,7 +583,8 @@ class DateiSpeicherServiceTest {
                 iconRoot.toString(), "",
                 dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
                 settingsMock(hicadRoot.toString(), networkUrl), mock(AusgangsGeschaeftsDokumentService.class),
-                mock(ProjektpreisService.class));
+                mock(ProjektpreisService.class),
+                mock(StaendeVerwaltung.class));
 
         MockMultipartFile file = new MockMultipartFile(
                 "datei", "mappe.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -615,7 +631,8 @@ class DateiSpeicherServiceTest {
                 docRoot.toString(), docRoot.toString(), iconRoot.toString(), iconRoot.toString(), "",
                 dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
                 settings, mock(AusgangsGeschaeftsDokumentService.class),
-                mock(ProjektpreisService.class));
+                mock(ProjektpreisService.class),
+                mock(StaendeVerwaltung.class));
 
         MockMultipartFile datei1 = new MockMultipartFile(
                 "datei", "zeichnung.sza", "application/octet-stream", "inhalt".getBytes());
@@ -1035,7 +1052,8 @@ class DateiSpeicherServiceTest {
     }
 
     @Test
-    void loescheDateiNenntBeiDateifehlerNurDieIdNichtDenDateinamen() throws IOException {
+    @ExtendWith(OutputCaptureExtension.class)
+    void loescheDateiNenntBeiDateifehlerNurDieIdNichtDenDateinamen(CapturedOutput log) throws IOException {
         ServiceSetup setup = createMahnungService();
         // Ein nicht leerer Ordner in der Ablage lässt sich nicht löschen – so entsteht ein
         // echter Dateifehler.
@@ -1047,12 +1065,13 @@ class DateiSpeicherServiceTest {
         dokument.setGespeicherterDateiname("nicht-leer");
         when(setup.dokumentRepository.findById(77L)).thenReturn(Optional.of(dokument));
 
-        IllegalStateException fehler = assertThrows(IllegalStateException.class,
-                () -> setup.service.loescheDatei(77L));
+        // Gelöscht wird erst nach dem Commit: Dann ist das Dokument weg, ein Dateifehler wird nur noch gemeldet.
+        setup.service.loescheDatei(77L);
 
+        verify(setup.dokumentRepository).delete(dokument);
         // Die Meldung landet im Server-Log: keine Klarnamen (DSGVO).
-        assertTrue(fehler.getMessage().contains("77"));
-        assertFalse(fehler.getMessage().contains("Mustermann"));
-        verify(setup.dokumentRepository, never()).delete(any());
+        assertTrue(log.getOut().contains("Projektdokument 77"));
+        assertFalse(log.getOut().contains("Mustermann"));
+        assertFalse(log.getOut().contains("nicht-leer"));
     }
 }

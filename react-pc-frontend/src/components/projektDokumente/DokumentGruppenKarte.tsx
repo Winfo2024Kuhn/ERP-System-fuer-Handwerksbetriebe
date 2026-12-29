@@ -17,6 +17,7 @@ interface DokumentGruppenKarteProps {
     onDelete: (doc: ProjektDokument) => void;
     onOpen: (doc: ProjektDokument) => void;
     onDownload: (doc: ProjektDokument) => void;
+    onStaende: (doc: ProjektDokument) => void;
 }
 
 export function DokumentGruppenKarte({
@@ -30,6 +31,7 @@ export function DokumentGruppenKarte({
     onDelete,
     onOpen,
     onDownload,
+    onStaende,
 }: DokumentGruppenKarteProps) {
     const { getRootProps, getInputProps, isDragActive } = useDropzone({
         onDrop: onUpload,
@@ -93,6 +95,7 @@ export function DokumentGruppenKarte({
                                         onDelete={() => onDelete(doc)}
                                         onOpen={() => onOpen(doc)}
                                         onDownload={() => onDownload(doc)}
+                                        onStaende={() => onStaende(doc)}
                                     />
                                 ))}
                             </div>

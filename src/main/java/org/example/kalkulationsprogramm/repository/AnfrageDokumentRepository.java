@@ -23,6 +23,9 @@ public interface AnfrageDokumentRepository extends JpaRepository<AnfrageDokument
 
     Optional<AnfrageDokument> findByGespeicherterDateinameIgnoreCase(String gespeicherterDateiname);
 
+    /** Gibt es überhaupt ein Dokument? Hört beim ersten Treffer auf. */
+    boolean existsByIdIsNotNull();
+
     /**
      * Liefert für eine Liste von Anfrage-IDs ein Mapping
      * [AnfrageGeschaeftsdokument.id, Anfrage.id], damit der DokumentFreigabeService

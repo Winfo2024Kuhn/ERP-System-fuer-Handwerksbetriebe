@@ -11,12 +11,14 @@ import org.example.kalkulationsprogramm.mapper.AnfrageDokumentMapper;
 import org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService;
 import org.example.kalkulationsprogramm.service.DateiSpeicherService;
 import org.example.kalkulationsprogramm.service.MobileObjectAccessService;
+import org.example.kalkulationsprogramm.service.dateistaende.DokumentStaende;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.text.Collator;
 import java.time.LocalDate;
@@ -32,11 +34,13 @@ public class AnfrageDokumentController {
     private final DateiSpeicherService dateiSpeicherService;
     private final AngemeldeterMitarbeiterService angemeldeterMitarbeiter;
     private final AnfrageDokumentMapper anfrageDokumentMapper;
+    private final DokumentStaende dokumentStaende;
 
     @PostMapping(value = "/{anfrageID}/dokumente", consumes = { MediaType.MULTIPART_FORM_DATA_VALUE })
     public ResponseEntity<List<AnfrageDokumentResponseDto>> uploadDokument(@PathVariable Long anfrageID,
             @RequestParam("datei") List<MultipartFile> dateien,
             @RequestParam(value = "gruppe", required = false) DokumentGruppe gruppe,
+            @RequestParam(value = "staende", defaultValue = "false") boolean staende,
             Authentication authentication) {
         try {
             if (MobilePrincipal.current() != null && gruppe != DokumentGruppe.BILDER) {
@@ -54,6 +58,7 @@ public class AnfrageDokumentController {
                         verwendeteGruppe, uploadedBy);
                 return anfrageDokumentMapper.toDto(dokument);
             }).toList();
+            dokumentStaende.nachHochladen(staende, dtos);
             return ResponseEntity.ok(dtos);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(null);
@@ -74,6 +79,7 @@ public class AnfrageDokumentController {
                     .toList();
         }
         List<AnfrageDokumentResponseDto> dtos = dokumente.stream().map(anfrageDokumentMapper::toDto).toList();
+        dokumentStaende.ergaenze(dtos);
         return ResponseEntity.ok(dtos);
     }
 
@@ -119,6 +125,8 @@ public class AnfrageDokumentController {
         try {
             dateiSpeicherService.loescheAnfrageDatei(dokumentID);
             return ResponseEntity.noContent().build();
+        } catch (ResponseStatusException e) {
+            throw e; // z. B. 409, wenn gerade ein früherer Stand gesichert wird
         } catch (Exception e) {
             return ResponseEntity.notFound().build();
         }

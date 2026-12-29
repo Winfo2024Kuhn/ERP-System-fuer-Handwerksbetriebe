@@ -1,24 +1,26 @@
-import { useState } from 'react';
-import { Download, ExternalLink, File, Trash2 } from 'lucide-react';
+import { Download, ExternalLink, File, History, Trash2 } from 'lucide-react';
 import { Button } from '../ui/button';
+import { StatusChip } from '../ui/status-chip';
 import { ThumbnailImage } from '../ui/ThumbnailImage';
 import { cn } from '../../lib/utils';
 import { dateiSymbolUrl } from '../../lib/dateiSymbol';
 import type { ProjektDokument } from '../../types';
 import { isImageFile } from './projektDokumentArt';
 
-/** Quadratische Kachel eines Dokuments mit Vorschaubild, Aktionen beim Überfahren und Dateiname. */
+/** Quadratische Kachel eines Dokuments mit Vorschaubild, Aktionen beim Überfahren oder mit der Tastatur und Dateiname. */
 interface ProjektDokumentKarteProps {
     doc: ProjektDokument;
     isDeleting: boolean;
     onDelete: () => void;
     onOpen: () => void;
     onDownload: () => void;
+    /** Öffnet „Frühere Stände“; den Knopf gibt es nur, wo Stände möglich sind. */
+    onStaende?: () => void;
 }
 
-export function ProjektDokumentKarte({ doc, isDeleting, onDelete, onOpen, onDownload }: ProjektDokumentKarteProps) {
-    const [showActions, setShowActions] = useState(false);
+export function ProjektDokumentKarte({ doc, isDeleting, onDelete, onOpen, onDownload, onStaende }: ProjektDokumentKarteProps) {
     const isImage = isImageFile(doc);
+    const mitStaenden = Boolean(doc.staendeMoeglich && onStaende && doc.gespeicherterDateiname);
     const iconUrl = dateiSymbolUrl(doc.originalDateiname);
 
     return (
@@ -29,8 +31,6 @@ export function ProjektDokumentKarte({ doc, isDeleting, onDelete, onOpen, onDown
                     "relative aspect-square bg-white rounded-lg border border-slate-200 overflow-hidden group cursor-pointer transition-[box-shadow,border-color] hover:shadow-md hover:border-rose-300",
                     isDeleting && "opacity-50 pointer-events-none"
                 )}
-                onMouseEnter={() => setShowActions(true)}
-                onMouseLeave={() => setShowActions(false)}
                 onClick={onOpen}
             >
                 {/* Thumbnail / Icon */}
@@ -54,12 +54,18 @@ export function ProjektDokumentKarte({ doc, isDeleting, onDelete, onOpen, onDown
                     )}
                 </div>
 
-                {/* Actions Overlay */}
-                {showActions && (
-                    <div
-                        className="absolute inset-0 bg-slate-900/60 flex items-center justify-center gap-2"
-                        onClick={(e) => e.stopPropagation()}
-                    >
+                {doc.staendeAktiv && (
+                    <div className="absolute inset-x-0 bottom-1.5 flex justify-center" title="Frühere Stände werden aufgehoben">
+                        <StatusChip art="neutral" symbol={History}>Stände an</StatusChip>
+                    </div>
+                )}
+
+                {/* Aktionen: immer im DOM, damit sie auch mit der Tastatur erreichbar sind. Unsichtbar fangen sie keine Klicks ab. */}
+                <div
+                    className="absolute inset-0 flex items-center justify-center bg-slate-900/60 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-has-[:focus-visible]:opacity-100 group-has-[:focus-visible]:pointer-events-auto"
+                    onClick={(e) => e.stopPropagation()}
+                >
+                    <div className={cn("gap-2", mitStaenden ? "grid grid-cols-2" : "flex")}>
                         <Button
                             size="sm"
                             variant="ghost"
@@ -80,6 +86,18 @@ export function ProjektDokumentKarte({ doc, isDeleting, onDelete, onOpen, onDown
                         >
                             <Download className="w-4 h-4" />
                         </Button>
+                        {mitStaenden && (
+                            <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-8 w-8 p-0 bg-white/90 hover:bg-white text-slate-700"
+                                onClick={onStaende}
+                                title="Frühere Stände"
+                                aria-label={`${doc.originalDateiname}: Frühere Stände`}
+                            >
+                                <History className="w-4 h-4" />
+                            </Button>
+                        )}
                         <Button
                             size="sm"
                             variant="ghost"
@@ -92,7 +110,7 @@ export function ProjektDokumentKarte({ doc, isDeleting, onDelete, onOpen, onDown
                             <Trash2 className="w-4 h-4" />
                         </Button>
                     </div>
-                )}
+                </div>
 
                 {/* Loading Overlay */}
                 {isDeleting && (
