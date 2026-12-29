@@ -331,23 +331,33 @@ Für Betriebe, in denen nicht jeder Mitarbeiter eine VPN-App auf dem Handy haben
 
 **Einrichten (einmalig, auf dem ERP-Rechner):**
 
-1. Tailscale installieren und mit dem Firmenkonto anmelden.
-2. In der Tailscale-Verwaltung unter *DNS* MagicDNS und *HTTPS Certificates* einschalten.
-3. Funnel starten (Windows: Eingabeaufforderung als Administrator):
+1. Nutzen Mitarbeiter die Handy-App schon unter einer anderen Adresse: zuerst alle Handys abgleichen lassen. Offline-Buchungen gehören zur alten Adresse.
+2. Tailscale installieren und mit dem Firmenkonto anmelden.
+3. In der Tailscale-Verwaltung unter *DNS* MagicDNS und *HTTPS Certificates* einschalten.
+4. Funnel starten (Windows: Eingabeaufforderung als Administrator; bei geändertem `APP_PORT` dessen Wert statt 8080):
    ```bash
    tailscale funnel --bg 8080
    ```
    Beim ersten Mal zeigt der Befehl einen Link, über den Funnel für diesen Rechner freigegeben wird.
-4. Die Adresse anzeigen lassen:
+5. Die Adresse anzeigen lassen:
    ```bash
    tailscale funnel status
    ```
-5. Diese Adresse für die QR-Codes eintragen (`application-local.properties`, ohne `/zeiterfassung` und ohne Schrägstrich am Ende) und das ERP neu starten:
+6. Den Funnel im ERP freigeben (siehe oben). Das kommt vor dem nächsten Schritt, weil andere Büro-PCs das ERP im Docker-Paket danach nur noch über Tailscale erreichen.
+7. Die Adresse für die QR-Codes eintragen, ohne `/zeiterfassung` und ohne Schrägstrich am Ende.
+   Im Docker-Paket in der `.env` im ERP-Ordner, danach dort `docker compose up -d app`:
+   ```ini
+   APP_ADRESSE=127.0.0.1
+   LOKALER_PROXY=ja
+   ZEITERFASSUNG_URL=https://erp-rechner.tail-xxxx.ts.net
+   ```
+   Ab dann ist das ERP im Büronetz nicht mehr direkt erreichbar: Andere Büro-PCs brauchen ebenfalls Tailscale und öffnen `https://erp-rechner.tail-xxxx.ts.net`.
+
+   Ohne Docker in der `application-local.properties`, danach das ERP neu starten:
    ```properties
    zeiterfassung.base-url=https://erp-rechner.tail-xxxx.ts.net
    ```
-   Im Docker-Paket steht die Adresse stattdessen in der `.env` (`ZEITERFASSUNG_URL=https://erp-rechner.tail-xxxx.ts.net`, danach `docker compose up -d app`).
-6. Mitarbeiter scannen ihren QR-Code neu. Eine bereits installierte App mit anderer Adresse vorher abgleichen lassen: Offline-Buchungen gehören zur alten Adresse.
+8. Mitarbeiter scannen ihren QR-Code neu.
 
 **Prüfen – vom Handy mit ausgeschaltetem WLAN:**
 
