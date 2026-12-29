@@ -62,3 +62,52 @@ describe('Abgemeldetes Handy', () => {
     expect(screen.queryByText(/Dieses Handy ist abgemeldet/)).not.toBeInTheDocument()
   })
 })
+describe('Aufbau der Seite', () => {
+  /** Rose gefüllt = Hauptaktion. Davon gibt es je Zustand genau eine. */
+  const gefuellt = () => screen.getAllByRole('button').filter(knopf => knopf.classList.contains('bg-rose-600')).map(knopf => knopf.textContent)
+
+  it('heißt Handwerkerprogramm und nicht mehr Zeiterfassung', () => {
+    const { container } = render(<SetupPage onTokenScanned={vi.fn()} />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Handwerkerprogramm' })).toBeInTheDocument()
+    expect(container.textContent).not.toMatch(/Zeiterfassung/)
+  })
+
+  it('hat je Zustand genau eine gefüllte Hauptaktion', () => {
+    render(<SetupPage onTokenScanned={vi.fn()} />)
+    const umschalter = screen.getByRole('button', { name: 'Code von Hand eingeben' })
+    expect(umschalter).toHaveAttribute('aria-expanded', 'false')
+    expect(gefuellt()).toEqual(['Kamera öffnen & QR-Code scannen'])
+
+    fireEvent.click(umschalter)
+    expect(umschalter).toHaveAttribute('aria-expanded', 'true')
+    expect(gefuellt()).toEqual(['Anmelden'])
+  })
+
+  it('erklärt den Weg zum QR-Code als Liste, außer bei der Handeingabe', () => {
+    render(<SetupPage onTokenScanned={vi.fn()} />)
+    expect(screen.getByRole('heading', { name: 'So kommst du an deinen QR-Code' })).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(3)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Code von Hand eingeben' }))
+    expect(screen.queryByRole('heading', { name: 'So kommst du an deinen QR-Code' })).not.toBeInTheDocument()
+  })
+
+  it('zeigt Anmeldefehler ohne eigenen Alarm, den gibt schon der Toast', () => {
+    render(<SetupPage error="Code ungültig." onTokenScanned={vi.fn()} />)
+    expect(screen.getByText('Code ungültig.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('meldet eine nicht erreichbare Kamera als Alarm', async () => {
+    const konsole = vi.spyOn(console, 'error').mockImplementation(() => {})
+    render(<SetupPage onTokenScanned={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /Kamera öffnen/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Kamera konnte nicht geöffnet werden.')
+    konsole.mockRestore()
+  })
+
+  it('bietet die Anleitung zum Ablegen als App an', () => {
+    render(<SetupPage onTokenScanned={vi.fn()} />)
+    expect(screen.getByRole('button', { name: /Als App aufs Handy legen/ })).toBeInTheDocument()
+  })
+})
