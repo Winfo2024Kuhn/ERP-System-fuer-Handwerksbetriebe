@@ -3,9 +3,9 @@ import { AlertCircle, FileText, RefreshCw } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 
-export function ListenFehler({ text, onNeuLaden }: { text: string; onNeuLaden: () => void }) {
+export function ListenFehler({ text, name = 'Bestellungen nicht geladen', onNeuLaden }: { text: string; name?: string; onNeuLaden: () => void }) {
     return (
-        <Card role="alert" aria-label="Bestellungen nicht geladen" className="flex flex-col items-center gap-3 p-8 text-center">
+        <Card role="alert" aria-label={name} className="flex flex-col items-center gap-3 p-8 text-center">
             <AlertCircle className="h-8 w-8 text-red-600" aria-hidden="true" />
             <p className="text-sm text-slate-700">{text}</p>
             <Button size="sm" variant="outline" onClick={onNeuLaden}>

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import jakarta.persistence.EntityManager;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -120,20 +121,16 @@ class DatenbankKompatibilitaetWareneingangTest {
     }
 
     @Test
-    @DisplayName("Kontrolle zieht um; gelöschte Reklamation und gelöschtes Bild lassen sie stehen")
+    @DisplayName("Kontrolle zieht um; ein gelöschtes Bild lässt sie stehen")
     void kontrolleBleibt() {
         LieferantDokument doppel = dokument(LieferantDokumentTyp.LIEFERSCHEIN, "LS-1", 2);
         LieferantDokument bleibt = dokument(LieferantDokumentTyp.LIEFERSCHEIN, "LS-1", 1);
-        LieferantReklamation reklamation = new LieferantReklamation();
-        reklamation.setLieferant(lieferant);
-        em.persist(reklamation);
         LieferantBild bild = new LieferantBild();
         bild.setLieferant(lieferant);
         bild.setOriginalDateiname("foto.jpg");
         bild.setGespeicherterDateiname("foto.jpg");
         em.persist(bild);
         WareneingangKontrolle kontrolle = kontrolle(doppel);
-        kontrolle.setReklamation(reklamation);
         WareneingangFoto foto = new WareneingangFoto();
         foto.setKontrolle(kontrolle);
         foto.setPosition(kontrolle.getPositionen().getFirst());
@@ -145,12 +142,10 @@ class DatenbankKompatibilitaetWareneingangTest {
         assertThat(kontrollen.haengeUm(doppel.getId(), bleibt)).isEqualTo(1);
         loesche("lieferant_geschaeftsdokument", doppel.getId());
         loesche("lieferant_dokument", doppel.getId());
-        loesche("lieferant_reklamation", reklamation.getId());
         loesche("lieferant_bild", bild.getId());
         em.clear();
 
         WareneingangKontrolle danach = kontrollen.findeZuLieferschein(bleibt.getId()).orElseThrow();
-        assertThat(danach.getReklamation()).isNull();
         assertThat(danach.getErgebnis()).isEqualTo(WareneingangErgebnis.MANGEL);
         assertThat(kontrollen.sperreEigene(danach.getId(), max.getId())).isPresent();
         assertThat(kontrollen.findeVorgang(max.getId(), danach.getVorgangId())).isPresent();
@@ -168,16 +163,74 @@ class DatenbankKompatibilitaetWareneingangTest {
     }
 
     @Test
+    @DisplayName("Eine Kontrolle mit Verlauf lässt sich nicht löschen, der Verlauf ginge sonst mit")
+    void verlaufBleibt() {
+        Long id = kontrolle(dokument(LieferantDokumentTyp.LIEFERSCHEIN, "LS-1", 1)).getId();
+        em.createNativeQuery("INSERT INTO wareneingang_verlauf (kontrolle_id, am, von_name, art, text) "
+                + "VALUES (:id, now(), 'Max Mustermann', 'BERICHTIGT', 'Test')").setParameter("id", id).executeUpdate();
+        assertThatThrownBy(() -> loesche("wareneingang_kontrolle", id)).hasMessageContaining("wareneingang_verlauf");
+    }
+
+    @Test
+    @DisplayName("Auch eine abgelöste Reklamation findet ihre Kontrolle; gemeldete Mängel halten sie fest")
+    void reklamationKenntIhreKontrolle() {
+        WareneingangKontrolle kontrolle = kontrolle(dokument(LieferantDokumentTyp.LIEFERSCHEIN, "LS-1", 1));
+        LieferantReklamation alt = reklamation();
+        alt.setKontrolle(kontrolle);
+        kontrolle.getPositionen().getFirst().setReklamation(alt);
+        LieferantReklamation neu = reklamation();
+        neu.setKontrolle(kontrolle);
+        kontrolle.setReklamation(neu);
+        LieferantReklamation vonHand = reklamation();
+        em.flush();
+
+        assertThat(kontrollen.sperreZuReklamation(alt.getId())).contains(kontrolle);
+        assertThat(kontrollen.sperreZuReklamation(neu.getId())).contains(kontrolle);
+        assertThat(kontrollen.sperreZuReklamation(vonHand.getId())).isEmpty();
+        loesche("lieferant_reklamation", vonHand.getId());
+        assertThatThrownBy(() -> loesche("lieferant_reklamation", alt.getId()))
+                .hasMessageContaining("wareneingang_position");
+    }
+
+    @Test
+    @DisplayName("Kontrollen von vor V490 bekommen die Verweise nachgetragen")
+    void herkunftNachgetragen() throws Exception {
+        LieferantReklamation reklamation = reklamation();
+        WareneingangKontrolle kontrolle = kontrolle(dokument(LieferantDokumentTyp.LIEFERSCHEIN, "LS-1", 1));
+        kontrolle.setReklamation(reklamation);
+        em.flush();
+        migriere("V490__wareneingang_buero.sql");
+        em.clear();
+
+        assertThat(em.find(LieferantReklamation.class, reklamation.getId()).getKontrolle().getId())
+                .isEqualTo(kontrolle.getId());
+        assertThat(em.find(WareneingangKontrolle.class, kontrolle.getId()).getPositionen().getFirst()
+                .getReklamation().getId()).isEqualTo(reklamation.getId());
+    }
+
+    @Test
     @DisplayName("Die Migration läuft auch ein zweites Mal")
     void migrationWiederholbar() throws Exception {
-        String sql = new ClassPathResource("db/postgresql/migration/V487__wareneingang_kontrolle.sql")
+        migriere("V487__wareneingang_kontrolle.sql");
+        migriere("V490__wareneingang_buero.sql");
+        assertThat(kontrollen.findeKontrollierte(Set.of(-1L))).isEmpty();
+    }
+
+    private void migriere(String datei) throws IOException {
+        String sql = new ClassPathResource("db/postgresql/migration/" + datei)
                 .getContentAsString(StandardCharsets.UTF_8);
         em.unwrap(org.hibernate.Session.class).doWork(verbindung -> {
             try (var anweisung = verbindung.createStatement()) {
                 anweisung.execute(sql);
             }
         });
-        assertThat(kontrollen.findeKontrollierte(Set.of(-1L))).isEmpty();
+    }
+
+    private LieferantReklamation reklamation() {
+        LieferantReklamation reklamation = new LieferantReklamation();
+        reklamation.setLieferant(lieferant);
+        em.persist(reklamation);
+        return reklamation;
     }
 
     private void loesche(String tabelle, Long id) {

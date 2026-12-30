@@ -41,7 +41,6 @@ class KontrolleErfassungFehlerTest {
         when(lieferungen.sperre(40L)).thenReturn(Optional.of(new LieferantDokument()));
         when(mitarbeiter.findById(7L)).thenReturn(Optional.of(new Mitarbeiter()));
         when(positionen.vergleiche(40L)).thenReturn(new LieferungsPositionen.Vergleich(null, List.of()));
-        when(reklamation.legeAn(any())).thenReturn(Optional.empty());
         when(kontrollen.saveAndFlush(any())).thenThrow(ABGELEHNT);
     }
 

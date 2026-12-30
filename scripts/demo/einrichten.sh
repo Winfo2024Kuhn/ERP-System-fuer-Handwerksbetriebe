@@ -66,7 +66,7 @@ pdfs_erzeugen() {
     echo "$anzahl Demo-PDFs erzeugt."
 }
 
-# Fotos fürs Bautagebuch, die beiden offenen Lieferantenrechnungen, das Firmenlogo und die
+# Fotos fürs Bautagebuch und den Wareneingang, die beiden offenen Lieferantenrechnungen, das Firmenlogo und die
 # Formular-Vorlage "Standard" (Briefbogen). Die Namen müssen zu den Einträgen in
 # demo-laufend.sql, demo-einkauf.sql und demo-daten.sql (logo_dateiname,
 # formular_template_assignment) passen.
@@ -86,6 +86,28 @@ belege/rechnung-verzinkerei.pdf   demo-rechnung-verzinkerei-VZ-8231.pdf
 formular/logo.png                 firma/logo/logo.png
 formular/standard.json            formulare/templates/standard.json
 PAARE
+    fotos_wareneingang_kopieren
+}
+
+# Fotos aus demo-wareneingang.sql: Die App sucht sie unter der ID des Lieferanten, und die steht erst
+# in der Datenbank fest. Der gespeicherte Name ist zugleich der Dateiname in bilder/.
+fotos_wareneingang_kopieren() {
+    local lieferant name liste=/tmp/demo-fotos.txt
+    psql -q -v ON_ERROR_STOP=1 -tA -F ' ' -c "SELECT lieferant_id, gespeicherter_dateiname FROM lieferant_bild
+        WHERE gespeicherter_dateiname LIKE 'wareneingang-%'" > "$liste"
+    if [[ ! -s $liste ]]; then
+        echo "In lieferant_bild stehen keine Fotos für den Wareneingang." >&2
+        return 1
+    fi
+    while read -r lieferant name; do
+        if [[ ! "$lieferant $name" =~ ^[0-9]+\ wareneingang-[a-z0-9-]+\.jpg$ ]]; then
+            echo "Unerwartetes Foto in lieferant_bild: $name" >&2
+            return 1
+        fi
+        mkdir -p "/uploads/lieferanten/$lieferant/bilder"
+        cp "bilder/$name" "/uploads/lieferanten/$lieferant/bilder/$name"
+    done < "$liste"
+    rm -f "$liste"
 }
 
 # Kennzeichen in system_setting: demo.instanz setzt demo-daten.sql mit den Daten (Erkennung
@@ -108,8 +130,8 @@ daten() {
         # und die Sperre "demo.geladen" aus Teil 1 gelten nur innerhalb der Sitzung, und ein
         # Abbruch hinterlässt keine halben Daten.
         cat demo-bausteine.sql demo-daten.sql demo-signaturen.sql demo-abwesenheit.sql demo-betrieb.sql \
-            demo-abgeschlossen.sql demo-jahr.sql demo-laufend.sql demo-anfragen.sql demo-einkauf.sql demo-kostenstellen.sql \
-            demo-termine.sql demo-zeiten-auffuellen.sql \
+            demo-abgeschlossen.sql demo-jahr.sql demo-laufend.sql demo-anfragen.sql demo-einkauf.sql \
+            demo-wareneingang.sql demo-kostenstellen.sql demo-termine.sql demo-zeiten-auffuellen.sql \
             | psql -q -v ON_ERROR_STOP=1 --single-transaction
     else
         echo "Demo-Daten sind in der Datenbank, PDFs und Dateien fehlen noch ..."

@@ -21,6 +21,8 @@ public class LieferantReklamationDto {
     private LocalDateTime erstelltAm;
     private String beschreibung;
     private ReklamationStatus status;
+    /** Gehört zum Nachweis einer Wareneingangskontrolle und lässt sich deshalb nicht löschen. */
+    private boolean ausWareneingang;
 
     private List<org.example.kalkulationsprogramm.dto.Lieferant.LieferantBildDto> bilder;
 }

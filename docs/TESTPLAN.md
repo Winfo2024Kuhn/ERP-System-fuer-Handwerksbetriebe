@@ -580,6 +580,7 @@ Standardmäßig laufen alle Tests auf H2 (`src/test/resources/application.proper
 | `DatenbankKompatibilitaet*Test` (6 Klassen) | `-Dkompat.db.url` (+ `.user`, `.pass`) | Basis-Schema + Flyway-Migrationen, `ddl-auto=validate`, Abfragen und Suche |
 | `MonatsabschlussPostgresTest`, `MonatsabschlussSammelPostgresTest` | `-Dzeitkonto.pg.url` | Monatsabschluss unter konkurrierenden Zugriffen |
 | `DatevExportPostgresTest` | `-Ddatev.pg.url` | DATEV-Export bei konkurrierenden Änderungen |
+| `DemoWareneingangPostgresTest` | `-Ddemo.pg.url` (eigene leere Datenbank) | Lädt alle Demo-Daten aus `scripts/demo` und prüft die Fälle zum Wareneingang über die echten Services |
 
 Beispiel: `./mvnw test "-Dtest=DatenbankKompatibilitaet*Test" -Dkompat.db.url=jdbc:postgresql://localhost:5432/kompat -Dkompat.db.user=kompat -Dkompat.db.pass=kompat` (Wegwerf-Container `postgres:16`).
 

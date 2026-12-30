@@ -124,6 +124,19 @@ describe('lieferstand', () => {
         expect(stand([ab('KW 42')]).art).toBe('unbekannt');
         expect(stand([beleg(1, 'ANGEBOT', 'AN-1', '2026-09-01', { liefertermin: '2026-10-20' })]).art).toBe('unbekannt');
     });
+    it('geliefert, aber die Reklamation ist offen: nicht mehr „alles gut“', () => {
+        const mangel = ls(3, '2026-09-30', { lieferungStand: 'REKLAMATION_OFFEN' });
+        expect(stand([mangel])).toEqual({ art: 'reklamation', vorspann: 'Geliefert am', wert: '30.09.2026', zusatz: null, dazu: null, fehlt: 'Reklamation offen' });
+        expect(stand([mangel, ls(4, '2026-10-02', { lieferungStand: 'IN_ORDNUNG' })]).art).toBe('reklamation');
+        for (const lieferungStand of ['IN_ORDNUNG', 'GEKLAERT', 'NICHT_KONTROLLIERT', 'TEILLIEFERUNG', null] as const) {
+            expect(stand([ls(3, '2026-09-30', { lieferungStand })])).toMatchObject({ art: 'geliefert', fehlt: null });
+        }
+    });
+    it('es kommt noch etwas und die erste Lieferung ist reklamiert: Der Termin bleibt vorne, die Reklamation steht dabei', () => {
+        const belege = [ab('2026-09-30', 1), ab('2026-10-22', 2), ls(3, '2026-09-30', { lieferungStand: 'REKLAMATION_OFFEN' })];
+        expect(stand(belege, [[3, 1]])).toMatchObject({ art: 'kommt', wert: 'Do, 22.10.2026', fehlt: 'Reklamation offen', dazu: 'ein Teil kam am 30.09.2026' });
+        expect(stand([...belege, ab('2026-10-05', 5)], [[3, 1]])).toMatchObject({ fehlt: 'Reklamation offen', dazu: '1 Lieferung fehlt seit 05.10.2026, ein Teil kam am 30.09.2026' });
+    });
     it('zählt Kalendertage auch über die Zeitumstellung', () => {
         vi.stubEnv('TZ', 'Europe/Berlin');
         expect(stand([ab('2026-10-26')], [], new Date(2026, 9, 24, 0, 30)).zusatz).toBe('in 2 Tagen');

@@ -96,7 +96,7 @@ public class LieferungAbfrage {
         return LocalDateTime.now().minusDays(OFFEN_TAGE);
     }
 
-    private static String gekuerzt(String suche) {
+    static String gekuerzt(String suche) {
         return suche.length() > MAX_SUCHE ? suche.substring(0, MAX_SUCHE) : suche;
     }
 }

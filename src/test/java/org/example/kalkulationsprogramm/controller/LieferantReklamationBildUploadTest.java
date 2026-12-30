@@ -42,7 +42,7 @@ class LieferantReklamationBildUploadTest {
     @BeforeEach
     void aufbauen() {
         controller = new LieferantReklamationController(reklamationRepository, lieferantenRepository, dokumentRepository,
-                null, new ReklamationErfassung(reklamationRepository, bildRepository, dateiablage), null);
+                null, new ReklamationErfassung(reklamationRepository, bildRepository, dateiablage), null, null);
     }
 
     @ParameterizedTest

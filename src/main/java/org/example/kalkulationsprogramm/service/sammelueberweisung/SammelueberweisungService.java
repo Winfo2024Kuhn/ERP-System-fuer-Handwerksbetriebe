@@ -32,6 +32,7 @@ import org.example.kalkulationsprogramm.service.offeneposten.GezahltBetrag;
 import org.example.kalkulationsprogramm.service.offeneposten.RechnungsGenehmigungRecht;
 import org.example.kalkulationsprogramm.service.offeneposten.SammelAuswahl;
 import org.example.kalkulationsprogramm.service.offeneposten.UeberweisungsPruefung;
+import org.example.kalkulationsprogramm.service.wareneingang.RechnungsRueckstellung;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -72,6 +73,7 @@ public class SammelueberweisungService {
     private final LieferantDokumentZugriffService zugriffService;
     private final RechnungsGenehmigungRecht recht;
     private final BankverbindungenJeLieferant verbindungen;
+    private final RechnungsRueckstellung rueckstellung;
     private final FirmeninformationRepository firmeninformationRepository;
     private final SepaSchemaPruefung schemaPruefung;
     private final Clock clock;
@@ -147,13 +149,15 @@ public class SammelueberweisungService {
                 .filter(gd -> sicht.zeigt(gd) && EingangsrechnungBezahlung.istSichtbar(gd, sichtbar))
                 .collect(Collectors.toMap(LieferantGeschaeftsdokument::getId, Function.identity(), (a, b) -> a));
         Map<Long, List<LieferantBankverbindung>> jeLieferant = verbindungen.fuer(geladen.values());
+        Set<Long> zurueckgestellt = rueckstellung.fuer(geladen.values()).keySet();
         List<Posten> posten = new ArrayList<>();
         for (Long id : new LinkedHashSet<>(ids)) {
             LieferantGeschaeftsdokument gd = geladen.get(id);
             if (gd == null) {
                 continue;
             }
-            var pruefung = UeberweisungsPruefung.pruefe(gd, BankverbindungenJeLieferant.aktiveFuer(jeLieferant, gd));
+            var pruefung = UeberweisungsPruefung.pruefe(gd, BankverbindungenJeLieferant.aktiveFuer(jeLieferant, gd),
+                    zurueckgestellt.contains(id));
             BigDecimal betrag = geaendert.containsKey(id) ? geaendert.get(id) : gd.vorschlagGezahlt(datum);
             posten.add(new Posten(gd, pruefung, betrag));
         }

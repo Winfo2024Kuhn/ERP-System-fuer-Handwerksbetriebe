@@ -48,7 +48,7 @@ class MobileDocumentContractTest {
             new LieferantDokumentDateiService(storage.toString(), storage.toString(), storage.toString(), storage.toString(),
                     mock(EmailAttachmentRepository.class)));
         org.springframework.test.util.ReflectionTestUtils.setField(supplierPictures, "bildService",
-            new LieferantBildService(pictures, null));
+            new LieferantBildService(pictures, null, null));
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(new MobilePrincipal(7L), null, List.of()));
         // Echter Service: Der handelnde Mitarbeiter kommt aus dem Token (MobilePrincipal), nicht aus Headern.
         var angemeldet = new AngemeldeterMitarbeiterService(profiles, employees);

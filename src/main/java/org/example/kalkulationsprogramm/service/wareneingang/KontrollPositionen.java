@@ -24,7 +24,7 @@ final class KontrollPositionen {
     private static final String NEU_GELESEN = "Der Lieferschein wurde inzwischen neu gelesen. Bitte noch einmal prüfen.";
 
     private static final int MAX_POSITIONEN = 300;
-    private static final int MAX_TEXT = 500;
+    static final int MAX_TEXT = 500;
     private static final int MAX_EINHEIT = 20;
     private static final BigDecimal MAX_MENGE = new BigDecimal("1000000");
     /** Mit Exponenten wie 1e-999999999 würde schon das Runden den Speicher füllen. */
@@ -63,9 +63,7 @@ final class KontrollPositionen {
     private static void pruefe(PositionEingabe p) {
         pruefeMenge(p.lautLieferschein());
         pruefeMenge(p.angekommen());
-        if (p.mangel() == WareneingangMangel.MENGE_FALSCH && p.angekommen() == null) {
-            throw WareneingangZugriff.ungueltig("Bitte gib an, wie viel angekommen ist.");
-        }
+        pruefeMangel(p.mangel(), p.angekommen());
         if (leer(p.schluessel()) && leer(p.bezeichnung())) {
             throw WareneingangZugriff.ungueltig("Bitte gib an, was angekommen ist.");
         }
@@ -74,7 +72,13 @@ final class KontrollPositionen {
         pruefeLaenge(p.einheit(), MAX_EINHEIT, "Die Einheit");
     }
 
-    private static void pruefeMenge(BigDecimal menge) {
+    static void pruefeMangel(WareneingangMangel mangel, BigDecimal angekommen) {
+        if (mangel == WareneingangMangel.MENGE_FALSCH && angekommen == null) {
+            throw WareneingangZugriff.ungueltig("Bitte gib an, wie viel angekommen ist.");
+        }
+    }
+
+    static void pruefeMenge(BigDecimal menge) {
         if (menge == null) {
             return;
         }
@@ -87,7 +91,7 @@ final class KontrollPositionen {
         }
     }
 
-    private static void pruefeLaenge(String text, int max, String was) {
+    static void pruefeLaenge(String text, int max, String was) {
         if (text != null && text.length() > max) {
             throw WareneingangZugriff.ungueltig(was + " ist zu lang (höchstens " + max + " Zeichen).");
         }
@@ -135,6 +139,7 @@ final class KontrollPositionen {
         k.setBestellt(p.bestellt());
         k.setBestelltEinheit(p.bestelltEinheit());
         k.setLautLieferschein(p.lautLieferschein());
+        k.setSchonGeliefert(p.schonGeliefert());
         k.setHinweis(p.hinweis());
         return k;
     }
@@ -164,11 +169,11 @@ final class KontrollPositionen {
         return p;
     }
 
-    private static BigDecimal gerundet(BigDecimal menge) {
+    static BigDecimal gerundet(BigDecimal menge) {
         return menge == null ? null : menge.setScale(3, RoundingMode.HALF_UP);
     }
 
-    private static boolean leer(String text) {
+    static boolean leer(String text) {
         return text == null || text.isBlank();
     }
 }

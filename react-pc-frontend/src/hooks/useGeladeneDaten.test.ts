@@ -66,6 +66,15 @@ describe('useGeladeneDaten', () => {
         expect(result.current).toMatchObject({ daten: 'A2', laedt: false });
     });
 
+    it('setzt mit ersetze eine Antwort vom Speichern ein, ohne neu zu laden', async () => {
+        const { lader, offen } = steuerbarerLader();
+        const { result } = renderHook(() => useGeladeneDaten('a', lader, vi.fn()));
+        await act(async () => { offen[0].loesen('A'); });
+        act(() => result.current.ersetze('Neu'));
+        expect(result.current).toMatchObject({ daten: 'Neu', laedt: false, veraltet: false });
+        expect(offen).toHaveLength(1);
+    });
+
     it('lädt ohne Schlüssel nichts', () => {
         const { lader, offen } = steuerbarerLader();
         const { result } = renderHook(() => useGeladeneDaten(null, lader, vi.fn()));

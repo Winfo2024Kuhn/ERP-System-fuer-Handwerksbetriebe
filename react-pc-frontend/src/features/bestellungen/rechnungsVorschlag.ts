@@ -4,6 +4,7 @@
  * Die Suche nach Dokumenten für eine Kette liegt in `kettenVorschlag.ts`.
  */
 import type { KettenDokumentTyp } from './bestellungenListe';
+import type { LieferungStand } from './wareneingang/wareneingangTypen';
 
 /** Ein Lieferanten-Dokument, wie es Bestellübersicht und Vorschläge liefern. */
 export interface KettenBeleg {
@@ -26,6 +27,8 @@ export interface KettenBeleg {
     /** Erkannte Artikel auf dem Beleg: 0 = keine, null oder fehlend = nicht bekannt. */
     positionenAnzahl?: number | null;
     bezahlt?: boolean;
+    /** Nur bei Lieferscheinen: was die Kontrolle der Ware ergeben hat (null oder fehlend = nichts bekannt). */
+    lieferungStand?: LieferungStand | null;
     /** Id der direkt neueren Fassung in derselben Bestellung (gleiche Nummer oder bestätigt). */
     ersetztDurchId?: number | null;
     /** Jemand hat „Ja, neue Version“ gewählt. Nur dann lässt es sich rückgängig machen. */

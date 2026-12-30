@@ -45,7 +45,7 @@ class UeberweisungsPruefungTest {
     @Test
     void ueberweisbarMitBestaetigterStandardVerbindung() {
         var standard = konto(5, IBAN_A, true, true);
-        var ergebnis = UeberweisungsPruefung.pruefe(rechnung(), List.of(konto(4, IBAN_B, true, false), standard));
+        var ergebnis = pruefe(rechnung(), List.of(konto(4, IBAN_B, true, false), standard));
 
         assertThat(ergebnis.sperrgrund()).isNull();
         assertThat(ergebnis.konto()).isSameAs(standard);
@@ -54,7 +54,7 @@ class UeberweisungsPruefungTest {
     @Test
     void ohneStandardDieEinzigeBestaetigte() {
         var einzige = konto(4, IBAN_B, true, false);
-        var ergebnis = UeberweisungsPruefung.pruefe(rechnung(), List.of(konto(5, IBAN_A, false, false), einzige));
+        var ergebnis = pruefe(rechnung(), List.of(konto(5, IBAN_A, false, false), einzige));
 
         assertThat(ergebnis.konto()).isSameAs(einzige);
     }
@@ -65,7 +65,7 @@ class UeberweisungsPruefungTest {
         var aufRechnung = konto(4, IBAN_B, true, false);
         gd.setBankverbindung(aufRechnung);
 
-        var ergebnis = UeberweisungsPruefung.pruefe(gd, List.of(konto(5, IBAN_A, true, true), aufRechnung));
+        var ergebnis = pruefe(gd, List.of(konto(5, IBAN_A, true, true), aufRechnung));
 
         assertThat(ergebnis.konto()).isSameAs(aufRechnung);
     }
@@ -76,7 +76,7 @@ class UeberweisungsPruefungTest {
         var neu = konto(4, IBAN_B, false, false);
         gd.setBankverbindung(neu);
 
-        var ergebnis = UeberweisungsPruefung.pruefe(gd, List.of(konto(5, IBAN_A, true, true), neu));
+        var ergebnis = pruefe(gd, List.of(konto(5, IBAN_A, true, true), neu));
 
         assertThat(ergebnis.sperrgrund()).isEqualTo(UeberweisungsPruefung.NICHT_BESTAETIGT);
         assertThat(ergebnis.konto()).isNull();
@@ -90,29 +90,29 @@ class UeberweisungsPruefungTest {
         gd.setBankverbindung(alt);
         var standard = konto(5, IBAN_A, true, true);
 
-        var ergebnis = UeberweisungsPruefung.pruefe(gd, List.of(standard));
+        var ergebnis = pruefe(gd, List.of(standard));
 
         assertThat(ergebnis.sperrgrund()).isEqualTo("Rechnung nennt eine deaktivierte Bankverbindung");
         assertThat(ergebnis.konto()).isNull();
-        assertThat(UeberweisungsPruefung.pruefe(gd, List.of()).sperrgrund())
+        assertThat(pruefe(gd, List.of()).sperrgrund())
                 .isEqualTo(UeberweisungsPruefung.DEAKTIVIERT);
     }
 
     @Test
     void nurUnbestaetigteVerbindungen() {
-        assertThat(UeberweisungsPruefung.pruefe(rechnung(), List.of(konto(5, IBAN_A, false, true))).sperrgrund())
+        assertThat(pruefe(rechnung(), List.of(konto(5, IBAN_A, false, true))).sperrgrund())
                 .isEqualTo(UeberweisungsPruefung.NICHT_BESTAETIGT);
     }
 
     @Test
     void keineVerbindung() {
-        assertThat(UeberweisungsPruefung.pruefe(rechnung(), List.of()).sperrgrund())
+        assertThat(pruefe(rechnung(), List.of()).sperrgrund())
                 .isEqualTo(UeberweisungsPruefung.KEINE_VERBINDUNG);
     }
 
     @Test
     void mehrereBestaetigteOhneStandardVerlangenEinenStandard() {
-        var ergebnis = UeberweisungsPruefung.pruefe(rechnung(),
+        var ergebnis = pruefe(rechnung(),
                 List.of(konto(4, IBAN_A, true, false), konto(5, IBAN_B, true, false)));
 
         assertThat(ergebnis.sperrgrund()).isEqualTo("Mehrere Bankverbindungen – bitte eine als Standard festlegen");
@@ -125,30 +125,30 @@ class UeberweisungsPruefungTest {
         gd.setBezahlt(true);
         gd.setGenehmigt(false);
         gd.getDokument().setTyp(LieferantDokumentTyp.GUTSCHRIFT);
-        assertThat(UeberweisungsPruefung.pruefe(gd, List.of()).sperrgrund()).isEqualTo("Schon bezahlt");
+        assertThat(pruefe(gd, List.of()).sperrgrund()).isEqualTo("Schon bezahlt");
 
         gd.setBezahlt(false);
-        assertThat(UeberweisungsPruefung.pruefe(gd, List.of()).sperrgrund())
+        assertThat(pruefe(gd, List.of()).sperrgrund())
                 .isEqualTo("Gutschrift – wird nicht überwiesen");
 
         gd.getDokument().setTyp(LieferantDokumentTyp.RECHNUNG);
-        assertThat(UeberweisungsPruefung.pruefe(gd, List.of()).sperrgrund()).isEqualTo("Noch nicht genehmigt");
+        assertThat(pruefe(gd, List.of()).sperrgrund()).isEqualTo("Noch nicht genehmigt");
 
         gd.setGenehmigt(true);
         gd.setZahlungsart("SEPA_LASTSCHRIFT");
-        assertThat(UeberweisungsPruefung.pruefe(gd, List.of()).sperrgrund())
+        assertThat(pruefe(gd, List.of()).sperrgrund())
                 .isEqualTo("Wird per Lastschrift, Vorauskasse oder Karte bezahlt");
 
         gd.setZahlungsart("UEBERWEISUNG");
         gd.setBetragBrutto(BigDecimal.ZERO);
-        assertThat(UeberweisungsPruefung.pruefe(gd, List.of()).sperrgrund()).isEqualTo("Betrag fehlt");
+        assertThat(pruefe(gd, List.of()).sperrgrund()).isEqualTo("Betrag fehlt");
 
         gd.setBetragBrutto(null);
-        assertThat(UeberweisungsPruefung.pruefe(gd, List.of()).sperrgrund()).isEqualTo("Betrag fehlt");
+        assertThat(pruefe(gd, List.of()).sperrgrund()).isEqualTo("Betrag fehlt");
 
         gd.setBetragBrutto(new BigDecimal("10.00"));
         gd.setZahlungsart(" ");
-        assertThat(UeberweisungsPruefung.pruefe(gd, List.of()).sperrgrund())
+        assertThat(pruefe(gd, List.of()).sperrgrund())
                 .isEqualTo("Keine Bankverbindung beim Lieferanten");
     }
 
@@ -156,11 +156,27 @@ class UeberweisungsPruefungTest {
     void nurRechnungenKoennenUeberwiesenWerden() {
         var gd = rechnung();
         gd.getDokument().setTyp(LieferantDokumentTyp.LIEFERSCHEIN);
-        assertThat(UeberweisungsPruefung.pruefe(gd, List.of(konto(1, IBAN_A, true, true))).sperrgrund())
+        assertThat(pruefe(gd, List.of(konto(1, IBAN_A, true, true))).sperrgrund())
                 .isEqualTo("Nur Rechnungen können überwiesen werden");
 
         gd.setDokument(null);
-        assertThat(UeberweisungsPruefung.pruefe(gd, List.of(konto(1, IBAN_A, true, true))).sperrgrund())
+        assertThat(pruefe(gd, List.of(konto(1, IBAN_A, true, true))).sperrgrund())
                 .isEqualTo(UeberweisungsPruefung.NUR_RECHNUNGEN);
+    }
+
+    @Test
+    void zurueckgestelltSperrtNachDenGruendenDerRechnungUndVorDemKonto() {
+        var gd = rechnung();
+        assertThat(UeberweisungsPruefung.pruefe(gd, List.of(), true).sperrgrund())
+                .isEqualTo("Zurückgestellt – Ware noch klären");
+        assertThat(UeberweisungsPruefung.pruefe(gd, List.of(konto(1, IBAN_A, true, true)), true).konto()).isNull();
+
+        gd.setGenehmigt(false);
+        assertThat(UeberweisungsPruefung.pruefe(gd, List.of(), true).sperrgrund()).isEqualTo("Noch nicht genehmigt");
+    }
+
+    private static UeberweisungsPruefung.Ergebnis pruefe(LieferantGeschaeftsdokument gd,
+            List<LieferantBankverbindung> aktive) {
+        return UeberweisungsPruefung.pruefe(gd, aktive, false);
     }
 }

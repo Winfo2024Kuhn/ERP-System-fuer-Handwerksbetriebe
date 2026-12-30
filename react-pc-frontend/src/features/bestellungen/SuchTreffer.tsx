@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Button } from '../../components/ui/button';
+import { ListenGeruest } from '../../components/ui/listen-zeile';
 import { MehrLadenLeiste } from '../../components/ui/mehr-laden-leiste';
 import type { NachladeListe } from '../../hooks/useNachladeListe';
 import { ladeStand } from './bestellungenNachladen';
@@ -13,6 +14,8 @@ import type { DokumentenKette } from './ketteTypen';
 import type { Uebersicht } from './useUebersicht';
 import { useScrollAnker } from './useScrollAnker';
 import { VergangeneKarten } from './VergangeneListe';
+import { LieferungenListe } from './wareneingang/LieferungenListe';
+import type { LieferungsZeile } from './wareneingang/wareneingangTypen';
 
 function Abschnitt({ titel, anzahl, children }: { titel: string; anzahl: number | null; children: ReactNode }) {
     return (
@@ -27,19 +30,23 @@ interface Props {
     suche: string;
     laufend: Uebersicht;
     vergangene: NachladeListe<DokumentenKette>;
+    /** `null`: Der Nutzer darf keine Lieferungen sehen. */
+    lieferungen: NachladeListe<LieferungsZeile> | null;
+    onLieferung: (id: number) => void;
     umfeld: BestellungsUmfeld;
     onBeenden: () => void;
 }
 
-/** Treffer über alle Bestellungen: oben die offene Arbeit mit ihrem Tab, darunter Vergangenes. */
-export function SuchTreffer({ suche, laufend, vergangene, umfeld, onBeenden }: Props) {
+/** Treffer über alle Bestellungen: oben die offene Arbeit mit ihrem Tab, darunter Lieferungen und Vergangenes. */
+export function SuchTreffer({ suche, laufend, vergangene, lieferungen, onLieferung, umfeld, onBeenden }: Props) {
     const { daten } = laufend;
     const { listeRef, merke } = useScrollAnker(laufend.laedtMehr, daten);
     const staende = daten ? OFFENE_TAB_FOLGE.map(tab => ladeStand(daten, OFFENE_TABS[tab].gruppe, umfeld.heute)) : [];
     const gesamt = staende.reduce((summe, s) => summe + s.gesamt, 0);
     const karten = daten ? OFFENE_TAB_FOLGE.flatMap(ort => daten[OFFENE_TABS[ort].gruppe].map(kette => ({ kette, ort }))) : [];
     const vergangeneFertig = !vergangene.laedt && !vergangene.fehler;
-    const garNichts = daten !== null && gesamt === 0 && vergangeneFertig && vergangene.eintraege.length === 0;
+    const keineLieferung = !lieferungen || (!lieferungen.laedt && !lieferungen.fehler && lieferungen.eintraege.length === 0);
+    const garNichts = daten !== null && gesamt === 0 && keineLieferung && vergangeneFertig && vergangene.eintraege.length === 0;
 
     return (
         <div className="space-y-6">
@@ -54,7 +61,7 @@ export function SuchTreffer({ suche, laufend, vergangene, umfeld, onBeenden }: P
                 </div>
             </div>
             {garNichts ? (
-                <ListeLeer titel={`Keine Bestellung passt zu „${suche}“.`} text="Du kannst nach Lieferant, Nummer, Betrag oder Datum suchen." />
+                <ListeLeer titel={`Keine Bestellung passt zu „${suche}“.`} text="Du kannst nach Lieferant, Nummer, Betrag oder Datum suchen, bei Lieferungen auch nach Artikel und Charge." />
             ) : (
                 <>
                     <Abschnitt titel="Laufend" anzahl={daten ? gesamt : null}>
@@ -69,6 +76,14 @@ export function SuchTreffer({ suche, laufend, vergangene, umfeld, onBeenden }: P
                                     </div>
                                 )}
                     </Abschnitt>
+                    {lieferungen && (
+                        <Abschnitt titel="Lieferungen" anzahl={lieferungen.eintraege.length > 0 || (!lieferungen.laedt && !lieferungen.fehler) ? lieferungen.gesamt : null}>
+                            {lieferungen.eintraege.length > 0 ? <LieferungenListe liste={lieferungen} onOeffnen={onLieferung} />
+                                : lieferungen.laedt ? <ListenGeruest text="Lieferungen werden geladen" />
+                                    : lieferungen.fehler ? <ListenFehler name="Lieferungen nicht geladen" text={lieferungen.fehler} onNeuLaden={lieferungen.neuLaden} />
+                                        : <p className="text-sm text-slate-500">Keine Lieferung passt.</p>}
+                        </Abschnitt>
+                    )}
                     <Abschnitt titel="Vergangene" anzahl={vergangeneFertig || vergangene.eintraege.length > 0 ? vergangene.gesamt : null}>
                         {vergangene.eintraege.length > 0 ? <VergangeneKarten liste={vergangene} umfeld={umfeld} />
                             : vergangene.laedt ? <BestellungenLaden ansicht={umfeld.ansicht} />

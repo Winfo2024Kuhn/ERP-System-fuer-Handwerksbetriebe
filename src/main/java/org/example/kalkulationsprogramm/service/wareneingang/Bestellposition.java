@@ -41,6 +41,10 @@ final class Bestellposition {
         return ergebnis;
     }
 
+    static boolean derselbeArtikel(GespeichertePosition a, GespeichertePosition b) {
+        return new Bestellposition(a).istDerselbeArtikel(new Bestellposition(b));
+    }
+
     static Optional<Merkmal> merkmal(GespeichertePosition zeile) {
         return PositionsVergleich.merkmal(zeile.externeArtikelnummer(), zeile.bezeichnung(), zeile.menge());
     }

@@ -18,6 +18,7 @@ import org.example.kalkulationsprogramm.service.LieferantDokumentAbgleich;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
 import org.example.kalkulationsprogramm.service.RechnungsVorschlagService;
 import org.example.kalkulationsprogramm.service.bestelluebersicht.PositionenZaehler;
+import org.example.kalkulationsprogramm.service.wareneingang.LieferungsstandKennzeichen;
 import org.springframework.http.HttpStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -79,6 +80,7 @@ class BestellungsUebersichtControllerEinordnungTest {
                 new BestellungsUebersichtService(dokumentRepository,
                         projektAnteilRepository, vorschlagService, kettenVorschlagService,
                         mock(PositionenZaehler.class),
+                        mock(LieferungsstandKennzeichen.class),
                         org.example.kalkulationsprogramm.service.bestelluebersicht.KettenHinweiseOhneVorschlag.hinweise()),
                 null,
                 zugriffService, null);

@@ -8,7 +8,7 @@ Unterpaket `miete`) und der `SecurityConfig`.
 
 - **Port:** `8080` (`server.port` in `application.properties`, im Docker-Image
   ebenso). Lokal also `http://localhost:8080`.
-- **Umfang:** 162 Controller mit zusammen 922 Endpunkt-Methoden
+- **Umfang:** 164 Controller mit zusammen 929 Endpunkt-Methoden
   (Stand 27.12.2026; einige Pfade gibt es zweimal, getrennt nach JSON oder multipart bzw. nach
   Query-Parameter). Dazu kommt `RestExceptionHandler` (`@ControllerAdvice`,
   wandelt Fehler in Antworten um, keine eigenen Endpunkte).
@@ -736,7 +736,7 @@ Die E-Rechnungs-Endpunkte `POST /{id}/dokumente/lesefassung` und `GET /{lieferan
 | `GET` | `/bilder/file/{dateiname:.+}` | Bilddatei |
 | `GET` | `/bilder/file/{dateiname:.+}/vorschau` | Verkleinerte Vorschau (höchstens 300 px) |
 | `POST` | `/{id}/bilder` | Bild hochladen |
-| `DELETE` | `/{id}/bilder/{bildId}` | Bild löschen |
+| `DELETE` | `/{id}/bilder/{bildId}` | Bild löschen; 409, wenn es aus einer Wareneingangskontrolle stammt |
 
 ### LieferantEmailVersandController
 
@@ -878,10 +878,10 @@ Bei Gutschriften sind in `GET` und `/vorschau` alle Beträge so gedreht, dass di
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `GET` | `/lieferant/{lieferantId}` | Reklamationen eines Lieferanten |
-| `GET` | `/{id}` | Eine Reklamation mit Bildern (Detailseite der Handy-App) |
-| `PATCH` | `/{id}/status` | Status einer Reklamation ändern |
-| `DELETE` | `/{id}` | Reklamation löschen |
+| `GET` | `/lieferant/{lieferantId}` | Reklamationen eines Lieferanten; `ausWareneingang` = stammt aus einer Wareneingangskontrolle, nicht löschbar |
+| `GET` | `/{id}` | Eine Reklamation mit Bildern, dieselben Felder (Detailseite der Handy-App) |
+| `PATCH` | `/{id}/status` | Status einer Reklamation ändern; stammt sie aus einer Wareneingangskontrolle, steht das danach in deren Verlauf; 409, wenn eine schon abgelöste wieder geöffnet werden soll |
+| `DELETE` | `/{id}` | Reklamation löschen; 409, wenn sie aus einer Wareneingangskontrolle stammt |
 | `POST` | `/lieferant/{lieferantId}` | Reklamation anlegen |
 | `POST` | `/{id}/bilder` | Foto zur Reklamation hochladen |
 | `GET` | `/lieferscheine/search` | Lieferscheine eines Lieferanten suchen (`lieferantId`, `query`) |
@@ -940,7 +940,7 @@ Die Auswertung der Kostenstellen (`/kostenstellen/auswertung`) und die Buchungen
 
 400 `{message}` bei zu langer Suche, ungültigem Datum, Von nach Bis, unbekanntem `abschluss` und `lieferantId` unter 1.
 
-**Kette:** `id` (kleinste ID der sichtbaren Dokumente als Text, bleibt zwischen Aufrufen gleich), `lieferantId`, `lieferantName`, `dokumente`, `verbindungen`, `rechnungsVorschlag` (nur laufende Bestellungen), `fassungsVorschlaege` (laufende und „Rechnung zuordnen“), `gutschriftVorschlaege` (nur „Rechnung zuordnen“), `abschluesse` (nur `/vergangene`); leere Listen statt `null`. Jedes Dokument nennt u. a. `ersetztDurchId` (die direkt neuere Fassung in derselben Kette oder `null`), `ersetzungBestaetigt` (`true` = von Hand bestätigt, „Rückgängig“ geht), `positionenAnzahl` (ausgelesene Artikel, 0 = keine) und `bezahlt`. In anderen Antworten mit Dokumenten (`/ketten-vorschlaege`, `/rechnung-hochladen`) ist `positionenAnzahl` `null`.
+**Kette:** `id` (kleinste ID der sichtbaren Dokumente als Text, bleibt zwischen Aufrufen gleich), `lieferantId`, `lieferantName`, `dokumente`, `verbindungen`, `rechnungsVorschlag` (nur laufende Bestellungen), `fassungsVorschlaege` (laufende und „Rechnung zuordnen“), `gutschriftVorschlaege` (nur „Rechnung zuordnen“), `abschluesse` (nur `/vergangene`); leere Listen statt `null`. Jedes Dokument nennt u. a. `ersetztDurchId` (die direkt neuere Fassung in derselben Kette oder `null`), `ersetzungBestaetigt` (`true` = von Hand bestätigt, „Rückgängig“ geht), `lieferungStand` (nur Lieferscheine, sonst `null`; Werte in [WARENEINGANG_BUERO.md](WARENEINGANG_BUERO.md)), `positionenAnzahl` (ausgelesene Artikel, 0 = keine) und `bezahlt`. In anderen Antworten mit Dokumenten (`/ketten-vorschlaege`, `/rechnung-hochladen`) ist `positionenAnzahl` `null`.
 
 **Geänderte Auftragsbestätigungen (`FassungController`, gleiche Basis-URL):** Regeln in [BESTELLWESEN.md](BESTELLWESEN.md) 7.3.
 
@@ -2288,6 +2288,23 @@ Im Scan: `nachtraeglichErlaubt` (nicht angenommen, Art inzwischen erlaubt), `pos
 
 Fehler `{message}`: 400 falsche Eingabe, 401, 403 darf keine Lieferscheine scannen, 404 nicht vorhanden, 409 zusätzlich mit `code`: `SCHON_KONTROLLIERT`, `NEU_GELESEN`, `AUSGESCHALTET`, `ANDERE_LIEFERUNG`, `WIRD_GESPEICHERT`.
 
+### WareneingangBueroController
+
+**Basis-URL:** `/api/bestellungen-uebersicht/wareneingang` (nur PC)
+
+Tab „Wareneingang“. Sehen darf, wer Lieferscheine sehen darf (sonst 403), ändern nur mit zugeordnetem Mitarbeiter (sonst 403). Felder und Regeln: [WARENEINGANG_BUERO.md](WARENEINGANG_BUERO.md). Keine Antwort enthält Preise.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `` | Lieferungen seitenweise (`stand`, `suche`, `projektId`, `seite` ab 0, `groesse` Standard 25, höchstens 100): offene Reklamationen, nicht kontrollierte, dann alle anderen |
+| `GET` | `/zahl` | `zuTun` für die Zahl am Tab, `erweitert` |
+| `GET` | `/{id}` | Nachweis einer Lieferung: Positionen, Fotos, Dokumente (Rechnungen mit `zurueckgestelltGrund` wie in Offene Posten), Verlauf; mit `projektId` nur die Ware des Projekts |
+| `GET` | `/{id}/verlauf` | Verlauf seitenweise (`seite` ab 0, `groesse` Standard und höchstens 100), neueste zuerst |
+| `POST` | `/{id}/klaerung` | Mangel klären (`version`, `ergebnis`, `bemerkung`); schließt die Reklamation, antwortet mit dem Nachweis |
+| `PUT` | `/{id}/kontrolle` | Kontrolle berichtigen (`version`, `grund`, `positionen`), antwortet mit dem Nachweis |
+
+Fehler `{message}`: 400 falsche Eingabe, 401, 403, 404 gibt es nicht, 409 inzwischen geändert, gerade gesperrt oder keine offene Reklamation.
+
 ### WareneingangEinstellungController
 
 **Basis-URL:** `/api/einstellungen/wareneingang` (nur PC)
@@ -2916,6 +2933,7 @@ Alphabetisch, noch nicht alle Controller sind eingetragen. „Endpunkte“ zähl
 | 57 | `LieferantReklamationController` | `/api/reklamationen` | 7 | 7 |
 | 57a | `WareneingangController` | `/api/wareneingang` | 6 | 14 |
 | 57b | `WareneingangEinstellungController` | `/api/einstellungen/wareneingang` | 2 | 14 |
+| 57c | `WareneingangBueroController` | `/api/bestellungen-uebersicht/wareneingang` | 6 | 14 |
 | 58 | `LieferantWartungController` | `/api/admin/lieferanten` | 1 | 7 |
 | 59 | `LohnabrechnungController` | `/api/lohnabrechnungen` | 14 | 12 |
 | 59a | `LohnSammelController` | `/api/lohnabrechnungen/sammel` | 2 | 12 |

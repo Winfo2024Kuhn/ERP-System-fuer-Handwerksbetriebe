@@ -10,15 +10,18 @@ import org.example.kalkulationsprogramm.domain.LieferantBankverbindung;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.dto.offeneposten.EingangsrechnungDto;
+import org.example.kalkulationsprogramm.dto.offeneposten.ZurueckgestelltDto;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungLinks;
 import org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungenJeLieferant;
+import org.example.kalkulationsprogramm.service.wareneingang.RechnungsRueckstellung;
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
 
 /**
  * Baut die {@link EingangsrechnungDto}s der Offenen Posten. Die Bankverbindungen aller Lieferanten
- * einer Liste kommen mit einer Abfrage ({@link BankverbindungenJeLieferant}); daraus entstehen
+ * einer Liste kommen mit einer Abfrage ({@link BankverbindungenJeLieferant}), ebenso gesammelt, was wegen fehlender
+ * oder beanstandeter Ware zurückgestellt ist ({@link RechnungsRueckstellung}); daraus entstehen
  * {@code ueberweisungSperrgrund} ({@link UeberweisungsPruefung}) und der Hinweis „Neue Bankverbindung“.
  * Muss in einer offenen Sitzung laufen, wenn Dokument oder Lieferant der Rechnungen noch nicht geladen sind.
  */
@@ -27,13 +30,16 @@ import lombok.RequiredArgsConstructor;
 public class EingangsrechnungAnzeige {
 
     private final BankverbindungenJeLieferant bankverbindungen;
+    private final RechnungsRueckstellung rueckstellung;
     private final Clock clock;
 
     public List<EingangsrechnungDto> liste(List<LieferantGeschaeftsdokument> rechnungen, boolean darfGenehmigen) {
         Map<Long, List<LieferantBankverbindung>> jeLieferant = bankverbindungen.fuer(rechnungen);
+        Map<Long, ZurueckgestelltDto> zurueckgestellt = rueckstellung.fuer(rechnungen);
         LocalDate heute = LocalDate.now(clock);
         return rechnungen.stream().map(gd -> dto(gd, darfGenehmigen,
-                BankverbindungenJeLieferant.aktiveFuer(jeLieferant, gd), heute)).toList();
+                BankverbindungenJeLieferant.aktiveFuer(jeLieferant, gd), zurueckgestellt.get(gd.getId()), heute))
+                .toList();
     }
 
     public EingangsrechnungDto eine(LieferantGeschaeftsdokument gd, boolean darfGenehmigen) {
@@ -41,7 +47,7 @@ public class EingangsrechnungAnzeige {
     }
 
     private static EingangsrechnungDto dto(LieferantGeschaeftsdokument gd, boolean darfGenehmigen,
-            List<LieferantBankverbindung> aktive, LocalDate heute) {
+            List<LieferantBankverbindung> aktive, ZurueckgestelltDto zurueckgestellt, LocalDate heute) {
         EingangsrechnungDto dto = new EingangsrechnungDto();
         dto.id = gd.getId();
         dto.dokumentNummer = gd.getDokumentNummer();
@@ -61,7 +67,8 @@ public class EingangsrechnungAnzeige {
         if (dto.zahlungsziel != null && !dto.bezahlt) {
             dto.ueberfaellig = heute.isAfter(dto.zahlungsziel);
         }
-        dto.ueberweisungSperrgrund = UeberweisungsPruefung.pruefe(gd, aktive).sperrgrund();
+        dto.zurueckgestellt = zurueckgestellt;
+        dto.ueberweisungSperrgrund = UeberweisungsPruefung.pruefe(gd, aktive, zurueckgestellt != null).sperrgrund();
         dto.fehlendeAngaben = EingangsrechnungPruefhinweise.fuer(gd, bankverbindungHinweis(gd, aktive));
         return dto;
     }

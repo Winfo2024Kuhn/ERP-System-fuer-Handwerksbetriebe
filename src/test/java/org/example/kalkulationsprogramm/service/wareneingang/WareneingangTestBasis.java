@@ -11,7 +11,9 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -26,6 +28,8 @@ import org.example.kalkulationsprogramm.domain.WareneingangMangel;
 import org.example.kalkulationsprogramm.dto.WareneingangDto.Eingabe;
 import org.example.kalkulationsprogramm.dto.WareneingangDto.Position;
 import org.example.kalkulationsprogramm.dto.WareneingangDto.PositionEingabe;
+import org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService;
+import org.example.kalkulationsprogramm.service.LieferantBildService;
 import org.example.kalkulationsprogramm.service.LieferantDateiablage;
 import org.example.kalkulationsprogramm.service.LieferantDokumentPositionNachtrag;
 import org.example.kalkulationsprogramm.service.LieferantDokumentPositionService;
@@ -61,7 +65,11 @@ import tools.jackson.databind.json.JsonMapper;
 @Import({WareneingangEinstellung.class, WareneingangZugriff.class, LieferungsPositionen.class, GeltendeBestellung.class, LieferungAbfrage.class,
         KontrolleErfassung.class, KontrolleFotos.class, MangelReklamation.class, ReklamationErfassung.class,
         LieferantDokumentPositionNachtrag.class, LieferantDokumentPositionService.class, SystemSettingsService.class,
-        LieferantDateiablage.class, LaufendesNachlesen.class, WareneingangSchutz.class, WareneingangTestBasis.Konfiguration.class})
+        LieferantDateiablage.class, LaufendesNachlesen.class, WareneingangSchutz.class, BelegnetzLader.class,
+        RechnungsRueckstellung.class, KontrolleSperre.class, WareneingangVerlaufBuch.class,
+        MangelKlaerung.class, KontrolleBerichtigung.class,
+        ReklamationAenderung.class, WareneingangListe.class, LieferungZeilen.class, NachweisAbfrage.class,
+        NachweisBelege.class, LieferantBildService.class, WareneingangTestBasis.Konfiguration.class})
 abstract class WareneingangTestBasis {
 
     static final String FLACHSTAHL = "Flachstahl 50x5 S235JR";
@@ -96,6 +104,16 @@ abstract class WareneingangTestBasis {
     @Autowired KontrolleFotos fotos;
     @Autowired LieferungsPositionen lieferungsPositionen;
     @MockitoBean ScanZugriff scanZugriff;
+    @MockitoBean AngemeldeterMitarbeiterService angemeldet;
+
+    /** In dieser Reihenfolge lässt sich löschen. */
+    private static final List<String> TABELLEN = List.of("WareneingangVerlauf", "WareneingangFoto",
+            "WareneingangPosition", "WareneingangKontrolle", "LieferantBild", "LieferantReklamation",
+            "LieferantDokumentPosition", "LieferantDokumentProjektAnteil", "LieferantDokumentErsetzung",
+            "LieferantGeschaeftsdokument", "EmailAttachment", "Email", "LieferantDokument", "Lieferanten",
+            "Mitarbeiter", "Projekt");
+    /** Höchste ID vor dem Test: Die PostgreSQL der Kompat-Tests hat auch Zeilen von anderen, die bleiben stehen. */
+    private final Map<String, Long> vorher = new HashMap<>();
 
     TransactionTemplate tx;
     Long lieferant;
@@ -105,6 +123,9 @@ abstract class WareneingangTestBasis {
     @BeforeEach
     void anlegen() {
         tx = new TransactionTemplate(transaktionen);
+        vorher.clear();
+        TABELLEN.forEach(was -> vorher.put(was, tx.execute(s -> em.createQuery(
+                "SELECT COALESCE(MAX(x.id), 0) FROM " + was + " x", Long.class).getSingleResult())));
         lieferant = lieferant("Muster GmbH");
         max = mitarbeiter("Max");
         erika = mitarbeiter("Erika");
@@ -116,13 +137,14 @@ abstract class WareneingangTestBasis {
     void aufraeumen() {
         einstellung.speichere(false);
         tx.executeWithoutResult(s -> {
-            for (String was : List.of("WareneingangFoto", "WareneingangPosition", "WareneingangKontrolle", "LieferantBild",
-                    "LieferantReklamation", "LieferantDokumentPosition", "LieferantGeschaeftsdokument")) {
-                em.createQuery("DELETE FROM " + was).executeUpdate();
-            }
-            em.createNativeQuery("DELETE FROM lieferant_dokument_verknuepfung").executeUpdate();
-            for (String was : List.of("EmailAttachment", "Email", "LieferantDokument", "Lieferanten", "Mitarbeiter")) {
-                em.createQuery("DELETE FROM " + was).executeUpdate();
+            em.createNativeQuery("DELETE FROM lieferant_dokument_verknuepfung WHERE dokument_id > :vorher")
+                    .setParameter("vorher", vorher.get("LieferantDokument")).executeUpdate();
+            // Kontrolle und Reklamation verweisen aufeinander.
+            em.createQuery("UPDATE LieferantReklamation r SET r.kontrolle = NULL WHERE r.id > :vorher")
+                    .setParameter("vorher", vorher.get("LieferantReklamation")).executeUpdate();
+            for (String was : TABELLEN) {
+                em.createQuery("DELETE FROM " + was + " x WHERE x.id > :vorher")
+                        .setParameter("vorher", vorher.get(was)).executeUpdate();
             }
         });
     }
@@ -203,6 +225,26 @@ abstract class WareneingangTestBasis {
 
     void aendere(Long dokument, java.util.function.Consumer<LieferantDokument> aenderung) {
         tx.executeWithoutResult(s -> aenderung.accept(em.find(LieferantDokument.class, dokument)));
+    }
+
+    Long rechnung(String nummer, Zeile... zeilen) {
+        return dokument(LieferantDokumentTyp.RECHNUNG, nummer, LocalDateTime.now(), zeilen);
+    }
+
+    /** Max kontrolliert am Handy; was er nicht nennt, passt. */
+    void kontrolliere(Long lieferung, PositionEingabe... positionen) {
+        erfassung.speichere(max, lieferung, eingabe(lieferung, positionen));
+    }
+
+    /** Max meldet eine falsche Menge. */
+    void meldeFalscheMenge(Long lieferung, String bezeichnung, String angekommen) {
+        kontrolliere(lieferung, mangel(position(lieferung, bezeichnung), WareneingangMangel.MENGE_FALSCH, angekommen,
+                null));
+    }
+
+    Long reklamation(Long lieferung) {
+        return tx.execute(s -> em.createQuery("SELECT k.reklamation.id FROM WareneingangKontrolle k "
+                + "WHERE k.lieferschein.id = :id", Long.class).setParameter("id", lieferung).getSingleResult());
     }
 
     long zaehle(String entity) {

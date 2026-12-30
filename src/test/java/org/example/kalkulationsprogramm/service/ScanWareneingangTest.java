@@ -12,10 +12,12 @@ import static org.mockito.Mockito.verify;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
+import org.example.kalkulationsprogramm.domain.LieferantReklamation;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.WareneingangErgebnis;
 import org.example.kalkulationsprogramm.domain.WareneingangKontrolle;
@@ -164,6 +166,41 @@ class ScanWareneingangTest extends ScanAblaufTestBasis {
     }
 
     @Test
+    void reklamierteLieferungNurAusDemScanLaesstSichNichtStornieren() throws Exception {
+        Long scan = scanne(MIT_POSITIONEN);
+        Long dokument = dokumentZu(scan);
+        reklamiere(dokument);
+
+        erwarte(HttpStatus.CONFLICT, () -> tx.executeWithoutResult(
+                s -> kette.nimmBeiStornoHeraus(em.find(Beleg.class, scan))));
+
+        assertThat(dokumentZu(scan)).isEqualTo(dokument);
+    }
+
+    /** Kam der Lieferschein auch per E-Mail, verliert er beim Storno nur den Beleg. */
+    @Test
+    void reklamierteLieferungAuchPerMailBleibtBeimStornoVollstaendig() throws Exception {
+        Long scan = scanne(MIT_POSITIONEN);
+        Long dokument = dokumentZu(scan);
+        reklamiere(dokument);
+        tx.executeWithoutResult(s -> em.find(LieferantDokument.class, dokument).setOriginalXmlDateiname("ls.xml"));
+        long positionen = positionen();
+
+        tx.executeWithoutResult(s -> assertThat(kette.nimmBeiStornoHeraus(em.find(Beleg.class, scan))).get()
+                .asString().contains("bleibt stehen"));
+
+        assertThat(dokumentRepository.findByBelegId(scan)).isEmpty();
+        assertThat(positionen()).isEqualTo(positionen);
+        tx.executeWithoutResult(s -> {
+            WareneingangKontrolle kontrolle = em.createQuery("FROM WareneingangKontrolle", WareneingangKontrolle.class)
+                    .getSingleResult();
+            assertThat(kontrolle.getLieferschein().getId()).isEqualTo(dokument);
+            assertThat(kontrolle.getLieferschein().hatDatei()).isTrue();
+            assertThat(kontrolle.getReklamation().getLieferschein().getId()).isEqualTo(dokument);
+        });
+    }
+
+    @Test
     void lieferantLaesstSichBerichtigen() throws Exception {
         Long scan = scanne(MIT_POSITIONEN);
         kontrolliere(dokumentZu(scan));
@@ -239,6 +276,24 @@ class ScanWareneingangTest extends ScanAblaufTestBasis {
             kontrolle.setErgebnis(WareneingangErgebnis.PASST);
             em.persist(kontrolle);
         });
+    }
+
+    private void reklamiere(Long dokument) {
+        kontrolliere(dokument);
+        tx.executeWithoutResult(s -> {
+            WareneingangKontrolle kontrolle = em.createQuery("FROM WareneingangKontrolle", WareneingangKontrolle.class)
+                    .getSingleResult();
+            LieferantReklamation reklamation = new LieferantReklamation();
+            reklamation.setLieferant(kontrolle.getLieferschein().getLieferant());
+            reklamation.setLieferschein(kontrolle.getLieferschein());
+            em.persist(reklamation);
+            kontrolle.reklamiere(reklamation, List.of());
+        });
+    }
+
+    @AfterEach
+    void reklamationenEntfernen() {
+        tx.executeWithoutResult(s -> em.createQuery("DELETE FROM LieferantReklamation").executeUpdate());
     }
 
     private long positionen() {

@@ -12,6 +12,7 @@ import org.example.kalkulationsprogramm.domain.WareneingangErgebnis;
 import org.example.kalkulationsprogramm.domain.WareneingangKontrolle;
 import org.example.kalkulationsprogramm.service.lieferantduplikat.DoppelZusammenfuehrung;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.Authentication;
 
@@ -31,6 +32,9 @@ class DoppelMitWareneingangTest extends DoppelteBelegeTestBasis {
         assertThat(dokumentRepository.findById(doppel.getId())).isEmpty();
         assertThat(kontrollen.findeZuLieferschein(bleibt.getId())).get().extracting(WareneingangKontrolle::getId)
                 .isEqualTo(kontrolle);
+        assertThat(verlauf.findByKontrolle_IdOrderByAmDescIdDesc(kontrolle, Pageable.unpaged())).singleElement()
+                .satisfies(v -> assertThat(v.getText()).contains("(Dokument " + bleibt.getId() + ")",
+                        "(Dokument " + doppel.getId() + ")"));
     }
 
     @Test

@@ -45,6 +45,9 @@ import jakarta.persistence.EntityManager;
 /** Grunddaten und Handgriffe für {@link VergangeneKettenTestfaelle}: Ketten anlegen, zuordnen, Reiter laden. Alles erfunden. */
 @Transactional
 @Import({ BestellungsUebersichtService.class, VergangeneBestellungenService.class, PositionenZaehler.class,
+        org.example.kalkulationsprogramm.service.wareneingang.LieferungsstandKennzeichen.class,
+        org.example.kalkulationsprogramm.service.wareneingang.WareneingangEinstellung.class,
+        org.example.kalkulationsprogramm.service.SystemSettingsService.class,
         KettenHinweise.class, FassungsKennzeichen.class })
 abstract class VergangeneKettenTestBasis {
 

@@ -13,14 +13,14 @@ import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
  *
  * <p>Sperrgründe (Texte und Reihenfolge sind Teil der API, {@code ueberweisungSperrgrund} bzw.
  * {@code sperrgrund}): schon bezahlt, Gutschrift, kein Rechnungs-Beleg, nicht genehmigt, andere Zahlungsart,
- * Betrag fehlt, mehrere Bankverbindungen ohne Standard, keine Bankverbindung, deaktivierte Bankverbindung
- * auf der Rechnung, Bankverbindung nicht bestätigt.
+ * Betrag fehlt, zurückgestellt (Ware noch klären), mehrere Bankverbindungen ohne Standard, keine
+ * Bankverbindung, deaktivierte Bankverbindung auf der Rechnung, Bankverbindung nicht bestätigt.
  *
  * <p>Konto: die Verbindung, die auf der Rechnung stand (unbestätigt = Sperre; deaktiviert = Sperre, kein
  * Ausweichen auf den Standard – das Konto könnte gefälscht oder aufgelöst sein); hat die Rechnung keine,
  * die bestätigte Standard-Verbindung, sonst die einzige bestätigte. Mehrere bestätigte ohne
- * Standard sperren mit eigenem Grund (bitte Standard festlegen) – das Programm rät kein Konto. Unbestätigte Verbindungen
- * kommen nie in die Datei.
+ * Standard sperren mit eigenem Grund (bitte Standard festlegen) – das Programm rät kein Konto.
+ * Unbestätigte Verbindungen kommen nie in die Datei.
  */
 public final class UeberweisungsPruefung {
 
@@ -30,6 +30,7 @@ public final class UeberweisungsPruefung {
     public static final String NICHT_GENEHMIGT = "Noch nicht genehmigt";
     public static final String ANDERE_ZAHLUNGSART = "Wird per Lastschrift, Vorauskasse oder Karte bezahlt";
     public static final String BETRAG_FEHLT = "Betrag fehlt";
+    public static final String ZURUECKGESTELLT = "Zurückgestellt – Ware noch klären";
     // react-pc-frontend/src/features/offenePosten/bankWeg.ts vergleicht die folgenden vier Texte wörtlich – nur zusammen ändern.
     public static final String MEHRERE_OHNE_STANDARD = "Mehrere Bankverbindungen – bitte eine als Standard festlegen";
     public static final String KEINE_VERBINDUNG = "Keine Bankverbindung beim Lieferanten";
@@ -50,11 +51,16 @@ public final class UeberweisungsPruefung {
 
     /**
      * @param aktiveVerbindungen alle aktiven Bankverbindungen des Lieferanten der Rechnung
+     * @param zurueckgestellt    die Rechnung steht in {@code RechnungsRueckstellung.fuer(...)}
      */
-    public static Ergebnis pruefe(LieferantGeschaeftsdokument gd, List<LieferantBankverbindung> aktiveVerbindungen) {
+    public static Ergebnis pruefe(LieferantGeschaeftsdokument gd, List<LieferantBankverbindung> aktiveVerbindungen,
+            boolean zurueckgestellt) {
         String grund = sperrgrundDerRechnung(gd);
         if (grund != null) {
             return Ergebnis.gesperrt(grund);
+        }
+        if (zurueckgestellt) {
+            return Ergebnis.gesperrt(ZURUECKGESTELLT);
         }
         return konto(gd, aktiveVerbindungen);
     }

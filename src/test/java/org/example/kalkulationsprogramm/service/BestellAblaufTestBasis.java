@@ -35,6 +35,9 @@ import tools.jackson.databind.json.JsonMapper;
 /** Bestellübersicht mit allen echten Diensten auf H2: vom Beleg über den Vorschlag bis zur Antwort. Alles erfunden. */
 @DataJpaTest
 @Import({ BestellungsUebersichtService.class, VergangeneBestellungenService.class, PositionenZaehler.class,
+        org.example.kalkulationsprogramm.service.wareneingang.LieferungsstandKennzeichen.class,
+        org.example.kalkulationsprogramm.service.wareneingang.WareneingangEinstellung.class,
+        org.example.kalkulationsprogramm.service.SystemSettingsService.class,
         RechnungsVorschlagService.class, KettenVorschlagService.class, LieferantDokumentAbgleich.class,
         GespeichertePositionen.class, LieferantDokumentZuordnungService.class, BestellAblaufTestBasis.Dienste.class })
 public abstract class BestellAblaufTestBasis {

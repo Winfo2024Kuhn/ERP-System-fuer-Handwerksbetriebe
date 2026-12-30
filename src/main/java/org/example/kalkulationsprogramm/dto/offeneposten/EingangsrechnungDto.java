@@ -61,6 +61,11 @@ public class EingangsrechnungDto {
     public Double betragMitSkonto;
     /** {@code null} = kann in die Sammelüberweisung, sonst ein fester Satz aus {@code UeberweisungsPruefung}. */
     public String ueberweisungSperrgrund;
+    /**
+     * Ware fehlt oder ist reklamiert; {@code null} = nichts bekannt. Steht hier auch, wenn {@code ueberweisungSperrgrund}
+     * einen anderen Grund nennt, z. B. „Noch nicht genehmigt“.
+     */
+    public ZurueckgestelltDto zurueckgestellt;
 
     /**
      * „Bitte prüfen“: fehlende oder unstimmige Angaben, nie {@code null}, leer = alles da

@@ -32,6 +32,7 @@ public class WareneingangSchutz {
     private final WareneingangKontrolleRepository kontrollen;
     private final LieferantGeschaeftsdokumentRepository geschaeftsdaten;
     private final LieferungRepository lieferungen;
+    private final WareneingangVerlaufBuch verlauf;
 
     /** Vor dem Löschen. */
     @Transactional(propagation = Propagation.MANDATORY)
@@ -85,6 +86,17 @@ public class WareneingangSchutz {
                     + "Papier gibt es beim Lieferanten noch einmal. Bitte prüfe im Büro, welches bleiben soll.");
         }
         kontrollen.haengeUm(von.getId(), nach);
+        verlauf.schreibeUmzug(kontrollen.findeZuLieferschein(nach.getId()).orElseThrow(),
+                "Doppelter Lieferschein zusammengeführt. Die Kontrolle gehört jetzt zu " + name(nach) + ", vorher zu "
+                        + name(von) + ".");
+    }
+
+    /** Beide tragen meist dieselbe Nummer; auseinanderhalten lassen sie sich nur an der ID. */
+    private static String name(LieferantDokument lieferschein) {
+        String nummer = lieferschein.getGeschaeftsdaten() == null ? null
+                : lieferschein.getGeschaeftsdaten().getDokumentNummer();
+        return "Lieferschein " + (nummer == null || nummer.isBlank() ? "ohne Nummer" : MengenText.einzeilig(nummer))
+                + " (Dokument " + lieferschein.getId() + ")";
     }
 
     /** Reihenfolge wie überall: erst Geschäftsdaten, dann Dokumente, siehe {@code sperreZumBereinigen}. */

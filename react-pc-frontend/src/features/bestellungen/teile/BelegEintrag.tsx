@@ -1,7 +1,10 @@
 import { useId, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { StatusChip } from '../../../components/ui/status-chip';
 import { formatDatum } from '../../../lib/datum';
 import { cn } from '../../../lib/utils';
+import { StandSchild } from '../wareneingang/StandSchild';
+import { lieferungPfad } from '../wareneingang/lieferungPfad';
 import { belegBetrag } from '../belegAngaben';
 import { BELEG_ICONS } from '../belegIcons';
 import { ArtikelKnopf, DokumentPositionenListe } from '../DokumentPositionenAufklappen';
@@ -54,11 +57,18 @@ export function BelegEintrag({ dokument, onOeffnen, alteVersion = false, abgeleg
                         >
                             {titel}
                         </button>
+                        {dokument.lieferungStand && <StandSchild stand={dokument.lieferungStand} />}
                         {alteVersion && <StatusChip art="neutral">Alte Version</StatusChip>}
                     </div>
                     <ArtikelKnopf anzahl={dokument.positionenAnzahl ?? null} offen={offen} onUmschalten={() => setOffen(v => !v)} dokumentName={titel} bereichId={bereichId} className="-my-0.5 -mr-1.5 shrink-0" />
                 </div>
                 <p className="mt-1 text-[13px] leading-5 tabular-nums text-slate-500 [overflow-wrap:anywhere]">{angaben}</p>
+                {dokument.lieferungStand && (
+                    <Link to={lieferungPfad(dokument.id)} aria-label={`Lieferung ansehen (${titel})`}
+                        className="mt-1 inline-block rounded text-[13px] font-medium leading-5 text-rose-700 underline underline-offset-2 transition-colors hover:text-rose-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500">
+                        Lieferung ansehen
+                    </Link>
+                )}
                 {children}
                 {offen && (
                     <DokumentPositionenListe id={bereichId} dokumentId={dokument.id} darstellung="zeilen" zuerst={ARTIKEL_ZUERST}

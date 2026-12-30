@@ -46,11 +46,12 @@ public class ScanDokumentEntfernung {
      * Beim Storno des Belegs: Das nur aus dem Scan entstandene Dokument geht samt Zuordnung der Kosten.
      *
      * @return {@code false}, wenn es auch per E-Mail kam und deshalb stehen bleibt
-     * @throws org.springframework.web.server.ResponseStatusException 409, wenn genehmigt, reklamiert oder
-     *                                                                am Handy kontrolliert
+     * @throws org.springframework.web.server.ResponseStatusException 409, wenn genehmigt oder von Hand
+     *                                                                reklamiert; am Handy kontrolliert nur, wenn es
+     *                                                                verschwinden würde
      */
     boolean entferneBeiStorno(LieferantDokument dokument) {
-        sperren.pruefeStorno(dokument);
+        sperren.pruefeStorno(dokument, !bleibtStehen(dokument));
         return nimmHeraus(dokument, () -> wareneingang.pruefeEntfernen(dokument));
     }
 
@@ -59,8 +60,7 @@ public class ScanDokumentEntfernung {
      * @return {@code false}, wenn nur die Verbindung zum Beleg gelöst wurde
      */
     private boolean nimmHeraus(LieferantDokument dokument, Runnable vorDemLoeschen) {
-        if (dokument.getAttachment() != null || dokument.getOriginalXmlDateiname() != null
-                || !mailAnhaenge.findByLieferantDokumentId(dokument.getId()).isEmpty()) {
+        if (bleibtStehen(dokument)) {
             dokument.setBeleg(null);
             dokumente.saveAndFlush(dokument);
             return false;
@@ -72,6 +72,12 @@ public class ScanDokumentEntfernung {
         dokumente.delete(dokument);
         dokumente.flush();
         return true;
+    }
+
+    /** Es kam auch per E-Mail. */
+    private boolean bleibtStehen(LieferantDokument dokument) {
+        return dokument.getAttachment() != null || dokument.getOriginalXmlDateiname() != null
+                || !mailAnhaenge.findByLieferantDokumentId(dokument.getId()).isEmpty();
     }
 
     /** Löst alle Verknüpfungen zu Vorgängern und Nachfolgern. */

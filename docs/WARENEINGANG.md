@@ -1,6 +1,6 @@
 # Wareneingangskontrolle am Handy
 
-Issue #628, Teil 1: Einstellung am Rechner und Kontrolle am Handy. Es fehlen noch: Stand der Lieferung in Offene Posten, Tab „Wareneingang“ unter Bestellungen, Zeugnis und Prüfprotokoll, Kontrolle ohne Lieferschein (nur gegen die Auftragsbestätigung), gesicherte Lager-Kostenstelle.
+Issue #628, Teil 1: Einstellung am Rechner und Kontrolle am Handy. Was das Büro damit macht (Tab „Wareneingang“, Mängel klären, Rechnungen zurückstellen, Nachweis) steht in [WARENEINGANG_BUERO.md](WARENEINGANG_BUERO.md). Es fehlen noch: Zeugnis und Prüfprotokoll, Kontrolle ohne Lieferschein (nur gegen die Auftragsbestätigung), gesicherte Lager-Kostenstelle.
 
 ## Einstellung
 
@@ -105,13 +105,13 @@ Eine Kontrolle geht nie still verloren (`WareneingangSchutz`). Löschen, Umwande
 
 | Vorgang | Ergebnis |
 |---|---|
-| Doppel zusammenführen (Aufräumlauf, „Doppel löschen“) | Die Kontrolle zieht zum bleibenden Lieferschein um. Sind mehrere kontrolliert, bleibt die Gruppe stehen und muss von Hand geprüft werden |
+| Doppel zusammenführen (Aufräumlauf, „Doppel löschen“) | Die Kontrolle zieht zum bleibenden Lieferschein um, das steht im Verlauf. Sind mehrere kontrolliert, bleibt die Gruppe stehen und muss von Hand geprüft werden |
 | Korrektur am Beleg macht den Scan zum Doppel | Die Kontrolle zieht zum vorhandenen Lieferschein um; sind beide kontrolliert, 409 |
 | Art ändern (Beleg oder „Dokument bearbeiten“) | 409, muss ein Lieferschein bleiben |
 | Lieferant am Beleg entfernen, Beleg verwerfen oder stornieren | 409, außer das Dokument kam auch per E-Mail: dann bleibt es samt Kontrolle stehen |
 | Lieferschein löschen (Admin) | 422, stattdessen ausblenden |
 | Lieferant am Beleg ändern | erlaubt, solange es keine Reklamation gibt. Schon gemachte Fotos bleiben beim alten Lieferanten |
-| Reklamation oder Foto löschen | erlaubt, die Kontrolle bleibt mit `ergebnis: MANGEL`, `reklamationId` wird `null` |
+| Reklamation aus einer Kontrolle oder ihr Foto löschen | 409, beides gehört zum Nachweis ([WARENEINGANG_BUERO.md](WARENEINGANG_BUERO.md)). Reklamation abschließen oder stornieren geht |
 
 ## Woher die Positionen kommen
 
@@ -125,7 +125,7 @@ Eine Kontrolle geht nie still verloren (`WareneingangSchutz`). Löschen, Umwande
 
 ## Klassen
 
-Alles in `service/wareneingang/`: `LieferungAbfrage` (Liste, Detail, Stand), `LieferungsPositionen` und `LieferungsVergleich` (Lieferschein gegen Bestellung), `KontrolleErfassung` mit `KontrollPositionen`, `PositionenStand` (Prüfwert) und `MangelReklamation`, `WareneingangKonflikt` (409 mit `code`), `KontrolleFotos`, `LieferscheinPositionen`, `LieferscheinNachlesen` und `LaufendesNachlesen` (nach dem Scan), `LieferungZuScan` (`Scan.lieferungId`), `WareneingangSchutz`, `WareneingangZugriff`, `WareneingangEinstellung`. Reklamationen legt für PC und Handy `service/reklamation/ReklamationErfassung` an. Tabellen: `wareneingang_kontrolle`, `_position`, `_foto` (V487).
+Alles in `service/wareneingang/`: `LieferungAbfrage` (Liste, Detail, Stand), `LieferungsPositionen` und `LieferungsVergleich` (Lieferschein gegen Bestellung), `KontrolleErfassung` mit `KontrollPositionen`, `PositionenStand` (Prüfwert) und `MangelReklamation`, `WareneingangKonflikt` (409 mit `code`), `KontrolleFotos`, `LieferscheinPositionen`, `LieferscheinNachlesen` und `LaufendesNachlesen` (nach dem Scan), `LieferungZuScan` (`Scan.lieferungId`), `WareneingangSchutz`, `WareneingangZugriff`, `WareneingangEinstellung`. Reklamationen legt für PC und Handy `service/reklamation/ReklamationErfassung` an. Tabellen: `wareneingang_kontrolle`, `_position`, `_foto` (V487), `_verlauf` (V490). Die Klassen fürs Büro nennt [WARENEINGANG_BUERO.md](WARENEINGANG_BUERO.md).
 
 ### Absicherung gegen neu gelesene Belege und verlorene Antworten
 

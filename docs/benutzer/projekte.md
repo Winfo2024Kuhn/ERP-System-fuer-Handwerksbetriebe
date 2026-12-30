@@ -70,7 +70,7 @@ Ein geöffnetes Projekt unter **Projektmanagement → Projekte** zeigt oben Bauv
 
 Wer keine Rechnungen sehen darf, sieht bei „Material“ und „Ergebnis“ „nicht sichtbar“. Steht dort „–“, konnten die Zahlen nicht geladen werden; dann die Seite neu laden.
 
-Darunter die Reiter „Zeiten“, „Material“, „E-Mails“, „Geschäftsdokumente“, „Dateien“, „Beschreibung“ und „Tagebuch“. Rechts stehen unter „Projektdaten“ Kunde, Kundennummer, Ansprechpartner, Auftragsnummer, Anlagedatum, Kunden-E-Mails, Kategorien und die Projektadresse mit Karte.
+Darunter die Reiter „Zeiten“, „Material“, „Wareneingang“, „E-Mails“, „Geschäftsdokumente“, „Dateien“, „Beschreibung“ und „Tagebuch“. Rechts stehen unter „Projektdaten“ Kunde, Kundennummer, Ansprechpartner, Auftragsnummer, Anlagedatum, Kunden-E-Mails, Kategorien und die Projektadresse mit Karte.
 
 ## Arbeitszeiten im Projekt ansehen
 
@@ -86,6 +86,10 @@ Im Projekt (**Projektmanagement → Projekte**) Reiter „Material“:
 Einträge in beiden Listen lassen sich über den Papierkorb am Zeilenende („Aus dem Projekt entfernen“) wieder entfernen.
 
 Lieferantenrechnungen, die dem Projekt zugeordnet sind, stehen im Reiter „Geschäftsdokumente“ und zählen ebenfalls zum Material.
+
+## Wareneingang im Projekt
+
+Der Reiter „Wareneingang“ zeigt, welche Ware für dieses Projekt kam, wer sie geprüft hat und was dabei herauskam. Das ist auch der Nachweis für den Prüfer nach EN 1090, direkt am Bildschirm. Eine Lieferung erscheint, sobald ihre Rechnung dem Projekt zugeordnet ist. Ansehen kann sie, wer Lieferscheine sehen darf. Mehr dazu unter [Ware angekommen](wareneingang.md#nachweis-für-den-prüfer-en-1090).
 
 ## E-Mails, Dokumente und Dateien im Projekt
 

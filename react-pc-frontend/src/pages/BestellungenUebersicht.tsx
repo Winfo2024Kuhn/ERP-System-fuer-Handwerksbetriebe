@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import DocumentPreviewModal from '../components/DocumentPreviewModal';
 import { Button } from '../components/ui/button';
 import { Reiter, ReiterPanel } from '../components/ui/reiter';
@@ -7,10 +8,10 @@ import { SuchFeld } from '../components/ui/such-feld';
 import { useToast } from '../components/ui/toast';
 import { BelegkostenKnopf } from '../features/bestellungen/belegkosten/BelegkostenKnopf';
 import { SUCHE_MAX_LAENGE, SUCHE_MIN_LAENGE, gesamtJeGruppe, wirksameSuche } from '../features/bestellungen/bestellungenNachladen';
-import { OFFENE_TABS, tabLeiste } from '../features/bestellungen/bestellungenTabs';
+import { istBestellTab, OFFENE_TABS, tabLeiste, type BestellTab } from '../features/bestellungen/bestellungenTabs';
 import { DokumentSuchenDialog } from '../features/bestellungen/DokumentSuchenDialog';
 import { AnsichtSchalter } from '../features/bestellungen/AnsichtSchalter';
-import type { DokumentenKette, FassungsVorschlag, KartenOrt } from '../features/bestellungen/ketteTypen';
+import type { DokumentenKette, FassungsVorschlag } from '../features/bestellungen/ketteTypen';
 import type { VorschlagsTyp } from '../features/bestellungen/kettenVorschlag';
 import { KettenZuordnung } from '../features/bestellungen/KettenZuordnung';
 import { OffeneListe } from '../features/bestellungen/OffeneListe';
@@ -26,18 +27,27 @@ import { KEIN_FILTER, useVergangene, type VergangeneFilter } from '../features/b
 import { FassungsVergleich } from '../features/bestellungen/vorschlag/FassungsVergleich';
 import { NeueVersionDialog } from '../features/bestellungen/vorschlag/NeueVersionDialog';
 import { VergangeneListe } from '../features/bestellungen/VergangeneListe';
+import { LieferungFenster } from '../features/bestellungen/wareneingang/nachweis/LieferungFenster';
+import { useLieferungen, useWareneingangStand } from '../features/bestellungen/wareneingang/useLieferungen';
+import { useOffeneLieferung } from '../features/bestellungen/wareneingang/useOffeneLieferung';
+import type { LieferungsFilter } from '../features/bestellungen/wareneingang/wareneingangApi';
+import { WareneingangReiter } from '../features/bestellungen/wareneingang/WareneingangReiter';
 
 const ID_PREFIX = 'bestellungen';
+const ALLE_LIEFERUNGEN: LieferungsFilter = { stand: '', suche: '' };
 
 /** Einkauf → Bestellungen: vorne die offene Arbeit in Tabs, rechts Vergangenes, darüber eine Suche über alles. */
 export default function BestellungenUebersicht() {
     const toast = useToast();
     const { heute, erneuere } = useHeute();
-    const [tab, setTab] = useState<KartenOrt>('bestellt');
+    const [adresse, setAdresse] = useSearchParams();
+    const tabWunsch = adresse.get('tab');
+    const tab: BestellTab = istBestellTab(tabWunsch) ? tabWunsch : 'bestellt';
     const [ansicht, setAnsicht] = useAnsicht();
     const [aufgeklappt, setAufgeklappt] = useState<ReadonlySet<string>>(new Set());
     const [suchtext, setSuchtext] = useState('');
     const [filter, setFilter] = useState<VergangeneFilter>(KEIN_FILTER);
+    const [lieferFilter, setLieferFilter] = useState<LieferungsFilter>(ALLE_LIEFERUNGEN);
     /** Zählt hoch, wenn der Knopf „Belegkosten zuordnen“ seine Zahl frisch holen soll. */
     const [belegeStand, setBelegeStand] = useState(0);
     const [vorschau, setVorschau] = useState<{ url: string; title: string } | null>(null);
@@ -55,14 +65,24 @@ export default function BestellungenUebersicht() {
     const vergangene = useVergangene(zeigtVergangene, filter, '', toast.error);
     const vergangeneTreffer = useVergangene(suche !== '', KEIN_FILTER, suche, toast.error);
 
+    const wareneingang = useWareneingangStand(toast.error);
+    const darfLieferungen = wareneingang.geprueft && !wareneingang.keinRecht;
+    const zeigtLieferungen = suche === '' && tab === 'wareneingang';
+    const lieferungen = useLieferungen(darfLieferungen && zeigtLieferungen, lieferFilter, toast.error);
+    const lieferungsTreffer = useLieferungen(darfLieferungen && suche !== '', { ...ALLE_LIEFERUNGEN, suche }, toast.error);
+    const lieferung = useOffeneLieferung();
+
     const ladeAlles = () => {
         erneuere();
         offen.neuLaden();
+        wareneingang.neuLaden();
         if (suche) {
             treffer.neuLaden();
             vergangeneTreffer.aktualisiere();
+            if (darfLieferungen) lieferungsTreffer.aktualisiere();
         }
         if (zeigtVergangene) vergangene.aktualisiere();
+        if (zeigtLieferungen && darfLieferungen) lieferungen.aktualisiere();
     };
     // Aktionen enden oft erst nach einem Tab-Wechsel: dann laden, was jetzt zu sehen ist, nicht was beim Klick zu sehen war
     const ladeAllesRef = useRef(ladeAlles);
@@ -127,7 +147,7 @@ export default function BestellungenUebersicht() {
                 <div>
                     <p className="text-sm font-semibold uppercase tracking-wide text-rose-600">Einkauf</p>
                     <h1 className="text-3xl font-bold text-slate-900">BESTELLUNGEN</h1>
-                    <p className="mt-1 text-slate-500">Vorne steht, was noch zu tun ist: angefragt, bestellt, Rechnung zuordnen.</p>
+                    <p className="mt-1 text-slate-500">Vorne steht, was noch zu tun ist: angefragt, bestellt, angekommen, Rechnung zuordnen.</p>
                 </div>
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:flex-1 lg:justify-end">
                     <div ref={suchzeile} className="relative sm:min-w-64 sm:max-w-sm sm:flex-1">
@@ -144,21 +164,24 @@ export default function BestellungenUebersicht() {
             </div>
 
             <Reiter
-                reiter={tabLeiste(offen.daten && gesamtJeGruppe(offen.daten, heute))}
+                reiter={tabLeiste(offen.daten && gesamtJeGruppe(offen.daten, heute), wareneingang.zuTun)}
                 aktiv={suche ? null : tab}
-                onWechsel={neu => { setTab(neu); setSuchtext(''); }}
+                onWechsel={neu => { setAdresse({ tab: neu }, { replace: true }); setSuchtext(''); }}
                 ariaLabel="Bestellstatus"
                 idPrefix={ID_PREFIX}
             />
             {suche ? (
                 <div ref={inhalt} role="region" aria-label="Suchergebnisse">
                     <SuchTreffer suche={suche} laufend={treffer} vergangene={vergangeneTreffer} umfeld={umfeld}
+                        lieferungen={wareneingang.keinRecht ? null : lieferungsTreffer} onLieferung={lieferung.oeffne}
                         onBeenden={() => { setSuchtext(''); suchEingabe()?.focus(); }} />
                 </div>
             ) : (
                 <ReiterPanel idPrefix={ID_PREFIX} id={tab} ref={inhalt} className="space-y-4">
                     {tab === 'vergangene' ? (
                         <VergangeneListe liste={vergangene} filter={filter} onFilter={setFilter} umfeld={umfeld} />
+                    ) : tab === 'wareneingang' ? (
+                        <WareneingangReiter liste={lieferungen} stand={wareneingang} filter={lieferFilter} onFilter={setLieferFilter} onOeffnen={lieferung.oeffne} />
                     ) : (
                         <>
                             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -174,6 +197,10 @@ export default function BestellungenUebersicht() {
                 </ReiterPanel>
             )}
 
+            {lieferung.offen !== null && (
+                <LieferungFenster key={lieferung.offen} id={lieferung.offen} onSchliessen={lieferung.schliesse}
+                    onGeaendert={neu => { lieferungen.ersetze(neu); lieferungsTreffer.ersetze(neu); neuLaden(); }} />
+            )}
             {vorschau && <DocumentPreviewModal doc={vorschau} onClose={() => setVorschau(null)} />}
             {dokumentSuche && (
                 <DokumentSuchenDialog kette={dokumentSuche.kette} startTyp={dokumentSuche.startTyp} onClose={() => setDokumentSuche(null)}

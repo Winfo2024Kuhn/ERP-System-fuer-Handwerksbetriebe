@@ -23,6 +23,7 @@ import org.example.kalkulationsprogramm.repository.VergangeneKettenRepositoryErw
 import org.example.kalkulationsprogramm.repository.VergangeneKettenRepositoryErweiterung.Mitglied;
 import org.example.kalkulationsprogramm.repository.VergangeneKettenRepositoryErweiterung.Verknuepfung;
 import org.example.kalkulationsprogramm.service.fassung.FassungsKennzeichen;
+import org.example.kalkulationsprogramm.service.wareneingang.LieferungsstandKennzeichen;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -42,6 +43,7 @@ public class VergangeneBestellungenService {
     private final LieferantDokumentRepository dokumentRepository;
     private final LieferantDokumentProjektAnteilRepository projektAnteilRepository;
     private final PositionenZaehler positionenZaehler;
+    private final LieferungsstandKennzeichen lieferungsstand;
     private final FassungsKennzeichen fassungsKennzeichen;
 
     /**
@@ -96,6 +98,7 @@ public class VergangeneBestellungenService {
                 projektAnteilRepository.findZugeordneteDokumentIds(belege.stream().map(b -> b.id).toList()));
         belege.forEach(b -> b.zugeordnet = zugeordnet.contains(b.id));
         positionenZaehler.trageEin(belege);
+        lieferungsstand.trageEin(belege);
     }
 
     /**

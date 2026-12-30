@@ -8,6 +8,7 @@ const TON: Record<Lieferstand['art'], { Symbol: LucideIcon; symbol: string; wert
     erwartet: { Symbol: Truck, symbol: 'text-slate-900', wert: 'text-slate-900', zusatz: 'text-slate-700' },
     ueberfaellig: { Symbol: AlertCircle, symbol: 'text-amber-700', wert: 'text-amber-700', zusatz: 'text-amber-700' },
     geliefert: { Symbol: Truck, symbol: 'text-emerald-700', wert: 'text-emerald-700', zusatz: 'text-slate-700' },
+    reklamation: { Symbol: AlertCircle, symbol: 'text-amber-700', wert: 'text-slate-900', zusatz: 'text-slate-700' },
     unbekannt: { Symbol: Truck, symbol: 'text-slate-400', wert: 'text-slate-500', zusatz: 'text-slate-500' },
 };
 
@@ -43,7 +44,7 @@ export function LieferungZelle({ kette, heute }: Props) {
     const { Symbol, ...ton } = TON[art];
     // Die Spalte heißt schon „Lieferung“; nur was sich daraus nicht ergibt, steht dabei
     const unten = [
-        art === 'geliefert' && vorspann !== 'Lieferung' && (zusatz ? 'zuletzt geliefert' : 'geliefert'),
+        (art === 'geliefert' || art === 'reklamation') && vorspann !== 'Lieferung' && (zusatz ? 'zuletzt geliefert' : 'geliefert'),
         art === 'unbekannt' && vorspann === 'Termin war' && 'war geplant',
         zusatz,
     ].filter(Boolean).join(', ');

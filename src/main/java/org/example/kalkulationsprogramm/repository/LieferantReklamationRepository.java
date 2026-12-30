@@ -14,4 +14,10 @@ public interface LieferantReklamationRepository extends JpaRepository<LieferantR
     List<LieferantReklamation> findByStatusOrderByErstelltAmDesc(ReklamationStatus status);
 
     boolean existsByLieferscheinId(Long lieferscheinId);
+
+    /** Nur solche aus einer Wareneingangskontrolle; sie lassen sich nicht löschen. */
+    boolean existsByLieferscheinIdAndKontrolleIsNotNull(Long lieferscheinId);
+
+    /** Nur von Hand angelegte. */
+    boolean existsByLieferscheinIdAndKontrolleIsNull(Long lieferscheinId);
 }

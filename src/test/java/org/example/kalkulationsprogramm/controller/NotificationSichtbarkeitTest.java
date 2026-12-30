@@ -84,6 +84,7 @@ class NotificationSichtbarkeitTest {
     @MockitoBean private KalenderEintragRepository kalenderEintragRepository;
     @MockitoBean private LieferantDokumentRepository lieferantDokumentRepository;
     @MockitoBean private LieferantReklamationRepository lieferantReklamationRepository;
+    @MockitoBean private org.example.kalkulationsprogramm.repository.WareneingangKontrolleRepository kontrollen;
     @MockitoBean private DokumentFreigabeRepository dokumentFreigabeRepository;
     @MockitoBean private AusgangsGeschaeftsDokumentRepository ausgangsGeschaeftsDokumentRepository;
     @MockitoBean private AnfrageDokumentRepository anfrageDokumentRepository;

@@ -5,7 +5,7 @@ import type { DokumentenKette, KetteDokument } from './ketteTypen';
 
 export interface Lieferstand {
     /** `erwartet`: Der Termin war Montag, gemeint sein kann die ganze Woche. */
-    art: 'kommt' | 'erwartet' | 'ueberfaellig' | 'geliefert' | 'unbekannt';
+    art: 'kommt' | 'erwartet' | 'ueberfaellig' | 'geliefert' | 'reklamation' | 'unbekannt';
     /** Klein darüber: „Kommt voraussichtlich“ */
     vorspann: string;
     /** Groß: „Do, 15.10.2026“ */
@@ -14,7 +14,7 @@ export interface Lieferstand {
     zusatz: string | null;
     /** „ein Teil kam am 30.09.2026“, wenn noch etwas aussteht. */
     dazu: string | null;
-    /** „1 Lieferung fehlt seit 05.10.2026“, wenn vorne ein anderer Termin steht. */
+    /** „Reklamation offen“, sonst „1 Lieferung fehlt seit 05.10.2026“, wenn vorne ein anderer Termin steht. */
     fehlt: string | null;
 }
 
@@ -81,8 +81,19 @@ function ausstehende({ dokumente, verbindungen }: Pick<DokumentenKette, 'dokumen
     });
 }
 
-/** Rangfolge: Was noch kommt, steht vorne. Dann was fehlt, dann was da ist. */
+/** Rangfolge: Was noch kommt, steht vorne. Dann was fehlt, dann was da ist. Eine offene Reklamation steht immer dabei. */
 export function lieferstand(kette: Pick<DokumentenKette, 'dokumente' | 'verbindungen'>, heute: Date): Lieferstand {
+    const stand = nachTerminen(kette, heute);
+    if (!kette.dokumente.some(d => d.lieferungStand === 'REKLAMATION_OFFEN')) return stand;
+    return {
+        ...stand,
+        art: stand.art === 'geliefert' ? 'reklamation' : stand.art,
+        dazu: [stand.fehlt, stand.dazu].filter(Boolean).join(', ') || null,
+        fehlt: 'Reklamation offen',
+    };
+}
+
+function nachTerminen(kette: Pick<DokumentenKette, 'dokumente' | 'verbindungen'>, heute: Date): Lieferstand {
     const stichtag = isoDatum(heute);
     const lieferscheine = kette.dokumente.filter(d => d.typ === 'LIEFERSCHEIN');
     // Nur das Datum auf dem Lieferschein: Wann er ins Programm kam, ist nicht der Liefertag

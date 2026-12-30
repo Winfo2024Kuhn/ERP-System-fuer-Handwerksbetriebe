@@ -8,6 +8,7 @@ Unter **Projektmanagement → Bestellungen** steht vorne nur, was noch zu tun is
 | --- | --- |
 | **Angebote** | Angebote von Lieferanten, zu denen noch keine Bestellung kam. Ältere sind unten zugeklappt. |
 | **Bestellt** | Bestellt oder geliefert, die Rechnung fehlt noch. Was seit über 2 Monaten wartet, steht oben. |
+| **Wareneingang** | Was angekommen ist, wer es geprüft hat und was nicht gestimmt hat. Die Zahl zählt offene Reklamationen und ungeprüfte Lieferungen. |
 | **Rechnung zuordnen** | Die Rechnung oder Gutschrift ist da, gehört aber noch zu keinem Projekt und keiner Kostenstelle. |
 | **Vergangene** (rechts) | Alles Erledigte und alles, was du abgelegt hast. |
 
@@ -19,7 +20,7 @@ Rechts über den Bestellungen wählst du **„Karten“** oder **„Liste“**. 
 
 - Oben oder links steht der Lieferant, klein darunter, wann sich zuletzt etwas getan hat.
 - Der Betrag zählt alle Rechnungen zusammen und zieht Gutschriften ab. Klein darunter steht, woher er kommt, zum Beispiel „laut 2 Rechnungen, 1 Gutschrift“. Gibt es noch keine Rechnung, zählen die Auftragsbestätigungen, davor das neueste Angebot. Steht auf dem neuesten kein Betrag, siehst du „laut älterem Angebot“. „1 Betrag fehlt“ heißt: Auf einem der Belege kennt das Programm keinen Betrag, die Summe ist unvollständig. „Betrag unbekannt“ heißt: Kein Beleg nennt einen.
-- Im Reiter „Bestellt“ steht groß, wann die Ware kommt, zum Beispiel „Do, 15.10.2026, in 5 Tagen“. Ist der Termin vorbei und kein Lieferschein da, steht dort „5 Tage überfällig“. Kommt noch ein Teil, steht dessen Termin da und klein dabei, wann zuletzt etwas kam. Fehlt gleichzeitig eine andere Lieferung, steht zum Beispiel „1 Lieferung fehlt seit 05.10.2026“ dabei. Ist alles da, steht dort, wann zuletzt geliefert wurde.
+- Im Reiter „Bestellt“ steht groß, wann die Ware kommt, zum Beispiel „Do, 15.10.2026, in 5 Tagen“. Ist der Termin vorbei und kein Lieferschein da, steht dort „5 Tage überfällig“. Kommt noch ein Teil, steht dessen Termin da und klein dabei, wann zuletzt etwas kam. Fehlt gleichzeitig eine andere Lieferung, steht zum Beispiel „1 Lieferung fehlt seit 05.10.2026“ dabei. Ist alles da, steht dort, wann zuletzt geliefert wurde. Hat die Werkstatt einen Mangel gemeldet, steht „Reklamation offen“ dabei, bis er geklärt ist.
 - Nennt der Lieferant nur eine Kalenderwoche, zeigt das Programm den Montag. Bei einem Montag steht deshalb bis Freitag „Erwartet seit“ da, erst ab Samstag gilt die Lieferung als überfällig, dann ohne Zahl der Tage.
 - „Termin war Di, 01.09.2026“ heißt: Der Termin ist vorbei und die Rechnung ist da, aber kein Lieferschein. Die Ware ist vermutlich gekommen, das Programm weiß es nur nicht sicher.
 - Der Termin stammt aus der Auftragsbestätigung. Stimmt er nicht, änderst du ihn beim Lieferanten im Reiter „Dokumente“: Stift am Beleg, Feld „Liefertermin“.
@@ -44,7 +45,7 @@ Auch bei Angeboten mit gleicher Nummer gilt das neueste, die Frage nach der neue
 
 Ein Klick auf **„2 Belege, 4 Artikel“** klappt die Bestellung auf. Steht dort „Mehr anzeigen“, kennt das Programm die Zahl der Artikel noch nicht. Du kannst mehrere gleichzeitig offen haben, sie bleiben auch beim Wechsel zwischen Karten und Liste offen.
 
-- Du siehst alle Belege nach Art, vom Angebot bis zur Gutschrift, mit Datum, Betrag und Liefertermin. Der neueste steht oben. Von jeder Art stehen zuerst fünf da, „Alle 12 Lieferscheine anzeigen“ holt den Rest. Bei einer Gutschrift steht, zu welcher Rechnung sie gehört, wenn das Programm es weiß. Ein Klick auf den Namen öffnet den Beleg, auch wenn er ein Foto ist.
+- Du siehst alle Belege nach Art, vom Angebot bis zur Gutschrift, mit Datum, Betrag und Liefertermin. Der neueste steht oben. Von jeder Art stehen zuerst fünf da, „Alle 12 Lieferscheine anzeigen“ holt den Rest. Bei einer Gutschrift steht, zu welcher Rechnung sie gehört, wenn das Programm es weiß. Ein Klick auf den Namen öffnet den Beleg, auch wenn er ein Foto ist. Neben einem geprüften Lieferschein steht das Ergebnis, „Lieferung ansehen“ führt zum Wareneingang.
 - Die Artikel des wichtigsten Belegs stehen gleich da: Bezeichnung, Artikelnummer, Menge, Einzelpreis und Gesamtpreis, dazu Werkstoff und Charge, wenn sie bekannt sind. Bei den anderen Belegen klappst du sie mit „4 Artikel“ auf.
 - Zuerst stehen fünf Artikel da, „Alle 40 anzeigen“ holt den Rest.
 
@@ -52,9 +53,13 @@ Ein Klick auf **„2 Belege, 4 Artikel“** klappt die Bestellung auf. Steht dor
 
 Findet das Programm eine passende Rechnung, steht ihre Nummer neben dem Knopf „Zuordnen“, ein Klick darauf öffnet sie. „passt sicher“ heißt: Es gibt nur diese eine und sie passt gut. Bei „bitte prüfen“ schau sie dir vorher an. Was übereinstimmt, siehst du, wenn du die Bestellung aufklappst. Mit „Zuordnen“ gehört sie zur Bestellung. Passt es doch nicht, hängst du sie über die drei Punkte wieder ab.
 
+## Wareneingang
+
+Hier steht jede Lieferung, die zu einem Lieferschein gehört. Ein Klick auf die Zeile öffnet sie: oben das Ergebnis in einem Satz, darunter, was nicht gestimmt hat, mit Fotos. Wie du einen Mangel klärst und eine Kontrolle berichtigst, steht unter [Ware angekommen](wareneingang.md#im-büro-ansehen-und-klären).
+
 ## Suchen
 
-Das Suchfeld oben durchsucht alle Bestellungen, auch die vergangenen. Ab zwei Zeichen siehst du die Treffer in zwei Abschnitten: „Laufend“ (mit dem Reiter, in dem die Bestellung liegt) und „Vergangene“. Leerst du das Feld, bist du wieder im Reiter von vorher.
+Das Suchfeld oben durchsucht alle Bestellungen, auch die vergangenen, und alle Lieferungen. Ab zwei Zeichen siehst du die Treffer in Abschnitten: „Laufend“ (mit dem Reiter, in dem die Bestellung liegt), „Lieferungen“ und „Vergangene“. Lieferungen findest du auch über einen Artikel, den Werkstoff oder die Charge. Leerst du das Feld, bist du wieder im Reiter von vorher.
 
 ## Vergangene Bestellungen
 

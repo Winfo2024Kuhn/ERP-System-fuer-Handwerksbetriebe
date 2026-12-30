@@ -67,13 +67,22 @@ public class ScanDokumentSperren {
         wareneingang.pruefeArtwechsel(dokument, neueArt);
     }
 
-    /** Storno: Zugeordnete Kosten dürfen mitgehen, sie sollen danach ja nicht mehr zählen. */
-    void pruefeStorno(LieferantDokument dokument) {
+    /**
+     * Storno: Zugeordnete Kosten dürfen mitgehen, sie sollen danach ja nicht mehr zählen.
+     *
+     * @param verschwindet {@code false}, wenn das Dokument stehen bleibt und nur die Verbindung zum Beleg verliert;
+     *                     dann bleibt auch der Nachweis einer Wareneingangskontrolle vollständig
+     */
+    void pruefeStorno(LieferantDokument dokument, boolean verschwindet) {
         if (istGenehmigt(dokument)) {
             throw konflikt("Die Rechnung zu diesem Beleg ist schon genehmigt. Nimm zuerst unter Offene Posten die "
                     + "Genehmigung zurück, dann kannst du stornieren.");
         }
-        if (reklamationen.existsByLieferscheinId(dokument.getId())) {
+        if (verschwindet && reklamationen.existsByLieferscheinIdAndKontrolleIsNotNull(dokument.getId())) {
+            throw konflikt("Diese Lieferung wurde kontrolliert und reklamiert. Der Lieferschein gehört zum Nachweis "
+                    + "und lässt sich nicht stornieren.");
+        }
+        if (reklamationen.existsByLieferscheinIdAndKontrolleIsNull(dokument.getId())) {
             throw konflikt("Zu diesem Lieferschein gibt es eine Reklamation. Lösche sie zuerst beim Lieferanten, dann "
                     + "kannst du stornieren.");
         }

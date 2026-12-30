@@ -10,9 +10,11 @@ import org.example.kalkulationsprogramm.dto.Lieferant.LieferantBildDto;
 import org.example.kalkulationsprogramm.mapper.LieferantBildMapper;
 import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
 import org.example.kalkulationsprogramm.service.reklamation.ReklamationErfassung;
+import org.example.kalkulationsprogramm.service.wareneingang.ReklamationAenderung;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -33,6 +35,7 @@ public class LieferantReklamationController {
     private final AnmeldeCodes anmeldeCodes;
     private final ReklamationErfassung erfassung;
     private final AngemeldeterMitarbeiterService angemeldeterMitarbeiter;
+    private final ReklamationAenderung aenderung;
 
     @GetMapping("/lieferant/{lieferantId}")
     public ResponseEntity<List<LieferantReklamationDto>> getByLieferant(@PathVariable Long lieferantId) {
@@ -52,26 +55,19 @@ public class LieferantReklamationController {
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
+    /** Hängt die Reklamation an einer Wareneingangskontrolle, steht die Änderung danach auch in deren Verlauf. */
     @PatchMapping("/{id}/status")
-    @Transactional
-    public ResponseEntity<Void> updateStatus(@PathVariable Long id, @RequestParam ReklamationStatus status) {
-        var reklamation = reklamationRepository.findById(id).orElse(null);
-        if (reklamation == null) {
-            return ResponseEntity.notFound().build();
-        }
-        reklamation.setStatus(status);
-        reklamationRepository.save(reklamation);
-        return ResponseEntity.ok().build();
+    public ResponseEntity<Void> updateStatus(@PathVariable Long id, @RequestParam ReklamationStatus status,
+            Authentication authentication) {
+        return aenderung.aendereStatus(id, status, authentication) ? ResponseEntity.ok().build()
+                : ResponseEntity.notFound().build();
     }
 
+    /** Nur von Hand angelegte; aus einer Wareneingangskontrolle: 409. */
     @DeleteMapping("/{id}")
-    @Transactional
     public ResponseEntity<Void> delete(@PathVariable Long id) {
-        if (!reklamationRepository.existsById(id)) {
-            return ResponseEntity.notFound().build();
-        }
-        reklamationRepository.deleteById(id);
-        return ResponseEntity.noContent().build();
+        return aenderung.loesche(id) ? ResponseEntity.noContent().build()
+                : ResponseEntity.notFound().build();
     }
 
     @PostMapping("/lieferant/{lieferantId}")
@@ -80,7 +76,7 @@ public class LieferantReklamationController {
             @PathVariable Long lieferantId,
             @RequestBody CreateReklamationRequest request,
             @RequestParam(required = false) String token,
-            org.springframework.security.core.Authentication authentication) {
+            Authentication authentication) {
 
         var lieferant = lieferantenRepository.findById(lieferantId).orElse(null);
         if (lieferant == null) {
@@ -172,6 +168,7 @@ public class LieferantReklamationController {
         dto.setErstelltAm(entity.getErstelltAm());
         dto.setBeschreibung(entity.getBeschreibung());
         dto.setStatus(entity.getStatus());
+        dto.setAusWareneingang(entity.stammtAusKontrolle());
 
         dto.setBilder(entity.getBilder().stream().map(LieferantBildMapper::zuDto).collect(Collectors.toList()));
 

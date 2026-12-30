@@ -75,6 +75,7 @@ import tools.jackson.databind.ObjectMapper;
         LieferantDokumentDateiService.class, LieferantDokumentPositionNachtrag.class,
         org.example.kalkulationsprogramm.service.wareneingang.WareneingangEinstellung.class,
         org.example.kalkulationsprogramm.service.wareneingang.WareneingangSchutz.class,
+        org.example.kalkulationsprogramm.service.wareneingang.WareneingangVerlaufBuch.class,
         org.example.kalkulationsprogramm.service.wareneingang.LieferscheinPositionen.class,
         org.example.kalkulationsprogramm.service.wareneingang.LieferscheinNachlesen.class,
         org.example.kalkulationsprogramm.service.wareneingang.LaufendesNachlesen.class,
@@ -142,6 +143,7 @@ abstract class BelegKettenTestBasis {
     @AfterEach
     void raeumeAuf() {
         tx.executeWithoutResult(status -> {
+            em.createQuery("DELETE FROM WareneingangVerlauf").executeUpdate();
             em.createQuery("DELETE FROM WareneingangKontrolle").executeUpdate();
             em.createQuery("DELETE FROM LieferantDokumentPosition").executeUpdate();
             em.createQuery("DELETE FROM BelegKostenstellenAnteil").executeUpdate();

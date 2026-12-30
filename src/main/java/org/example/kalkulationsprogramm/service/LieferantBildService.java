@@ -14,9 +14,12 @@ import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.Lieferant.LieferantBildDto;
 import org.example.kalkulationsprogramm.mapper.LieferantBildMapper;
 import org.example.kalkulationsprogramm.repository.LieferantBildRepository;
+import org.example.kalkulationsprogramm.repository.WareneingangFotoRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import lombok.RequiredArgsConstructor;
 
@@ -31,6 +34,7 @@ public class LieferantBildService {
 
     private final LieferantBildRepository bildRepository;
     private final LieferantDateiablage dateiablage;
+    private final WareneingangFotoRepository wareneingangFotos;
 
     /** Alle Bilder des Lieferanten, neueste zuerst. */
     public List<LieferantBildDto> liste(Long lieferantId) {
@@ -81,12 +85,17 @@ public class LieferantBildService {
      * Löscht Bild und Datei.
      *
      * @return {@code false}, wenn das Bild fehlt oder zu einem anderen Lieferanten gehört
+     * @throws ResponseStatusException 409, wenn es zum Nachweis einer Wareneingangskontrolle gehört
      */
     @Transactional
     public boolean loesche(Long lieferantId, Long bildId) {
         var bild = bildRepository.findById(bildId).orElse(null);
         if (bild == null || !bild.getLieferant().getId().equals(lieferantId)) {
             return false;
+        }
+        if (wareneingangFotos.existsByBild_Id(bildId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Dieses Foto gehört zu einer Wareneingangskontrolle und bleibt als Nachweis erhalten.");
         }
         dateiablage.loescheBild(bild);
         bildRepository.delete(bild);

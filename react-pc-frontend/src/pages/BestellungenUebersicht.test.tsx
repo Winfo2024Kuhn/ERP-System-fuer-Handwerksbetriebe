@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../components/ui/toast';
@@ -79,6 +80,8 @@ async function antwortFuer(url: URL): Promise<Response> {
     if (kaputt.includes(pfad)) return { ok: false, status: 500, json: async () => ({}) } as Response;
     if (pfad.startsWith(`${PFAD}/geschaeftsdaten/`)) return ok({ id: 22, dokumentNummer: null, betragNetto: 252.1, betragBrutto: 300 });
     if (pfad.startsWith(`${PFAD}/zuordnungen/`)) return ok([]);
+    if (pfad === `${PFAD}/wareneingang/zahl`) return ok({ zuTun: 0, erweitert: false });
+    if (pfad === `${PFAD}/wareneingang`) return ok(seite([], 0));
     if (pfad === `${PFAD}/belege-offen`) return ok(seite([], 0));
     if (pfad === `${PFAD}/ketten-vorschlaege`) return ok(kettenVorschlaege);
     if (['ablegen', 'ausblenden', 'einblenden', 'ketten-verknuepfen', 'rechnung-verknuepfen'].some(p => pfad === `${PFAD}/${p}`)) return ok({ success: true });
@@ -92,7 +95,7 @@ const vergangeneAufrufe = () => aufrufe(`${PFAD}/vergangene`);
 const posts = (pfad: string) => vi.mocked(fetch).mock.calls.filter(c => String(c[0]) === `${PFAD}/${pfad}`).map(c => JSON.parse((c[1] as RequestInit).body as string));
 
 function zeige() {
-    render(<ToastProvider><ConfirmProvider><BestellungenUebersicht /></ConfirmProvider></ToastProvider>);
+    render(<MemoryRouter><ToastProvider><ConfirmProvider><BestellungenUebersicht /></ConfirmProvider></ToastProvider></MemoryRouter>);
 }
 const suchfeld = () => screen.getByRole('searchbox', { name: 'Bestellungen durchsuchen' });
 const tab = (name: RegExp) => screen.getByRole('tab', { name });
@@ -114,7 +117,7 @@ describe('BestellungenUebersicht – Tabs', () => {
     it('zeigt links die Arbeit mit Zahlen, rechts „Vergangene“ ohne Zahl, und lädt Vergangenes erst beim Öffnen', async () => {
         zeige();
         await screen.findByText('Max Mustermann GmbH');
-        expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Angebote0', 'Bestellt1', 'Rechnung zuordnen1', 'Vergangene']);
+        expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Angebote0', 'Bestellt1', 'Wareneingang0', 'Rechnung zuordnen1', 'Vergangene']);
         expect(vergangeneAufrufe()).toHaveLength(0);
 
         await userEvent.click(tab(/Vergangene/));
@@ -165,7 +168,7 @@ describe('BestellungenUebersicht – Tabs', () => {
         });
 
         it('merkt sich die Wahl im Browser', async () => {
-            const { unmount } = render(<ToastProvider><ConfirmProvider><BestellungenUebersicht /></ConfirmProvider></ToastProvider>);
+            const { unmount } = render(<MemoryRouter><ToastProvider><ConfirmProvider><BestellungenUebersicht /></ConfirmProvider></ToastProvider></MemoryRouter>);
             await screen.findByRole('heading', { level: 3, name: 'Max Mustermann GmbH' });
             await waehle('Liste');
             unmount();
@@ -618,7 +621,7 @@ describe('BestellungenUebersicht – Suche über alles', () => {
         await screen.findByText('Max Mustermann GmbH');
         await userEvent.type(suchfeld(), 'Muster');
         await screen.findByRole('region', { name: 'Laufend' });
-        expect(screen.getAllByRole('tab').map(t => t.getAttribute('aria-selected'))).toEqual(['false', 'false', 'false', 'false']);
+        expect(screen.getAllByRole('tab').map(t => t.getAttribute('aria-selected'))).toEqual(['false', 'false', 'false', 'false', 'false']);
         expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument();
         expect(screen.getByRole('region', { name: 'Suchergebnisse' })).toBeInTheDocument();
         // auch der Tab, der vorher offen war, führt zurück
@@ -707,7 +710,7 @@ describe('BestellungenUebersicht – Suche über alles', () => {
                 </ToastProvider>
             );
         }
-        render(<Rahmen />);
+        render(<MemoryRouter><Rahmen /></MemoryRouter>);
         await screen.findByText('Max Mustermann GmbH');
         await userEvent.type(suchfeld(), 'Muster');
         await waitFor(() => expect(uebersichtAufrufe().some(u => u.searchParams.has('suche'))).toBe(true));

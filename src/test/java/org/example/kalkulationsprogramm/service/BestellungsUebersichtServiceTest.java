@@ -38,6 +38,7 @@ import tools.jackson.databind.ObjectMapper;
 import org.example.kalkulationsprogramm.service.bestelluebersicht.KettenBau;
 import org.example.kalkulationsprogramm.service.bestelluebersicht.KettenHinweiseOhneVorschlag;
 import org.example.kalkulationsprogramm.service.bestelluebersicht.PositionenZaehler;
+import org.example.kalkulationsprogramm.service.wareneingang.LieferungsstandKennzeichen;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -65,6 +66,7 @@ class BestellungsUebersichtServiceTest {
     @Mock private RechnungsVorschlagService rechnungsVorschlagService;
     @Mock private LieferantDokumentVerknuepfungSperreRepository sperreRepository;
     @Mock private PositionenZaehler positionenZaehler;
+    @Mock private LieferungsstandKennzeichen lieferungsstand;
 
     private static final Set<LieferantDokumentTyp> ALLE_TYPEN = EnumSet.allOf(LieferantDokumentTyp.class);
 
@@ -79,7 +81,7 @@ class BestellungsUebersichtServiceTest {
         service = new BestellungsUebersichtService(dokumentRepository,
                 projektAnteilRepository, rechnungsVorschlagService, new KettenVorschlagService(
                         new LieferantDokumentAbgleich(JsonMapper.builderWithJackson2Defaults().build(),
-                        mock(GespeichertePositionen.class)), dokumentRepository, sperreRepository), positionenZaehler,
+                        mock(GespeichertePositionen.class)), dokumentRepository, sperreRepository), positionenZaehler, lieferungsstand,
                 KettenHinweiseOhneVorschlag.hinweise());
         lieferant = lieferant(1L, "Max Mustermann GmbH");
         andererLieferant = lieferant(2L, "Erika Musterfrau KG");
@@ -111,6 +113,7 @@ class BestellungsUebersichtServiceTest {
 
             verify(positionenZaehler, times(1)).trageEin(belege.capture());
             assertThat(belege.getValue()).extracting(r -> r.id).containsExactlyInAnyOrder(1L, 2L, 3L, 4L);
+            verify(lieferungsstand, times(1)).trageEin(belege.getValue());
         }
 
         @Test

@@ -3,7 +3,7 @@ import { KartenFuss } from '../../../themen/KartenFuss';
 import { Button } from '../../../ui/button';
 import { useConfirm } from '../../../ui/confirm-dialog';
 import { Select } from '../../../ui/select-custom';
-import { AuswahlKarten } from '../../AuswahlKarten';
+import { AuswahlKarten } from '../../../ui/auswahl-karten';
 import { EinstellungsKarte } from '../../EinstellungsKarte';
 import type { Einstellung } from '../../useEinstellung';
 import { useEntwurf } from '../../useEntwurf';
