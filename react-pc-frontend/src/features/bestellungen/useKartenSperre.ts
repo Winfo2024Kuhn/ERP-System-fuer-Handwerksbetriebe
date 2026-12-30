@@ -5,8 +5,11 @@ import { RUECKGAENGIG_MS } from '../../lib/rueckgaengig';
 import { TeilFehler } from './ablegenApi';
 import { StandGeaendert } from './vorschlag/vorschlaegeApi';
 
-/** Führt etwas für eine Karte aus: sperrt sie so lange, meldet Fehler, lädt nach Erfolg neu. Liefert, ob es geklappt hat. */
-export type FuerKarte = (ketteId: string, tun: () => Promise<void>, erfolg: string, ersatzFehler: string, rueckgaengig?: () => void) => Promise<boolean>;
+/** `ueberholt`: Auf dem Server hat sich inzwischen etwas geändert, noch einmal versuchen bringt nichts. */
+export type SpeicherErgebnis = 'ok' | 'fehler' | 'ueberholt';
+
+/** Führt etwas für eine Karte aus: sperrt sie so lange, meldet Fehler, lädt nach Erfolg neu. */
+export type FuerKarte = (ketteId: string, tun: () => Promise<void>, erfolg: string, ersatzFehler: string, rueckgaengig?: () => void) => Promise<SpeicherErgebnis>;
 
 /** Welche Karten gerade etwas speichern, und der gemeinsame Ablauf dafür. */
 export function useKartenSperre(neuLaden: () => void) {
@@ -26,12 +29,13 @@ export function useKartenSperre(neuLaden: () => void) {
             await tun();
             toast.success(erfolg, rueckgaengig && { aktion: { label: 'Rückgängig', onClick: rueckgaengig }, dauerMs: RUECKGAENGIG_MS });
             neuLaden();
-            return true;
+            return 'ok';
         } catch (err) {
             toast.error(fehlerText(err, ersatzFehler));
+            const ueberholt = err instanceof StandGeaendert;
             // Auf dem Server hat sich etwas geändert: den echten Stand zeigen
-            if (err instanceof TeilFehler || err instanceof StandGeaendert) neuLaden();
-            return false;
+            if (ueberholt || err instanceof TeilFehler) neuLaden();
+            return ueberholt ? 'ueberholt' : 'fehler';
         } finally {
             markiere(id, false);
         }

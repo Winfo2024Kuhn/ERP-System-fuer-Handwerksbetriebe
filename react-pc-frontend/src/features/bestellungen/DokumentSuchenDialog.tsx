@@ -6,6 +6,8 @@ import { Input } from '../../components/ui/input';
 import { useConfirm } from '../../components/ui/confirm-dialog';
 import { PdfCanvasViewer } from '../../components/ui/PdfCanvasViewer';
 import { useToast } from '../../components/ui/toast';
+import { BelegPdf, BelegSpalte } from './vergleich/BelegSpalte';
+import { VergleichsFenster } from './vergleich/VergleichsFenster';
 import { TYP_LABELS } from './bestellungenListe';
 import { juengstesBestellDokument } from './kettenLinieLogik';
 import { RechnungHochladenKnopf } from './RechnungHochladenKnopf';
@@ -51,27 +53,6 @@ const formatEuro = (wert: number | null): string => {
     if (wert == null || !Number.isFinite(wert)) return '–';
     return `${wert.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 };
-
-function PdfLeer({ text }: { text: string }) {
-    return (
-        <div className="h-full flex flex-col items-center justify-center gap-2 text-slate-400 text-sm p-6 text-center">
-            <FileText className="w-10 h-10" aria-hidden="true" />
-            {text}
-        </div>
-    );
-}
-
-function PdfSpalte({ titel, kopf, children }: { titel: string; kopf?: React.ReactNode; children: React.ReactNode }) {
-    return (
-        <section aria-label={titel} className="flex flex-col min-h-0 min-w-0 bg-slate-50">
-            <div className="px-4 py-2 border-b border-slate-200 bg-white flex items-center gap-2 min-h-[44px] overflow-x-auto">
-                <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 whitespace-nowrap">{titel}</span>
-                {kopf}
-            </div>
-            <div className="flex-1 min-h-0">{children}</div>
-        </section>
-    );
-}
 
 /** 0 % ist kein Treffer – dann keine Quote zeigen, damit nichts nach Vorschlag aussieht. */
 function QuoteMarke({ quote }: { quote: number }) {
@@ -249,55 +230,26 @@ export function DokumentSuchenDialog({ kette, startTyp = null, einzeldokument = 
     const titel = einzeldokument ? 'Passende Bestellung suchen' : nurRechnungen ? 'Rechnung suchen' : 'Dokument zur Kette hinzufügen';
 
     return (
-        <Dialog
-            open
-            onOpenChange={o => { if (!o && !speichert) onClose(); }}
-            className="w-[calc(100vw-2cm)] h-[calc(100vh-2cm)] max-w-none p-0 overflow-hidden"
-            aria-labelledby="dokument-suchen-titel"
-        >
-            <div className="px-6 py-4 pr-16 border-b border-slate-200 flex items-center gap-3 flex-shrink-0">
-                <span className="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center flex-shrink-0">
-                    <FileSearch className="w-5 h-5" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                    <DialogTitle id="dokument-suchen-titel" className="text-xl truncate">
-                        {titel}{kette.lieferantName ? ` – ${kette.lieferantName}` : ''}
-                    </DialogTitle>
-                    <DialogDescription>
-                        {einzeldokument
-                            ? 'Links dieses Dokument, rechts der gewählte Vorschlag. Passt er, genügt ein Klick auf „Gehört dazu“.'
-                            : 'Links die Kette, rechts das gewählte Dokument. Passt es, genügt ein Klick auf „Gehört dazu“.'}
-                    </DialogDescription>
-                </div>
-            </div>
-
-            <div className="flex-1 min-h-0 grid grid-cols-[minmax(0,1fr)_minmax(320px,26rem)_minmax(0,1fr)] divide-x divide-slate-200">
-                <PdfSpalte
+        <VergleichsFenster
+            titel={`${titel}${kette.lieferantName ? ` – ${kette.lieferantName}` : ''}`}
+            beschreibung={einzeldokument
+                ? 'Links dieses Dokument, rechts der gewählte Vorschlag. Passt er, genügt ein Klick auf „Gehört dazu“.'
+                : 'Links die Kette, rechts das gewählte Dokument. Passt es, genügt ein Klick auf „Gehört dazu“.'}
+            symbol={FileSearch}
+            gesperrt={speichert}
+            onClose={onClose}
+            links={(
+                <BelegSpalte
                     titel={einzeldokument ? 'Dieses Dokument' : 'Kette'}
-                    kopf={eigeneDokumente.length > 1 ? (
-                        <div className="flex gap-1" role="tablist" aria-label="Dokument der Kette">
-                            {eigeneDokumente.map(d => (
-                                <button
-                                    key={d.id}
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={eigenes?.id === d.id}
-                                    onClick={() => setEigenesDokId(d.id)}
-                                    className={`px-2.5 py-1 text-xs font-medium rounded-md whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-rose-500 ${eigenes?.id === d.id
-                                        ? 'bg-rose-50 text-rose-700'
-                                        : 'text-slate-500 hover:bg-slate-100'}`}
-                                >
-                                    {TYP_LABELS[d.typ]}{d.dokumentNummer ? ` ${d.dokumentNummer}` : ''}
-                                </button>
-                            ))}
-                        </div>
-                    ) : undefined}
+                    reiter={eigenes && eigeneDokumente.length > 1 ? {
+                        name: 'Dokument der Kette', belege: eigeneDokumente, aktivId: eigenes.id, onWechsel: d => setEigenesDokId(d.id),
+                        beschriftung: d => `${TYP_LABELS[d.typ]}${d.dokumentNummer ? ` ${d.dokumentNummer}` : ''}`,
+                    } : undefined}
                 >
-                    {eigenes?.pdfUrl
-                        ? <PdfCanvasViewer key={eigenes.pdfUrl} url={eigenes.pdfUrl} className="h-full" />
-                        : <PdfLeer text={einzeldokument ? 'Zu diesem Dokument gibt es keine Vorschau.' : 'Zu dieser Kette gibt es keine Vorschau.'} />}
-                </PdfSpalte>
-
+                    <BelegPdf pdfUrl={eigenes?.pdfUrl} leerText={einzeldokument ? 'Zu diesem Dokument gibt es keine Vorschau.' : 'Zu dieser Kette gibt es keine Vorschau.'} />
+                </BelegSpalte>
+            )}
+            mitte={(
                 <section aria-label="Vorschläge" className="flex flex-col min-h-0 bg-white">
                     <div className="p-3 border-b border-slate-200 space-y-2">
                         <TypFilter typ={typ} onWahl={typWaehlen} />
@@ -479,23 +431,23 @@ export function DokumentSuchenDialog({ kette, startTyp = null, einzeldokument = 
                         )}
                     </div>
                 </section>
-
-                <PdfSpalte titel={gewaehlt ? dokumentBezeichnung(gewaehlt.dokument) : 'Vorschlag'}>
+            )}
+            rechts={(
+                <BelegSpalte titel={gewaehlt ? dokumentBezeichnung(gewaehlt.dokument) : 'Vorschlag'}>
                     {laden
                         ? <div className="h-full p-6 motion-safe:animate-pulse" role="status" aria-label="Vorschau wird geladen"><div className="h-full rounded-lg bg-slate-200/70" /></div>
-                        : gewaehlt?.dokument.pdfUrl
-                            ? <PdfCanvasViewer key={gewaehlt.dokument.pdfUrl} url={gewaehlt.dokument.pdfUrl} className="h-full" />
-                            : <PdfLeer text={gewaehlt ? 'Zu diesem Dokument gibt es keine Vorschau.' : 'Ein Dokument in der Liste wählen, um es hier zu sehen.'} />}
-                </PdfSpalte>
-            </div>
-
-            <div className="px-6 py-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 flex-shrink-0 bg-white">
+                        : <BelegPdf pdfUrl={gewaehlt?.dokument.pdfUrl} leerText={gewaehlt ? 'Zu diesem Dokument gibt es keine Vorschau.' : 'Ein Dokument in der Liste wählen, um es hier zu sehen.'} />}
+                </BelegSpalte>
+            )}
+            fussText={(
                 <p className="text-sm text-slate-500 min-w-0 truncate">
                     {gewaehlt
                         ? <>Gewählt: <span className="font-medium text-slate-700">{dokumentBezeichnung(gewaehlt.dokument)}</span> · <span className="tabular-nums">{formatEuro(gewaehlt.dokument.betragBrutto)}</span></>
                         : 'Noch kein Dokument gewählt.'}
                 </p>
-                <div className="flex gap-2">
+            )}
+            fussKnoepfe={(
+                <>
                     <Button variant="outline" size="sm" onClick={onClose} disabled={speichert}>Abbrechen</Button>
                     <Button
                         size="sm"
@@ -508,9 +460,9 @@ export function DokumentSuchenDialog({ kette, startTyp = null, einzeldokument = 
                             : <Link2 className="w-4 h-4" aria-hidden="true" />}
                         Gehört dazu
                     </Button>
-                </div>
-            </div>
-
+                </>
+            )}
+        >
             {vorschau?.dokument.pdfUrl && (
                 <Dialog
                     open
@@ -547,6 +499,6 @@ export function DokumentSuchenDialog({ kette, startTyp = null, einzeldokument = 
                     </div>
                 </Dialog>
             )}
-        </Dialog>
+        </VergleichsFenster>
     );
 }

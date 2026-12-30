@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { stubbeOffeneBelege } from './hilfen/api';
 import { bestellungenAntwort } from './hilfen/bestellungen';
@@ -13,6 +13,15 @@ const HEUTE = new Date('2026-10-05T10:00:00');
 const LANG = 'Muster Stahl- und Metallhandelsgesellschaft Süddeutschland mbH & Co. KG';
 const LANGE_NUMMER = 'EINKAUFSBELEG0000123456789012345678901234567890';
 const BASIS = '/api/bestellungen-uebersicht';
+
+/** Eine Seite A4 mit einer Zeile Text, damit in den Screenshots zu sehen ist, wie groß ein Beleg wirklich dasteht. */
+function pdf(titel: string): string {
+    const text = `BT /F1 10 Tf 60 760 Td (${titel}) Tj 0 -24 Td (Pos 1  Rechteckrohr 40x20x2  12 Stk  97,18 EUR) Tj 0 -24 Td (Liefertermin 20.10.2026) Tj ET`;
+    const objekte = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+        '<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>',
+        `<</Length ${text.length}>>stream\n${text}\nendstream`, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>'];
+    return `%PDF-1.4\n${objekte.map((o, i) => `${i + 1} 0 obj${o}endobj\n`).join('')}trailer<</Size 6/Root 1 0 R>>\n%%EOF`;
+}
 
 type Extra = Record<string, unknown>;
 const dok = (id: number, typ: string, nummer: string, datum: string, extra: Extra = {}) => ({
@@ -87,7 +96,7 @@ async function oeffne(page: Page) {
         const pfad = url.pathname.replace(BASIS, '');
         if (url.pathname === '/api/auth/me') return json(route, { id: 1, username: 'anna.buero', displayName: 'Anna Büro', active: true, roles: ['USER'], admin: false, requiresInitialSetup: false });
         if (url.pathname === '/api/notifications/summary') return json(route, { totalCount: 0, categories: [], recentItems: [] });
-        if (url.pathname.startsWith('/api/test-pdf/')) return route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.4\n%%EOF' });
+        if (url.pathname.startsWith('/api/test-pdf/')) return route.fulfill({ status: 200, contentType: 'application/pdf', body: pdf(`Auftragsbestaetigung Dokument ${url.pathname.split('/').at(-1)}`) });
         if (request.method() !== 'GET') {
             const body = request.postData() ? request.postDataJSON() as Record<string, unknown> : null;
             mitschrift.push({ methode: request.method(), pfad, body });
@@ -116,6 +125,14 @@ async function oeffne(page: Page) {
 }
 
 const bestellung = (page: Page, id: number) => page.locator(`[data-kette-id="${id}"]`);
+/** Beide Belege sind fertig gezeichnet und breit genug zum Lesen (A4 mit 10-Punkt-Schrift braucht rund 500 px). */
+async function erwarteBeideBelege(dialog: Locator) {
+    for (const name of ['Neue AB', 'Alte AB']) {
+        const seite = dialog.getByRole('region', { name }).locator('canvas');
+        await expect(seite).toBeVisible();
+        expect((await seite.boundingBox())!.width, `${name} ist lesbar breit`).toBeGreaterThanOrEqual(500);
+    }
+}
 const zurListe = async (page: Page) => {
     await page.getByRole('radio', { name: 'Liste' }).click();
     await expect(page.getByRole('table').first()).toBeVisible();
@@ -160,16 +177,52 @@ test.describe('Bestellungen – Vorschläge', () => {
         await page.getByRole('menuitem', { name: 'Neue Version festlegen' }).click();
         const dialog = page.getByRole('dialog', { name: 'Neue Version festlegen' });
         await expect(dialog.getByRole('radio')).toHaveCount(3);
-        await expect(dialog.getByRole('listitem').filter({ hasText: 'AB 1184' })).toContainText('In AB-7: gleiche Artikel, 2 % günstiger');
-        await dialog.getByRole('radio', { name: /1184/ }).check();
+        await expect(dialog.getByRole('region', { name: 'Neue AB' }).locator('canvas')).toBeVisible();
+        await designPruefung(page, testInfo, 'vorschlaege-version-dialog-leer');
+
+        // Ein Klick irgendwo in die Zeile zeigt die alte AB rechts
+        const zeile = dialog.getByRole('listitem').filter({ hasText: 'AB 1184' });
+        await expect(zeile).toContainText('In AB-7: gleiche Artikel, 2 % günstiger');
+        await zeile.getByText('1.190,00 €').click();
+        await expect(dialog.getByRole('radio', { name: 'AB 1184' })).toBeChecked();
+        await erwarteBeideBelege(dialog);
         await designPruefung(page, testInfo, 'vorschlaege-version-dialog', { primaerAktion: dialog.getByRole('button', { name: 'Speichern' }) });
-        await dialog.getByRole('searchbox', { name: 'Auftragsbestätigung suchen' }).fill('990');
-        await expect(dialog.getByRole('radio')).toHaveCount(1);
-        expect(kandidaten.at(-1)).toBe('/fassung-kandidaten/111?suche=990&seite=0&groesse=20');
-        await dialog.getByRole('radio', { name: /AB-990/ }).check();
+
         await dialog.getByRole('button', { name: 'Speichern' }).click();
         await expect(dialog).toHaveCount(0);
-        expect(mitschrift.map(m => m.body)).toEqual([{ neuDokumentId: 111, altDokumentId: 13, entscheidung: 'NEUE_VERSION' }]);
+        await expect(page.getByText('AB-7 ist die neue Version von AB 1184.')).toBeVisible();
+        expect(kandidaten).toEqual(['/fassung-kandidaten/111?seite=0&groesse=20']);
+        expect(mitschrift.map(m => m.body)).toEqual([{ neuDokumentId: 111, altDokumentId: 11, entscheidung: 'NEUE_VERSION' }]);
+    });
+
+    test('Neue Version von Hand: sehr lange Nummern, zwei geltende ABs', async ({ page }, testInfo) => {
+        await oeffne(page);
+        await page.getByRole('button', { name: `Weitere Aktionen für ${LANG}` }).click();
+        await page.getByRole('menuitem', { name: 'Neue Version festlegen' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Neue Version festlegen' });
+        await expect(dialog.getByRole('tab')).toHaveCount(2);
+        await dialog.getByRole('radio', { name: `A${LANGE_NUMMER}` }).check();
+        await erwarteBeideBelege(dialog);
+        // Nur die Reiter scrollen, Datum und Betrag bleiben ganz im Bild
+        await expect(dialog.getByRole('region', { name: 'Neue AB' }).getByText('15.09.2026 · 987.654,32 €')).toBeInViewport({ ratio: 1 });
+        await designPruefung(page, testInfo, 'vorschlaege-version-dialog-lang', { primaerAktion: dialog.getByRole('button', { name: 'Speichern' }) });
+    });
+
+    test('Versionsfrage: Vergleichen zeigt beide nebeneinander, Ja speichert', async ({ page }, testInfo) => {
+        const { mitschrift } = await oeffne(page);
+        const karte = bestellung(page, 100);
+        await karte.getByRole('button', { name: 'Vergleichen' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Neue Version?' });
+        await erwarteBeideBelege(dialog);
+        await expect(dialog.getByRole('list', { name: 'AB 1201 gegenüber AB 1184' })).toContainText('2 % günstiger');
+        const ja = dialog.getByRole('button', { name: 'Ja, neue Version' });
+        await designPruefung(page, testInfo, 'vorschlaege-version-vergleich', { primaerAktion: ja });
+        await ja.click();
+        await expect(dialog).toHaveCount(0);
+        await expect(page.getByText('AB 1201 ist die neue Version von AB 1184.')).toBeVisible();
+        await expect(karte.getByRole('group', { name: 'Neue Version?' })).toHaveCount(0);
+        await expect(karte.getByRole('button', { name: 'Rechnung suchen' })).toBeFocused();
+        expect(mitschrift.map(m => m.body)).toEqual([{ neuDokumentId: 12, altDokumentId: 11, entscheidung: 'NEUE_VERSION' }]);
     });
 
     test('Gutschrift zuordnen: sicher mit einem Klick, bei mehreren erst wählen', async ({ page }, testInfo) => {

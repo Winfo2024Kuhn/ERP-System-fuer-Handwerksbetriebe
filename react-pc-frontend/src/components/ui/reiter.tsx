@@ -1,6 +1,7 @@
 import { useRef, type HTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { Check } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { reiterIds, reiterZiel } from './reiterLogik';
 
 /**
  * Kleines Zeichen am Reiter:
@@ -24,11 +25,6 @@ export interface ReiterEintrag<T extends string = string> {
     kennzeichen?: ReiterKennzeichen;
     /** Rückt diesen Reiter (und alle danach) an den rechten Rand, z. B. ein Archiv neben der offenen Arbeit. */
     rechts?: boolean;
-}
-
-/** IDs von Reiter-Knopf und zugehörigem Bereich – beide verweisen per ARIA aufeinander. */
-function reiterIds(idPrefix: string, id: string) {
-    return { reiter: `${idPrefix}-reiter-${id}`, panel: `${idPrefix}-panel-${id}` };
 }
 
 interface ReiterProps<T extends string> {
@@ -59,12 +55,8 @@ export function Reiter<T extends string>({ reiter, aktiv, onWechsel, ariaLabel, 
     const knoepfe = useRef<(HTMLButtonElement | null)[]>([]);
 
     const beiTaste = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-        let ziel: number;
-        if (event.key === 'ArrowRight') ziel = (index + 1) % reiter.length;
-        else if (event.key === 'ArrowLeft') ziel = (index - 1 + reiter.length) % reiter.length;
-        else if (event.key === 'Home') ziel = 0;
-        else if (event.key === 'End') ziel = reiter.length - 1;
-        else return;
+        const ziel = reiterZiel(event.key, index, reiter.length);
+        if (ziel === null) return;
         event.preventDefault();
         const ergebnis = onWechsel(reiter[ziel].id);
         const fokussiere = (weiter: void | boolean) => { if (weiter !== false) knoepfe.current[ziel]?.focus(); };

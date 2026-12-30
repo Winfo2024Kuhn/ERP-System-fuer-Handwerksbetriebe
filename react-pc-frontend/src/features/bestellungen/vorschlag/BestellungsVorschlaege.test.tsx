@@ -48,6 +48,11 @@ describe.each<Ansicht>(['karten', 'liste'])('Vorschläge als %s', ansicht => {
             await klick('Nein, beide gelten');
             expect(a.fassungEntscheiden.mock.calls).toEqual([[mitFassung, AB_NEU, AB_ALT, 'NEUE_VERSION'], [mitFassung, AB_NEU, AB_ALT, 'BEIDE_GELTEN']]);
         });
+        it('„Vergleichen“ öffnet beide nebeneinander', async () => {
+            const a = zeige(mitFassung, 'bestellt');
+            await klick('Vergleichen');
+            expect(a.fassungVergleichen).toHaveBeenCalledWith(mitFassung, mitFassung.fassungsVorschlaege![0]);
+        });
         it('mehrere Fragen kommen nacheinander; solange gespeichert wird, ist alles gesperrt', () => {
             zeige({ ...mitFassung, fassungsVorschlaege: [mitFassung.fassungsVorschlaege![0], { ...mitFassung.fassungsVorschlaege![0], alt: beleg(3, 'AUFTRAGSBESTAETIGUNG', '1100', null) }] }, 'bestellt', true);
             expect(screen.getAllByRole('group', { name: 'Neue Version?' })).toHaveLength(1);

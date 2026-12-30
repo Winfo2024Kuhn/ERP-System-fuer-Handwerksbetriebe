@@ -1,4 +1,4 @@
-import type { DokumentenKette, GutschriftOption, KartenOrt, KetteDokument } from './ketteTypen';
+import type { DokumentenKette, FassungsVorschlag, GutschriftOption, KartenOrt, KetteDokument } from './ketteTypen';
 import type { Ansicht } from './useAnsicht';
 import type { FassungsEntscheidung } from './vorschlag/vorschlaegeApi';
 
@@ -17,6 +17,8 @@ export interface BestellungsAktionen {
     /** Öffnet den Dialog „Neue Version festlegen“. */
     neueVersionFestlegen: (kette: DokumentenKette) => void;
     fassungEntscheiden: (kette: DokumentenKette, neu: KetteDokument, alt: KetteDokument, entscheidung: FassungsEntscheidung) => void;
+    /** Öffnet beide ABs nebeneinander, mit denselben Antworten. */
+    fassungVergleichen: (kette: DokumentenKette, frage: FassungsVorschlag) => void;
     /** Die bestätigte alte Version gilt wieder für sich. */
     fassungRueckgaengig: (kette: DokumentenKette, alt: KetteDokument) => void;
     gutschriftZuordnen: (kette: DokumentenKette, gutschrift: KetteDokument, option: GutschriftOption) => void;
