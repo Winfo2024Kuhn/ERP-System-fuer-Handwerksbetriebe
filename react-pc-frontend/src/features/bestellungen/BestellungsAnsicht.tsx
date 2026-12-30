@@ -29,7 +29,7 @@ export function BestellungsAnsicht({ eintraege, name, mitFundort = false, heute,
         { titel: 'Lieferant', stil: 'w-[21%] pl-6 text-left' },
         ...(mitLieferung ? [{ titel: 'Lieferung', stil: 'w-[20%] text-left' }] : []),
         { titel: 'Belege', stil: 'text-left' },
-        { titel: 'Betrag', stil: 'w-[14%] text-right' },
+        { titel: 'Betrag', stil: 'w-[17%] text-right' },
         { titel: eintraege.every(e => e.ort === 'vergangene') ? 'Abschluss' : 'Nächster Schritt', stil: 'w-[19%] pr-6 text-right' },
     ];
     return (
