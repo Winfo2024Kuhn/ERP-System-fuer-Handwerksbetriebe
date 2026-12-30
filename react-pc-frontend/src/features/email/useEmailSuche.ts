@@ -78,6 +78,18 @@ export function useEmailSuche(aktiverOrdner: FolderType) {
     }, [aktiv, ordner, q, schluessel, stand.hatMehr, stand.seite, stand.status, toast]);
 
     const neuLaden = useCallback(() => setDurchlauf(wert => wert + 1), []);
+    /** Holt Seite 0 neu, ohne die Treffer zu leeren (nach dem Synchronisieren). Ohne fertige Treffer wie `neuLaden`. */
+    const stillNeuLaden = useCallback(() => {
+        const controller = abbruchRef.current;
+        if (!aktiv || ordner === null) return;
+        if (stand.status !== 'fertig' || !controller) { neuLaden(); return; }
+        holeSeite(buildEmailSucheUrl(q, ordner, 0), controller.signal, FEHLER_SUCHE)
+            .then(({ eintraege, hatMehr }) => dispatch({ typ: 'still', schluessel, eintraege, hatMehr }))
+            .catch((fehler: unknown) => {
+                // Die bisherigen Treffer bleiben stehen, deshalb keine Meldung.
+                if (!istAbbruch(fehler)) console.error('Suchtreffer konnten nicht still neu geladen werden', fehler);
+            });
+    }, [aktiv, neuLaden, ordner, q, schluessel, stand.status]);
     const aendereTreffer = useCallback((aendern: (eintraege: EmailItem[]) => EmailItem[]) => dispatch({ typ: 'aendern', aendern }), []);
 
     return {
@@ -88,7 +100,7 @@ export function useEmailSuche(aktiverOrdner: FolderType) {
         hatMehr: stand.hatMehr,
         laedtMehr: stand.laedtMehr,
         nachladeFehler: stand.nachladeFehler,
-        mehrLaden, neuLaden, aendereTreffer,
+        mehrLaden, neuLaden, stillNeuLaden, aendereTreffer,
     };
 }
 

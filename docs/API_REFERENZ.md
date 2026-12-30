@@ -1319,7 +1319,7 @@ Gemeinsames Postfach. Jeder sieht nur Mails aus Postfächern, die für ihn freig
 |---|---|---|
 | `GET` | `/absender-postfaecher` | Auswahl „Senden von“ (eigenes Postfach zuerst) |
 | `GET` | `/{emailId}/attachments/{attachmentId}` | Anhang herunterladen |
-| `POST` | `/import` | Postfach sofort abrufen *(nur Admin)* |
+| `POST` | `/import` | Postfächer sofort abrufen *(nur Admin)*, ohne Knopf (die Oberfläche nutzt `/abrufen`). Antwort `<Anzahl> Emails processed`; `0`, ohne einen Mail-Server zu fragen, wenn `email.features.enabled=false` ist oder schon ein Abruf läuft |
 | `GET` | `/unassigned` | Nicht zugeordnete Mails |
 | `GET` | `/inquiries` | Mails, die nach einer Anfrage aussehen |
 | `GET` | `/new/projekt` | Neue Mails zu Projekten |
@@ -1361,6 +1361,14 @@ Zuordnen von Hand (`assign/…`) und eine eigene Antwort schützen die Mail: Sie
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `` | Zahlen der letzten `tage` Tage (1–365, Standard 30, heute eingeschlossen): `{tage, istSpamVonHand, keinSpamVonHand, automatischSpam, kiPruefungen, vielleichtSpamOffen}`. Nur Zählungen in der Datenbank über alle Postfächer, keine Mails. `vielleichtSpamOffen` ist der Stand jetzt (ohne Zeitraum), gezählt wie die Liste `GET /api/emails/inbox?verdacht=true` (ohne Sichtbarkeitsfilter). 400 `{message: "Bitte einen Zeitraum zwischen 1 und 365 Tagen wählen."}`, bei keiner Zahl 400. 403 ohne Admin-Recht |
+
+### PostfachAbrufController
+
+**Basis-URL:** `/api/emails`
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `POST` | `/abrufen` | Alle Postfächer sofort abrufen (Knopf „Synchronisieren“ im E-Mail-Center), für jeden Angemeldeten am PC (Session + CSRF), ohne Body. Antwort immer 200 `{status, meldung}`: `FERTIG`, `LAEUFT` (dauert länger als 25 s, läuft im Hintergrund weiter), `FEHLER` (mindestens ein Postfach oder ein vorhandener Ordner darin ließ sich nicht abrufen, alles andere ist abgerufen), `KEIN_POSTFACH`, `AUS` (`email.features.enabled=false`). `meldung` ist ein fertiger Satz für die Oberfläche. Läuft schon ein Abruf auf Knopfdruck, wartet der Aufruf auf diesen |
 
 ### EmailFristOrdnerController
 
@@ -2864,6 +2872,7 @@ Alphabetisch, noch nicht alle Controller sind eingetragen. „Endpunkte“ zähl
 | 27a | `EmailKiController` | `/api/email` | 2 | 9 |
 | 28 | `EmailDraftController` | `/api/emails/drafts` | 9 | 9 |
 | 28a | `EmailFristOrdnerController` | `/api/emails` | 3 | 9 |
+| 28b | `PostfachAbrufController` | `/api/emails` | 1 | 9 |
 | 29 | `EmailKiClassificationController` | `/api/email-ki` | 3 | 9 |
 | 30 | `EmailPapierkorbController` | `/api/emails/papierkorb` | 2 | 9 |
 | 31 | `EmailSignatureController` | `/api/email/signatures` | 3 | 9 |

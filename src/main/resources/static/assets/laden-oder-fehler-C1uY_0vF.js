@@ -1,0 +1,1 @@
+import{a as e,i as t,r as n}from"./index-pGdTHaSV.js";import{_ as r}from"./diagramme-B9srUn8T.js";var i=r();function a({text:r,fehler:a,onErneut:o}){return(0,i.jsx)(e,{children:a?(0,i.jsx)(`div`,{className:`flex justify-center py-16`,children:(0,i.jsx)(t,{text:a,onErneut:o})}):(0,i.jsx)(n,{text:r,onErneut:o})})}export{a as t};

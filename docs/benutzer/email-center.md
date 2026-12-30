@@ -1,6 +1,6 @@
 # E-Mail-Center
 
-Unter **Kommunikation → E-Mail Center** stehen die E-Mails aller Postfächer des Betriebs, die man sehen darf. Das Programm holt neue E-Mails jede Minute ab und ordnet sie, wo es geht, selbst einem Projekt, einer Anfrage oder einem Lieferanten zu. Postfächer richtet ein Admin unter [Einstellungen](einstellungen.md) ein.
+Unter **Kommunikation → E-Mail Center** stehen die E-Mails aller Postfächer des Betriebs, die man sehen darf. Das Programm holt neue E-Mails ungefähr jede Minute ab und ordnet sie, wo es geht, selbst einem Projekt, einer Anfrage oder einem Lieferanten zu. Wer nicht warten will, klickt auf „Synchronisieren“ (siehe unten). Postfächer richtet ein Admin unter [Einstellungen](einstellungen.md) ein.
 
 ## Welche Ordner gibt es?
 
@@ -10,6 +10,16 @@ Links in **Kommunikation → E-Mail Center**:
 - Unter „Zugeordnet“: „Nicht zugeordnet“ (E-Mails von bekannten Kunden-Adressen, die noch keinem Vorgang zugeordnet sind), „Projekte“, „Anfragen“, „Lieferanten“ und „Steuerberater“.
 
 Die Zahl neben einem Ordner nennt die ungelesenen E-Mails. Alle Postfächer stehen gemischt in denselben Ordnern; ein kleines Schild an jeder E-Mail (z. B. „info@“) zeigt, in welchem Postfach sie liegt. „Gelesen“ gilt für jeden Benutzer einzeln, der Stern („Markiert“) für alle gemeinsam. Rechts oben an jeder E-Mail steht in jedem Ordner das volle Datum mit Jahr und darunter die Uhrzeit, z. B. „13.12.2026“ und „14:32“, auch bei E-Mails von heute.
+
+## E-Mails sofort synchronisieren
+
+Sagt ein Kunde am Telefon „Mail ist raus“, klick oben über der Mail-Liste auf „Synchronisieren“ (**Kommunikation → E-Mail Center**, in jedem Ordner). Das Programm fragt dann alle Postfächer sofort nach neuen E-Mails, statt auf den nächsten automatischen Abruf zu warten:
+- Solange es läuft, steht auf dem Knopf „Wird synchronisiert …“. Das kann bis etwa 25 Sekunden dauern, du kannst dabei normal weiterarbeiten.
+- Danach sagt eine Meldung, dass es geklappt hat, und neue E-Mails stehen in der Liste. Die Seite musst du nicht neu laden. Die geöffnete E-Mail und die Suche bleiben, wie sie sind. Steht die neue E-Mail nicht im geöffneten Ordner, hat das Programm sie vielleicht schon einem Projekt, einer Anfrage oder einem Lieferanten zugeordnet oder als Spam einsortiert.
+- Dauert es länger, sagt das eine Meldung. Die Synchronisierung läuft dann im Hintergrund weiter und neue E-Mails erscheinen von selbst in der Ordnerliste. Suchst du gerade, kommen neue Treffer nicht von selbst dazu: Klick später noch einmal auf „Synchronisieren“ oder such neu.
+- Klappt es bei einem Postfach nicht, erscheint eine Meldung. Die E-Mails der übrigen Postfächer sind dann trotzdem da. Den Grund sieht ein Admin unter **Einstellungen → E-Mail**.
+
+Auf dem Mail-Server wird dabei nichts gelöscht. Das (i) neben dem Knopf erklärt es noch einmal kurz.
 
 ## E-Mails suchen
 

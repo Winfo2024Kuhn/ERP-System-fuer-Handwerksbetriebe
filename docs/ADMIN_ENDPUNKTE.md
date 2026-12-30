@@ -127,7 +127,9 @@ await fetch('/api/emails/backfill-parents',{method:'POST',headers:{'X-XSRF-TOKEN
 ```
 
 ### Postfach sofort abrufen (nur Admin)
-Startet den Mail-Import jetzt statt beim nächsten Zeitplan.
+Startet den Mail-Import jetzt statt beim nächsten Zeitplan. Läuft schon ein Abruf oder ist die
+E-Mail-Funktion ausgeschaltet, kommt sofort `0 Emails processed`. Im E-Mail-Center gibt es dafür den
+Knopf „Synchronisieren“ (für alle Benutzer).
 ```js
 await fetch('/api/emails/import',{method:'POST',headers:{'X-XSRF-TOKEN':document.cookie.match(/XSRF-TOKEN=([^;]+)/)[1]}}).then(r=>r.text())
 ```

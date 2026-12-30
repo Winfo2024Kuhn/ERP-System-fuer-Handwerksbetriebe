@@ -76,6 +76,10 @@ Passwörter werden verschlüsselt gespeichert (AES-GCM, Schlüssel `mail.credent
 
 `EmailImportService.importNewEmails()` läuft **alle 60 Sekunden** (`@Scheduled(fixedDelay = 60_000)`), aber nur wenn `email.features.enabled=true`. In `application.properties` und `application-docker.properties` steht der Schalter auf `false`; im Betrieb wird er über die Umgebungsvariable `EMAIL_FEATURES_ENABLED='true'` eingeschaltet (siehe `deployment/docker-server/README.md`). Derselbe Schalter steuert die stündliche Abschaltung abgelaufener Abwesenheiten und die nächtliche Aufräumung.
 
+**Synchronisieren** (`POST /api/emails/abrufen`, `PostfachAbruf`): startet denselben Lauf sofort, für jeden Angemeldeten am PC. Mehrere Klicks teilen sich einen Lauf, und nie laufen zwei Abrufe gleichzeitig: Der automatische setzt aus, solange einer läuft. Mit `email.features.enabled=false` wird kein Mail-Server gefragt. Dasselbe gilt für den Admin-Aufruf `POST /api/emails/import`; er wartet nicht, wenn schon ein Abruf läuft.
+
+**Fehler:** Lässt sich ein vorhandener Ordner nicht lesen oder bricht die Verbindung mitten darin ab, gilt der Abruf des Postfachs als fehlgeschlagen (Fehlertext am Postfach). Die übrigen Ordner und Postfächer laufen weiter. Fehlende Ordner und einzelne kaputte Mails zählen nicht als Postfach-Fehler.
+
 Ablauf je Lauf:
 
 1. **Je Postfach** mit vollständigen Zugangsdaten (Hauptpostfach zuerst), jedes für sich; Fehler landen beim Postfach („letzter Abruf“, z. B. „Anmeldung fehlgeschlagen – bitte Passwort und Anmeldename prüfen.“).

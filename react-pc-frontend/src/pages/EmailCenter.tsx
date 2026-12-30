@@ -6,6 +6,7 @@ import { EmailListenZeile } from '../features/email/EmailListenZeile';
 import { EmailListeLaedt, EmailListeLeer, EmailListenEnde, EmailSuchFehler, type LeerArt } from '../features/email/EmailListenZustand';
 import { EmailSammelLeiste } from '../features/email/EmailSammelLeiste';
 import { EmailSuchHinweis, EmailSuchleiste } from '../features/email/EmailSuchleiste';
+import { EmailSyncLeiste } from '../features/email/EmailSyncLeiste';
 import { EmailZiehVorschau } from '../features/email/EmailZiehVorschau';
 import { listenFussText } from '../features/email/listenFuss';
 import { MAX_SEITE, stillAktualisiert } from '../features/email/stilleAktualisierung';
@@ -146,6 +147,9 @@ export default function EmailCenter() {
     // Folder cache: stale-while-revalidate – show cached data instantly, refresh in background.
     // Schlüssel über emailListCacheKey: die „Ungelesen"-Liste liegt getrennt von der vollen Liste.
     const folderCacheRef = useRef<Map<string, EmailListCacheEintrag>>(new Map());
+    // Laufende Nummer je Ladevorgang: Eine früher gestartete Antwort überschreibt keine später gestartete.
+    // `schluessel`: zu welchem Ordner/Filter die gezeigte Liste gehört (beim Wechsel steht kurz noch die alte im State).
+    const ladeNrRef = useRef({ gestartet: 0, gezeigt: 0, schluessel: '' });
     // IDs die gerade optimistisch entfernt werden (Spam, Löschen, Blockieren) – verhindert
     // dass der Deep-Link-Effect die Email via API-Fetch zurücksetzt bevor die URL gecleart ist
     const pendingRemovalsRef = useRef<Set<number>>(new Set());
@@ -328,6 +332,7 @@ export default function EmailCenter() {
         const cached = folderCacheRef.current.get(keyAtCallTime);
         if (cached) {
             setEmails(cached.emails);
+            ladeNrRef.current.schluessel = keyAtCallTime;
             setHasMore(cached.hasMore);
             // Only show loading spinner if cache is older than 2 minutes
             const isStale = Date.now() - cached.timestamp > 120_000;
@@ -347,12 +352,16 @@ export default function EmailCenter() {
     // Schritt 2: frisch vom Server holen – Ergebnisse erst in den Promise-Callbacks übernehmen.
     const ladeEmails = useCallback((keyAtCallTime: string, cached: EmailListCacheEintrag | undefined) => {
         const endpoint = buildEmailListUrl(activeFolder, 0, PAGE_SIZE, nurUngelesen, verdacht.aktiv);
+        const nr = ++ladeNrRef.current.gestartet;
+        // Ordner/Filter gewechselt oder schon etwas Frischeres gezeigt: alte Antwort verwerfen
+        const veraltet = () => listKeyRef.current !== keyAtCallTime || ladeNrRef.current.gezeigt > nr;
         return fetch(endpoint)
             .then(async (res) => {
-                if (listKeyRef.current !== keyAtCallTime) return; // Ordner/Filter gewechselt, alte Antwort verwerfen
+                let data = res.ok ? await res.json() : null;
+                if (veraltet()) return;
                 if (res.ok) {
-                    let data = await res.json();
                     if (!Array.isArray(data)) data = [];
+                    ladeNrRef.current = { ...ladeNrRef.current, gezeigt: nr, schluessel: keyAtCallTime };
 
                     const more = data.length >= PAGE_SIZE;
                     setEmails(data);
@@ -364,10 +373,11 @@ export default function EmailCenter() {
             })
             .catch((err: unknown) => {
                 console.error('Failed to load emails', err);
-                if (!cached) { setEmails([]); setHasMore(false); }
+                if (!cached && !veraltet()) { setEmails([]); setHasMore(false); }
             })
             .finally(() => {
-                setLoading(false);
+                // Ein verlassener Ordner beendet nicht die Ladeanzeige des neuen.
+                if (listKeyRef.current === keyAtCallTime) setLoading(false);
             });
     }, [activeFolder, nurUngelesen, verdacht.aktiv]);
 
@@ -394,10 +404,10 @@ export default function EmailCenter() {
         setLoadingMore(true);
         try {
             const res = await fetch(endpoint);
+            let data = res.ok ? await res.json() : null;
             if (listKeyRef.current !== keyAtCallTime) return;
             if (!res.ok) { setHasMore(false); return; }
 
-            let data = await res.json();
             if (!Array.isArray(data)) data = [];
 
             // Duplikate vermeiden (Race-Condition mit silent-refresh)
@@ -426,14 +436,18 @@ export default function EmailCenter() {
                 return;
             }
             const keyAtCallTime = listKey;
-            const refreshLimit = Math.min(Math.max(emailsRef.current.length, PAGE_SIZE), MAX_SEITE);
+            const bisher = () => (ladeNrRef.current.schluessel === keyAtCallTime ? emailsRef.current : []);
+            const refreshLimit = Math.min(Math.max(bisher().length, PAGE_SIZE), MAX_SEITE);
             const endpoint = buildEmailListUrl(activeFolder, 0, refreshLimit, nurUngelesen, verdacht.aktiv);
+            const nr = ++ladeNrRef.current.gestartet;
             const res = await fetch(endpoint);
-            if (listKeyRef.current !== keyAtCallTime) return; // Ordner/Filter gewechselt, alte Antwort verwerfen
             if (res.ok) {
                 const daten: unknown = await res.json();
+                // Ordner/Filter gewechselt oder schon etwas Frischeres gezeigt: alte Antwort verwerfen
+                if (listKeyRef.current !== keyAtCallTime || ladeNrRef.current.gezeigt > nr) return;
                 const neu = Array.isArray(daten) ? (daten as EmailItem[]) : [];
-                const ergebnis = stillAktualisiert(emailsRef.current, neu, refreshLimit);
+                const ergebnis = stillAktualisiert(bisher(), neu, refreshLimit);
+                ladeNrRef.current = { ...ladeNrRef.current, gezeigt: nr, schluessel: keyAtCallTime };
                 setEmails(ergebnis.emails);
                 setHasMore(ergebnis.hasMore);
                 folderCacheRef.current.set(keyAtCallTime, { ...ergebnis, timestamp: Date.now() });
@@ -502,6 +516,15 @@ export default function EmailCenter() {
         window.addEventListener(EMAILS_REFRESH_EVENT, handleEmailsRefresh);
         return () => window.removeEventListener(EMAILS_REFRESH_EVENT, handleEmailsRefresh);
     }, [refreshEmailsSilently, loadStats]);
+
+    // Nach „Synchronisieren“: aktuelle Liste (auch Suchtreffer), Ordnerzahlen und Glocke still neu laden.
+    const nachSynchronisierung = () => {
+        folderCacheRef.current.clear();
+        void refreshEmailsSilently();
+        void loadStats();
+        suche.stillNeuLaden();
+        refreshNotifications();
+    };
 
     // Deep-link: auto-open draft from query param ?draft=<id> (e.g. from ProjektEditor)
     useEffect(() => {
@@ -1180,6 +1203,7 @@ export default function EmailCenter() {
                 style={{ width: spalten.listenBreite }}
                 className="bg-white border-r border-slate-200 flex flex-col shrink-0 min-w-[280px]"
             >
+                <EmailSyncLeiste onSynchronisiert={nachSynchronisierung} />
                 {/* Besonderheiten des Ordners: nichts wird gelöscht (Spam, Newsletter, Papierkorb), eigene Entwürfe, „Nicht zugeordnet“ */}
                 {!(sucheAktiv && suche.modus === 'alle') && <OrdnerHinweis ordner={activeFolder} />}
                 {verdacht.aktiv && !sucheAktiv && <VerdachtFilterLeiste onAus={() => verdacht.setzen(false)} />}

@@ -74,12 +74,13 @@ public interface EmailRepository extends JpaRepository<Email, Long> {
   /**
    * Findet alle unzugeordneten Emails von BEKANNTEN Kunden
    * (deren Absender-Adresse EXAKT in kunden_emails, kunde_ansprechpartner, anfrage_kunden_emails oder
-   * projekt_kunden_emails vorkommt).
+   * projekt_kunden_emails vorkommt, als nackte Adresse oder als „Name &lt;adresse&gt;“).
    * Filtert Newsletter-Mails heraus.
    * Zusätzlich: Email-Sendedatum muss innerhalb von ±1 Monat zum Anlegedatum oder
    * Abschlussdatum
    * eines passenden Projekts oder Anfrages liegen (Karenzzeit).
    * Die Bedingung steht in {@link EmailOrdnerSql#NICHT_ZUGEORDNET} – die Suche im Ordner nutzt dieselbe.
+   * Dort steht auch, warum die Abfrage zuerst nach bekannten Absendern filtert.
    */
   @NativeQuery("SELECT DISTINCT e.* FROM email e WHERE " + EmailOrdnerSql.NICHT_ZUGEORDNET
       + " ORDER BY e.sent_at DESC")
