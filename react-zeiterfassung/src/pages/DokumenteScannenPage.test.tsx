@@ -450,3 +450,23 @@ describe('Berichtigen', () => {
         expect(screen.getByTestId('adresse')).toHaveTextContent(`/belege/${id}/positionen`)
     })
 })
+
+describe('Ware kontrollieren', () => {
+    it('führt aus der Liste und aus dem offenen Scan zur Lieferung', async () => {
+        testServer({ scans: [scan({ id: 1, nummer: 'LS-1', lieferungId: 77 }), scan({ id: 2, nummer: 'LS-2' })] })
+        zeige()
+        await userEvent.click(await screen.findByRole('button', { name: /Lieferschein LS-1/ }))
+        const offen = await screen.findByRole('dialog', { name: 'Lieferschein LS-1' })
+        expect(within(offen).getByRole('button', { name: 'Ware kontrollieren' })).toBeInTheDocument()
+        await userEvent.click(within(offen).getByRole('button', { name: 'Schließen' }))
+        // Der Scan ohne offene Lieferung bekommt keinen Knopf.
+        await userEvent.click(await screen.findByRole('button', { name: 'Ware kontrollieren' }))
+        expect(screen.getByText('/wareneingang/77')).toBeInTheDocument()
+    })
+    it('wartet, solange das Programm noch liest', async () => {
+        testServer({ scans: [scan({ id: neu(), stand: 'WIRD_GELESEN', lieferungId: 77 })] })
+        zeige()
+        await screen.findByText('Gespeichert, wird gelesen …')
+        expect(screen.queryByRole('button', { name: 'Ware kontrollieren' })).not.toBeInTheDocument()
+    })
+})

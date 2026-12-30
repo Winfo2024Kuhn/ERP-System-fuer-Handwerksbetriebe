@@ -123,4 +123,50 @@ class PositionsVergleichTest {
         assertThat(PositionsVergleich.vergleiche(List.of(), List.of()).passt()).isFalse();
         assertThat(PositionsVergleich.vergleiche(null, null).gleich()).isZero();
     }
+
+    // ===================== Paare =====================
+
+    private static List<PositionsVergleich.Paar> paare(List<AusgelesenePosition> a, List<AusgelesenePosition> b) {
+        return PositionsVergleich.paare(PositionsVergleich.merkmale(a), PositionsVergleich.merkmale(b));
+    }
+
+    @Test
+    void paareNennenDieStellenInBeidenListenAuchWennDieZweiteKleinerIst() {
+        var bestellt = List.of(ware("A-101", "Flachstahl", "10"), ware("A-102", "Rundrohr", "4"),
+                ware("A-103", "Winkel", "2"));
+        var geliefert = List.of(ware("A-103", "Winkel", "2"), ware("A-101", "Flachstahl", "6"));
+
+        assertThat(paare(bestellt, geliefert)).extracting(PositionsVergleich.Paar::a, PositionsVergleich.Paar::b)
+                .containsExactlyInAnyOrder(org.assertj.core.groups.Tuple.tuple(2, 0),
+                        org.assertj.core.groups.Tuple.tuple(0, 1));
+        assertThat(paare(geliefert, bestellt)).extracting(PositionsVergleich.Paar::a, PositionsVergleich.Paar::b)
+                .containsExactlyInAnyOrder(org.assertj.core.groups.Tuple.tuple(0, 2),
+                        org.assertj.core.groups.Tuple.tuple(1, 0));
+    }
+
+    @Test
+    void paarSagtObNummerOderTextGepasstHat() {
+        var nummer = paare(List.of(ware("A-101", "Flachstahl", "1")), List.of(ware("A101", "Ganz anderer Text", "1")));
+        assertThat(nummer).singleElement().satisfies(p -> {
+            assertThat(p.gleicheNummer()).isTrue();
+            assertThat(p.aehnlichkeit()).isEqualTo(1.0);
+        });
+        var text = paare(List.of(ware(null, "Flachstahl 50x5 S235JR 6m", "1")),
+                List.of(ware(null, "Flachstahl 60x5 S235JR 6m", "1")));
+        assertThat(text).singleElement().satisfies(p -> {
+            assertThat(p.gleicheNummer()).isFalse();
+            assertThat(p.aehnlichkeit()).isEqualTo(0.6);
+        });
+    }
+
+    @Test
+    void zaehlenUndPaareStimmenUeberein() {
+        var a = List.of(ware("A-101", "Flachstahl 50x5", "10"), ware(null, "Rundrohr 42,4 verzinkt", "4"),
+                ware(null, "Fracht frei Haus", "1"));
+        var b = List.of(ware("A-101", null, "10"), ware(null, "Rundrohr 42,4 verzinkt", "5"));
+
+        assertThat(vergleiche(a, b).gleich()).isEqualTo(paare(a, b).size()).isEqualTo(2);
+        assertThat(vergleiche(a, b).gleicheMenge()).isEqualTo(1);
+        assertThat(paare(a, List.of())).isEmpty();
+    }
 }

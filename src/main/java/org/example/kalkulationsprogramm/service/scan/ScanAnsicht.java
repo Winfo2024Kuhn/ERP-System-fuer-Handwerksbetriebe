@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.service.scan;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.Beleg;
@@ -12,6 +13,7 @@ import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.dto.ScanDto;
 import org.example.kalkulationsprogramm.repository.BelegPositionRepository;
 import org.example.kalkulationsprogramm.repository.LieferantName;
+import org.example.kalkulationsprogramm.service.wareneingang.LieferungZuScan;
 import org.springframework.stereotype.Component;
 
 /** Macht aus Belegen die Einträge der Handy-App. Was der Mitarbeiter nicht sehen darf, fehlt darin. */
@@ -24,6 +26,7 @@ public class ScanAnsicht {
 
     private final LieferantVorschlaege vorschlaege;
     private final BelegPositionRepository positionen;
+    private final LieferungZuScan lieferungen;
 
     ScanDto.Scan von(Beleg beleg, ScanRechte rechte) {
         return von(List.of(beleg), rechte).getFirst();
@@ -34,7 +37,9 @@ public class ScanAnsicht {
         List<LieferantName> aktive = belege.stream().anyMatch(b -> brauchtVorschlaege(b, ScanStand.von(b, jetzt)))
                 ? vorschlaege.aktive() : List.of();
         Set<Long> mitPositionen = mitPositionen(belege);
-        return belege.stream().map(b -> scan(b, ScanStand.von(b, jetzt), rechte, aktive, mitPositionen)).toList();
+        Map<Long, Long> lieferungZu = lieferungen.zu(belege);
+        return belege.stream().map(b -> scan(b, ScanStand.von(b, jetzt), rechte, aktive, mitPositionen,
+                lieferungZu.get(b.getId()))).toList();
     }
 
     private Set<Long> mitPositionen(List<Beleg> belege) {
@@ -69,7 +74,7 @@ public class ScanAnsicht {
     }
 
     private static ScanDto.Scan scan(Beleg b, ScanStand stand, ScanRechte rechte, List<LieferantName> aktive,
-                                     Set<Long> mitPositionen) {
+                                     Set<Long> mitPositionen, Long lieferungId) {
         ScanArt art = ScanArt.von(b.getDokumentTyp());
         boolean abgelehnt = b.istNichtAngenommen();
         boolean jetztErlaubt = abgelehnt && art != null && rechte.darf(b.getDokumentTyp());
@@ -84,6 +89,6 @@ public class ScanAnsicht {
                 abgelehnt || !rechte.betraegeSehen() ? null : b.getBetragBrutto(),
                 b.getAufteilungsModus(), abgelehnt && art != null ? meldung(art, jetztErlaubt) : null,
                 offenZumAendern(b, stand) && artErlaubt(b, rechte), hatVorschau(b),
-                jetztErlaubt, mitPositionen.contains(b.getId()), b.getVersion());
+                jetztErlaubt, mitPositionen.contains(b.getId()), lieferungId, b.getVersion());
     }
 }

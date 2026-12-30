@@ -112,7 +112,7 @@ class RestExceptionHandlerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.message").value(
-                        "Jemand anders hat diese Daten gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden."));
+                        "Jemand anders hat diese Daten gerade gespeichert. Deine Änderungen wurden nicht übernommen — bitte neu laden."));
     }
 
     @Test
@@ -140,7 +140,7 @@ class RestExceptionHandlerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.message").value(
-                        "Jemand anders hat diese Daten gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden."));
+                        "Jemand anders hat diese Daten gerade gespeichert. Deine Änderungen wurden nicht übernommen — bitte neu laden."));
     }
 
     @Test
@@ -152,7 +152,7 @@ class RestExceptionHandlerTest {
         mockMvc.perform(get("/test/optimistic-lock"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value(
-                        "Jemand anders hat diese Daten gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden."));
+                        "Jemand anders hat diese Daten gerade gespeichert. Deine Änderungen wurden nicht übernommen — bitte neu laden."));
 
         mockMvc.perform(get("/test/data-integrity"))
                 .andExpect(status().isConflict())

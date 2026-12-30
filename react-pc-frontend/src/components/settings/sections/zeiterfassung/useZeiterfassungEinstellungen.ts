@@ -16,5 +16,6 @@ export function useZeiterfassungEinstellungen() {
         steuerberater: useEinstellung('steuerberater', zeiterfassungApi.ladeSteuerberaterStundenart, 'Die Stunden für den Steuerberater konnten nicht geladen werden.'),
         datev: useEinstellung('datev', ladeDatev, 'Die DATEV-Einstellungen konnten nicht geladen werden.'),
         zugang: useEinstellung('zugang', zeiterfassungApi.ladeZugang, 'Die Einstellung konnte nicht geladen werden.'),
+        wareneingang: useEinstellung('wareneingang', zeiterfassungApi.ladeWareneingang, 'Die Einstellung für den Wareneingang konnte nicht geladen werden.'),
     };
 }

@@ -53,6 +53,11 @@ public final class MobileApiPolicy {
         route("GET", "/api/scans(?:/rechte|/" + ID + "(?:/vorschau)?)?"),
         route("POST", "/api/scans(?:/" + ID + "/gesehen)?"),
         route("PUT", "/api/scans/" + ID),
+        // Wareneingang: kontrollieren darf, wer Lieferscheine scannen darf (service/wareneingang).
+        route("GET", "/api/wareneingang/(?:stand|lieferungen(?:/" + ID + ")?)"),
+        route("POST", "/api/wareneingang/lieferungen/" + ID + "/kontrolle"),
+        route("GET", "/api/wareneingang/kontrollen/vorgang/[0-9a-fA-F-]{36}"),
+        route("POST", "/api/wareneingang/kontrollen/" + ID + "/fotos"),
         route("GET", "/api/buchhaltung/mobile/belege/" + ID),
         route("POST", "/api/buchhaltung/mobile/mwst-rechner"),
         route("PUT", "/api/buchhaltung/mobile/belege/" + ID + "/positionen"),

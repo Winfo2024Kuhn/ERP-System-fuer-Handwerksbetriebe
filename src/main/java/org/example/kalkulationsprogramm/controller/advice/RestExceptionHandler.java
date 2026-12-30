@@ -68,7 +68,7 @@ public class RestExceptionHandler {
                 ex.getPersistentClassName(), ex.getIdentifier());
         ApiError body = new ApiError(
                 HttpStatus.CONFLICT.value(),
-                "Jemand anders hat diese Daten gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden.",
+                "Jemand anders hat diese Daten gerade gespeichert. Deine Änderungen wurden nicht übernommen — bitte neu laden.",
                 null,
                 List.of(),
                 null

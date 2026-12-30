@@ -6,10 +6,10 @@ import org.example.kalkulationsprogramm.dto.CreateReklamationRequest;
 import org.example.kalkulationsprogramm.dto.LieferantReklamationDto;
 import org.example.kalkulationsprogramm.repository.*;
 import org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService;
-import org.example.kalkulationsprogramm.service.LieferantDateiablage;
 import org.example.kalkulationsprogramm.dto.Lieferant.LieferantBildDto;
 import org.example.kalkulationsprogramm.mapper.LieferantBildMapper;
 import org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes;
+import org.example.kalkulationsprogramm.service.reklamation.ReklamationErfassung;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -31,8 +31,7 @@ public class LieferantReklamationController {
     private final LieferantenRepository lieferantenRepository;
     private final LieferantDokumentRepository dokumentRepository;
     private final AnmeldeCodes anmeldeCodes;
-    private final LieferantBildRepository bildRepository;
-    private final LieferantDateiablage dateiablage;
+    private final ReklamationErfassung erfassung;
     private final AngemeldeterMitarbeiterService angemeldeterMitarbeiter;
 
     @GetMapping("/lieferant/{lieferantId}")
@@ -93,20 +92,12 @@ public class LieferantReklamationController {
                 ? mitarbeiterByToken(token)
                 : angemeldeterMitarbeiter.handelnderMitarbeiter(authentication).orElse(null);
 
-        LieferantReklamation reklamation = new LieferantReklamation();
-        reklamation.setLieferant(lieferant);
-        reklamation.setErstelltVon(mitarbeiter);
-        reklamation.setBeschreibung(request.getBeschreibung());
-        reklamation.setStatus(request.getStatus() != null ? request.getStatus() : ReklamationStatus.OFFEN);
-
-        if (request.getLieferscheinId() != null) {
-            var lieferschein = dokumentRepository.findById(request.getLieferscheinId()).orElse(null);
-            if (lieferschein != null && lieferschein.getLieferant().getId().equals(lieferantId)) {
-                reklamation.setLieferschein(lieferschein);
-            }
-        }
-
-        reklamation = reklamationRepository.save(reklamation);
+        LieferantDokument lieferschein = request.getLieferscheinId() == null ? null
+                : dokumentRepository.findById(request.getLieferscheinId())
+                        .filter(dokument -> dokument.getLieferant().getId().equals(lieferantId)).orElse(null);
+        LieferantReklamation reklamation = erfassung.legeAn(lieferant, lieferschein, mitarbeiter,
+                request.getBeschreibung(),
+                request.getStatus() != null ? request.getStatus() : ReklamationStatus.OFFEN);
         return ResponseEntity.status(HttpStatus.CREATED).body(mapToDto(reklamation));
     }
 
@@ -130,22 +121,7 @@ public class LieferantReklamationController {
         var mitarbeiter = mitarbeiterByToken(token);
 
         try {
-            // Die Endung kommt aus dem geprüften Bildtyp, nicht aus dem Namen des Absenders.
-            String endung = org.example.kalkulationsprogramm.service.MobileObjectAccessService
-                    .endungFuerBild(datei.getContentType());
-            // Derselbe Bilder-Ordner wie bei den übrigen Lieferantenbildern
-            var gespeichert = dateiablage.speichereBild(reklamation.getLieferant().getId(), datei, endung);
-
-            LieferantBild bild = new LieferantBild();
-            bild.setLieferant(reklamation.getLieferant());
-            bild.setReklamation(reklamation); // Link to reclamation
-            bild.setOriginalDateiname(gespeichert.originalDateiname());
-            bild.setGespeicherterDateiname(gespeichert.gespeicherterDateiname());
-            bild.setErstelltAm(java.time.LocalDateTime.now());
-            bild.setHochgeladenVon(mitarbeiter);
-
-            bild = bildRepository.save(bild);
-
+            LieferantBild bild = erfassung.speichereFoto(reklamation.getLieferant(), reklamation, mitarbeiter, datei);
             return ResponseEntity.status(HttpStatus.CREATED).body(LieferantBildMapper.zuDto(bild));
 
         } catch (IOException e) {

@@ -38,6 +38,8 @@ public final class ScanDto {
      * @param meldung            fertiger Satz, nur bei {@code NICHT_ERLAUBT}; Inhalte des Papiers fehlen dann
      * @param nachtraeglichErlaubt nicht angenommen, inzwischen darf der Mitarbeiter diese Art aber scannen
      * @param positionenGelesen  nur bei {@code TEILWEISE}: Es gibt Posten zum Anhaken
+     * @param lieferungId        Lieferschein, den noch jemand am Handy kontrollieren muss (auch das schon vorhandene
+     *                           aus einer E-Mail); {@code null}, wenn die Kontrolle ausgeschaltet oder schon erledigt ist
      * @param version            beim Ändern mitschicken; so überschreibt das Handy nichts, was es noch nicht kennt
      */
     public record Scan(Long id, ScanStand stand,
@@ -47,7 +49,7 @@ public final class ScanDto {
                        Long lieferantId, String lieferantName, String gelesenerLieferant,
                        List<Lieferant> lieferantVorschlaege, BigDecimal betragBrutto,
                        BelegAufteilungsModus aufteilung, String meldung, boolean aenderbar, boolean hatVorschau,
-                       boolean nachtraeglichErlaubt, boolean positionenGelesen, Long version) {
+                       boolean nachtraeglichErlaubt, boolean positionenGelesen, Long lieferungId, Long version) {
     }
 
     /**

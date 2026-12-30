@@ -81,8 +81,8 @@ export function useDokumentSpeichern({ dokument, formular, sicht, zuordnung, set
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(pruefung.payload),
             });
-            // Versionskonflikt: die Neu-laden-Meldung übernimmt, hier ist nichts weiter zu tun.
-            if (await pruefeAntwort(res)) return;
+            // 409: die Neu-laden-Meldung übernimmt. Der Server nennt den Grund, z. B. einen schon kontrollierten Lieferschein.
+            if (await pruefeAntwort(res, { serverMeldung: true })) return;
             if (!res.ok) throw new Error(await serverMeldung(res));
             const gespeichert: LieferantDokument = await res.json();
 

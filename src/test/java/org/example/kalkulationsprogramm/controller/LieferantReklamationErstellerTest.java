@@ -16,14 +16,13 @@ import org.example.kalkulationsprogramm.repository.LieferantBildRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantReklamationRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
-import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService;
 import org.example.kalkulationsprogramm.service.LieferantDateiablage;
 import org.junit.jupiter.api.BeforeEach;
+import org.example.kalkulationsprogramm.service.reklamation.ReklamationErfassung;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -40,7 +39,13 @@ class LieferantReklamationErstellerTest {
     @Mock private LieferantBildRepository bildRepository;
     @Mock private LieferantDateiablage dateiablage;
     @Mock private AngemeldeterMitarbeiterService angemeldeterMitarbeiter;
-    @InjectMocks private LieferantReklamationController controller;
+    private LieferantReklamationController controller;
+
+    @BeforeEach
+    void aufbauen() {
+        controller = new LieferantReklamationController(reklamationRepository, lieferantenRepository, dokumentRepository,
+                anmeldeCodes, new ReklamationErfassung(reklamationRepository, bildRepository, dateiablage), angemeldeterMitarbeiter);
+    }
 
     private final Authentication anmeldung = new UsernamePasswordAuthenticationToken("max", null);
 

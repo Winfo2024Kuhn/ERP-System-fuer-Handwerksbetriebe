@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
+import org.example.kalkulationsprogramm.service.wareneingang.WareneingangSchutz;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -20,34 +21,51 @@ public class ScanDokumentEntfernung {
     private final LieferantDokumentRepository dokumente;
     private final EmailAttachmentRepository mailAnhaenge;
     private final ScanDokumentSperren sperren;
+    private final WareneingangSchutz wareneingang;
 
     /**
      * @throws org.springframework.web.server.ResponseStatusException 409, siehe {@link ScanDokumentSperren}
      */
     void entferne(LieferantDokument dokument) {
         sperren.pruefeEntfernen(dokument);
-        nimmHeraus(dokument);
+        nimmHeraus(dokument, () -> wareneingang.pruefeEntfernen(dokument));
+    }
+
+    /**
+     * Das Papier gibt es beim Lieferanten schon: Das vorhandene Dokument übernimmt eine Wareneingangskontrolle.
+     *
+     * @throws org.springframework.web.server.ResponseStatusException 409, siehe {@link ScanDokumentSperren}; auch,
+     *                                                                wenn beide Lieferungen kontrolliert sind
+     */
+    void entferneZugunsten(LieferantDokument dokument, LieferantDokument vorhandenes) {
+        sperren.pruefeEntfernen(dokument);
+        nimmHeraus(dokument, () -> wareneingang.zieheUm(dokument, vorhandenes));
     }
 
     /**
      * Beim Storno des Belegs: Das nur aus dem Scan entstandene Dokument geht samt Zuordnung der Kosten.
      *
      * @return {@code false}, wenn es auch per E-Mail kam und deshalb stehen bleibt
-     * @throws org.springframework.web.server.ResponseStatusException 409, wenn genehmigt oder reklamiert
+     * @throws org.springframework.web.server.ResponseStatusException 409, wenn genehmigt, reklamiert oder
+     *                                                                am Handy kontrolliert
      */
     boolean entferneBeiStorno(LieferantDokument dokument) {
         sperren.pruefeStorno(dokument);
-        return nimmHeraus(dokument);
+        return nimmHeraus(dokument, () -> wareneingang.pruefeEntfernen(dokument));
     }
 
-    /** @return {@code false}, wenn nur die Verbindung zum Beleg gelöst wurde */
-    private boolean nimmHeraus(LieferantDokument dokument) {
+    /**
+     * @param vorDemLoeschen läuft nur, wenn das Dokument wirklich verschwindet
+     * @return {@code false}, wenn nur die Verbindung zum Beleg gelöst wurde
+     */
+    private boolean nimmHeraus(LieferantDokument dokument, Runnable vorDemLoeschen) {
         if (dokument.getAttachment() != null || dokument.getOriginalXmlDateiname() != null
                 || !mailAnhaenge.findByLieferantDokumentId(dokument.getId()).isEmpty()) {
             dokument.setBeleg(null);
             dokumente.saveAndFlush(dokument);
             return false;
         }
+        vorDemLoeschen.run();
         loeseKette(dokument);
         dokument.setBeleg(null);
         dokumente.saveAndFlush(dokument);

@@ -52,6 +52,8 @@ export interface Scan {
     positionenGelesen: boolean
     aenderbar: boolean
     hatVorschau: boolean
+    /** Die Lieferung zu diesem Lieferschein, solange ihre Ware noch zu kontrollieren ist. */
+    lieferungId: number | null
     /** Geht beim Speichern mit, damit niemand unbemerkt eine neuere Fassung überschreibt. */
     version: number
 }
@@ -114,6 +116,10 @@ export function lieferantText(scan: Scan): string | null {
     if (scan.lieferantName) return scan.lieferantName
     return scan.gelesenerLieferant ? `Gelesen: „${scan.gelesenerLieferant}“` : null
 }
+
+/** Lieferung, deren Ware jetzt kontrolliert werden kann. Solange das Programm liest, fehlen noch die Positionen. */
+export const kontrollierbareLieferung = (scan: Scan): number | null =>
+    scan.stand === 'WIRD_GELESEN' ? null : scan.lieferungId ?? null
 
 export interface StandAnzeige {
     /** Nur was Handeln braucht, ist farbig: gelb = ergänzen, rot = nicht angenommen. */

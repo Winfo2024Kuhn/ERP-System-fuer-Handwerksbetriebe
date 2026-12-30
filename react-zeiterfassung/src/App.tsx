@@ -91,7 +91,10 @@ import LieferantReklamationCreatePage from './pages/LieferantReklamationCreatePa
 import { LieferantReklamationenPage } from './pages/LieferantReklamationenPage'
 import LieferantLieferscheinePage from './pages/LieferantLieferscheinePage'
 import DokumenteScannenPage from './pages/DokumenteScannenPage'
+import WareneingangPage from './pages/WareneingangPage'
+import WareneingangKontrollePage from './pages/WareneingangKontrollePage'
 import { ScanImHintergrund } from './features/dokumente-scannen/ScanImHintergrund'
+import { WareneingangImHintergrund } from './features/wareneingang/WareneingangImHintergrund'
 import BelegPositionenAuswahlPage from './pages/BelegPositionenAuswahlPage'
 import MwstRechnerPage from './pages/MwstRechnerPage'
 import { LieferantReklamationDetailPage } from './pages/LieferantReklamationDetailPage'
@@ -381,6 +384,7 @@ function App() {
   return (
     <div className="h-full w-full bg-slate-50 flex flex-col">
       <ScanImHintergrund />
+      <WareneingangImHintergrund />
       <Routes>
         <Route path="/" element={<DashboardPage mitarbeiter={mitarbeiter} onLogout={handleLogout} syncStatus={syncStatus} abgleichNummer={abgleichNummer} onSync={syncData} />} />
         <Route path="/zeiterfassung" element={<ZeiterfassungPage mitarbeiter={mitarbeiter} />} />
@@ -404,6 +408,8 @@ function App() {
         <Route path="/kalender" element={<KalenderPage mitarbeiter={mitarbeiter} token={localStorage.getItem('zeiterfassung_token')} syncStatus={syncStatus} onSync={syncData} />} />
         <Route path="/kalender/termin/:datum/:key" element={<TerminDetailPage token={localStorage.getItem('zeiterfassung_token')} />} />
         <Route path="/dokumente-scannen" element={<DokumenteScannenPage />} />
+        <Route path="/wareneingang" element={<WareneingangPage />} />
+        <Route path="/wareneingang/:id" element={<WareneingangKontrollePage />} />
         <Route path="/belege" element={<Navigate to="/dokumente-scannen" replace />} /> {/* frühere Adresse */}
         <Route path="/belege/:id/positionen" element={<BelegPositionenAuswahlPage />} />
         <Route path="/mwst-rechner" element={<MwstRechnerPage />} />

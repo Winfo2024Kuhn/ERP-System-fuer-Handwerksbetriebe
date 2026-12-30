@@ -6,6 +6,7 @@ import org.example.kalkulationsprogramm.domain.LieferantDokumentProjektAnteil;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.repository.LieferantReklamationRepository;
+import org.example.kalkulationsprogramm.service.wareneingang.WareneingangSchutz;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
@@ -15,14 +16,16 @@ import java.util.Objects;
 
 /**
  * Wann ein Lieferanten-Dokument aus einem Scan weder verschwinden noch Lieferant oder Art wechseln darf: genehmigt,
- * schon zugeordnet oder reklamiert. Immer 409 mit einer Meldung für den Nutzer; das Speichern des Belegs wird dabei
- * ganz zurückgenommen, damit Beleg und Dokument nicht auseinanderlaufen.
+ * schon zugeordnet oder reklamiert; am Handy kontrolliert bleibt es ein Lieferschein. Immer 409 mit einer Meldung
+ * für den Nutzer; das Speichern des Belegs wird dabei ganz zurückgenommen, damit Beleg und Dokument nicht
+ * auseinanderlaufen.
  */
 @Component
 @RequiredArgsConstructor
 public class ScanDokumentSperren {
 
     private final LieferantReklamationRepository reklamationen;
+    private final WareneingangSchutz wareneingang;
 
     void pruefeEntfernen(LieferantDokument dokument) {
         if (istGenehmigt(dokument)) {
@@ -61,6 +64,7 @@ public class ScanDokumentSperren {
             throw konflikt("Zu diesem Lieferschein gibt es eine Reklamation. Lieferant und Art lassen sich deshalb "
                     + "nicht mehr ändern.");
         }
+        wareneingang.pruefeArtwechsel(dokument, neueArt);
     }
 
     /** Storno: Zugeordnete Kosten dürfen mitgehen, sie sollen danach ja nicht mehr zählen. */

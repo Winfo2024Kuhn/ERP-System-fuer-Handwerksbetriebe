@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -13,8 +14,9 @@ import org.example.kalkulationsprogramm.domain.AusgelesenePosition;
 import org.example.kalkulationsprogramm.domain.PositionsArt;
 
 /**
- * Vergleicht die Positionen zweier Lieferanten-Dokumente für die
- * Dokumentenkette.
+ * Vergleicht die Positionen zweier Lieferanten-Dokumente: für die Dokumentenkette
+ * zählt sie gleiche Positionen ({@link #vergleiche}), für den Wareneingang nennt sie
+ * die Paare selbst ({@link #paare}). Beides folgt derselben Zuordnung.
  *
  * <p>Zwischen Angebot und AB fallen Positionen weg oder kommen dazu, ein
  * Lieferschein deckt bei Teillieferungen nur einen Teil der AB ab. Deshalb
@@ -25,7 +27,7 @@ import org.example.kalkulationsprogramm.domain.PositionsArt;
  * oder – ohne Nummer – die Bezeichnungen überwiegend dieselben Wörter haben.
  * Nebenkosten und Rabatte zählen nicht mit: "Fracht" steht auf fast jedem Beleg.
  */
-final class PositionsVergleich {
+public final class PositionsVergleich {
 
     /** Ab diesem Wortanteil (Jaccard) gelten zwei Bezeichnungen als gleich. */
     static final double MIN_WORT_AEHNLICHKEIT = 0.6;
@@ -76,7 +78,18 @@ final class PositionsVergleich {
     }
 
     /** Eine Position, für den Vergleich vorbereitet. */
-    record Merkmal(String artikelnummer, Set<String> woerter, BigDecimal menge) {
+    public record Merkmal(String artikelnummer, Set<String> woerter, BigDecimal menge) {
+    }
+
+    /**
+     * Zwei zugeordnete Positionen.
+     *
+     * @param a             Stelle in der ersten Liste
+     * @param b             Stelle in der zweiten Liste
+     * @param gleicheNummer {@code true} = gleiche Artikelnummer, {@code false} = ähnliche Bezeichnung
+     * @param aehnlichkeit  Anteil gemeinsamer Wörter, bei gleicher Nummer immer 1
+     */
+    public record Paar(int a, int b, boolean gleicheNummer, double aehnlichkeit) {
     }
 
     /** Bereitet die Warenpositionen eines Dokuments vor; Nebenkosten/Rabatte fallen heraus. */
@@ -92,60 +105,70 @@ final class PositionsVergleich {
             if (p == null || (p.positionsArt() != null && p.positionsArt() != PositionsArt.WARE)) {
                 continue;
             }
-            String nummer = LieferantDokumentAbgleich.normalisiereNummer(p.externeArtikelnummer());
-            Set<String> woerter = woerter(p.bezeichnung());
-            if (nummer == null && woerter.size() < 2) {
-                continue; // weder Nummer noch aussagekräftiger Text
-            }
-            ergebnis.add(new Merkmal(nummer, woerter, p.menge()));
+            merkmal(p.externeArtikelnummer(), p.bezeichnung(), p.menge()).ifPresent(ergebnis::add);
         }
         return ergebnis;
     }
 
-    /**
-     * Vergleicht zwei vorbereitete Positionslisten. Jede Position wird höchstens
-     * einmal zugeordnet (gierig: zuerst Artikelnummern, dann Bezeichnungen).
-     */
+    /** Leer, wenn die Position weder eine Nummer noch einen aussagekräftigen Text hat. */
+    public static Optional<Merkmal> merkmal(String artikelnummer, String bezeichnung, BigDecimal menge) {
+        String nummer = LieferantDokumentAbgleich.normalisiereNummer(artikelnummer);
+        Set<String> woerter = woerter(bezeichnung);
+        return nummer == null && woerter.size() < 2 ? Optional.empty()
+                : Optional.of(new Merkmal(nummer, woerter, menge));
+    }
+
+    /** Zählt die Paare zweier vorbereiteter Positionslisten, siehe {@link #paare}. */
     static Ergebnis vergleiche(List<Merkmal> a, List<Merkmal> b) {
         if (a == null || b == null || a.isEmpty() || b.isEmpty()) {
             return Ergebnis.KEINS;
         }
-        List<Merkmal> klein = a.size() <= b.size() ? a : b;
-        List<Merkmal> gross = klein == a ? b : a;
-        boolean[] vergeben = new boolean[gross.size()];
-        int gleich = 0;
-        int gleicheMenge = 0;
-        boolean[] gefunden = new boolean[klein.size()];
+        List<Paar> paare = paare(a, b);
+        int gleicheMenge = (int) paare.stream().filter(p -> gleicheMenge(a.get(p.a()), b.get(p.b()))).count();
+        return new Ergebnis(paare.size(), Math.min(a.size(), b.size()), gleicheMenge);
+    }
+
+    /**
+     * Ordnet zwei vorbereitete Positionslisten einander zu. Jede Position kommt höchstens
+     * einmal vor (gierig: zuerst Artikelnummern, dann Bezeichnungen).
+     */
+    public static List<Paar> paare(List<Merkmal> a, List<Merkmal> b) {
+        if (a.size() > b.size()) {
+            return paare(b, a).stream()
+                    .map(p -> new Paar(p.b(), p.a(), p.gleicheNummer(), p.aehnlichkeit())).toList();
+        }
+        List<Paar> paare = new ArrayList<>();
+        boolean[] vergeben = new boolean[b.size()];
+        boolean[] gefunden = new boolean[a.size()];
 
         // 1. Durchgang: gleiche Artikelnummer
-        for (int i = 0; i < klein.size(); i++) {
-            Merkmal m = klein.get(i);
+        for (int i = 0; i < a.size(); i++) {
+            Merkmal m = a.get(i);
             if (m.artikelnummer() == null) {
                 continue;
             }
-            for (int j = 0; j < gross.size(); j++) {
-                if (!vergeben[j] && m.artikelnummer().equals(gross.get(j).artikelnummer())) {
+            for (int j = 0; j < b.size(); j++) {
+                if (!vergeben[j] && m.artikelnummer().equals(b.get(j).artikelnummer())) {
                     vergeben[j] = true;
                     gefunden[i] = true;
-                    gleich++;
-                    gleicheMenge += gleicheMenge(m, gross.get(j)) ? 1 : 0;
+                    paare.add(new Paar(i, j, true, 1));
                     break;
                 }
             }
         }
         // 2. Durchgang: ähnliche Bezeichnung (bester freier Kandidat)
-        for (int i = 0; i < klein.size(); i++) {
+        for (int i = 0; i < a.size(); i++) {
             if (gefunden[i]) {
                 continue;
             }
-            Merkmal m = klein.get(i);
+            Merkmal m = a.get(i);
             int bester = -1;
             double besteAehnlichkeit = MIN_WORT_AEHNLICHKEIT;
-            for (int j = 0; j < gross.size(); j++) {
-                if (vergeben[j] || widersprechendeNummern(m, gross.get(j))) {
+            for (int j = 0; j < b.size(); j++) {
+                if (vergeben[j] || widersprechendeNummern(m, b.get(j))) {
                     continue;
                 }
-                double aehnlichkeit = aehnlichkeit(m.woerter(), gross.get(j).woerter());
+                double aehnlichkeit = aehnlichkeit(m.woerter(), b.get(j).woerter());
                 if (aehnlichkeit >= besteAehnlichkeit) {
                     besteAehnlichkeit = aehnlichkeit;
                     bester = j;
@@ -153,11 +176,10 @@ final class PositionsVergleich {
             }
             if (bester >= 0) {
                 vergeben[bester] = true;
-                gleich++;
-                gleicheMenge += gleicheMenge(m, gross.get(bester)) ? 1 : 0;
+                paare.add(new Paar(i, bester, false, besteAehnlichkeit));
             }
         }
-        return new Ergebnis(gleich, klein.size(), gleicheMenge);
+        return paare;
     }
 
     /** Beide tragen eine Artikelnummer, aber verschiedene – dann hilft auch der gleiche Text nicht. */
@@ -172,7 +194,7 @@ final class PositionsVergleich {
     }
 
     /** Jaccard-Ähnlichkeit zweier Wortmengen. */
-    static double aehnlichkeit(Set<String> a, Set<String> b) {
+    public static double aehnlichkeit(Set<String> a, Set<String> b) {
         if (a.size() < 2 || b.size() < 2) {
             return 0;
         }

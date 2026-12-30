@@ -13,6 +13,7 @@ import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRe
 import org.example.kalkulationsprogramm.service.LieferantVorauskasseAutoAssigner;
 import org.example.kalkulationsprogramm.service.ZahlungsartMapper;
 import org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern;
+import org.example.kalkulationsprogramm.service.wareneingang.LieferscheinPositionen;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.ObjectMapper;
@@ -33,16 +34,19 @@ public class ScanDokumentAnlage {
     private final LieferantGeschaeftsdokumentRepository geschaeftsdaten;
     private final LieferantVorauskasseAutoAssigner vorauskasse;
     private final BankverbindungNachBelegSpeichern bankverbindung;
+    private final LieferscheinPositionen lieferscheinPositionen;
     private final ObjectMapper objectMapper;
 
     public ScanDokumentAnlage(LieferantDokumentRepository dokumente,
                               LieferantGeschaeftsdokumentRepository geschaeftsdaten,
                               LieferantVorauskasseAutoAssigner vorauskasse,
-                              BankverbindungNachBelegSpeichern bankverbindung, ObjectMapper objectMapper) {
+                              BankverbindungNachBelegSpeichern bankverbindung,
+                              LieferscheinPositionen lieferscheinPositionen, ObjectMapper objectMapper) {
         this.dokumente = dokumente;
         this.geschaeftsdaten = geschaeftsdaten;
         this.vorauskasse = vorauskasse;
         this.bankverbindung = bankverbindung;
+        this.lieferscheinPositionen = lieferscheinPositionen;
         // Die gespeicherte KI-Antwort enthält Felder, die das DTO nicht kennt.
         this.objectMapper = objectMapper.rebuild().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
     }
@@ -82,6 +86,7 @@ public class ScanDokumentAnlage {
         }
         daten.setAnalysiertAm(LocalDateTime.now());
         geschaeftsdaten.save(daten);
+        lieferscheinPositionen.nachAnlage(beleg, dokument);
         vorauskasse.applyIfApplicable(dokument);
         log.info("Lieferanten-Dokument aus Beleg erzeugt: Beleg {} -> LieferantDokument {} ({})",
                 beleg.getId(), dokument.getId(), stand.typ());

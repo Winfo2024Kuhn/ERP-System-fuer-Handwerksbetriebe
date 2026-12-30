@@ -30,6 +30,7 @@ import org.example.kalkulationsprogramm.service.LieferantGeschaeftsdatenUebernah
 import org.example.kalkulationsprogramm.service.LieferantDokumentService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
 import org.example.kalkulationsprogramm.service.offeneposten.FreigegebeneRechnungSperre;
+import org.example.kalkulationsprogramm.service.wareneingang.WareneingangSchutz;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ContentDisposition;
@@ -67,6 +68,7 @@ public class LieferantDokumentController {
     private final DatensatzLockService dokumentLockService;
     private final LieferantDokumentDateiService dokumentDateiService;
     private final FreigegebeneRechnungSperre freigabeSperre;
+    private final WareneingangSchutz wareneingang;
 
     private FrontendUserPrincipal principal(Authentication authentication) {
         if (authentication == null || authentication.getPrincipal() == null) {
@@ -121,6 +123,7 @@ public class LieferantDokumentController {
                 if (!sichtbar.contains(neuerTyp)) {
                     return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
                 }
+                wareneingang.pruefeArtwechsel(dokument, neuerTyp);
                 dokument.setTyp(neuerTyp);
             } catch (IllegalArgumentException ignored) {
                 // Ungültiger Typ - ignorieren

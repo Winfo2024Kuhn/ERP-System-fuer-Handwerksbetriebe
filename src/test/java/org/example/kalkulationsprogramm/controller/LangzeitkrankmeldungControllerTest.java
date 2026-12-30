@@ -162,7 +162,7 @@ class LangzeitkrankmeldungControllerTest {
                                 """))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value(
-                        "Jemand anders hat diese Daten gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden."));
+                        "Jemand anders hat diese Daten gerade gespeichert. Deine Änderungen wurden nicht übernommen — bitte neu laden."));
     }
 
     /**
@@ -183,7 +183,7 @@ class LangzeitkrankmeldungControllerTest {
         mockMvc.perform(requestBuilder)
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value(
-                        "Jemand anders hat diese Daten gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden."));
+                        "Jemand anders hat diese Daten gerade gespeichert. Deine Änderungen wurden nicht übernommen — bitte neu laden."));
     }
 
     static Stream<Arguments> aendierendeEndpunkteOhneAendernPut() {

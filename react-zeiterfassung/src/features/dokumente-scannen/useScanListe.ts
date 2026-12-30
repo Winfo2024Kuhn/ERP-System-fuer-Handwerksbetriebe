@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { mischeErsteSeite, mischeScans, scanTitel, standAnzeige, type Scan } from './scan'
-import { ladeScan, ladeScans, ScanFehler, SCANS_JE_SEITE } from './scanApi'
+import { ApiFehler } from '../../lib/apiAnfrage'
+import { ladeScan, ladeScans, SCANS_JE_SEITE } from './scanApi'
 import { beiErgebnis, meldeStand, scanSeiteOffen } from './scanBeobachter'
 import { beiHochgeladen } from './scanWarteschlange'
 
-const fehlerText = (fehler: unknown) => fehler instanceof ScanFehler ? fehler.message : 'Deine Scans konnten nicht geladen werden.'
+const fehlerText = (fehler: unknown) => fehler instanceof ApiFehler ? fehler.message : 'Deine Scans konnten nicht geladen werden.'
 
 /** Eigene Scans vom Server: laden, nachladen und auf dem Laufenden halten. */
 export function useScanListe() {
@@ -44,7 +45,7 @@ export function useScanListe() {
         uebernehme(scan)
         return null
     }, (f: unknown) => {
-        if (!(f instanceof ScanFehler)) return 'Der Scan konnte nicht geladen werden.'
+        if (!(f instanceof ApiFehler)) return 'Der Scan konnte nicht geladen werden.'
         if (f.status !== 404) return f.message
         entferne(id)
         return 'Diesen Scan gibt es nicht mehr.'

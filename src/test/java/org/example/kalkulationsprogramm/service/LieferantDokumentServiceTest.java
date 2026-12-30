@@ -60,6 +60,9 @@ class LieferantDokumentServiceTest {
     @Mock
     private LieferantDateiablage dateiablage;
 
+    @Mock
+    private org.example.kalkulationsprogramm.service.wareneingang.WareneingangSchutz wareneingang;
+
     @InjectMocks
     private LieferantDokumentService service;
 
@@ -394,6 +397,22 @@ class LieferantDokumentServiceTest {
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("Eine Rechnung muss aufbewahrt werden und kann deshalb nicht gelöscht werden. "
                             + "Ist das Dokument gar keine Rechnung, bitte zuerst die Art auf „Sonstiges“ ändern.");
+        }
+
+        /** Sonst scheiterte das Löschen erst am Fremdschlüssel. */
+        @Test
+        @DisplayName("Kontrollierter Lieferschein bleibt, der Satz nennt das Ausblenden")
+        void kontrollierterLieferscheinBleibt() {
+            LieferantDokument dokument = new LieferantDokument();
+            dokument.setId(3L);
+            dokument.setTyp(LieferantDokumentTyp.LIEFERSCHEIN);
+            given(dokumentRepository.findById(3L)).willReturn(Optional.of(dokument));
+            given(wareneingang.istKontrolliert(dokument)).willReturn(true);
+
+            assertThatThrownBy(() -> service.loescheDokument(3L, "admin"))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("kontrolliert").hasMessageContaining("ausblenden");
+            verify(dokumentRepository, never()).delete(any(LieferantDokument.class));
         }
 
         @Test

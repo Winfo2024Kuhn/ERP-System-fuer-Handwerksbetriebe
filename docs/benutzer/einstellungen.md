@@ -117,6 +117,7 @@ Unter **Einstellungen → Zeiterfassung**:
 - „DATEV“: siehe [DATEV-Export](datev-lodas-export.md). Oben rechts in der Karte schaltest du zwischen „Zugang & Stunden“, „Lohnarten“ und „Mitarbeiter“ um; ein „Speichern“ gilt für alle drei.
 - „Link und QR-Codes“: die Adresse der Handy-App zum Kopieren und der Weg zum Mitarbeiter, dort „QR-Code“.
 - „Zugang von unterwegs“: wie die Handys die App außerhalb des Büros erreichen. Empfohlen ist die Tailscale-App auf jedem Handy. Ohne App geht es mit „Über Tailscale Funnel freigeben“: Dann ist nur die Zeiterfassung aus dem Internet erreichbar, der Rest des ERP bleibt gesperrt. Die Schritte für beide Wege stehen in der Karte, Einzelheiten in der [Installationsanleitung](../INSTALLATION.md#variante-1b-tailscale-funnel--handys-ohne-tailscale-app).
+- „Wareneingang“: „Nur Lieferschein scannen“ ist voreingestellt. Mit „Erweiterte Wareneingangskontrolle“ prüfen deine Leute am Handy, ob die gelieferte Ware zur Bestellung passt. Mängel kommen als Reklamation ins Büro. Siehe [Ware angekommen](wareneingang.md).
 
 ## Kalender: Website-Anfragen und wer was sieht
 

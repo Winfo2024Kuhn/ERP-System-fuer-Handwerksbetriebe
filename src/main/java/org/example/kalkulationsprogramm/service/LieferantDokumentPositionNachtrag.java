@@ -59,7 +59,13 @@ public class LieferantDokumentPositionNachtrag {
         return ergaenzt;
     }
 
-    private int uebernimm(Long id) {
+    /**
+     * Ein einzelnes Dokument, in der Transaktion des Aufrufers.
+     *
+     * @param id ID der Geschäftsdaten (= ID des Dokuments)
+     * @return Anzahl übernommener Positionen; 0 auch, wenn das Dokument schon welche hat
+     */
+    public int uebernimm(Long id) {
         LieferantGeschaeftsdokument gd = geschaeftsdokumentRepository.findById(id).orElse(null);
         if (gd == null || gd.getAiRawJson() == null || gd.getDokument() == null) {
             return 0;

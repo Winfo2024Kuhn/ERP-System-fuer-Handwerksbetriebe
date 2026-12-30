@@ -65,6 +65,7 @@ export async function stubbeEinstellungen(page: Page, optionen: { abteilungen?: 
         '/api/settings/zeiterfassung': { eingefuehrtAm: '2025-03-01' },
         '/api/settings/urlaubsverfall': { verfaellt: true, tag: 31, monat: 3 },
         '/api/settings/urlaub-eintrittsjahr': { mehrurlaubAnteilig: false },
+        '/api/einstellungen/wareneingang': { erweitert: false },
         '/api/settings/zeitkorrekturen': { nachtraeglichErlaubt: false },
         '/api/settings/steuerberater-stundenart': { stundenart: null },
         '/api/settings/zeiterfassung-zugang': { funnelFreigegeben: false, adresse: 'https://erp.example.test' },

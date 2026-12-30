@@ -295,7 +295,7 @@ test.describe('Schwebende Meldungen bei offenem Dialog', () => {
                 route,
                 {
                     message:
-                        'Jemand anders hat diese Daten gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden.',
+                        'Jemand anders hat diese Daten gerade gespeichert. Deine Änderungen wurden nicht übernommen — bitte neu laden.',
                 },
                 409,
             );
@@ -349,7 +349,7 @@ test.describe('Schwebende Meldungen bei offenem Dialog', () => {
                 route,
                 {
                     message:
-                        'Jemand anders hat diese Daten gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden.',
+                        'Jemand anders hat diese Daten gerade gespeichert. Deine Änderungen wurden nicht übernommen — bitte neu laden.',
                 },
                 409,
             );

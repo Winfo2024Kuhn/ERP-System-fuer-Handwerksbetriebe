@@ -12,7 +12,7 @@ import { einheitlicheSchrift, inhalt } from './hilfen/seite';
 /** Themen, die bei üblichen Daten ohne Scrollen auf 14 Zoll passen. Lange Listen (Rechte, KI-Funktionen, …) fehlen bewusst. */
 const PASST_AUF_EINEN_SCHIRM = [
     'email', 'ki/anbieter', 'ki/webseite', 'zeiterfassung/start', 'zeiterfassung/resturlaub', 'zeiterfassung/eintrittsjahr', 'zeiterfassung/zeitkorrekturen',
-    'zeiterfassung/steuerberater', 'zeiterfassung/datev', 'zeiterfassung/handy', 'zeiterfassung/unterwegs', 'kalender/anfragen', 'kalender/sichtbarkeit', 'telefon/fritzbox',
+    'zeiterfassung/steuerberater', 'zeiterfassung/datev', 'zeiterfassung/handy', 'zeiterfassung/unterwegs', 'zeiterfassung/wareneingang', 'kalender/anfragen', 'kalender/sichtbarkeit', 'telefon/fritzbox',
     'telefon/rechner', 'telefon/telefonbuch', 'telefon/abrufen', 'ids', 'nummern/auftraege', 'nummern/dokumente', 'nummern/anfragen',
     'nummern/protokoll', 'dateien/ablageort', 'dateien/oeffnen', 'berechtigungen/abteilungen',
 ];

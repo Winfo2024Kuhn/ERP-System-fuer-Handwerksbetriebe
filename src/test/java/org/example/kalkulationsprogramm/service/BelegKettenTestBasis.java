@@ -72,7 +72,13 @@ import tools.jackson.databind.ObjectMapper;
         org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungAbgleich.class,
         org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern.class, SystemSettingsService.class,
         LieferantDokumentPositionService.class, LieferantDokumentPositionLeser.class,
-        LieferantDokumentDateiService.class, BelegKettenTestBasis.Konfiguration.class })
+        LieferantDokumentDateiService.class, LieferantDokumentPositionNachtrag.class,
+        org.example.kalkulationsprogramm.service.wareneingang.WareneingangEinstellung.class,
+        org.example.kalkulationsprogramm.service.wareneingang.WareneingangSchutz.class,
+        org.example.kalkulationsprogramm.service.wareneingang.LieferscheinPositionen.class,
+        org.example.kalkulationsprogramm.service.wareneingang.LieferscheinNachlesen.class,
+        org.example.kalkulationsprogramm.service.wareneingang.LaufendesNachlesen.class,
+        BelegKettenTestBasis.Konfiguration.class })
 abstract class BelegKettenTestBasis {
 
     @TestConfiguration
@@ -136,6 +142,8 @@ abstract class BelegKettenTestBasis {
     @AfterEach
     void raeumeAuf() {
         tx.executeWithoutResult(status -> {
+            em.createQuery("DELETE FROM WareneingangKontrolle").executeUpdate();
+            em.createQuery("DELETE FROM LieferantDokumentPosition").executeUpdate();
             em.createQuery("DELETE FROM BelegKostenstellenAnteil").executeUpdate();
             em.createQuery("DELETE FROM LieferantDokumentProjektAnteil").executeUpdate();
             sperreRepository.deleteAll();

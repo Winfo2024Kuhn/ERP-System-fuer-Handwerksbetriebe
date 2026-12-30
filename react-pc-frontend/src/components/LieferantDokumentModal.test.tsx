@@ -431,7 +431,7 @@ describe('LieferantDokumentModal', () => {
                     new Response(
                         JSON.stringify({
                             message:
-                                'Jemand anders hat diese Daten gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden.',
+                                'Jemand anders hat diese Daten gerade gespeichert. Deine Änderungen wurden nicht übernommen — bitte neu laden.',
                         }),
                         { status: 409 }
                     ),
@@ -445,6 +445,21 @@ describe('LieferantDokumentModal', () => {
 
             expect(await screen.findByText('Nicht gespeichert')).toBeInTheDocument();
             expect(onSave).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['nennt bei 409 den Grund vom Server', { code: 'KONTROLLIERT', message: 'Diese Lieferung wurde schon kontrolliert. Sie muss ein Lieferschein bleiben.' }, /muss ein Lieferschein bleiben/],
+            ['hat bei 409 ohne Text einen eigenen Satz', null, /Jemand anders hat dieses Dokument gerade gespeichert/],
+        ])('%s', async (_name, body, text) => {
+            const user = userEvent.setup();
+            const fetchMock = buildFetchMock({ put: () => new Response(body && JSON.stringify(body), { status: 409 }) });
+            global.fetch = fetchMock as unknown as typeof fetch;
+
+            renderModal();
+            await screen.findByRole('button', { name: 'Fertig' });
+            await user.click(screen.getByRole('button', { name: 'Speichern' }));
+
+            expect(await screen.findByText(text)).toBeInTheDocument();
         });
 
         it('zeigt bei 400 die Meldung des Servers in Toast und Dialog', async () => {

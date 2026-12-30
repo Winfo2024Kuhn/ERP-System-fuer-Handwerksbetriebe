@@ -59,7 +59,7 @@ class ProjektControllerTest {
 
         /** Standardmeldung des RestExceptionHandler bei einem Versionskonflikt (@Version). */
         private static final String VERSIONSKONFLIKT =
-                        "Jemand anders hat diese Daten gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden.";
+                        "Jemand anders hat diese Daten gerade gespeichert. Deine Änderungen wurden nicht übernommen — bitte neu laden.";
 
         @Autowired
         private MockMvc mockMvc;

@@ -52,7 +52,8 @@ Die `SecurityConfig` hat fünf Filterketten, geprüft in dieser Reihenfolge:
    `/api/arbeitsgaenge/**`, `/api/abwesenheit/**`, die Reklamationspfade
    `/api/reklamationen/lieferant/**`, `/api/reklamationen/*` und
    `/api/reklamationen/*/bilder`, `/api/zeitverwaltung/feiertage/zwischen`,
-   `/api/buchhaltung/mobile/**`, `/api/scans/**` und `/api/spracheingabe/**`.
+   `/api/buchhaltung/mobile/**`, `/api/scans/**`, `/api/wareneingang/**` und
+   `/api/spracheingabe/**`.
    Angemeldet ist man hier per PC-Sitzung **oder** per Mitarbeiter-Token
    (Header `X-Auth-Token`, Parameter `token`, Token im Pfad, bei lesenden
    Aufrufen auch Cookie `ze_token`). Mit Token sind nur die Aufrufe erlaubt,
@@ -141,6 +142,9 @@ Administratoren immer; `FirmendokumentZugriff`).
 - `GET /api/zeitverwaltung/feiertage/zwischen`
 - `GET /api/scans/rechte`, `GET`/`POST /api/scans`, `GET`/`PUT /api/scans/{id}`,
   `GET /api/scans/{id}/vorschau`, `POST /api/scans/{id}/gesehen`
+- `GET /api/wareneingang/stand`, `GET /api/wareneingang/lieferungen`, `GET /api/wareneingang/lieferungen/{id}`,
+  `POST /api/wareneingang/lieferungen/{id}/kontrolle`, `GET /api/wareneingang/kontrollen/vorgang/{vorgangId}`,
+  `POST /api/wareneingang/kontrollen/{id}/fotos`
 - `GET /api/buchhaltung/mobile/belege/{id}`, `PUT /api/buchhaltung/mobile/belege/{id}/positionen`,
   `POST /api/buchhaltung/mobile/mwst-rechner`
 - `POST /api/spracheingabe/transkribieren`, `GET /api/spracheingabe/verfuegbar`
@@ -2165,7 +2169,7 @@ Einzelne Belege. Was jemand darf, regeln die Beleg-Rechte der Abteilung (sehen, 
 - `lieferantId`: `0` oder negativ entfernt den Lieferanten; unbekannte ID → 400.
 - `dokumentTyp`: `RECHNUNG`, `GUTSCHRIFT`, `LIEFERSCHEIN`, `ANGEBOT`, `AUFTRAGSBESTAETIGUNG`, `SONSTIG`. Anderes → 400, der schon gespeicherte Wert ist immer erlaubt. Am festgeschriebenen Beleg gesperrt (409 mit `hinweis`).
 - `zahlungsstatus` (`BEZAHLT`, `OFFEN`) mit `bezahltAm`: schlägt die KI, auch ohne erkannte Art. `BEZAHLT` ohne `bezahltAm` nimmt bei Bar, Karte und Kassen-Ausgabe das Belegdatum, sonst heute. `OFFEN` ohne Lieferant → 400 `{message: "Bitte wähle aus, von wem die Rechnung ist."}`.
-- 409 `{message}` ohne `projizierterSaldo`: Lieferant oder Art ändern oder Lieferant entfernen, wenn das Dokument genehmigt, reklamiert oder schon zugeordnet ist (Ausnahme: ein zugeordnetes Angebot oder Lieferschein darf zur Rechnung werden).
+- 409 `{message}` ohne `projizierterSaldo`: Lieferant oder Art ändern oder Lieferant entfernen, wenn das Dokument genehmigt, reklamiert oder schon zugeordnet ist; Art ändern oder Lieferant entfernen auch, wenn die Lieferung am Handy kontrolliert wurde (Ausnahme: ein zugeordnetes Angebot oder Lieferschein darf zur Rechnung werden).
 - 409 `{message: "Der neue Betrag ist kleiner als die verteilten Kosten. Pass zuerst die Zuordnung unter Bestellungen an."}`: Fest in Euro verteilte Kosten passen nicht mehr in den neuen Betrag.
 
 `uebernahme` in der Antwort (nur hier gefüllt) sagt, was in den Bestellungen passiert ist:
@@ -2196,7 +2200,33 @@ Einzelne Belege. Was jemand darf, regeln die Beleg-Rechte der Abteilung (sehen, 
 
 Fehler `{message}`: 400 falsche Eingabe oder Datei, 401 nicht angemeldet, 403 kein Recht, 404 fremd oder nicht vorhanden, 409 wird gerade gelesen, vom Büro schon bearbeitet oder inzwischen geändert.
 
-Im Scan: `nachtraeglichErlaubt` (nicht angenommen, Art inzwischen erlaubt), `positionenGelesen` (nur bei `TEILWEISE`: es gibt Posten zum Anhaken), `version` (beim Ändern mitschicken).
+Im Scan: `nachtraeglichErlaubt` (nicht angenommen, Art inzwischen erlaubt), `positionenGelesen` (nur bei `TEILWEISE`: es gibt Posten zum Anhaken), `lieferungId` (Lieferschein, der noch zu kontrollieren ist, sonst `null`; siehe [WARENEINGANG.md](WARENEINGANG.md)), `version` (beim Ändern mitschicken).
+
+### WareneingangController
+
+**Basis-URL:** `/api/wareneingang` (nur Handy-App, wie `ScanController`; PC-Sitzung → 403)
+
+„Ware angekommen“. Felder, Regeln und Meldungen: [WARENEINGANG.md](WARENEINGANG.md). Keine Antwort enthält Preise.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/stand` | `erweitert`, `darfKontrollieren`, `offen` (Lieferungen der letzten 60 Tage); antwortet immer |
+| `GET` | `/lieferungen` | Offene Lieferungen, neueste zuerst (`suche`, `page`, `size` Standard 25, höchstens 50); ohne Suche nur 60 Tage |
+| `GET` | `/lieferungen/{id}` | Positionen im Vergleich mit der Bestellung, mit `stand` (Prüfwert für die Kontrolle) und `positionenWerdenGelesen` |
+| `POST` | `/lieferungen/{id}/kontrolle` | Kontrolle speichern (201), `stand` aus der Lieferung ist Pflicht, aus Mängeln entsteht eine Reklamation. Derselbe `vorgangId` → dieselbe Antwort |
+| `GET` | `/kontrollen/vorgang/{vorgangId}` | Verlorene Antwort nachfragen: eigene Kontrolle zu diesem Vorgang, sonst 404. Speichert nichts, geht auch bei ausgeschalteter Kontrolle |
+| `POST` | `/kontrollen/{id}/fotos` | Foto (`datei`, `fotoId`, optional `positionId`), höchstens 20 je Kontrolle |
+
+Fehler `{message}`: 400 falsche Eingabe, 401, 403 darf keine Lieferscheine scannen, 404 nicht vorhanden, 409 zusätzlich mit `code`: `SCHON_KONTROLLIERT`, `NEU_GELESEN`, `AUSGESCHALTET`, `ANDERE_LIEFERUNG`, `WIRD_GESPEICHERT`.
+
+### WareneingangEinstellungController
+
+**Basis-URL:** `/api/einstellungen/wareneingang` (nur PC)
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `` | `{"erweitert": bool}`, jeder Angemeldete |
+| `PUT` | `` | Umschalten, nur Admin; ohne `erweitert` 400 |
 
 ### BelegBuchhaltungController
 
@@ -2812,6 +2842,8 @@ Alphabetisch, noch nicht alle Controller sind eingetragen. „Endpunkte“ zähl
 | 56d | `LieferantBildController` | `/api/lieferanten` | 5 | 7 |
 | 56e | `LieferantEmailVersandController` | `/api/lieferanten` | 1 | 7 |
 | 57 | `LieferantReklamationController` | `/api/reklamationen` | 7 | 7 |
+| 57a | `WareneingangController` | `/api/wareneingang` | 6 | 14 |
+| 57b | `WareneingangEinstellungController` | `/api/einstellungen/wareneingang` | 2 | 14 |
 | 58 | `LieferantWartungController` | `/api/admin/lieferanten` | 1 | 7 |
 | 59 | `LohnabrechnungController` | `/api/lohnabrechnungen` | 14 | 12 |
 | 59a | `LohnSammelController` | `/api/lohnabrechnungen/sammel` | 2 | 12 |

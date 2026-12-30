@@ -1,15 +1,15 @@
 import { useSyncExternalStore } from 'react'
-import { AlertTriangle, Info, Loader2, RefreshCw, ScanLine } from 'lucide-react'
+import { Info, Loader2, ScanLine } from 'lucide-react'
+import { LadeFehler } from '../../components/LadeFehler'
 import { useConfirm } from '../../components/ui/confirm-dialog'
+import { ZWEITKNOPF } from '../../components/ui/knoepfe'
 import { useToast } from '../../components/ui/toast'
 import type { Scan } from './scan'
-import { ScanFehler } from './scanApi'
+import { ApiFehler } from '../../lib/apiAnfrage'
 import { LokaleKarte } from './LokaleKarte'
 import { ScanKarte } from './ScanKarte'
 import { abonniereLokaleScans, erneutVersuchen, lokaleScans, loescheLokalenScan, type LokalerScan } from './scanWarteschlange'
 import type { useScanListe } from './useScanListe'
-
-const KNOPF = 'flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 font-semibold text-slate-900 active:bg-slate-100 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500'
 
 /** Oben, was noch auf dem Handy liegt, darunter die Scans vom Server, neueste zuerst. */
 export function ScanListe({ liste, onOeffnen }: { liste: ReturnType<typeof useScanListe>; onOeffnen: (scan: Scan) => void }) {
@@ -35,7 +35,7 @@ export function ScanListe({ liste, onOeffnen }: { liste: ReturnType<typeof useSc
         erneutVersuchen(scan.id).catch(() => toast.error('Scan konnte nicht hochgeladen werden.'))
     }
     const mehr = () => {
-        liste.mehrLaden().catch((f: unknown) => toast.error(f instanceof ScanFehler ? f.message : 'Weitere Scans konnten nicht geladen werden.'))
+        liste.mehrLaden().catch((f: unknown) => toast.error(f instanceof ApiFehler ? f.message : 'Weitere Scans konnten nicht geladen werden.'))
     }
 
     return (
@@ -48,19 +48,7 @@ export function ScanListe({ liste, onOeffnen }: { liste: ReturnType<typeof useSc
             )}
             {lokal.map(scan => <LokaleKarte key={scan.id} scan={scan} onErneut={erneut} onLoeschen={s => void loesche(s)} />)}
 
-            {liste.fehler && (
-                <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4">
-                    <p className="flex items-start gap-2 text-sm font-medium text-amber-900">
-                        <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-                        {/* Eigenes Element, damit der Satz allein vorgelesen wird. */}
-                        <span>{liste.fehler}</span>
-                    </p>
-                    <button type="button" onClick={() => void liste.neuLaden()} className={KNOPF}>
-                        <RefreshCw aria-hidden="true" className="h-4 w-4" />
-                        Neu laden
-                    </button>
-                </div>
-            )}
+            {liste.fehler && <LadeFehler text={liste.fehler} onNeuLaden={() => void liste.neuLaden()} />}
 
             {!liste.geladen && (
                 <div role="status" aria-label="Scans werden geladen" className="space-y-3">
@@ -79,7 +67,7 @@ export function ScanListe({ liste, onOeffnen }: { liste: ReturnType<typeof useSc
             {liste.scans.map(scan => <ScanKarte key={scan.id} scan={scan} onOeffnen={onOeffnen} />)}
 
             {liste.hatMehr && (
-                <button type="button" onClick={mehr} disabled={liste.laedtMehr} className={KNOPF}>
+                <button type="button" onClick={mehr} disabled={liste.laedtMehr} className={ZWEITKNOPF}>
                     {liste.laedtMehr && <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" />}
                     Mehr laden
                 </button>

@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlertTriangle, Building2, ListChecks, Loader2, X } from 'lucide-react'
+import { AlertTriangle, Building2, ListChecks, Loader2, PackageCheck, X } from 'lucide-react'
 import { SupplierSelectionModal } from '../../components/SupplierSelectionModal'
 import { Select } from '../../components/ui/select-custom'
 import { useConfirm } from '../../components/ui/confirm-dialog'
+import { HAUPTKNOPF, ZWEITKNOPF } from '../../components/ui/knoepfe'
 import { useToast } from '../../components/ui/toast'
-import { ART_BELEG, istAufteilbar, lieferantText, scanTitel, standAnzeige, type Scan, type ScanAufteilung, type ScanRechte } from './scan'
-import { ScanFehler, speichereAenderung } from './scanApi'
+import { kontrollAdresse } from '../wareneingang/wareneingangWege'
+import { ART_BELEG, istAufteilbar, kontrollierbareLieferung, lieferantText, scanTitel, standAnzeige, type Scan, type ScanAufteilung, type ScanRechte } from './scan'
+import { ApiFehler } from '../../lib/apiAnfrage'
+import { speichereAenderung } from './scanApi'
 import { betragText, datumText } from './anzeige'
-import { Auswahl } from './Auswahl'
+import { Auswahl } from '../../components/Auswahl'
 import { ScanVorschau } from './ScanVorschau'
 
 interface Props {
@@ -20,7 +23,6 @@ interface Props {
     onVeraltet: () => void
 }
 
-const ZWEITKNOPF = 'flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 font-semibold text-slate-900 active:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500'
 const OHNE_LIEFERANT = [ART_BELEG, 'SONSTIG']
 const lieferantVon = (scan: Scan) => scan.lieferantId === null ? null : { id: scan.lieferantId, name: scan.lieferantName ?? 'Lieferant' }
 
@@ -64,15 +66,16 @@ export function ScanDetail({ scan, rechte, onSchliessen, onGespeichert, onVeralt
     const vorschlaege = scan.lieferantVorschlaege
     const ausVorschlag = !lieferant || vorschlaege.some(v => v.id === lieferant.id)
 
-    const schliesse = async () => {
-        if (geaendert && bearbeitbar && !await confirm({
-            title: 'Änderungen verwerfen?',
-            message: 'Deine Angaben zu diesem Scan sind noch nicht gespeichert.',
-            confirmLabel: 'Verwerfen',
-            cancelLabel: 'Weiter bearbeiten',
-        })) return
-        onSchliessen()
-    }
+    const lieferungId = kontrollierbareLieferung(scan)
+
+    const darfWeg = async () => !(geaendert && bearbeitbar) || confirm({
+        title: 'Änderungen verwerfen?',
+        message: 'Deine Angaben zu diesem Scan sind noch nicht gespeichert.',
+        confirmLabel: 'Verwerfen',
+        cancelLabel: 'Weiter bearbeiten',
+    })
+    const schliesse = async () => { if (await darfWeg()) onSchliessen() }
+    const kontrolliere = async (id: number) => { if (await darfWeg()) navigate(kontrollAdresse(id)) }
 
     const speichere = async (mitDieser: ScanAufteilung = aufteilungNeu) => {
         setSpeichert(true)
@@ -82,8 +85,8 @@ export function ScanDetail({ scan, rechte, onSchliessen, onGespeichert, onVeralt
             toast.success(`${scanTitel(neu)} gespeichert.`)
             onSchliessen()
         } catch (fehler) {
-            toast.error(fehler instanceof ScanFehler ? fehler.message : 'Die Angaben konnten nicht gespeichert werden.')
-            if (fehler instanceof ScanFehler && [404, 409].includes(fehler.status)) {
+            toast.error(fehler instanceof ApiFehler ? fehler.message : 'Die Angaben konnten nicht gespeichert werden.')
+            if (fehler instanceof ApiFehler && [404, 409].includes(fehler.status)) {
                 setUeberholt(true)
                 onVeraltet()
             }
@@ -121,6 +124,12 @@ export function ScanDetail({ scan, rechte, onSchliessen, onGespeichert, onVeralt
                     {ton === 'gelb' && <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />}
                     {text}
                 </p>
+                {lieferungId !== null && (
+                    <button type="button" onClick={() => void kontrolliere(lieferungId)} className={ZWEITKNOPF}>
+                        <PackageCheck aria-hidden="true" className="h-5 w-5 text-rose-600" />
+                        Ware kontrollieren
+                    </button>
+                )}
                 {scan.stand === 'POSITIONEN_OFFEN' && scan.positionenGelesen && (
                     <button type="button" onClick={() => navigate(`/belege/${scan.id}/positionen`)} className={ZWEITKNOPF}>
                         <ListChecks aria-hidden="true" className="h-5 w-5" />
@@ -214,7 +223,7 @@ export function ScanDetail({ scan, rechte, onSchliessen, onGespeichert, onVeralt
                         disabled={!art || !geaendert || speichert}
                         aria-describedby={art ? undefined : 'scan-art-fehlt'}
                         title={art && !geaendert ? 'Noch nichts geändert' : undefined}
-                        className="flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-rose-600 text-lg font-bold text-white active:bg-rose-700 disabled:bg-slate-200 disabled:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
+                        className={HAUPTKNOPF}
                     >
                         {speichert && <Loader2 aria-hidden="true" className="h-5 w-5 motion-safe:animate-spin" />}
                         Speichern

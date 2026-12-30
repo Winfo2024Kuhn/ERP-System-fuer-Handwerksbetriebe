@@ -3,7 +3,7 @@ import type { Konfiguration } from '../../../../features/monatsabschluss/types';
 import { teilAusMeldung, zeiterfassungThemen } from './zeiterfassungStand';
 import { alleThemen } from '../../../themen/themen';
 
-const LEER = { start: null, resturlaub: null, eintrittsjahr: null, steuerberater: null, datev: null, zugang: null, zeitkorrekturen: null };
+const LEER = { start: null, resturlaub: null, eintrittsjahr: null, steuerberater: null, datev: null, zugang: null, zeitkorrekturen: null, wareneingang: null };
 const datev = (teil: Partial<Konfiguration>) => ({ beraterNr: '1234', mandantenNr: '1', stundenart: 'SOLL', ...teil }) as Konfiguration;
 const stand = (daten: Partial<Parameters<typeof zeiterfassungThemen>[0]>, id: string) =>
     alleThemen(zeiterfassungThemen({ ...LEER, ...daten })).find((t) => t.id === id)?.stand;
@@ -13,7 +13,7 @@ describe('zeiterfassungThemen', () => {
         expect(zeiterfassungThemen(LEER).map((g) => [g.titel, g.eintraege.map((e) => e.id)])).toEqual([
             ['Arbeitszeit und Urlaub', ['start', 'resturlaub', 'eintrittsjahr', 'zeitkorrekturen']],
             ['Steuerbüro', ['steuerberater', 'datev']],
-            ['Handy-App', ['handy', 'unterwegs']],
+            ['Handy-App', ['handy', 'unterwegs', 'wareneingang']],
         ]);
     });
 
@@ -36,6 +36,8 @@ describe('zeiterfassungThemen', () => {
         expect(stand({ datev: datev({ mandantenNr: '' }) }, 'datev')).toBe('Nummern fehlen noch');
         expect(stand({ zugang: { funnelFreigegeben: false } }, 'unterwegs')).toBe('mit der Tailscale-App');
         expect(stand({ zugang: { funnelFreigegeben: true } }, 'unterwegs')).toBe('über Tailscale Funnel');
+        expect(stand({ wareneingang: { erweitert: false } }, 'wareneingang')).toBe('nur Lieferschein scannen');
+        expect(stand({ wareneingang: { erweitert: true } }, 'wareneingang')).toBe('erweiterte Kontrolle');
     });
 });
 

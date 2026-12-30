@@ -37,6 +37,12 @@ public interface LieferantGeschaeftsdokumentRepository extends JpaRepository<Lie
                         @Param("lieferantId") Long lieferantId,
                         @Param("referenzNummer") String referenzNummer);
 
+        /** Wie {@link #findByLieferantIdAndDokumentNummer} für viele auf einmal; Nummern kleingeschrieben. */
+        @Query("SELECT gd FROM LieferantGeschaeftsdokument gd JOIN FETCH gd.dokument d " +
+                        "WHERE d.lieferant.id IN :lieferantIds AND lower(gd.dokumentNummer) IN :nummern")
+        List<LieferantGeschaeftsdokument> findeZuNummern(@Param("lieferantIds") Collection<Long> lieferantIds,
+                        @Param("nummern") Collection<String> nummern);
+
         /**
          * Prüft ob ein Dokument mit der Dokumentnummer und Bruttobetrag bereits beim
          * Lieferanten existiert.
@@ -266,6 +272,10 @@ public interface LieferantGeschaeftsdokumentRepository extends JpaRepository<Lie
          * Dokument aus sperrt PostgreSQL nur das Dokument. Wartet höchstens {@link #SPERRE_WARTEN_MS} ms auf
          * eine andere Speicherung, sonst {@code PessimisticLockingFailureException}. Danach gilt der neue
          * Stand, aber nur, wenn die Belege in dieser Transaktion noch nicht geladen waren.
+         *
+         * <p>Reihenfolge für alle, die mehr als eine Zeile sperren: erst die Geschäftsdaten, dann die Dokumente
+         * ({@link LieferungRepository#sperreAlle}), jeweils nach ID. Wer nur ein Dokument sperrt und danach nichts
+         * weiter (Kontrolle am Handy), kommt niemandem in die Quere.
          */
         @Lock(LockModeType.PESSIMISTIC_WRITE)
         @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = SPERRE_WARTEN_MS))

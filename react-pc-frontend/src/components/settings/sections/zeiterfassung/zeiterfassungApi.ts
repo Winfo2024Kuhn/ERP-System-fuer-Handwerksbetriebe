@@ -45,6 +45,11 @@ export interface ZugangStand {
     letzteFunnelAnfrageAbgewiesen: boolean;
 }
 
+/** Wareneingang am Handy: nur Lieferschein scannen (Voreinstellung) oder jede Position mit der Bestellung vergleichen? */
+export interface WareneingangEinstellung {
+    erweitert: boolean;
+}
+
 /** Mitarbeiter für die Personalnummern-Tabelle. */
 export interface MitarbeiterEintrag {
     id: number;
@@ -110,6 +115,10 @@ export const zeiterfassungApi = {
         anfrage<ZugangStand>('/api/settings/zeiterfassung-zugang', 'Die Einstellung konnte nicht geladen werden.'),
     speichereZugang: (funnelFreigegeben: boolean) =>
         anfrage<ZugangStand>('/api/settings/zeiterfassung-zugang', 'Speichern fehlgeschlagen.', schreiben({ funnelFreigegeben })),
+    ladeWareneingang: () =>
+        anfrage<WareneingangEinstellung>('/api/einstellungen/wareneingang', 'Die Einstellung für den Wareneingang konnte nicht geladen werden.'),
+    speichereWareneingang: (einstellung: WareneingangEinstellung) =>
+        anfrage<WareneingangEinstellung>('/api/einstellungen/wareneingang', 'Die Einstellung für den Wareneingang konnte nicht gespeichert werden.', schreiben(einstellung)),
     ladeDatev: () =>
         anfrage<Konfiguration>('/api/settings/datev', 'Die DATEV-Einstellungen konnten nicht geladen werden.'),
     speichereDatev: (konfiguration: Konfiguration) =>

@@ -151,7 +151,7 @@ class AusgangsDokumentStornoControllerTest {
             mockMvc.perform(post("/api/ausgangs-dokumente/1/storno"))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.message").value(
-                            "Jemand anders hat diese Daten gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden."))
+                            "Jemand anders hat diese Daten gerade gespeichert. Deine Änderungen wurden nicht übernommen — bitte neu laden."))
                     .andExpect(content().string(org.hamcrest.Matchers.not(
                             org.hamcrest.Matchers.containsString("ObjectOptimisticLockingFailureException"))));
         }

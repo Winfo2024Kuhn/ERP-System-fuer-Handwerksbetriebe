@@ -1,6 +1,7 @@
 import { eigeneMitarbeiterId } from '../../services/meinCache'
 import type { Scan } from './scan'
-import { ladeScan, ladeScans, ScanFehler } from './scanApi'
+import { ApiFehler } from '../../lib/apiAnfrage'
+import { ladeScan, ladeScans } from './scanApi'
 import { beiHochgeladen } from './scanWarteschlange'
 
 /**
@@ -122,14 +123,14 @@ async function frage(): Promise<void> {
             ids = ids.filter(id => !da.has(id))
         }
         await Promise.all(ids.map(id => ladeScan(id).then(scan => { gelesen.push(scan) }, (fehler: unknown) => {
-            const status = fehler instanceof ScanFehler ? fehler.status : 0
+            const status = fehler instanceof ApiFehler ? fehler.status : 0
             if (status === 404) weg.push(id)
             // Recht entzogen: Nachfragen hilft nicht mehr.
             else if (status === 403) vergessen.push(id)
         })))
     } catch (fehler) {
         // Recht entzogen: wie beim einzelnen Scan alle vergessen. Kein Netz oder gestört: Die nächste Runde fragt wieder.
-        if (fehler instanceof ScanFehler && fehler.status === 403) vergessen.push(...ids)
+        if (fehler instanceof ApiFehler && fehler.status === 403) vergessen.push(...ids)
     } finally {
         fragt = false
     }

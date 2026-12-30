@@ -32,6 +32,7 @@ Stand: Oktober 2026. Den vollständigen Bestand samt Lücken führt [DOKUMENTATI
 | [ZUGFERD_E_INVOICING.md](ZUGFERD_E_INVOICING.md) | E-Rechnung (ZUGFeRD) erstellen und lesen |
 | [LIEFERANTEN_DOKUMENTEN.md](LIEFERANTEN_DOKUMENTEN.md) | Eingangsrechnungen, KI-Erkennung, Freigabe |
 | [DOKUMENTE_SCANNEN.md](DOKUMENTE_SCANNEN.md) | Scannen mit der Handy-App: Rechte, Erkennung, nicht angenommene Scans |
+| [WARENEINGANG.md](WARENEINGANG.md) | Angekommene Ware am Handy kontrollieren: Vergleich mit der Bestellung, Mängel, Reklamation |
 | [BESTELLWESEN.md](BESTELLWESEN.md) | Einkauf: Bedarf, Bestellungen, Bestell-PDF |
 | [email-system-refactoring.md](email-system-refactoring.md) | E-Mail-System: Postfächer, Import, Zuordnung, Versand, Signaturen |
 | [ZEITERFASSUNG_WORKFLOWS.md](ZEITERFASSUNG_WORKFLOWS.md) | Zeiterfassung in der Handy-App, online und offline |

@@ -10,8 +10,13 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /** Findet das Lieferanten-Dokument, das ein Scan nur wiederholt. Was ein Doppel ist, sagt {@link DokumentMerkmale}. */
 @Component
@@ -28,7 +33,45 @@ public class DoppelSuche {
         if (gesucht.lieferantId() == null || gesucht.nummer() == null) {
             return Optional.empty();
         }
-        return geschaeftsdaten.findByLieferantIdAndDokumentNummer(gesucht.lieferantId(), gesucht.nummer()).stream()
+        return waehle(geschaeftsdaten.findByLieferantIdAndDokumentNummer(gesucht.lieferantId(), gesucht.nummer()),
+                gesucht, eigenesDokument);
+    }
+
+    /**
+     * Wie {@link #istDoppel} für eine ganze Seite, mit einer Abfrage.
+     *
+     * @param ohneDokument Belege, die selbst kein Lieferanten-Dokument haben
+     * @return je Beleg-ID das vorhandene Dokument; Belege ohne Doppel fehlen
+     */
+    public Map<Long, Long> findeZuBelegen(List<Beleg> ohneDokument) {
+        Map<Long, DokumentMerkmale> gesucht = new LinkedHashMap<>();
+        for (Beleg beleg : ohneDokument) {
+            KettenStand stand = KettenStand.von(beleg);
+            if (stand.gehoertInKette() && stand.nummer() != null) {
+                gesucht.put(beleg.getId(), DokumentMerkmale.von(stand));
+            }
+        }
+        if (gesucht.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, List<LieferantGeschaeftsdokument>> treffer = geschaeftsdaten.findeZuNummern(
+                        gesucht.values().stream().map(DokumentMerkmale::lieferantId).collect(Collectors.toSet()),
+                        gesucht.values().stream().map(m -> klein(m.nummer())).collect(Collectors.toSet())).stream()
+                .collect(Collectors.groupingBy(d -> klein(d.getDokumentNummer())));
+        Map<Long, Long> ergebnis = new HashMap<>();
+        gesucht.forEach((belegId, merkmale) -> waehle(treffer.getOrDefault(klein(merkmale.nummer()), List.of()).stream()
+                .filter(d -> merkmale.lieferantId().equals(d.getDokument().getLieferant().getId())).toList(),
+                merkmale, null).ifPresent(d -> ergebnis.put(belegId, d.getId())));
+        return ergebnis;
+    }
+
+    private static String klein(String nummer) {
+        return nummer.toLowerCase(Locale.ROOT);
+    }
+
+    private static Optional<LieferantDokument> waehle(List<LieferantGeschaeftsdokument> gleicheNummer,
+                                                      DokumentMerkmale gesucht, Long eigenesDokument) {
+        return gleicheNummer.stream()
                 .map(LieferantGeschaeftsdokument::getDokument)
                 .filter(d -> !d.getId().equals(eigenesDokument))
                 .filter(d -> gesucht.gleichesPapier(DokumentMerkmale.von(d)))

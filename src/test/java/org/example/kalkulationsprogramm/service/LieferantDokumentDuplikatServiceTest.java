@@ -60,7 +60,9 @@ class LieferantDokumentDuplikatServiceTest {
     void setUp() {
         // Echte Regeln: Geprüft wird der Aufräumlauf samt Entscheidung und Zusammenführung
         var zusammenfuehrung = new DoppelZusammenfuehrung(dokumentRepository, attachmentRepository,
-                reklamationRepository, sperreRepository, belegDateien, mock(ApplicationEventPublisher.class));
+                reklamationRepository, sperreRepository, belegDateien,
+                mock(org.example.kalkulationsprogramm.service.wareneingang.WareneingangSchutz.class),
+                mock(ApplicationEventPublisher.class));
         service = new LieferantDokumentDuplikatService(dokumentRepository, attachmentRepository, anhangService,
                 zusammenfuehrung, transactionManager);
         lenient().when(dokumentRepository.findDateiDuplikate()).thenReturn(duplikatZeilen);
