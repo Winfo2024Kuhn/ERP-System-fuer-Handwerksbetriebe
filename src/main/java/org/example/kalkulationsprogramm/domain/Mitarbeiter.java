@@ -2,6 +2,7 @@ package org.example.kalkulationsprogramm.domain;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.OnDelete;
@@ -9,6 +10,8 @@ import org.hibernate.annotations.OnDeleteAction;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -58,8 +61,20 @@ public class Mitarbeiter {
     @Column
     private LocalDate eintrittsdatum;
 
+    /** Letzter Tag im Betrieb (V489). Am Tag danach stellt {@code service.austritt.AustrittTageslauf} auf nicht aktiv. */
+    @Column
+    private LocalDate austrittsdatum;
+
     @Column(nullable = false)
     private Boolean aktiv = true;
+
+    /**
+     * Wann zuletzt auf nicht aktiv gestellt wurde (V489), pflegt {@link #setAktiv}. Leer bei Aktiven und bei allen, die
+     * schon vorher ausgeschieden waren. Nur Kennung für die Glocke (Organigramm), kein Austrittsdatum.
+     */
+    @Setter(AccessLevel.NONE)
+    @Column(name = "nicht_aktiv_seit")
+    private LocalDateTime nichtAktivSeit;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -151,6 +166,12 @@ public class Mitarbeiter {
     @Column(name = "system_kennung", length = 64, unique = true)
     private String systemKennung;
 
+    /** Aufgabe im Betrieb (V489), unabhängig von der Qualifikation. */
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "position_id")
+    private MitarbeiterPosition position;
+
     // N:M Beziehung - Mitarbeiter kann mehreren Abteilungen angehören
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "mitarbeiter_abteilung", joinColumns = @JoinColumn(name = "mitarbeiter_id"), inverseJoinColumns = @JoinColumn(name = "abteilung_id"))
@@ -164,4 +185,16 @@ public class Mitarbeiter {
 
     @OneToMany(mappedBy = "mitarbeiter", cascade = CascadeType.ALL)
     private List<Lohnabrechnung> lohnabrechnungen = new ArrayList<>();
+
+    /** Merkt beim Wechsel auf nicht aktiv den Zeitpunkt ({@link #getNichtAktivSeit()}). */
+    public void setAktiv(Boolean aktiv) {
+        boolean warAktiv = !Boolean.FALSE.equals(this.aktiv);
+        boolean wirdAktiv = !Boolean.FALSE.equals(aktiv);
+        if (wirdAktiv) {
+            nichtAktivSeit = null;
+        } else if (warAktiv) {
+            nichtAktivSeit = LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS);
+        }
+        this.aktiv = aktiv;
+    }
 }

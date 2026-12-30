@@ -35,6 +35,7 @@ class ProgrammHilfeSeitenKarteTest {
                 "ZeiterfassungKalender", "features/zeitkalender/");
         assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/email-einstellungen")).containsExactly(
                 "EmailEinstellungenPage", "AbwesenheitBereich", "PersonAbwesenheitAnsicht", "AbwesenheitFormular", "FirmenurlaubAnsicht");
+        assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/organigramm-editor")).containsExactly("OrganigrammEditor");
         assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/unbekannt")).isEmpty();
         assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/")).isEmpty();
         assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute(" ")).isEmpty();

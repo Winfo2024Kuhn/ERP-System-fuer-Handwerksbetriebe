@@ -7,6 +7,7 @@ export interface FirmaThemen {
     unfallversicherung: 'gewerk' | 'beitraege';
     steuerberater: SteuerberaterUnterreiter;
     steuerpruefung: 'pruefpaket' | 'pruefung';
+    organigramm: 'uebersicht' | 'positionen';
 }
 
 export type FirmaThema = FirmaThemen[FirmaReiter];
@@ -20,6 +21,7 @@ export const FIRMA_REITER: readonly { id: FirmaReiter; label: string }[] = [
     { id: 'unfallversicherung', label: 'Unfallversicherung' },
     { id: 'steuerberater', label: 'Steuerberater' },
     { id: 'steuerpruefung', label: 'Steuerprüfung' },
+    { id: 'organigramm', label: 'Organigramm' },
 ];
 
 export const FIRMA_THEMEN: { readonly [R in FirmaReiter]: readonly { id: FirmaThemen[R]; label: string }[] } = {
@@ -49,6 +51,10 @@ export const FIRMA_THEMEN: { readonly [R in FirmaReiter]: readonly { id: FirmaTh
     steuerpruefung: [
         { id: 'pruefpaket', label: 'Prüfpaket' },
         { id: 'pruefung', label: 'Auf Manipulation prüfen' },
+    ],
+    organigramm: [
+        { id: 'uebersicht', label: 'Organigramm' },
+        { id: 'positionen', label: 'Positionen' },
     ],
 };
 

@@ -88,6 +88,7 @@ class BenachrichtigungServiceTest {
     @Mock org.example.kalkulationsprogramm.service.EmailGelesenService emailGelesenService;
 
     @org.mockito.Mock private LangeKrankheitBenachrichtigungen langeKrankheitBenachrichtigungen;
+    @org.mockito.Mock private OrganigrammBenachrichtigungen organigrammBenachrichtigungen;
     private BenachrichtigungService service;
 
     @org.junit.jupiter.api.BeforeEach
@@ -97,7 +98,9 @@ class BenachrichtigungServiceTest {
         given(urlaubsantragRepository.findByStatus(any(), any())).willReturn(org.springframework.data.domain.Page.empty());
         given(langeKrankheitBenachrichtigungen.langeKrankheiten()).willReturn(BenachrichtigungService.Quelle.von("LANGE_KRANKHEIT",
                 "Lange Krankheit", "Stethoscope", "/langzeitkrankmeldungen", List.of(), BenachrichtigungEintragDto::id, e -> e, 5));
-        service = new BenachrichtigungService(new UrlaubsantraegeBenachrichtigungen(urlaubsantragRepository), langeKrankheitBenachrichtigungen, projektNotizRepository,
+        given(organigrammBenachrichtigungen.organigramm()).willReturn(BenachrichtigungService.Quelle.von("ORGANIGRAMM",
+                "Organigramm prüfen", "Network", "/organigramm-editor", List.of(), BenachrichtigungEintragDto::id, e -> e, 5));
+        service = new BenachrichtigungService(new UrlaubsantraegeBenachrichtigungen(urlaubsantragRepository), langeKrankheitBenachrichtigungen, organigrammBenachrichtigungen, projektNotizRepository,
                 kalenderEintragRepository, anfrageRepository, monatsSaldoRepository,
                 monatsabschlussBerechtigungService, zeiterfassungSichtbarkeitService, telefonBerechtigungService,
                 telefonBenachrichtigungService, emailRepository, postfachSichtbarkeitService, emailGelesenService,
@@ -158,7 +161,7 @@ class BenachrichtigungServiceTest {
         assertThat(offeneAntraege("erika")).containsExactly("URLAUBSANTRAG:1");
 
         var ohneAdmin = org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated("session", null, List.of());
-        assertThat(service.quellen(1L, ohneAdmin)).extracting(q -> q.typ()).doesNotContain("URLAUBSANTRAEGE", "LANGE_KRANKHEIT");
+        assertThat(service.quellen(1L, ohneAdmin)).extracting(q -> q.typ()).doesNotContain("URLAUBSANTRAEGE", "LANGE_KRANKHEIT", "ORGANIGRAMM");
     }
 
     private List<String> offeneAntraege(String admin) {

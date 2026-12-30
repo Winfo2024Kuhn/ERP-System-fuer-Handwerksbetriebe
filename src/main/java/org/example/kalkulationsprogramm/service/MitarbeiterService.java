@@ -57,6 +57,7 @@ public class MitarbeiterService {
     private final MitarbeiterStundenlohnRepository stundenlohnRepository;
     private final MitarbeiterMonatslohn mitarbeiterMonatslohn;
     private final ApplicationEventPublisher ereignisse;
+    private final PositionUndAustritt positionUndAustritt;
 
     @Value("${file.upload-dir:uploads}")
     private String uploadDir;
@@ -114,7 +115,7 @@ public class MitarbeiterService {
         entity.setGeburtstag(dto.getGeburtstag());
         entity.setEintrittsdatum(dto.getEintrittsdatum());
         entity.setJahresUrlaub(dto.getJahresUrlaub());
-        entity.setAktiv(dto.getAktiv() != null ? dto.getAktiv() : true);
+        positionUndAustritt.uebernehme(dto, entity);
 
         // Lohn-/SV-Felder
         if (dto.getBeschaeftigungsart() != null && !dto.getBeschaeftigungsart().isBlank()) {
@@ -225,6 +226,11 @@ public class MitarbeiterService {
         dto.setStundenlohn(m.getStundenlohn());
         dto.setGeburtstag(m.getGeburtstag());
         dto.setEintrittsdatum(m.getEintrittsdatum());
+        dto.setAustrittsdatum(m.getAustrittsdatum());
+        if (m.getPosition() != null) {
+            dto.setPositionId(m.getPosition().getId());
+            dto.setPositionName(m.getPosition().getName());
+        }
         dto.setJahresUrlaub(m.getJahresUrlaub());
         dto.setAktiv(!Boolean.FALSE.equals(m.getAktiv())); // leer zählt als aktiv
         dto.setArt(m.getArt());

@@ -1,0 +1,58 @@
+/* Zeichenfläche des Organigramm-Editors: React Flow auf Rose/Slate umgestellt.
+   Alles, was am Bildschirm gleich groß bleiben soll, rechnet mit --zoom gegen. */
+.org-flaeche {
+  --xy-background-color: #f1f5f9;
+  --xy-selection-background-color: rgb(225 29 72 / 0.06);
+  --xy-selection-border: 1px solid #e11d48;
+  --xy-connectionline-stroke: #e11d48;
+  --xy-connectionline-stroke-width: 2;
+  color-scheme: light;
+}
+.org-flaeche .react-flow__attribution { background: transparent; padding: 0 6px; }
+.org-flaeche .react-flow__attribution a { color: #64748b; }
+/* Gewählt wird je Karte angezeigt, der Sammelrahmen würde nur Klicks schlucken. */
+.org-flaeche .react-flow__nodesselection { display: none; }
+.org-flaeche .react-flow__node { cursor: default; }
+.org-flaeche .react-flow__node.draggable { cursor: move; }
+.org-flaeche .react-flow__node:focus-visible { outline: none; }
+.org-flaeche .react-flow__node:focus-visible .org-karte { outline: calc(2.5px / var(--zoom)) solid #e11d48; outline-offset: calc(6px / var(--zoom)); }
+
+.org-blatt { position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none; display: block; filter: drop-shadow(0 1px 3px rgb(15 23 42 / 0.18)); }
+.org-hilfslinien { position: absolute; left: 0; top: 0; z-index: 1002; pointer-events: none; }
+.org-hilfslinien line { stroke: #e11d48; stroke-width: 1px; }
+.org-hilfslinien line[data-art='ABSTAND'] { stroke-width: 2px; stroke-dasharray: 2 3; }
+
+.org-karte { position: relative; border-radius: calc(4px / var(--zoom)); }
+/* Der Auswahlrahmen steht mit Abstand um die Karte, damit er nicht wie ihr Rand oder ihre Farbe wirkt. */
+.org-karte[data-gewaehlt] { outline: calc(1.5px / var(--zoom)) solid #e11d48; outline-offset: calc(6px / var(--zoom)); }
+.org-karte[data-markiert]:not([data-gewaehlt]) { outline: calc(3px / var(--zoom)) solid #f59e0b; outline-offset: calc(6px / var(--zoom)); }
+/* Ablage auf einer offenen Stelle: leuchtet wie ein getroffener Anfasspunkt. Gestrichelt ist schon die offene Stelle selbst. */
+.org-karte[data-ziel] { box-shadow: 0 0 0 calc(5px / var(--zoom)) rgb(225 29 72 / 0.25); }
+
+.org-schloss { position: absolute; right: calc(-8px / var(--zoom)); top: calc(-10px / var(--zoom)); display: grid; place-items: center; width: calc(20px / var(--zoom)); height: calc(20px / var(--zoom)); border-radius: 9999px; background: #334155; color: #fff; pointer-events: none; }
+.org-schloss svg { width: 60%; height: 60%; }
+
+.org-flaeche .org-anfasspunkt { width: calc(11px / var(--zoom)); height: calc(11px / var(--zoom)); min-width: 0; min-height: 0; border: calc(2px / var(--zoom)) solid #e11d48; border-radius: 9999px; background: #fff; opacity: 0; cursor: crosshair; z-index: 3; }
+/* Punkte zum Verbinden erst unter der Maus, sonst mischen sie sich mit Rahmen und Griffen.
+   Größere Fangfläche als das sichtbare Punktbild. */
+.org-flaeche .org-anfasspunkt::after { content: ''; position: absolute; inset: calc(-6px / var(--zoom)); border-radius: 9999px; }
+.org-flaeche .react-flow__node:hover .org-anfasspunkt,
+.org-flaeche[data-verbindet] .org-anfasspunkt { opacity: 1; }
+.org-flaeche .org-anfasspunkt.connectingto.valid { background: #e11d48; box-shadow: 0 0 0 calc(5px / var(--zoom)) rgb(225 29 72 / 0.25); }
+
+/* Die Griffe sitzen auf den Ecken des Auswahlrahmens. */
+.org-griff { position: absolute; z-index: 4; width: calc(9px / var(--zoom)); height: calc(9px / var(--zoom)); background: #fff; border: calc(1.5px / var(--zoom)) solid #e11d48; border-radius: calc(2px / var(--zoom)); touch-action: none; }
+.org-griff::after { content: ''; position: absolute; inset: calc(-5px / var(--zoom)); }
+.org-griff[data-ecke='OL'] { left: calc(-11px / var(--zoom)); top: calc(-11px / var(--zoom)); cursor: nwse-resize; }
+.org-griff[data-ecke='OR'] { right: calc(-11px / var(--zoom)); top: calc(-11px / var(--zoom)); cursor: nesw-resize; }
+.org-griff[data-ecke='UL'] { left: calc(-11px / var(--zoom)); bottom: calc(-11px / var(--zoom)); cursor: nesw-resize; }
+.org-griff[data-ecke='UR'] { right: calc(-11px / var(--zoom)); bottom: calc(-11px / var(--zoom)); cursor: nwse-resize; }
+
+.org-plus { position: absolute; left: 50%; top: calc(100% + 14px / var(--zoom)); z-index: 4; transform: translateX(-50%); display: grid; place-items: center; width: calc(26px / var(--zoom)); height: calc(26px / var(--zoom)); border-radius: 9999px; background: #e11d48; color: #fff; box-shadow: 0 calc(1px / var(--zoom)) calc(3px / var(--zoom)) rgb(15 23 42 / 0.3); cursor: pointer; }
+.org-plus:hover { background: #be123c; }
+.org-plus:focus-visible { outline: calc(2px / var(--zoom)) solid #0f172a; outline-offset: calc(2px / var(--zoom)); }
+.org-plus svg { width: 62%; height: 62%; }
+/* Unsichtbare Brücke zwischen Karte und Plus, damit der Weg dorthin nicht ins Leere führt. */
+.org-plus::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: calc(10px / var(--zoom)); }
+
+.org-linienende { r: calc(5px / var(--zoom)); fill: #fff; stroke: #e11d48; stroke-width: calc(2px / var(--zoom)); }

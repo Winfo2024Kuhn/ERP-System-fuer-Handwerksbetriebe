@@ -1,6 +1,9 @@
 package org.example.kalkulationsprogramm.dto.Mitarbeiter;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import lombok.AccessLevel;
 import lombok.Data;
+import lombok.Setter;
 import org.example.kalkulationsprogramm.domain.MitarbeiterArt;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -46,4 +49,26 @@ public class MitarbeiterErstellenDto {
      * {@code false}, bleiben die Lohnfelder beim Speichern unverändert.
      */
     private Boolean mitLohnfeldern;
+
+    /** Aufgabe im Betrieb. Fehlt das Feld im JSON, bleibt sie unverändert; ausdrücklich null nimmt sie weg. */
+    private Long positionId;
+    @JsonIgnore
+    @Setter(AccessLevel.NONE)
+    private boolean positionGesendet;
+
+    /** Letzter Tag im Betrieb. Fehlt das Feld im JSON, bleibt es unverändert; ausdrücklich null nimmt es weg. */
+    private LocalDate austrittsdatum;
+    @JsonIgnore
+    @Setter(AccessLevel.NONE)
+    private boolean austrittsdatumGesendet;
+
+    public void setPositionId(Long positionId) {
+        this.positionId = positionId;
+        this.positionGesendet = true;
+    }
+
+    public void setAustrittsdatum(LocalDate austrittsdatum) {
+        this.austrittsdatum = austrittsdatum;
+        this.austrittsdatumGesendet = true;
+    }
 }

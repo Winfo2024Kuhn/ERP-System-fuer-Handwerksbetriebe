@@ -55,6 +55,9 @@ public class BenachrichtigungErledigtService {
      */
     static final String ABWESENHEIT_VORSCHLAG_MUSTER = MeinUrlaubBenachrichtigungen.VORSCHLAG + ":%";
 
+    /** Auch „Organigramm prüfen“ bleibt ohne Zeitfenster stehen, bis das Organigramm wieder gespeichert wird. */
+    static final String ORGANIGRAMM_MUSTER = OrganigrammBenachrichtigungen.TYP + ":%";
+
     /**
      * Arten, die offen bleiben, bis jemand sie bearbeitet – sie erinnern nach einer Woche erneut.
      * SICHERUNG/UPDATE: Eine weggeklickte Meldung „seit über einem Tag keine Sicherung“ darf nicht
@@ -130,7 +133,8 @@ public class BenachrichtigungErledigtService {
     @Transactional
     public void aufraeumen() {
         int geloescht = repository.deleteAelterAls(
-                LocalDateTime.now().minusDays(AUFBEWAHREN_TAGE), WEBSEITEN_ANFRAGEN_MUSTER, ABWESENHEIT_VORSCHLAG_MUSTER);
+                LocalDateTime.now().minusDays(AUFBEWAHREN_TAGE), WEBSEITEN_ANFRAGEN_MUSTER, ABWESENHEIT_VORSCHLAG_MUSTER,
+                ORGANIGRAMM_MUSTER);
         if (geloescht > 0) {
             log.info("Glocke: {} alte erledigte Einträge gelöscht", geloescht);
         }

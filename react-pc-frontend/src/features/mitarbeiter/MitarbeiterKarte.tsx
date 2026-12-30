@@ -2,6 +2,8 @@ import { Building2, Calendar, User } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
 import { Card } from '../../components/ui/card';
 import { cn } from '../../lib/utils';
+import { heuteIso } from '../../lib/datum';
+import { austrittBis } from './austritt';
 import type { Mitarbeiter } from './mitarbeiterTypen';
 
 /**
@@ -10,6 +12,7 @@ import type { Mitarbeiter } from './mitarbeiterTypen';
  */
 export function MitarbeiterKarte({ m, onOeffnen }: { m: Mitarbeiter; onOeffnen: () => void }) {
     const aktiv = m.aktiv !== false;
+    const kennzeichen = aktiv ? austrittBis(m, heuteIso()) : 'Nicht aktiv';
     const taste = (e: KeyboardEvent) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
@@ -35,9 +38,9 @@ export function MitarbeiterKarte({ m, onOeffnen }: { m: Mitarbeiter; onOeffnen: 
                 )}>
                     <User aria-hidden className="w-5 h-5" />
                 </div>
-                {!aktiv && (
+                {kennzeichen && (
                     <span className="rounded border border-slate-300 bg-white px-2 py-0.5 text-xs font-medium text-slate-700">
-                        Nicht aktiv
+                        {kennzeichen}
                     </span>
                 )}
             </div>

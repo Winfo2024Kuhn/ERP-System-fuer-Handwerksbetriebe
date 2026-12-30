@@ -18,10 +18,15 @@ public class MitarbeiterDto {
     private String telefon;
     private String festnetz;
     private String qualifikation;
+    /** Aufgabe im Betrieb (z. B. Werkstattleiter), beide null ohne Position. */
+    private Long positionId;
+    private String positionName;
     private BigDecimal stundenlohn;
     private Integer jahresUrlaub;
     private LocalDate geburtstag;
     private LocalDate eintrittsdatum;
+    /** Letzter Tag im Betrieb, null = keiner eingetragen. */
+    private LocalDate austrittsdatum;
     private Boolean aktiv;
     private MitarbeiterArt art;
     private Boolean fuehrtZeitkonto;

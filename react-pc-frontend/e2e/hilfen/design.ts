@@ -290,6 +290,8 @@ export async function keinTextLaeuftUeber(page: Page): Promise<void> {
 
         for (const el of Array.from(document.querySelectorAll<HTMLElement>('*'))) {
             if (el.children.length > 0) continue; // nur Blatt-Elemente
+            // SVG-Text hat keinen Kasten (clientWidth ist immer 0), z. B. Diagramme und das Organigramm-Blatt.
+            if (el instanceof SVGElement) continue;
             const text = (el.textContent ?? '').trim();
             if (text.length === 0) continue;
 

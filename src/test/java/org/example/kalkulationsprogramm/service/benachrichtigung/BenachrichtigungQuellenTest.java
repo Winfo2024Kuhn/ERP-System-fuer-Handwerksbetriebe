@@ -104,6 +104,7 @@ class BenachrichtigungQuellenTest {
     @Mock private PlatformTransactionManager transactionManager;
 
     @org.mockito.Mock private LangeKrankheitBenachrichtigungen langeKrankheitBenachrichtigungen;
+    @org.mockito.Mock private OrganigrammBenachrichtigungen organigrammBenachrichtigungen;
     private BenachrichtigungService service;
 
     private final LocalDate heute = LocalDate.now();
@@ -116,7 +117,9 @@ class BenachrichtigungQuellenTest {
         given(urlaubsantragRepository.findByStatus(any(), any())).willReturn(org.springframework.data.domain.Page.empty());
         given(langeKrankheitBenachrichtigungen.langeKrankheiten()).willReturn(BenachrichtigungService.Quelle.von("LANGE_KRANKHEIT",
                 "Lange Krankheit", "Stethoscope", "/langzeitkrankmeldungen", List.of(), BenachrichtigungEintragDto::id, e -> e, 5));
-        service = new BenachrichtigungService(new UrlaubsantraegeBenachrichtigungen(urlaubsantragRepository), langeKrankheitBenachrichtigungen, projektNotizRepository,
+        given(organigrammBenachrichtigungen.organigramm()).willReturn(BenachrichtigungService.Quelle.von("ORGANIGRAMM",
+                "Organigramm prüfen", "Network", "/organigramm-editor", List.of(), BenachrichtigungEintragDto::id, e -> e, 5));
+        service = new BenachrichtigungService(new UrlaubsantraegeBenachrichtigungen(urlaubsantragRepository), langeKrankheitBenachrichtigungen, organigrammBenachrichtigungen, projektNotizRepository,
                 kalenderEintragRepository, anfrageRepository, monatsSaldoRepository,
                 monatsabschlussBerechtigungService, zeiterfassungSichtbarkeitService, telefonBerechtigungService,
                 telefonBenachrichtigungService, emailRepository, postfachSichtbarkeitService, emailGelesenService,
@@ -143,7 +146,7 @@ class BenachrichtigungQuellenTest {
 
         assertThat(service.quellen(1L, admin).stream().map(BenachrichtigungService.QuellenAufruf::typ).toList())
                 .containsExactly("SICHERUNG", "UPDATE", "ANFRAGEN_WEBSEITE", "EMAILS", "EMAILS_SPAM_VERDACHT", "EMAILS_PROJECTS",
-                        "EMAILS_OFFERS", "EMAILS_SUPPLIERS", "MEIN_URLAUB", "URLAUBSANTRAEGE", "LANGE_KRANKHEIT",
+                        "EMAILS_OFFERS", "EMAILS_SUPPLIERS", "MEIN_URLAUB", "URLAUBSANTRAEGE", "LANGE_KRANKHEIT", "ORGANIGRAMM",
                         "BAUTAGEBUCH", "EINGANG_FAELLIG", "AUSGANG_UEBERFAELLIG", "RECHNUNGEN",
                         "EHEGATTENGEHALT_FEHLT", "TERMINE", "LIEFERSCHEINE", "REKLAMATIONEN", "FREIGABEN_ANGENOMMEN",
                         "ZEITEN_AUTO_BEENDET", "ZEITEN_UEBERSCHNEIDUNG", "MONATSABSCHLUSS", "SPRACHNACHRICHTEN",

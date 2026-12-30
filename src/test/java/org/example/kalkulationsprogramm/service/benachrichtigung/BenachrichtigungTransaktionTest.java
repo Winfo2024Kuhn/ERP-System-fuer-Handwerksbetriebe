@@ -92,6 +92,7 @@ class BenachrichtigungTransaktionTest {
     @MockitoBean private org.example.kalkulationsprogramm.service.benachrichtigung.EhegattengehaltBenachrichtigungen ehegattengehaltBenachrichtigungen;
     @MockitoBean private UrlaubsantraegeBenachrichtigungen urlaubsantraegeBenachrichtigungen;
     @MockitoBean private LangeKrankheitBenachrichtigungen langeKrankheitBenachrichtigungen;
+    @MockitoBean private OrganigrammBenachrichtigungen organigrammBenachrichtigungen;
     @MockitoBean private MeinUrlaubBenachrichtigungen meinUrlaubBenachrichtigungen;
 
     private final Authentication max = UsernamePasswordAuthenticationToken.authenticated("max", null, List.of());

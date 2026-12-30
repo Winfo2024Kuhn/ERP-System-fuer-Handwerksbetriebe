@@ -281,8 +281,8 @@ public class UrlaubskontoService {
      *   <li>Vor dem Eintrittsjahr: kein Anspruch.</li>
      * </ul>
      *
-     * <p>Ausscheiden im Jahr (§ 5 Abs. 1 b/c BUrlG) rechnet das Programm nicht, weil der Mitarbeiter kein
-     * Austrittsdatum hat; das Büro korrigiert dann über eine Urlaubskorrektur. Ebenso Urlaub, den ein früherer
+     * <p>Ausscheiden im Jahr (§ 5 Abs. 1 b/c BUrlG) rechnet das Programm bewusst noch nicht, auch wenn
+     * ein Austrittsdatum eingetragen ist; das Büro korrigiert dann über eine Urlaubskorrektur. Ebenso Urlaub, den ein früherer
      * Arbeitgeber im selben Jahr schon gewährt hat (§ 6 BUrlG).
      *
      * <p><b>Rundung (§ 5 Abs. 2 BUrlG):</b> Bruchteile von mindestens einem halben Tag werden auf einen vollen

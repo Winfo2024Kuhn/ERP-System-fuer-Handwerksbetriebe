@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { MitarbeiterUebersicht } from './MitarbeiterUebersicht';
 import type { Mitarbeiter } from './mitarbeiterTypen';
@@ -18,7 +19,7 @@ const stand = (teil: Partial<MitarbeiterSeiteStand> = {}): MitarbeiterSeiteStand
 function zeichne(s: MitarbeiterSeiteStand, darfAendern = true) {
     const onOeffnen = vi.fn();
     const onNeu = vi.fn();
-    const ergebnis = render(<MitarbeiterUebersicht liste={s} abteilungen={abteilungen} darfAendern={darfAendern} onNeu={onNeu} onOeffnen={onOeffnen} />);
+    const ergebnis = render(<MitarbeiterUebersicht liste={s} abteilungen={abteilungen} darfAendern={darfAendern} onNeu={onNeu} onOeffnen={onOeffnen} />, { wrapper: MemoryRouter });
     return { onOeffnen, onNeu, ...ergebnis };
 }
 
@@ -31,6 +32,19 @@ describe('MitarbeiterUebersicht', () => {
         expect(s.setzeSeite).toHaveBeenCalledWith(2);
         await userEvent.click(screen.getByText('Mustermann'));
         expect(onOeffnen).toHaveBeenCalledWith(max);
+    });
+
+    it('öffnet das Organigramm für alle in einem neuen Tab', () => {
+        zeichne(stand(), false);
+        const knopf = screen.getByRole('link', { name: 'Organigramm' });
+        expect(knopf).toHaveAttribute('href', '/organigramm-editor');
+        expect(knopf).toHaveAttribute('target', '_blank');
+    });
+
+    it('zeigt bei künftigem Austritt „bis …“, sonst nichts', () => {
+        zeichne(stand({ eintraege: [{ ...max, austrittsdatum: '2099-01-31' }] }));
+        expect(screen.getByText('bis 31.01.2099')).toBeVisible();
+        expect(screen.queryByText('Nicht aktiv', { selector: 'span' })).not.toBeInTheDocument();
     });
 
     it('sucht über das Suchfeld (entprellt) beim Server', async () => {

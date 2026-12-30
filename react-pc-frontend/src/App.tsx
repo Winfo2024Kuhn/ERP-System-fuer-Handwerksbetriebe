@@ -51,6 +51,7 @@ const DokumentUebersichtEditor = lazy(() => import('./pages/DokumentUebersichtEd
 const FirmaEditor = lazy(() => import('./pages/FirmaEditor'));
 const BestellungEditor = lazy(() => import('./pages/BestellungEditor'));
 const DocumentEditorPage = lazy(() => import('./pages/DocumentEditorPage'));
+const OrganigrammEditorPage = lazy(() => import('./pages/OrganigrammEditorPage'));
 const ArbeitszeitartEditor = lazy(() => import('./pages/ArbeitszeitartEditor'));
 const EinstellungenEditor = lazy(() => import('./pages/EinstellungenEditor'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
@@ -73,6 +74,7 @@ const router = createBrowserRouter(createRoutesFromElements(
 
               {/* Fullscreen pages outside MainLayout — still require authentication */}
               <Route path="/dokument-editor" element={<RequireAuth><><Seite vollbild><DocumentEditorPage /></Seite><AnrufFensterHost akteInNeuemTab /></></RequireAuth>} />
+              <Route path="/organigramm-editor" element={<RequireAuth><><Seite vollbild><OrganigrammEditorPage /></Seite><AnrufFensterHost akteInNeuemTab /></></RequireAuth>} />
               {/* Rücksprung aus dem Lieferanten-Shop (IDS) im Shop-Tab – eigene Vollbild-Seite ohne Menü. */}
               <Route path="/ids/warenkorb-angekommen" element={<RequireAuth><Seite vollbild><IdsWarenkorbAngekommen /></Seite></RequireAuth>} />
               <Route path="/onboarding" element={<RequireAdmin><Seite vollbild><FirstLoginSetupPage /></Seite></RequireAdmin>} />
