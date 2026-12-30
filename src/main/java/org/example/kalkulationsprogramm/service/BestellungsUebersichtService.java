@@ -2,7 +2,6 @@ package org.example.kalkulationsprogramm.service;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -10,8 +9,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
@@ -20,10 +19,12 @@ import org.example.kalkulationsprogramm.dto.Bestellung.DokumentRef;
 import org.example.kalkulationsprogramm.dto.Bestellung.DokumentenKette;
 import org.example.kalkulationsprogramm.dto.Bestellung.KettenVorschlagDto;
 import org.example.kalkulationsprogramm.dto.Bestellung.RechnungsVorschlagDto;
-import org.example.kalkulationsprogramm.dto.Bestellung.Verbindung;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentProjektAnteilRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
-import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
+import org.example.kalkulationsprogramm.service.bestelluebersicht.BestellungsKettenSuche;
+import org.example.kalkulationsprogramm.service.bestelluebersicht.KettenBau;
+import org.example.kalkulationsprogramm.service.bestelluebersicht.KettenBereich;
+import org.example.kalkulationsprogramm.service.bestelluebersicht.PositionenZaehler;
 import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
@@ -37,13 +38,12 @@ import lombok.RequiredArgsConstructor;
  *   <li>Offene Anfragen (nur Anfrage, keine Folgedokumente)</li>
  *   <li>Laufende Bestellungen (AB oder Lieferschein vorhanden, keine Rechnung)</li>
  *   <li>Abgeschlossen (Rechnung vorhanden, noch nicht zugeordnet)</li>
- *   <li>Zugeordnet (Rechnung vorhanden und Projekten zugeordnet)</li>
- *   <li>Ausgeblendet (erledigt: bezahlte/ausgeblendete Rechnung oder alles ausgeblendet)</li>
  * </ul>
+ * Fertige und abgelegte Ketten ({@link KettenBereich#VERGANGEN}) liefert
+ * {@link org.example.kalkulationsprogramm.service.bestelluebersicht.VergangeneBestellungenService}.
  *
- * <p>Ketten entstehen aus ALLEN Dokumenten, auch ausgeblendeten: Bezahlte
- * Rechnungen sind fast immer ausgeblendet – ohne sie stünde ihr Lieferschein
- * dauerhaft unter „Rechnung fehlt“.
+ * <p>Ketten entstehen aus ALLEN Dokumenten, auch abgelegten ({@code ausgeblendet}):
+ * Ohne eine abgelegte Rechnung stünde ihr Lieferschein dauerhaft unter „Rechnung fehlt“.
  *
  * <p>Ohne eigene Transaktion: Die Verknüpfungen ({@code verknuepfteDokumente},
  * {@code verknuepftVon}) laden lazy nach und brauchen den offenen EntityManager
@@ -68,10 +68,10 @@ public class BestellungsUebersichtService {
     static final int SUCHE_TAGE = 365;
 
     private final LieferantDokumentRepository dokumentRepository;
-    private final LieferantGeschaeftsdokumentRepository geschaeftsdokumentRepository;
     private final LieferantDokumentProjektAnteilRepository projektAnteilRepository;
     private final RechnungsVorschlagService rechnungsVorschlagService;
     private final KettenVorschlagService kettenVorschlagService;
+    private final PositionenZaehler positionenZaehler;
 
     /**
      * Alle Dokumenten-Ketten gruppiert nach Status, neueste zuerst. Jede laufende
@@ -100,8 +100,6 @@ public class BestellungsUebersichtService {
         List<DokumentenKette> offen = gefiltert(alle.offeneAnfragen(), suche);
         List<DokumentenKette> laufend = gefiltert(alle.laufendeBestellungen(), suche);
         List<DokumentenKette> abgeschlossen = gefiltert(alle.abgeschlossen(), suche);
-        List<DokumentenKette> zugeordnet = gefiltert(alle.zugeordnet(), suche);
-        List<DokumentenKette> ausgeblendet = gefiltert(alle.ausgeblendet(), suche);
         LocalDate heute = LocalDate.now();
         // Angebote und laufende Bestellungen zeigt die Seite getrennt nach aktuell und alt (alt =
         // eingeklappt bzw. „Seit über 2 Monaten keine Rechnung“). Beide Teile je für sich kürzen –
@@ -109,8 +107,7 @@ public class BestellungsUebersichtService {
         List<DokumentenKette> offenGekuerzt = jeAlterGekuerzt(offen, max, heute);
         List<DokumentenKette> laufendGekuerzt = jeAlterGekuerzt(laufend, max, heute);
         var gesamt = new BestellungsUebersichtDto.Gesamt(offen.size(), anzahlAktuell(offen, heute),
-                laufend.size(), anzahlAktuell(laufend, heute), abgeschlossen.size(), zugeordnet.size(),
-                ausgeblendet.size());
+                laufend.size(), anzahlAktuell(laufend, heute), abgeschlossen.size());
 
         // Das Umfeld aller gezeigten Bestellungen auf einmal vormerken – sonst eine Abfrage je Lieferant
         var speicher = rechnungsVorschlagService.neuerSpeicher(laufendGekuerzt.stream()
@@ -119,8 +116,16 @@ public class BestellungsUebersichtService {
         List<DokumentenKette> laufendMitVorschlag = laufendGekuerzt.stream()
                 .map(kette -> kette.mitVorschlag(besterVorschlag(kette, bestand, speicher)))
                 .toList();
-        return new BestellungsUebersichtDto(offenGekuerzt, laufendMitVorschlag, gekuerzt(abgeschlossen, max),
-                gekuerzt(zugeordnet, max), gekuerzt(ausgeblendet, max), gesamt);
+        List<DokumentenKette> abgeschlossenGekuerzt = gekuerzt(abgeschlossen, max);
+        positionenZaehler.trageEin(Stream.of(offenGekuerzt, laufendMitVorschlag, abgeschlossenGekuerzt)
+                .flatMap(List::stream).flatMap(BestellungsUebersichtService::gezeigteBelege).toList());
+        return new BestellungsUebersichtDto(offenGekuerzt, laufendMitVorschlag, abgeschlossenGekuerzt, gesamt);
+    }
+
+    /** Die Belege der Kette und die vorgeschlagene Rechnung. */
+    private static Stream<DokumentRef> gezeigteBelege(DokumentenKette kette) {
+        return kette.rechnungsVorschlag() == null ? kette.dokumente().stream()
+                : Stream.concat(kette.dokumente().stream(), Stream.of(kette.rechnungsVorschlag().rechnung()));
     }
 
     private static int anzahlAktuell(List<DokumentenKette> ketten, LocalDate heute) {
@@ -243,7 +248,7 @@ public class BestellungsUebersichtService {
         LieferantDokument kettenDokument = v.kettenDokument();
         var kettenDaten = kettenDokument.getGeschaeftsdaten();
         return new KettenVorschlagDto(
-                toDokumentRef(v.dokument()),
+                KettenBau.toDokumentRef(v.dokument()),
                 v.dokument().getLieferant() != null ? v.dokument().getLieferant().getLieferantenname() : null,
                 kettenDokument.getId(),
                 kettenDokument.getTyp(),
@@ -302,7 +307,7 @@ public class BestellungsUebersichtService {
         LieferantDokument bestellung = v.bestellDokument();
         var bestellDaten = bestellung.getGeschaeftsdaten();
         return new RechnungsVorschlagDto(
-                toDokumentRef(v.rechnung()),
+                KettenBau.toDokumentRef(v.rechnung()),
                 v.rechnung().getLieferant() != null ? v.rechnung().getLieferant().getLieferantenname() : null,
                 bestellung.getId(),
                 bestellung.getTyp(),
@@ -359,230 +364,34 @@ public class BestellungsUebersichtService {
                 .map(a -> a.getDokument().getId())
                 .collect(Collectors.toSet());
 
-        // IDs aller Lagerbestellungen (Bestellungen ohne Projekt-Zuordnung)
-        Set<Long> lagerbestellungIds = geschaeftsdokumentRepository.findAll().stream()
-                .filter(gd -> Boolean.TRUE.equals(gd.getLagerbestellung()))
-                .map(gd -> gd.getDokument() != null ? gd.getDokument().getId() : -1L)
-                .collect(Collectors.toSet());
-
-        // Ketten aus ALLEN Dokumenten: Die bezahlte (ausgeblendete) Rechnung gehört
+        // Ketten aus ALLEN Dokumenten: Die abgelegte (ausgeblendete) Rechnung gehört
         // zu ihrem Lieferschein, sonst stünde der ewig unter „Rechnung fehlt“.
-        List<DokumentenKette> alleKetten = buildKetten(bestand.alle());
+        List<DokumentenKette> alleKetten = KettenBau.buildKetten(bestand.alle());
 
         List<DokumentenKette> offeneAnfragen = new ArrayList<>();
         List<DokumentenKette> laufendeBestellungen = new ArrayList<>();
         List<DokumentenKette> abgeschlossen = new ArrayList<>();
-        List<DokumentenKette> zugeordnet = new ArrayList<>();
-        List<DokumentenKette> ausgeblendet = new ArrayList<>();
 
         for (DokumentenKette kette : alleKetten) {
             // Status je Dokument: Bei mehreren Rechnungen (Teilrechnungen) zeigt die
             // Oberfläche, welche noch offen ist, und ordnet jede einzeln zu.
-            for (DokumentRef d : kette.dokumente()) {
-                d.zugeordnet = zugeordneteDokumentIds.contains(d.id);
-                d.lagerbestellung = lagerbestellungIds.contains(d.id);
-            }
-            switch (einordnen(kette)) {
+            kette.dokumente().forEach(d -> d.zugeordnet = zugeordneteDokumentIds.contains(d.id));
+            switch (KettenBereich.von(kette.dokumente())) {
                 case RECHNUNG_ZUORDNEN -> abgeschlossen.add(kette);
-                case ERLEDIGT -> ausgeblendet.add(kette);
-                case ZUGEORDNET -> zugeordnet.add(kette);
                 case LAUFEND -> laufendeBestellungen.add(kette);
                 case ANFRAGE -> offeneAnfragen.add(kette);
-                case KEINE -> { /* z. B. nur sonstige Dokumente – gehört nicht in die Übersicht */ }
+                case VERGANGEN, KEINE -> { /* Vergangene zeigt VergangeneBestellungenService, der Rest gehört nicht her */ }
             }
         }
 
-        // Nach Datum sortieren (neueste zuerst); ohne Belegdatum zählt der Eingang
-        Comparator<DokumentenKette> byDate = (a, b) -> neuestesDatum(b).compareTo(neuestesDatum(a));
-
-        offeneAnfragen.sort(byDate);
-        laufendeBestellungen.sort(byDate);
-        abgeschlossen.sort(byDate);
-        zugeordnet.sort(byDate);
-        ausgeblendet.sort(byDate);
-
+        offeneAnfragen.sort(KettenBau.NEUESTE_ZUERST);
+        laufendeBestellungen.sort(KettenBau.NEUESTE_ZUERST);
+        abgeschlossen.sort(KettenBau.NEUESTE_ZUERST);
         return new BestellungsUebersichtDto(
-                offeneAnfragen, laufendeBestellungen, abgeschlossen, zugeordnet, ausgeblendet);
-    }
-
-    private enum Bereich {
-        ANFRAGE, LAUFEND, RECHNUNG_ZUORDNEN, ZUGEORDNET, ERLEDIGT, KEINE
-    }
-
-    /**
-     * Status-Regel je Kette, in dieser Reihenfolge:
-     * <ol>
-     *   <li>Eine eingeblendete Rechnung, die weder Projekten zugeordnet noch
-     *       Lagerbestellung ist → „Rechnung zuordnen“.</li>
-     *   <li>Eine ausgeblendete Rechnung oder alles ausgeblendet → erledigt.</li>
-     *   <li>Sonst wie bisher über alle Dokumente: zugeordnet, laufend, Anfrage.</li>
-     * </ol>
-     */
-    private static Bereich einordnen(DokumentenKette kette) {
-        List<DokumentRef> dokumente = kette.dokumente();
-        boolean offeneRechnung = dokumente.stream()
-                .anyMatch(d -> d.typ == LieferantDokumentTyp.RECHNUNG && !d.ausgeblendet
-                        && !d.zugeordnet && !d.lagerbestellung);
-        if (offeneRechnung) {
-            return Bereich.RECHNUNG_ZUORDNEN;
-        }
-        boolean ausgeblendeteRechnung = dokumente.stream()
-                .anyMatch(d -> d.typ == LieferantDokumentTyp.RECHNUNG && d.ausgeblendet);
-        if (ausgeblendeteRechnung || dokumente.stream().allMatch(d -> d.ausgeblendet)) {
-            return Bereich.ERLEDIGT;
-        }
-        if (dokumente.stream().anyMatch(d -> d.typ == LieferantDokumentTyp.RECHNUNG)) {
-            // Alle Rechnungen eingeblendet und zugeordnet (sonst griffe Regel 1)
-            return Bereich.ZUGEORDNET;
-        }
-        if (dokumente.stream().anyMatch(d -> d.typ == LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG
-                || d.typ == LieferantDokumentTyp.LIEFERSCHEIN)) {
-            // Ware ist bestellt oder schon geliefert, die Rechnung fehlt noch.
-            return Bereich.LAUFEND;
-        }
-        if (dokumente.stream().allMatch(d -> d.typ == LieferantDokumentTyp.ANGEBOT)) {
-            return Bereich.ANFRAGE;
-        }
-        return Bereich.KEINE;
-    }
-
-    /**
-     * Bildet Dokumenten-Ketten basierend auf Verknüpfungen. Eine Kette umfasst alle
-     * Dokumente, die über Verknüpfungen (egal welcher Richtung) zusammenhängen –
-     * auch n:m (Teillieferungen, Teilrechnungen).
-     */
-    public List<DokumentenKette> buildKetten(List<LieferantDokument> dokumente) {
-        // Map für schnellen Zugriff
-        Map<Long, LieferantDokument> dokMap = dokumente.stream()
-                .collect(Collectors.toMap(LieferantDokument::getId, d -> d, (a, b) -> a));
-
-        // Set für bereits verarbeitete Dokumente
-        Set<Long> verarbeitet = new HashSet<>();
-        List<DokumentenKette> ketten = new ArrayList<>();
-
-        for (LieferantDokument dok : dokumente) {
-            if (verarbeitet.contains(dok.getId()))
-                continue;
-
-            // Sammle alle verknüpften Dokumente
-            Set<Long> kettenIds = new HashSet<>();
-            collectKettenIds(dok, kettenIds);
-
-            List<DokumentRef> refs = new ArrayList<>();
-            LieferantDokument first = null;
-            for (Long id : kettenIds) {
-                LieferantDokument d = dokMap.get(id);
-                if (d != null) {
-                    refs.add(toDokumentRef(d));
-                    verarbeitet.add(id);
-                    if (first == null) {
-                        first = d;
-                    }
-                }
-            }
-
-            // Falls kein einziges verknüpftes Dokument in der gefilterten Liste war, Kette überspringen
-            if (refs.isEmpty() || first == null) {
-                continue;
-            }
-
-            // Sortieren: Erst nach Typ-Rang, dann nach Datum
-            refs.sort(Comparator.comparingInt((DokumentRef r) -> getTypReihenfolge(r.typ))
-                    .thenComparing(r -> r.dokumentDatum, Comparator.nullsLast(Comparator.naturalOrder())));
-
-            String lieferantName = first.getLieferant() != null
-                    ? first.getLieferant().getLieferantenname()
-                    : null;
-            Long lieferantId = first.getLieferant() != null
-                    ? first.getLieferant().getId()
-                    : null;
-
-            ketten.add(new DokumentenKette(
-                    UUID.randomUUID().toString(),
-                    lieferantId,
-                    lieferantName,
-                    refs,
-                    verbindungen(refs, dokMap)));
-        }
-
-        return ketten;
-    }
-
-    /**
-     * Alle Verknüpfungen innerhalb einer Kette, jede Kante einmal: von =
-     * Nachfolger (z. B. Rechnung), zu = Vorgänger (z. B. Lieferschein).
-     */
-    private static List<Verbindung> verbindungen(List<DokumentRef> refs, Map<Long, LieferantDokument> dokMap) {
-        return LieferantDokumentKette.verbindungen(refs.stream()
-                .map(r -> dokMap.get(r.id))
-                .filter(Objects::nonNull)
-                .toList());
-    }
-
-    private static LocalDate neuestesDatum(DokumentenKette kette) {
-        return kette.dokumente().stream()
-                .map(d -> d.dokumentDatum != null ? d.dokumentDatum : d.eingangsDatum)
-                .filter(Objects::nonNull)
-                .max(LocalDate::compareTo)
-                .orElse(LocalDate.MIN);
+                offeneAnfragen, laufendeBestellungen, abgeschlossen);
     }
 
     private static void collectKettenIds(LieferantDokument start, Set<Long> collected) {
         LieferantDokumentKette.sammle(start).forEach(d -> collected.add(d.getId()));
-    }
-
-    private static int getTypReihenfolge(LieferantDokumentTyp typ) {
-        return switch (typ) {
-            case ANGEBOT -> 0;
-            case AUFTRAGSBESTAETIGUNG -> 1;
-            case LIEFERSCHEIN -> 2;
-            // Das Zeugnis gehört zur Lieferung und steht direkt dahinter.
-            case WERKSTOFFZEUGNIS -> 3;
-            case RECHNUNG -> 4;
-            case GUTSCHRIFT -> 5;
-            case SONSTIG -> 99;
-            case BELEG -> 100; // gehört nicht zur Bestellkette, wird hier nicht erwartet
-        };
-    }
-
-    /**
-     * Ein Lieferanten-Dokument als Eintrag der Bestellübersicht, inklusive Link zur
-     * Datei. Rein abbildend – deshalb statisch und auch ohne Service-Instanz nutzbar.
-     */
-    public static DokumentRef toDokumentRef(LieferantDokument d) {
-        DokumentRef ref = new DokumentRef();
-        ref.id = d.getId();
-        ref.typ = d.getTyp();
-        ref.dateiname = d.getEffektiverDateiname();
-        ref.eingangsDatum = d.getUploadDatum() != null ? d.getUploadDatum().toLocalDate() : null;
-        ref.ausgeblendet = d.isAusgeblendet();
-
-        if (d.getGeschaeftsdaten() != null) {
-            var gd = d.getGeschaeftsdaten();
-            ref.dokumentNummer = gd.getDokumentNummer();
-            ref.dokumentDatum = gd.getDokumentDatum();
-            ref.betragBrutto = gd.getBetragBrutto() != null ? gd.getBetragBrutto().doubleValue() : null;
-            ref.betragNetto = gd.getBetragNetto() != null ? gd.getBetragNetto().doubleValue() : null;
-            ref.liefertermin = gd.getLiefertermin();
-        }
-
-        // PDF-URL: Mehrere Quellen prüfen
-        // 1. E-Mail Attachment
-        if (d.getAttachment() != null && d.getAttachment().getEmail() != null) {
-            var att = d.getAttachment();
-            ref.pdfUrl = "/api/emails/" + att.getEmail().getId() +
-                    "/attachments/" + att.getId();
-        }
-        // 2. Gespeicherte Datei über Lieferant
-        else if (d.getLieferant() != null && d.getGespeicherterDateiname() != null) {
-            ref.pdfUrl = "/api/lieferanten/" + d.getLieferant().getId() +
-                    "/dokumente/" + d.getId() + "/download";
-        }
-        // 3. Fallback: Generischer Dokument-Endpoint
-        else if (d.getId() != null) {
-            ref.pdfUrl = "/api/lieferant-dokumente/" + d.getId() + "/download";
-        }
-
-        return ref;
     }
 }

@@ -230,8 +230,9 @@ export default function EingangsrechnungenTab({ onOpenPdf }: EingangsrechnungenT
             {items.length === 0 ? (
                 <Card className="p-8 text-center border-0 shadow-sm rounded-xl">
                     <CheckCircle className="w-10 h-10 mx-auto mb-2 text-emerald-300" />
-                    <p className="text-sm font-medium text-slate-600">Keine offenen Eingangsrechnungen</p>
-                    <p className="text-xs mt-1 text-slate-400">Alle Lieferantenrechnungen wurden bezahlt oder sind ausgeblendet.</p>
+                    <p className="text-sm font-medium text-slate-600">{showBezahlt ? 'Noch keine Eingangsrechnungen' : 'Keine offenen Eingangsrechnungen'}</p>
+                    {/* Nicht „alles bezahlt“: Wer nur genehmigte Rechnungen sehen darf, bekommt auch bei offenen eine leere Liste */}
+                    {!showBezahlt && <p className="text-xs mt-1 text-slate-500">Für dich ist gerade keine offene Rechnung sichtbar.</p>}
                 </Card>
             ) : (
                 <EingangsrechnungenTabelle

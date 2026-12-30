@@ -425,7 +425,7 @@ export function DokumentSuchenDialog({ kette, startTyp = null, einzeldokument = 
                                                         )}
                                                         {v.dokument.ausgeblendet && (
                                                             <span className="text-[11px] leading-tight px-1.5 py-0.5 rounded border border-slate-200 bg-slate-100 text-slate-500">
-                                                                ausgeblendet
+                                                                abgelegt
                                                             </span>
                                                         )}
                                                     </div>

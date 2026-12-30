@@ -34,8 +34,9 @@ import org.example.kalkulationsprogramm.dto.Bestellung.Verbindung;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentProjektAnteilRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfungSperreRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
-import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import tools.jackson.databind.ObjectMapper;
+import org.example.kalkulationsprogramm.service.bestelluebersicht.KettenBau;
+import org.example.kalkulationsprogramm.service.bestelluebersicht.PositionenZaehler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -59,10 +60,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class BestellungsUebersichtServiceTest {
 
     @Mock private LieferantDokumentRepository dokumentRepository;
-    @Mock private LieferantGeschaeftsdokumentRepository geschaeftsdokumentRepository;
     @Mock private LieferantDokumentProjektAnteilRepository projektAnteilRepository;
     @Mock private RechnungsVorschlagService rechnungsVorschlagService;
     @Mock private LieferantDokumentVerknuepfungSperreRepository sperreRepository;
+    @Mock private PositionenZaehler positionenZaehler;
 
     private static final Set<LieferantDokumentTyp> ALLE_TYPEN = EnumSet.allOf(LieferantDokumentTyp.class);
 
@@ -74,16 +75,51 @@ class BestellungsUebersichtServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new BestellungsUebersichtService(dokumentRepository, geschaeftsdokumentRepository,
+        service = new BestellungsUebersichtService(dokumentRepository,
                 projektAnteilRepository, rechnungsVorschlagService, new KettenVorschlagService(
                         new LieferantDokumentAbgleich(JsonMapper.builderWithJackson2Defaults().build(),
-                        mock(GespeichertePositionen.class)), dokumentRepository, sperreRepository));
+                        mock(GespeichertePositionen.class)), dokumentRepository, sperreRepository), positionenZaehler);
         lieferant = lieferant(1L, "Max Mustermann GmbH");
         andererLieferant = lieferant(2L, "Erika Musterfrau KG");
         lenient().when(projektAnteilRepository.findAll()).thenReturn(List.of());
-        lenient().when(geschaeftsdokumentRepository.findAll()).thenReturn(List.of());
         lenient().when(rechnungsVorschlagService.besterVorschlag(anyCollection(), anyCollection(), anyCollection(), any()))
                 .thenReturn(Optional.empty());
+    }
+
+    /** Jeder ausgelieferte Beleg nennt seine Artikelzahl, auch die vorgeschlagene Rechnung. */
+    @Nested
+    class Artikelzahl {
+
+        @Captor private ArgumentCaptor<Collection<DokumentRef>> belege;
+
+        @Test
+        void zaehltEinmalFuerAlleGezeigtenBelegeUndDenVorschlag() {
+            LieferantDokument ls = dokument(1L, LieferantDokumentTyp.LIEFERSCHEIN, LocalDate.of(2026, 3, 1));
+            LieferantDokument angebot = dokument(2L, LieferantDokumentTyp.ANGEBOT, LocalDate.of(2026, 3, 1));
+            LieferantDokument re = dokument(3L, LieferantDokumentTyp.RECHNUNG, LocalDate.of(2026, 3, 10));
+            LieferantDokument abgelegteRechnung = dokument(4L, LieferantDokumentTyp.RECHNUNG, null);
+            abgelegteRechnung.setAusgeblendet(true);
+            when(dokumentRepository.findAll()).thenReturn(List.of(ls, angebot, re, abgelegteRechnung));
+            var vorschlag = new RechnungsVorschlagService.Vorschlag(abgelegteRechnung, ls,
+                    new LieferantDokumentAbgleich.Einschaetzung(85, true, List.of()));
+            when(rechnungsVorschlagService.besterVorschlag(anyCollection(), anyCollection(), anyCollection(), any()))
+                    .thenReturn(Optional.of(new RechnungsVorschlagService.BesterVorschlag(vorschlag, true)));
+
+            service.ladeUebersicht(ALLE_TYPEN);
+
+            verify(positionenZaehler, times(1)).trageEin(belege.capture());
+            assertThat(belege.getValue()).extracting(r -> r.id).containsExactlyInAnyOrder(1L, 2L, 3L, 4L);
+        }
+
+        @Test
+        void bezahltKommtAusDenGeschaeftsdaten() {
+            LieferantDokument re = dokument(1L, LieferantDokumentTyp.RECHNUNG, LocalDate.of(2026, 3, 1));
+            LieferantDokument bezahlt = dokument(2L, LieferantDokumentTyp.RECHNUNG, LocalDate.of(2026, 3, 1));
+            bezahlt.getGeschaeftsdaten().setBezahlt(true);
+
+            assertThat(KettenBau.toDokumentRef(re).bezahlt).isFalse();
+            assertThat(KettenBau.toDokumentRef(bezahlt).bezahlt).isTrue();
+        }
     }
 
     /** Seite „Bestellungen“: je Gruppe nur die neuesten Ketten, Suche über alle. */
@@ -185,8 +221,6 @@ class BestellungsUebersichtServiceTest {
             assertThat(dto.offeneAnfragen()).isEmpty();
             assertThat(dto.laufendeBestellungen()).isEmpty();
             assertThat(dto.abgeschlossen()).isEmpty();
-            assertThat(dto.zugeordnet()).isEmpty();
-            assertThat(dto.ausgeblendet()).isEmpty();
         }
     }
 
@@ -204,7 +238,6 @@ class BestellungsUebersichtServiceTest {
 
             assertThat(dto.abgeschlossen()).hasSize(1);
             assertThat(dto.laufendeBestellungen()).isEmpty();
-            assertThat(dto.zugeordnet()).isEmpty();
         }
 
         @Test
@@ -217,8 +250,7 @@ class BestellungsUebersichtServiceTest {
 
             BestellungsUebersichtDto dto = service.ladeUebersicht(ALLE_TYPEN);
 
-            assertThat(dto.zugeordnet()).hasSize(1);
-            assertThat(dto.abgeschlossen()).isEmpty();
+            assertVergangen(dto);
         }
 
         @Test
@@ -226,11 +258,11 @@ class BestellungsUebersichtServiceTest {
             LieferantDokument re = dokument(2L, LieferantDokumentTyp.RECHNUNG, null);
             LieferantGeschaeftsdokument gd = new LieferantGeschaeftsdokument();
             gd.setDokument(re);
+            re.setGeschaeftsdaten(gd);
             gd.setLagerbestellung(true);
-            when(geschaeftsdokumentRepository.findAll()).thenReturn(List.of(gd));
             when(dokumentRepository.findAll()).thenReturn(List.of(re));
 
-            assertThat(service.ladeUebersicht(ALLE_TYPEN).zugeordnet()).hasSize(1);
+            assertVergangen(service.ladeUebersicht(ALLE_TYPEN));
         }
 
         @Test
@@ -247,9 +279,9 @@ class BestellungsUebersichtServiceTest {
             anteil.setDokument(zugeordnet);
             LieferantGeschaeftsdokument gd = new LieferantGeschaeftsdokument();
             gd.setDokument(lager);
+            lager.setGeschaeftsdaten(gd);
             gd.setLagerbestellung(true);
             when(projektAnteilRepository.findAll()).thenReturn(List.of(anteil));
-            when(geschaeftsdokumentRepository.findAll()).thenReturn(List.of(gd));
             when(dokumentRepository.findAll()).thenReturn(List.of(ls, zugeordnet, offen, lager));
 
             BestellungsUebersichtDto dto = service.ladeUebersicht(ALLE_TYPEN);
@@ -282,8 +314,7 @@ class BestellungsUebersichtServiceTest {
 
             BestellungsUebersichtDto dto = service.ladeUebersicht(ALLE_TYPEN);
 
-            assertThat(dto.zugeordnet()).hasSize(1);
-            assertThat(dto.abgeschlossen()).isEmpty();
+            assertVergangen(dto);
         }
 
         @Test
@@ -296,8 +327,7 @@ class BestellungsUebersichtServiceTest {
 
             BestellungsUebersichtDto dto = service.ladeUebersicht(ALLE_TYPEN);
 
-            assertThat(dto.ausgeblendet()).hasSize(1);
-            assertThat(dto.laufendeBestellungen()).isEmpty();
+            assertVergangen(dto);
         }
 
         @Test
@@ -313,7 +343,6 @@ class BestellungsUebersichtServiceTest {
             BestellungsUebersichtDto dto = service.ladeUebersicht(ALLE_TYPEN);
 
             assertThat(dto.abgeschlossen()).hasSize(1);
-            assertThat(dto.ausgeblendet()).isEmpty();
         }
 
         @Test
@@ -324,8 +353,7 @@ class BestellungsUebersichtServiceTest {
 
             BestellungsUebersichtDto dto = service.ladeUebersicht(ALLE_TYPEN);
 
-            assertThat(dto.ausgeblendet()).hasSize(1);
-            assertThat(dto.laufendeBestellungen()).isEmpty();
+            assertVergangen(dto);
         }
 
         @Test
@@ -337,8 +365,6 @@ class BestellungsUebersichtServiceTest {
             assertThat(dto.offeneAnfragen()).isEmpty();
             assertThat(dto.laufendeBestellungen()).isEmpty();
             assertThat(dto.abgeschlossen()).isEmpty();
-            assertThat(dto.zugeordnet()).isEmpty();
-            assertThat(dto.ausgeblendet()).isEmpty();
         }
 
         @Test
@@ -466,7 +492,7 @@ class BestellungsUebersichtServiceTest {
             verknuepfe(re, ls);
             verknuepfe(re, ab);
 
-            List<DokumentenKette> ketten = service.buildKetten(List.of(re, ls, ab));
+            List<DokumentenKette> ketten = KettenBau.buildKetten(List.of(re, ls, ab));
 
             assertThat(ketten).hasSize(1);
             DokumentenKette kette = ketten.get(0);
@@ -480,8 +506,22 @@ class BestellungsUebersichtServiceTest {
         }
 
         @Test
+        void idUndLieferantKommenVomDokumentMitDerKleinstenId() {
+            LieferantDokument spaeter = dokument(900L, LieferantDokumentTyp.ANGEBOT, null);
+            LieferantDokument erstes = dokument(70L, LieferantDokumentTyp.RECHNUNG, null);
+            erstes.setLieferant(andererLieferant);
+            verknuepfe(erstes, spaeter);
+
+            DokumentenKette kette = KettenBau.buildKetten(List.of(spaeter, erstes)).getFirst();
+
+            assertThat(kette.id()).isEqualTo("70").isEqualTo(KettenBau.buildKetten(List.of(erstes, spaeter)).getFirst().id());
+            assertThat(kette.lieferantId()).isEqualTo(2L);
+            assertThat(kette.abschluesse()).isEmpty();
+        }
+
+        @Test
         void unverknuepfteDokumenteSindEigeneKetten() {
-            List<DokumentenKette> ketten = service.buildKetten(List.of(
+            List<DokumentenKette> ketten = KettenBau.buildKetten(List.of(
                     dokument(1L, LieferantDokumentTyp.ANGEBOT, null),
                     dokument(2L, LieferantDokumentTyp.LIEFERSCHEIN, null)));
 
@@ -504,7 +544,7 @@ class BestellungsUebersichtServiceTest {
             d.setAttachment(anhang);
             d.setGespeicherterDateiname("x.pdf");
 
-            DokumentRef ref = BestellungsUebersichtService.toDokumentRef(d);
+            DokumentRef ref = KettenBau.toDokumentRef(d);
 
             assertThat(ref.pdfUrl).isEqualTo("/api/emails/40/attachments/41");
             assertThat(ref.dokumentDatum).isEqualTo(LocalDate.of(2026, 2, 3));
@@ -516,7 +556,7 @@ class BestellungsUebersichtServiceTest {
             LieferantDokument d = dokument(5L, LieferantDokumentTyp.RECHNUNG, null);
             d.setGespeicherterDateiname("x.pdf");
 
-            assertThat(BestellungsUebersichtService.toDokumentRef(d).pdfUrl)
+            assertThat(KettenBau.toDokumentRef(d).pdfUrl)
                     .isEqualTo("/api/lieferanten/1/dokumente/5/download");
         }
 
@@ -525,7 +565,7 @@ class BestellungsUebersichtServiceTest {
             LieferantDokument d = dokument(5L, LieferantDokumentTyp.RECHNUNG, null);
             d.setUploadDatum(null);
 
-            DokumentRef ref = BestellungsUebersichtService.toDokumentRef(d);
+            DokumentRef ref = KettenBau.toDokumentRef(d);
 
             assertThat(ref.pdfUrl).isEqualTo("/api/lieferant-dokumente/5/download");
             assertThat(ref.eingangsDatum).isNull();
@@ -681,6 +721,17 @@ class BestellungsUebersichtServiceTest {
             assertThat(service.kettenVorschlaege(List.of(1L), false, null, ALLE_TYPEN).orElseThrow())
                     .hasSize(BestellungsUebersichtService.MAX_VORSCHLAEGE);
         }
+    }
+
+    /**
+     * Fertige Ketten stehen in keiner der offenen Gruppen. Dass genau diese Fälle unter „Vergangene“
+     * auftauchen, prüft {@code VergangeneKettenTestfaelle} an der Datenbank.
+     */
+    private static void assertVergangen(BestellungsUebersichtDto dto) {
+        assertThat(dto.offeneAnfragen()).isEmpty();
+        assertThat(dto.laufendeBestellungen()).isEmpty();
+        assertThat(dto.abgeschlossen()).isEmpty();
+        assertThat(dto.gesamt()).isEqualTo(new BestellungsUebersichtDto.Gesamt(0, 0, 0, 0, 0));
     }
 
     private static Lieferanten lieferant(long id, String name) {

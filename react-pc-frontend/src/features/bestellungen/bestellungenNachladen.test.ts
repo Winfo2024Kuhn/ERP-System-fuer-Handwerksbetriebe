@@ -1,13 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { KettenDokument } from './bestellungenListe';
 import {
-    SEITEN_GROESSE,
-    ausblendenOptimistisch,
-    einblendenOptimistisch,
     gesamtJeGruppe,
-    inLadeBloecke,
     ladeStand,
     normalisiereUebersicht,
+    ohneAbgelegte,
     uebersichtUrl,
     wirksameSuche,
     type UebersichtListen,
@@ -25,7 +22,7 @@ function kette(id: string, datum: string | null = '2026-10-01'): TestKette {
 }
 
 function daten(teil: Partial<UebersichtListen<TestKette>> = {}): UebersichtListen<TestKette> {
-    return { offeneAnfragen: [], laufendeBestellungen: [], abgeschlossen: [], zugeordnet: [], ausgeblendet: [], ...teil };
+    return { offeneAnfragen: [], laufendeBestellungen: [], abgeschlossen: [], ...teil };
 }
 
 describe('uebersichtUrl', () => {
@@ -55,7 +52,7 @@ describe('normalisiereUebersicht', () => {
     });
 
     it('übernimmt Listen und gesamt', () => {
-        const gesamt = { offeneAnfragen: 1, offeneAnfragenAktuell: 1, laufendeBestellungen: 0, laufendeBestellungenAktuell: 0, abgeschlossen: 0, zugeordnet: 0, ausgeblendet: 0 };
+        const gesamt = { offeneAnfragen: 1, offeneAnfragenAktuell: 1, laufendeBestellungen: 0, laufendeBestellungenAktuell: 0, abgeschlossen: 0 };
         const ergebnis = normalisiereUebersicht<TestKette>({ offeneAnfragen: [kette('a')], gesamt });
         expect(ergebnis.offeneAnfragen).toHaveLength(1);
         expect(ergebnis.gesamt).toEqual(gesamt);
@@ -64,7 +61,7 @@ describe('normalisiereUebersicht', () => {
 
 describe('gesamtJeGruppe', () => {
     it('nimmt die Zahlen vom Server', () => {
-        const gesamt = { offeneAnfragen: 40, offeneAnfragenAktuell: 12, laufendeBestellungen: 140, laufendeBestellungenAktuell: 140, abgeschlossen: 3, zugeordnet: 500, ausgeblendet: 9 };
+        const gesamt = { offeneAnfragen: 40, offeneAnfragenAktuell: 12, laufendeBestellungen: 140, laufendeBestellungenAktuell: 140, abgeschlossen: 3 };
         expect(gesamtJeGruppe(daten({ gesamt }), HEUTE)).toEqual(gesamt);
     });
 
@@ -72,40 +69,26 @@ describe('gesamtJeGruppe', () => {
         expect(gesamtJeGruppe(daten({ laufendeBestellungen: [kette('l1')] }), HEUTE).laufendeBestellungen).toBe(1);
         const d = daten({
             offeneAnfragen: [kette('neu'), kette('alt', '2025-01-01'), kette('ohne', null)],
-            zugeordnet: [kette('z')],
             gesamt: { offeneAnfragen: -1, offeneAnfragenAktuell: Number.NaN } as never,
         });
         expect(gesamtJeGruppe(d, HEUTE)).toEqual({
-            offeneAnfragen: 3, offeneAnfragenAktuell: 2, laufendeBestellungen: 0, laufendeBestellungenAktuell: 0, abgeschlossen: 0, zugeordnet: 1, ausgeblendet: 0,
+            offeneAnfragen: 3, offeneAnfragenAktuell: 2, laufendeBestellungen: 0, laufendeBestellungenAktuell: 0, abgeschlossen: 0,
         });
-    });
-});
-
-describe('inLadeBloecke', () => {
-    const alle = Array.from({ length: 60 }, (_, i) => ({ id: `k${i}` }));
-
-    it('teilt einen Teil nach Lade-Runde (je 25)', () => {
-        expect(inLadeBloecke(alle).map(b => b.length)).toEqual([SEITEN_GROESSE, SEITEN_GROESSE, 10]);
-        expect(inLadeBloecke(alle, 40).map(b => b[0].id)).toEqual(['k0', 'k40']);
-    });
-
-    it('liefert für leere Listen keine Blöcke', () => {
-        expect(inLadeBloecke([])).toEqual([]);
     });
 });
 
 describe('ladeStand', () => {
     const aktuell = (n: number) => Array.from({ length: n }, (_, i) => kette(`a${i}`));
     const alt = (n: number) => Array.from({ length: n }, (_, i) => kette(`x${i}`, '2025-01-01'));
-    const gesamt = (laufend: number, laufendAktuell: number, zugeordnet = 0) => ({
+    const gesamt = (laufend: number, laufendAktuell: number, abgeschlossen = 0) => ({
         offeneAnfragen: 0, offeneAnfragenAktuell: 0, laufendeBestellungen: laufend, laufendeBestellungenAktuell: laufendAktuell,
-        abgeschlossen: 0, zugeordnet, ausgeblendet: 0,
+        abgeschlossen,
     });
 
     it('einteilige Gruppen: vollständig, sobald alles geladen ist', () => {
-        expect(ladeStand(daten({ zugeordnet: aktuell(25), gesamt: gesamt(0, 0, 40) }), 'zugeordnet', HEUTE))
+        expect(ladeStand(daten({ abgeschlossen: aktuell(25), gesamt: gesamt(0, 0, 40) }), 'abgeschlossen', HEUTE))
             .toEqual({ geladen: 25, gesamt: 40, vollstaendig: false, alt: null });
-        expect(ladeStand(daten({ zugeordnet: aktuell(3), gesamt: gesamt(0, 0, 3) }), 'zugeordnet', HEUTE).vollstaendig).toBe(true);
+        expect(ladeStand(daten({ abgeschlossen: aktuell(3), gesamt: gesamt(0, 0, 3) }), 'abgeschlossen', HEUTE).vollstaendig).toBe(true);
     });
 
     it('laufende Bestellungen: fehlt nur bei den alten etwas, ist trotzdem mehr zu laden', () => {
@@ -125,57 +108,24 @@ describe('ladeStand', () => {
     });
 });
 
-describe('ausblendenOptimistisch', () => {
-    it('verschiebt Ketten nach „Ausgeblendet“ und zieht die Zähler mit', () => {
-        const aktuell = kette('a1');
-        const alt = kette('a2', '2025-01-01');
-        const erledigt = kette('z1');
+describe('ohneAbgelegte', () => {
+    const gesamt = { offeneAnfragen: 50, offeneAnfragenAktuell: 20, laufendeBestellungen: 10, laufendeBestellungenAktuell: 4, abgeschlossen: 1 };
+
+    it('nimmt abgelegte Ketten sofort heraus und zieht die Zähler mit', () => {
         const d = daten({
-            offeneAnfragen: [aktuell, alt, kette('a3')],
-            abgeschlossen: [kette('r1')],
-            zugeordnet: [erledigt],
-            ausgeblendet: [kette('x1')],
-            gesamt: { offeneAnfragen: 50, offeneAnfragenAktuell: 20, laufendeBestellungen: 0, laufendeBestellungenAktuell: 0, abgeschlossen: 1, zugeordnet: 80, ausgeblendet: 5 },
+            offeneAnfragen: [kette('a1'), kette('a2', '2025-01-01'), kette('a3')],
+            laufendeBestellungen: [kette('l1'), kette('l2', '2025-01-01')], abgeschlossen: [kette('r1')], gesamt,
         });
-        const neu = ausblendenOptimistisch(d, [aktuell, alt, erledigt], HEUTE);
+        const neu = ohneAbgelegte(d, new Set(['a1', 'a2', 'l1', 'l2']), HEUTE);
         expect(neu.offeneAnfragen.map(k => k.id)).toEqual(['a3']);
-        expect(neu.zugeordnet).toEqual([]);
+        expect(neu.laufendeBestellungen).toEqual([]);
         expect(neu.abgeschlossen.map(k => k.id)).toEqual(['r1']);
-        expect(neu.ausgeblendet.map(k => k.id)).toEqual(['a1', 'a2', 'z1', 'x1']);
-        expect(neu.gesamt).toEqual({ offeneAnfragen: 48, offeneAnfragenAktuell: 19, laufendeBestellungen: 0, laufendeBestellungenAktuell: 0, abgeschlossen: 1, zugeordnet: 79, ausgeblendet: 8 });
+        expect(neu.gesamt).toEqual({ offeneAnfragen: 48, offeneAnfragenAktuell: 19, laufendeBestellungen: 8, laufendeBestellungenAktuell: 3, abgeschlossen: 1 });
     });
 
-    it('senkt bei laufenden Bestellungen auch den Zähler der aktuellen, aber nur für aktuelle', () => {
-        const neuK = kette('l1');
-        const altK = kette('l2', '2025-01-01');
-        const d = daten({ laufendeBestellungen: [neuK, altK], gesamt: { offeneAnfragen: 0, offeneAnfragenAktuell: 0, laufendeBestellungen: 10, laufendeBestellungenAktuell: 4, abgeschlossen: 0, zugeordnet: 0, ausgeblendet: 0 } });
-        const neu = ausblendenOptimistisch(d, [neuK, altK], HEUTE);
-        expect(neu.gesamt?.laufendeBestellungen).toBe(8);
-        expect(neu.gesamt?.laufendeBestellungenAktuell).toBe(3);
-    });
-
-    it('zählt schon ausgeblendete nicht doppelt und geht nie unter null', () => {
-        const x = kette('x1');
-        const d = daten({ ausgeblendet: [x], laufendeBestellungen: [kette('l1')], gesamt: { offeneAnfragen: 0, offeneAnfragenAktuell: 0, laufendeBestellungen: 0, laufendeBestellungenAktuell: 0, abgeschlossen: 0, zugeordnet: 0, ausgeblendet: 1 } });
-        const neu = ausblendenOptimistisch(d, [x, d.laufendeBestellungen[0]], HEUTE);
-        expect(neu.gesamt?.ausgeblendet).toBe(2);
-        expect(neu.gesamt?.laufendeBestellungen).toBe(0);
-        expect(neu.gesamt?.laufendeBestellungenAktuell).toBe(0);
-        expect(neu.ausgeblendet.map(k => k.id)).toEqual(['x1', 'l1']);
-    });
-});
-
-describe('einblendenOptimistisch', () => {
-    it('nimmt die Kette aus „Ausgeblendet“ und senkt den Zähler', () => {
-        const x = kette('x1');
-        const d = daten({ ausgeblendet: [x, kette('x2')], gesamt: { offeneAnfragen: 0, offeneAnfragenAktuell: 0, laufendeBestellungen: 0, laufendeBestellungenAktuell: 0, abgeschlossen: 0, zugeordnet: 0, ausgeblendet: 30 } });
-        const neu = einblendenOptimistisch(d, x, HEUTE);
-        expect(neu.ausgeblendet.map(k => k.id)).toEqual(['x2']);
-        expect(neu.gesamt?.ausgeblendet).toBe(29);
-    });
-
-    it('lässt den Zähler stehen, wenn die Kette gar nicht geladen war', () => {
-        const d = daten({ ausgeblendet: [], gesamt: { offeneAnfragen: 0, offeneAnfragenAktuell: 0, laufendeBestellungen: 0, laufendeBestellungenAktuell: 0, abgeschlossen: 0, zugeordnet: 0, ausgeblendet: 0 } });
-        expect(einblendenOptimistisch(d, kette('x9'), HEUTE).gesamt?.ausgeblendet).toBe(0);
+    it('geht nie unter null und lässt Fremdes in Ruhe', () => {
+        const d = daten({ abgeschlossen: [kette('r1')], gesamt: { ...gesamt, abgeschlossen: 0 } });
+        expect(ohneAbgelegte(d, new Set(['r1']), HEUTE).gesamt?.abgeschlossen).toBe(0);
+        expect(ohneAbgelegte(d, new Set(['x']), HEUTE).abgeschlossen).toHaveLength(1);
     });
 });

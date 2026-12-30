@@ -1,5 +1,5 @@
 /**
- * Reine Hilfsfunktionen für die Bestellübersicht: Suche, Alter und Fortschritt
+ * Reine Hilfsfunktionen für die Bestellübersicht: Suche und Alter
  * einer Dokumenten-Kette (Angebot → AB → Lieferschein → Rechnung).
  */
 
@@ -90,52 +90,24 @@ export function teileNachAlter<T extends Kette>(
     return { aktuell, aelter };
 }
 
+/** Wie lange etwas her ist, passend hinter „seit“ und „vor“: „9 Wochen“, „4 Monaten“, „über einem Jahr“. */
+export function alterText(datum: Date | null, heute: Date): string {
+    if (!datum) return 'unbekannter Zeit';
+    const tage = tageZwischen(datum, heute);
+    if (tage === 1) return 'einem Tag';
+    if (tage < 14) return `${Math.max(tage, 0)} Tagen`;
+    if (tage < 120) return `${Math.floor(tage / 7)} Wochen`;
+    if (tage < 365) return `${Math.floor(tage / 30)} Monaten`;
+    const jahre = Math.floor(tage / 365);
+    return jahre === 1 ? 'über einem Jahr' : `${jahre} Jahren`;
+}
+
 /** „heute“, „vor 3 Wochen“, „vor 2 Jahren“ – grob genug, um auf einen Blick zu sehen, wie alt etwas ist. */
 export function formatiereAlter(datum: Date | null, heute: Date): string {
     if (!datum) return 'Datum unbekannt';
     const tage = tageZwischen(datum, heute);
     if (tage <= 0) return 'heute';
-    if (tage === 1) return 'gestern';
-    if (tage < 14) return `vor ${tage} Tagen`;
-    if (tage < 60) return `vor ${Math.floor(tage / 7)} Wochen`;
-    if (tage < 365) return `vor ${Math.floor(tage / 30)} Monaten`;
-    const jahre = Math.floor(tage / 365);
-    return jahre === 1 ? 'vor über einem Jahr' : `vor ${jahre} Jahren`;
-}
-
-const STUFE: Partial<Record<KettenDokumentTyp, number>> = {
-    ANGEBOT: 1,
-    AUFTRAGSBESTAETIGUNG: 2,
-    LIEFERSCHEIN: 3,
-    RECHNUNG: 4,
-    GUTSCHRIFT: 4,
-};
-
-/**
- * Wie weit die Bestellung ist: 1 Angebot, 2 bestellt, 3 geliefert, 4 Rechnung da (0 = unklar).
- * Ein Werkstoffzeugnis bringt die Bestellung nicht weiter – es zählt weder als Lieferung noch als Rechnung.
- */
-export function fortschrittsStufe(kette: Kette): number {
-    return kette.dokumente.reduce((max, dok) => Math.max(max, STUFE[dok.typ] ?? 0), 0);
-}
-
-const BETRAG_VORRANG: KettenDokumentTyp[] = ['RECHNUNG', 'AUFTRAGSBESTAETIGUNG', 'ANGEBOT', 'LIEFERSCHEIN', 'GUTSCHRIFT'];
-
-/**
- * Der aussagekräftigste Bruttobetrag der Kette: Rechnung vor AB vor Angebot.
- * Mehrere Rechnungen (Teilrechnungen) werden zusammengezählt; `anzahl` sagt, wie viele.
- */
-export function kettenBetrag(kette: Kette): { betrag: number; typ: KettenDokumentTyp; anzahl: number } | null {
-    for (const typ of BETRAG_VORRANG) {
-        const betraege = kette.dokumente
-            .filter(d => d.typ === typ && d.betragBrutto != null && Number.isFinite(d.betragBrutto))
-            .map(d => d.betragBrutto as number);
-        if (betraege.length === 0) continue;
-        if (typ !== 'RECHNUNG') return { betrag: betraege[0], typ, anzahl: 1 };
-        const summe = Math.round(betraege.reduce((a, b) => a + b, 0) * 100) / 100;
-        return { betrag: summe, typ, anzahl: betraege.length };
-    }
-    return null;
+    return tage === 1 ? 'gestern' : `vor ${alterText(datum, heute)}`;
 }
 
 function formatEuroText(wert: number): string {

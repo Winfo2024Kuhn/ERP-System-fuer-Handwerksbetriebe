@@ -24,6 +24,8 @@ import org.example.kalkulationsprogramm.service.LieferantDokumentService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZuordnungService;
 import org.example.kalkulationsprogramm.service.RechnungsVorschlagService;
+import org.example.kalkulationsprogramm.service.bestelluebersicht.BestellungsKettenSuche;
+import org.example.kalkulationsprogramm.service.bestelluebersicht.KettenBau;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -31,7 +33,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -39,7 +40,8 @@ import java.util.*;
 
 /**
  * REST-Endpoints der Bestellungs-Übersicht: Dokumenten-Ketten, Rechnungs-Vorschläge,
- * Ein-/Ausblenden und Kosten-Zuordnung. Belege ohne Lieferanten-Dokument behandelt der
+ * Ablegen/Zurückholen und Kosten-Zuordnung. Fertige und abgelegte Ketten liefert der
+ * {@link VergangeneBestellungenController}. Belege ohne Lieferanten-Dokument behandelt der
  * {@link BelegkostenController}. Wie die Ketten gebildet, eingeordnet und
  * mit Rechnungen abgeglichen werden, steht im {@link BestellungsUebersichtService}.
  */
@@ -65,12 +67,9 @@ public class BestellungsUebersichtController {
     /** Höchstzahl Dokumente einer Kette für die Vorschlagssuche. */
     private static final int MAX_KETTEN_DOKUMENTE = 50;
 
-
     /** Standard und Obergrenze für „Ketten je Gruppe“ (Seite „Bestellungen“: „Mehr laden“). */
     static final int ANZAHL_STANDARD = 25;
     public static final int ANZAHL_MAX = 1000;
-    static final int SUCHE_MAX_LAENGE = 200;
-    static final int SUCHE_MIN_LAENGE = 2;
 
     /**
      * Dokumenten-Ketten gruppiert nach Status, je Gruppe die {@code anzahl} neuesten. Die Suche
@@ -82,27 +81,21 @@ public class BestellungsUebersichtController {
             @RequestParam(value = "anzahl", defaultValue = "" + ANZAHL_STANDARD) int anzahl,
             @RequestParam(value = "suche", required = false) String suche,
             Authentication auth) {
-        if (suche != null && suche.trim().length() < SUCHE_MIN_LAENGE) {
-            suche = null; // ein Zeichen grenzt nichts sinnvoll ein – kein eigener Suchlauf
-        }
-        if (suche != null && suche.length() > SUCHE_MAX_LAENGE) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Der Suchbegriff ist zu lang (höchstens " + SUCHE_MAX_LAENGE + " Zeichen).");
-        }
+        String suchbegriff = BestellungsKettenSuche.geprueft(suche);
         // Nur Dokumenttypen, die der Angemeldete laut Abteilungsrechten sehen darf (Admin: alle).
         var sichtbareTypen = zugriffService.sichtbareTypen(token, auth);
         if (sichtbareTypen.isEmpty()) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         return ResponseEntity.ok(bestellungsUebersichtService.ladeUebersicht(sichtbareTypen.get(),
-                Math.clamp(anzahl, 1, ANZAHL_MAX), suche));
+                Math.clamp(anzahl, 1, ANZAHL_MAX), suchbegriff));
     }
 
     /**
      * Hängt eine Rechnung an eine Bestellung. Mehrfach erlaubt: eine Rechnung an
      * mehreren Lieferscheinen (Teillieferungen), mehrere Rechnungen an einer AB
      * (Teilrechnungen). Danach rutscht die Kette nach „Rechnung zuordnen“ bzw.
-     * „Erledigt“.
+     * „Vergangene“.
      */
     @PostMapping("/rechnung-verknuepfen")
     public ResponseEntity<?> rechnungVerknuepfen(@Valid @RequestBody RechnungVerknuepfenRequest request,
@@ -235,7 +228,7 @@ public class BestellungsUebersichtController {
         try {
             LieferantDokument rechnung = lieferantDokumentService.rechnungZuBestellungHochladen(
                     bestellDokumentId, datei, hochladenderMitarbeiter(auth));
-            return ResponseEntity.ok(BestellungsUebersichtService.toDokumentRef(rechnung));
+            return ResponseEntity.ok(KettenBau.toDokumentRef(rechnung));
         } catch (NoSuchElementException e) {
             return ResponseEntity.notFound().build();
         } catch (IllegalArgumentException | SecurityException e) {
@@ -268,8 +261,10 @@ public class BestellungsUebersichtController {
     }
 
     /**
-     * Blendet eine Dokumenten-Kette aus der Bestellübersicht aus.
-     * Erwartet die IDs aller Dokumente der Kette (vom Frontend gebündelt).
+     * Legt eine Dokumenten-Kette ab (Knopf „Ablegen“): Alle genannten Dokumente gelten als {@code ausgeblendet},
+     * eine offene Rechnung darin also nicht mehr als offen – die Kette steht danach unter „Vergangene“.
+     * Projekte, Kostenstellen und Zahlungen bleiben unverändert. Erwartet die IDs aller Dokumente der Kette
+     * (vom Frontend gebündelt).
      */
     @PostMapping("/ausblenden")
     @Transactional
@@ -278,7 +273,8 @@ public class BestellungsUebersichtController {
     }
 
     /**
-     * Blendet eine zuvor ausgeblendete Kette wieder ein.
+     * Holt eine abgelegte Kette zurück. Wo sie danach steht, ergibt sich neu aus ihren Dokumenten: Sind alle
+     * Rechnungen zugeordnet, bleibt sie unter „Vergangene“.
      */
     @PostMapping("/einblenden")
     @Transactional

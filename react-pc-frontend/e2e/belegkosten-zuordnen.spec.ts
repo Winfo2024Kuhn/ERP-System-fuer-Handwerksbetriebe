@@ -39,7 +39,7 @@ async function oeffne(page: Page) {
         if (pfad === '/api/auth/me') return json(route, { id: 1, username: 'max.mustermann', displayName: 'Max Mustermann', active: true, roles: ['USER'], admin: false, requiresInitialSetup: false });
         if (pfad === '/api/notifications/summary') return json(route, { totalCount: 0, categories: [], recentItems: [] });
         if (/\/(download|datei)$/.test(pfad)) return route.fulfill({ status: 200, contentType: 'image/png', body: belegBild() });
-        if (pfad === '/api/bestellungen-uebersicht') return json(route, bestellungenAntwort({ offeneAnfragen: [], laufendeBestellungen: [], abgeschlossen: [kette], zugeordnet: [], ausgeblendet: [] }, url, HEUTE));
+        if (pfad === '/api/bestellungen-uebersicht') return json(route, bestellungenAntwort({ offeneAnfragen: [], laufendeBestellungen: [], abgeschlossen: [kette] }, url, HEUTE));
         const beleg = /^\/api\/bestellungen-uebersicht\/belegdaten\/(\d+)$/.exec(pfad);
         if (beleg) {
             const b = offeneBelege()[Number(beleg[1]) - 1];
@@ -131,7 +131,7 @@ test('Belegkosten: „Lieferant eintragen“ öffnet das Prüf-Fenster über der
 test('Gescannter Beleg in der Kette öffnet sich als Bild', async ({ page }, info) => {
     await oeffne(page);
     await page.getByRole('tab', { name: /^Rechnung zuordnen/ }).click();
-    await page.getByRole('button', { name: /^Rechnung RE-71 \d/ }).click();
+    await page.getByRole('button', { name: 'Rechnung RE-71 öffnen' }).click();
     const vorschau = page.getByRole('dialog', { name: 'RE-71' });
     await expect(vorschau.getByRole('img', { name: 'Dokument' })).toBeVisible();
     await designPruefung(page, info, 'kette-scan-vorschau');

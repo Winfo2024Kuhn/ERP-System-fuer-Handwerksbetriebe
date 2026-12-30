@@ -6,7 +6,7 @@ import { designPruefung } from './hilfen/design';
 /**
  * Lieferanten-Belege: Löschen mit eigenem Bestätigungsdialog, Klartext-Meldung
  * vom Server, wenn ein Beleg nicht gelöscht werden darf, und das Kennzeichen
- * „Ausgeblendet“ samt Erklärung. /api komplett gestubbt, nur Dummy-Daten.
+ * „Abgelegt“ samt Erklärung. /api komplett gestubbt, nur Dummy-Daten.
  */
 
 const GOBD_MELDUNG = 'Eine Rechnung kann nach GoBD nicht gelöscht werden. Ändere den Typ auf „Sonstiges“, wenn sie falsch erfasst wurde.';
@@ -63,13 +63,13 @@ function karte(page: Page, nummer: string) {
 test('Beleg löschen: Rückfrage, Abbrechen, Löschen und GoBD-Sperre mit Klartext', async ({ page }, info) => {
     await vorbereiten(page);
 
-    // Kennzeichen „Ausgeblendet“ nur am ausgeblendeten Lieferschein, mit Erklärung
+    // Kennzeichen „Abgelegt“ nur am abgelegten Lieferschein, mit Erklärung
     const lieferschein = karte(page, 'LS-MUSTER-43');
-    await expect(lieferschein.getByText('Ausgeblendet', { exact: true })).toBeVisible();
-    await expect(karte(page, 'SO-MUSTER-42').getByText('Ausgeblendet', { exact: true })).toHaveCount(0);
-    await lieferschein.getByRole('button', { name: 'Mehr zu: Ausgeblendet' }).click();
-    await expect(page.getByText('Auf der Seite Bestellungen wurde dieser Beleg als erledigt ausgeblendet.')).toBeVisible();
-    await designPruefung(page, info, 'lieferant-beleg-ausgeblendet-info', { strengePruefungen: false });
+    await expect(lieferschein.getByText('Abgelegt', { exact: true })).toBeVisible();
+    await expect(karte(page, 'SO-MUSTER-42').getByText('Abgelegt', { exact: true })).toHaveCount(0);
+    await lieferschein.getByRole('button', { name: 'Mehr zu: Abgelegt' }).click();
+    await expect(page.getByText('Dieser Beleg wurde auf der Seite Bestellungen abgelegt.')).toBeVisible();
+    await designPruefung(page, info, 'lieferant-beleg-abgelegt-info', { strengePruefungen: false });
     await page.keyboard.press('Escape');
 
     // Abbrechen löscht nichts

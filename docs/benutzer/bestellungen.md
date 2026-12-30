@@ -1,6 +1,74 @@
 # Bestellungen
 
-Unter **Projektmanagement → Bestellungen** stehen Angebote, Auftragsbestätigungen, Lieferscheine und Rechnungen deiner Lieferanten, zusammengehörige in einer Kette. Dokumente aus E-Mails und gescannte Belege mit Lieferant stehen in derselben Liste und lassen sich gleich bedienen: Ein Klick auf die Zeile öffnet das Dokument, auch wenn es ein Foto ist.
+Unter **Projektmanagement → Bestellungen** steht vorne nur, was noch zu tun ist. Jede Karte oder Zeile ist eine Bestellung mit allen Belegen, die dazugehören: Angebot, Auftragsbestätigung, Lieferschein, Rechnung und Gutschrift, von jeder Art auch mehrere. Dokumente aus E-Mails und gescannte Belege mit Lieferant stehen in derselben Liste und lassen sich gleich bedienen.
+
+## Die Reiter
+
+| Reiter | Was steht dort? |
+| --- | --- |
+| **Angebote** | Angebote von Lieferanten, zu denen noch keine Bestellung kam. Ältere sind unten zugeklappt. |
+| **Bestellt** | Bestellt oder geliefert, die Rechnung fehlt noch. Was seit über 2 Monaten wartet, steht oben. |
+| **Rechnung zuordnen** | Die Rechnung ist da, gehört aber noch zu keinem Projekt und keiner Kostenstelle. |
+| **Vergangene** (rechts) | Alles Erledigte und alles, was du abgelegt hast. |
+
+## Karten oder Liste
+
+Rechts über den Bestellungen wählst du **„Karten“** oder **„Liste“**. Karten zeigen den Stand als Balken, die Liste bringt mehr Bestellungen auf einmal unter. Die Wahl gilt für alle Reiter und die Suche, und das Programm merkt sie sich in diesem Browser.
+
+## Eine Bestellung lesen
+
+- Oben oder links steht der Lieferant, klein darunter, wann sich zuletzt etwas getan hat.
+- Der Betrag zählt alle Rechnungen zusammen und zieht Gutschriften ab. Klein darunter steht, woher er kommt, zum Beispiel „laut 2 Rechnungen, 1 Gutschrift“. Gibt es noch keine Rechnung, zählen die Auftragsbestätigungen, davor das neueste Angebot. Steht auf dem neuesten kein Betrag, siehst du „laut älterem Angebot“. „1 Betrag fehlt“ heißt: Auf einem der Belege kennt das Programm keinen Betrag, die Summe ist unvollständig. „Betrag unbekannt“ heißt: Kein Beleg nennt einen.
+- Im Reiter „Bestellt“ steht groß, wann die Ware kommt, zum Beispiel „Do, 15.10.2026, in 5 Tagen“. Ist der Termin vorbei und kein Lieferschein da, steht dort „5 Tage überfällig“. Kommt noch ein Teil, steht dessen Termin da und klein dabei, wann zuletzt etwas kam. Fehlt gleichzeitig eine andere Lieferung, steht zum Beispiel „1 Lieferung fehlt seit 05.10.2026“ dabei. Ist alles da, steht dort, wann zuletzt geliefert wurde.
+- Nennt der Lieferant nur eine Kalenderwoche, zeigt das Programm den Montag. Bei einem Montag steht deshalb bis Freitag „Erwartet seit“ da, erst ab Samstag gilt die Lieferung als überfällig, dann ohne Zahl der Tage.
+- „Termin war Di, 01.09.2026“ heißt: Der Termin ist vorbei und die Rechnung ist da, aber kein Lieferschein. Die Ware ist vermutlich gekommen, das Programm weiß es nur nicht sicher.
+- Der Termin stammt aus der Auftragsbestätigung. Stimmt er nicht, änderst du ihn beim Lieferanten im Reiter „Dokumente“: Stift am Beleg, Feld „Liefertermin“.
+- Ein roter Balken heißt: Von dieser Art liegt ein Beleg vor. Darunter steht seine Nummer, ein Klick öffnet ihn. Bei mehr als zwei Belegen steht dort der neueste, ein Klick auf „+2“ zeigt alle. Eine Gutschrift steht beim Schritt „Rechnung“. Die Liste zeigt die Nummern der letzten zwei Schritte.
+- Neben oder über dem Knopf steht, was als Nächstes dran ist. Der Knopf erledigt es.
+- Alles Seltene steckt hinter den drei Punkten: Rechnung suchen oder hochladen, Dokument hinzufügen, Beleg abhängen, ablegen.
+
+## Mehrere Auftragsbestätigungen
+
+- **Gleiche Nummer:** Schickt der Lieferant eine geänderte Auftragsbestätigung mit derselben Nummer, bleibt vorerst die erste stehen, auch mit dem alten Betrag. Die neue kommt nicht von selbst dazu. Ändere den Liefertermin dann von Hand: beim Lieferanten im Reiter „Dokumente“, Stift am Beleg, Feld „Liefertermin“. Liegen beide im Programm, gilt die neueste. Die andere heißt „Alte Version“, zählt nicht mehr mit und steht aufgeklappt direkt darunter.
+- **Verschiedene Nummern:** Beide zählen, mit Betrag und Termin.
+- **Gehört eine nicht dazu:** Nimm sie über die drei Punkte mit „Beleg abhängen“ weg.
+- **Abgelegt:** Einzeln abgelegte Angebote und Auftragsbestätigungen zählen nicht mit, abgelegte Rechnungen, Gutschriften und Lieferscheine schon.
+
+Bei Angeboten ist es genauso. Nur beim Betrag zählt von mehreren Angeboten das neueste, weil du meist nur eines annimmst.
+
+## Mehr sehen
+
+Ein Klick auf **„2 Belege, 4 Artikel“** klappt die Bestellung auf. Steht dort „Mehr anzeigen“, kennt das Programm die Zahl der Artikel noch nicht. Du kannst mehrere gleichzeitig offen haben, sie bleiben auch beim Wechsel zwischen Karten und Liste offen.
+
+- Du siehst alle Belege nach Art, vom Angebot bis zur Gutschrift, mit Datum, Betrag und Liefertermin. Der neueste steht oben. Von jeder Art stehen zuerst fünf da, „Alle 12 Lieferscheine anzeigen“ holt den Rest. Bei einer Gutschrift steht, zu welcher Rechnung sie gehört, wenn das Programm es weiß. Ein Klick auf den Namen öffnet den Beleg, auch wenn er ein Foto ist.
+- Die Artikel des wichtigsten Belegs stehen gleich da: Bezeichnung, Artikelnummer, Menge, Einzelpreis und Gesamtpreis, dazu Werkstoff und Charge, wenn sie bekannt sind. Bei den anderen Belegen klappst du sie mit „4 Artikel“ auf.
+- Zuerst stehen fünf Artikel da, „Alle 40 anzeigen“ holt den Rest.
+
+## Gefundene Rechnung zuordnen
+
+Findet das Programm eine passende Rechnung, steht ihre Nummer neben dem Knopf „Zuordnen“, ein Klick darauf öffnet sie. „passt sicher“ heißt: Es gibt nur diese eine und sie passt gut. Bei „bitte prüfen“ schau sie dir vorher an. Was übereinstimmt, siehst du, wenn du die Bestellung aufklappst. Mit „Zuordnen“ gehört sie zur Bestellung. Passt es doch nicht, hängst du sie über die drei Punkte wieder ab.
+
+## Suchen
+
+Das Suchfeld oben durchsucht alle Bestellungen, auch die vergangenen. Ab zwei Zeichen siehst du die Treffer in zwei Abschnitten: „Laufend“ (mit dem Reiter, in dem die Bestellung liegt) und „Vergangene“. Leerst du das Feld, bist du wieder im Reiter von vorher.
+
+## Vergangene Bestellungen
+
+Hier landen Bestellungen von selbst, wenn alle Rechnungen einem Projekt, einer Kostenstelle oder dem Lager zugeordnet sind. Eine bezahlte Rechnung ohne Zuordnung bleibt vorne unter „Rechnung zuordnen“ stehen, bis du sie zuordnest oder ablegst. Du kannst nach Zeitraum, Lieferant und Abschluss filtern:
+
+- **Bezahlt:** Alle Rechnungen sind als bezahlt markiert.
+- **Zugeordnet:** Alle Rechnungen hängen an einem Projekt, einer Kostenstelle oder am Lager.
+- **Abgelegt:** Du hast die Bestellung weggelegt, ohne dass sie bezahlt oder zugeordnet war.
+
+Eine Bestellung kann bezahlt und zugeordnet sein, dann findest du sie unter beidem.
+
+## Ablegen und zurückholen
+
+Kommt zu einer Bestellung nichts mehr, legst du sie über die drei Punkte mit **„Ablegen“** weg. Mehrere alte auf einmal gehen mit „Alle ablegen“. Die Karte steht dann unter „Vergangene“. Rechnungen, Zahlungen und Offene Posten ändern sich nicht, gelöscht wird nichts.
+
+Verklickt? In der Meldung steht „Rückgängig“. Später holst du die Bestellung unter „Vergangene“ mit **„Zurückholen“** wieder nach vorne. Den Knopf gibt es nur bei Bestellungen, die du selbst abgelegt hast und deren Rechnungen noch nicht alle zugeordnet sind.
+
+Kommt zu einer abgelegten Bestellung eine neue Rechnung dazu, steht sie von selbst wieder unter „Rechnung zuordnen“.
 
 ## Rechnung einem Projekt oder einer Kostenstelle zuordnen
 
