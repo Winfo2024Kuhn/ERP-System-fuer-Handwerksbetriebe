@@ -4,7 +4,7 @@ import type { FuerKarte } from '../useKartenSperre';
 import { bestaetigeGutschrift, entscheideFassung, lehneGutschriftAb, loeseFassung, type FassungsEntscheidung } from './vorschlaegeApi';
 import { belegKurz } from './vorschlagTexte';
 
-/** Vorschläge beantworten: neue Version einer AB und Gutschrift zu Rechnung. Alle liefern, ob es geklappt hat. */
+/** Vorschläge beantworten: neue Version einer AB und Gutschrift zu Rechnung. Alle liefern das Ergebnis. */
 export function useVorschlagsAktionen(fuerKarte: FuerKarte) {
     const fassungRueckgaengig = (kette: DokumentenKette, alt: KetteDokument) => fuerKarte(
         kette.id, () => loeseFassung(alt.id), `${belegKurz(alt)} gilt wieder für sich.`, 'Rückgängig hat nicht geklappt. Versuch es noch einmal.',

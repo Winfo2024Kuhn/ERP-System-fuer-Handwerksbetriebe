@@ -78,6 +78,33 @@ describe('Neue Version einer Auftragsbestätigung', () => {
         expect(await screen.findByRole('button', { name: 'Ja, neue Version' })).toBeEnabled();
     });
 
+    it('„Vergleichen“ zeigt beide nebeneinander; „Ja“ speichert wie an der Karte und schließt', async () => {
+        zeige();
+        await klick('Vergleichen');
+        const dialog = await screen.findByRole('dialog', { name: 'Neue Version?' });
+        expect(within(dialog).getAllByTestId('pdf').map(e => e.textContent)).toEqual([AB_NEU.pdfUrl, AB_ALT.pdfUrl]);
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Ja, neue Version' }));
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Neue Version?' })).toBeNull());
+        expect(aufrufe('POST')).toEqual([{ url: `${PFAD}/fassung`, body: { neuDokumentId: AB_NEU.id, altDokumentId: AB_ALT.id, entscheidung: 'NEUE_VERSION' } }]);
+        expect(await screen.findByRole('button', { name: 'Rückgängig' })).toBeInTheDocument();
+        await waitFor(() => expect(geladen()).toBe(2));
+    });
+
+    it.each([
+        [409, 'geht zu, weil die Frage überholt ist', 0, 2],
+        [400, 'bleibt offen', 1, 1],
+    ])('„Vergleichen“ und Fehler %i: das Fenster %s', async (code, _, offen, mal) => {
+        status[`${PFAD}/fassung`] = code;
+        zeige();
+        await klick('Vergleichen');
+        const dialog = await screen.findByRole('dialog', { name: 'Neue Version?' });
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Ja, neue Version' }));
+        expect(await screen.findByText('Das hat sich inzwischen geändert.')).toBeInTheDocument();
+        await waitFor(() => expect(geladen()).toBe(mal));
+        await waitFor(() => expect(screen.queryAllByRole('dialog', { name: 'Neue Version?' })).toHaveLength(offen));
+        if (offen) expect(within(dialog).getByRole('button', { name: 'Ja, neue Version' })).toBeEnabled();
+    });
+
     it('von Hand: über die drei Punkte die alte AB wählen und speichern', async () => {
         zeige();
         await userEvent.click(await screen.findByRole('button', { name: /^Weitere Aktionen für/ }));

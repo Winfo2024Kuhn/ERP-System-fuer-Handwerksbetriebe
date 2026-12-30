@@ -27,8 +27,12 @@ export function FassungsFrage({ kette, aktionen, gesperrt }: Props) {
             gruende={gruende.join(' · ')}
             knoepfe={(
                 <>
-                    <Button size="sm" variant="outline" disabled={gesperrt} onClick={() => aktionen.fassungEntscheiden(kette, neu, alt, 'NEUE_VERSION')}>Ja, neue Version</Button>
-                    <Button size="sm" variant="outline" disabled={gesperrt} onClick={() => aktionen.fassungEntscheiden(kette, neu, alt, 'BEIDE_GELTEN')}>Nein, beide gelten</Button>
+                    <Button size="sm" variant="outline" disabled={gesperrt} onClick={() => aktionen.fassungVergleichen(kette, frage)}>Vergleichen</Button>
+                    {/* Die beiden Antworten bleiben auch auf schmalen Karten nebeneinander */}
+                    <div className="flex flex-wrap gap-2">
+                        <Button size="sm" variant="outline" disabled={gesperrt} onClick={() => aktionen.fassungEntscheiden(kette, neu, alt, 'NEUE_VERSION')}>Ja, neue Version</Button>
+                        <Button size="sm" variant="outline" disabled={gesperrt} onClick={() => aktionen.fassungEntscheiden(kette, neu, alt, 'BEIDE_GELTEN')}>Nein, beide gelten</Button>
+                    </div>
                 </>
             )}
         >

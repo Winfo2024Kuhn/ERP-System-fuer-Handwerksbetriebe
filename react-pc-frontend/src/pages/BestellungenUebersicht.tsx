@@ -10,7 +10,7 @@ import { SUCHE_MAX_LAENGE, SUCHE_MIN_LAENGE, gesamtJeGruppe, wirksameSuche } fro
 import { OFFENE_TABS, tabLeiste } from '../features/bestellungen/bestellungenTabs';
 import { DokumentSuchenDialog } from '../features/bestellungen/DokumentSuchenDialog';
 import { AnsichtSchalter } from '../features/bestellungen/AnsichtSchalter';
-import type { DokumentenKette, KartenOrt } from '../features/bestellungen/ketteTypen';
+import type { DokumentenKette, FassungsVorschlag, KartenOrt } from '../features/bestellungen/ketteTypen';
 import type { VorschlagsTyp } from '../features/bestellungen/kettenVorschlag';
 import { KettenZuordnung } from '../features/bestellungen/KettenZuordnung';
 import { OffeneListe } from '../features/bestellungen/OffeneListe';
@@ -20,8 +20,10 @@ import { useBestellungsAktionen, type SammelText } from '../features/bestellunge
 import type { BestellungsUmfeld } from '../features/bestellungen/umfeld';
 import { useAnsicht } from '../features/bestellungen/useAnsicht';
 import { useHeute } from '../features/bestellungen/useHeute';
+import type { SpeicherErgebnis } from '../features/bestellungen/useKartenSperre';
 import { useUebersicht } from '../features/bestellungen/useUebersicht';
 import { KEIN_FILTER, useVergangene, type VergangeneFilter } from '../features/bestellungen/vergangeneLaden';
+import { FassungsVergleich } from '../features/bestellungen/vorschlag/FassungsVergleich';
 import { NeueVersionDialog } from '../features/bestellungen/vorschlag/NeueVersionDialog';
 import { VergangeneListe } from '../features/bestellungen/VergangeneListe';
 
@@ -42,6 +44,7 @@ export default function BestellungenUebersicht() {
     const [dokumentSuche, setDokumentSuche] = useState<{ kette: DokumentenKette; startTyp: VorschlagsTyp | null } | null>(null);
     const [zuordnung, setZuordnung] = useState<{ kette: DokumentenKette; startId?: number } | null>(null);
     const [neueVersion, setNeueVersion] = useState<DokumentenKette | null>(null);
+    const [vergleich, setVergleich] = useState<{ kette: DokumentenKette; frage: FassungsVorschlag } | null>(null);
     const inhalt = useRef<HTMLDivElement>(null);
     const suchzeile = useRef<HTMLDivElement>(null);
 
@@ -72,10 +75,11 @@ export default function BestellungenUebersicht() {
     const fokusOhneKarten = () => (suche ? suchEingabe() : document.getElementById(`${ID_PREFIX}-reiter-${tab}`));
 
     /** Mit der Antwort verschwindet der Vorschlag samt Knopf. Der Fokus bleibt an der Karte. */
-    const beantworte = async (kette: DokumentenKette, antwort: () => Promise<boolean>) => {
+    const beantworte = async (kette: DokumentenKette, antwort: () => Promise<SpeicherErgebnis>) => {
         const weiter = merkeNaechsteKarte(inhalt.current, kette.id, fokusOhneKarten);
-        await antwort();
+        const ergebnis = await antwort();
         weiter(true);
+        return ergebnis;
     };
 
     const umfeld: BestellungsUmfeld = {
@@ -93,7 +97,7 @@ export default function BestellungenUebersicht() {
             },
             zurueckholen: async kette => {
                 const weiter = merkeNaechsteKarte(inhalt.current, kette.id, fokusOhneKarten);
-                weiter(!(await aendern.zurueckholen(kette)));
+                weiter(await aendern.zurueckholen(kette) !== 'ok');
             },
             oeffnePdf: dok => { if (dok.pdfUrl) setVorschau({ url: dok.pdfUrl, title: dok.dokumentNummer || dok.dateiname }); },
             rechnungSuchen: kette => setDokumentSuche({ kette, startTyp: 'RECHNUNG' }),
@@ -103,6 +107,7 @@ export default function BestellungenUebersicht() {
             rechnungZurGutschriftSuchen: (kette, gutschrift) => setDokumentSuche({ kette: { ...kette, dokumente: [gutschrift] }, startTyp: 'RECHNUNG' }),
             neueVersionFestlegen: setNeueVersion,
             fassungEntscheiden: (kette, ...rest) => beantworte(kette, () => aendern.fassungEntscheiden(kette, ...rest)),
+            fassungVergleichen: (kette, frage) => setVergleich({ kette, frage }),
             fassungRueckgaengig: (kette, ...rest) => beantworte(kette, () => aendern.fassungRueckgaengig(kette, ...rest)),
             gutschriftZuordnen: (kette, ...rest) => beantworte(kette, () => aendern.gutschriftZuordnen(kette, ...rest)),
             gutschriftAblehnen: (kette, ...rest) => beantworte(kette, () => aendern.gutschriftAblehnen(kette, ...rest)),
@@ -177,6 +182,10 @@ export default function BestellungenUebersicht() {
             {neueVersion && (
                 <NeueVersionDialog kette={neueVersion} onClose={() => setNeueVersion(null)}
                     speichern={(neu, alt) => aendern.fassungEntscheiden(neueVersion, neu, alt, 'NEUE_VERSION')} />
+            )}
+            {vergleich && (
+                <FassungsVergleich lieferantName={vergleich.kette.lieferantName} frage={vergleich.frage} onClose={() => setVergleich(null)}
+                    entscheiden={antwort => beantworte(vergleich.kette, () => aendern.fassungEntscheiden(vergleich.kette, vergleich.frage.neu, vergleich.frage.alt, antwort))} />
             )}
             {zuordnung && (
                 <KettenZuordnung kette={zuordnung.kette} startId={zuordnung.startId} onSchliessen={gespeichert => { setZuordnung(null); if (gespeichert) neuLaden(); }} />

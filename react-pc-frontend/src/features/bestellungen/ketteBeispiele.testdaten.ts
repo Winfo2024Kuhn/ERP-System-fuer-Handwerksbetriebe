@@ -6,7 +6,7 @@ import type { BestellungsAktionen } from './umfeld';
 /** Alle Aktionen als Attrappen. */
 export const aktionenAttrappe = () => ({
     oeffnePdf: vi.fn<BestellungsAktionen['oeffnePdf']>(), rechnungZuordnen: vi.fn(), rechnungSuchen: vi.fn(), dokumentHinzufuegen: vi.fn(), projektZuordnen: vi.fn(),
-    abhaengen: vi.fn(), ablegen: vi.fn(), zurueckholen: vi.fn(), hochgeladen: vi.fn(), neueVersionFestlegen: vi.fn(), fassungEntscheiden: vi.fn(),
+    abhaengen: vi.fn(), ablegen: vi.fn(), zurueckholen: vi.fn(), hochgeladen: vi.fn(), neueVersionFestlegen: vi.fn(), fassungEntscheiden: vi.fn(), fassungVergleichen: vi.fn(),
     fassungRueckgaengig: vi.fn(), gutschriftZuordnen: vi.fn(), gutschriftAblehnen: vi.fn(), rechnungZurGutschriftSuchen: vi.fn(),
 });
 
