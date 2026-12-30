@@ -114,6 +114,7 @@ abstract class WareneingangTestBasis {
 
     @AfterEach
     void aufraeumen() {
+        einstellung.speichere(false);
         tx.executeWithoutResult(s -> {
             for (String was : List.of("WareneingangFoto", "WareneingangPosition", "WareneingangKontrolle", "LieferantBild",
                     "LieferantReklamation", "LieferantDokumentPosition", "LieferantGeschaeftsdokument")) {

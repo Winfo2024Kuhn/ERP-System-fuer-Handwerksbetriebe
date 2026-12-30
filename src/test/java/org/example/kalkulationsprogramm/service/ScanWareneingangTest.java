@@ -23,6 +23,7 @@ import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.dto.ScanDto;
 import org.example.kalkulationsprogramm.service.beleg.BelegKette;
 import org.example.kalkulationsprogramm.service.wareneingang.WareneingangEinstellung;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +46,12 @@ class ScanWareneingangTest extends ScanAblaufTestBasis {
         einstellung.speichere(true);
         muster = lieferant("Muster GmbH");
         doReturn(1).when(analyseSpy).positionenNachlesen(anyLong());
+    }
+
+    /** Die Datenbank teilen sich mehrere Testklassen, der Schalter darf dort nicht an bleiben. */
+    @AfterEach
+    void ausschalten() {
+        einstellung.speichere(false);
     }
 
     // ===================== Lieferung zum Scan =====================
