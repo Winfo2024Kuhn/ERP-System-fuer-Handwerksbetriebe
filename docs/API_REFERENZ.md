@@ -74,6 +74,7 @@ Die `SecurityConfig` hat fünf Filterketten, geprüft in dieser Reihenfolge:
 
 - `PUT /api/abteilungen/*/berechtigungen`
 - `POST /api/abteilungen`, `PUT /api/abteilungen/*`, `DELETE /api/abteilungen/*` (Abteilungen anlegen, umbenennen, löschen)
+- `POST`, `PUT`, `DELETE /api/positionen/**` und alles unter `/api/organigramm` außer `GET /api/organigramm` und `GET /api/organigramm/pdf` (Vertrag in [`organigramm-api.md`](organigramm-api.md))
 - `GET` und `PUT /api/firmendokumente/ordner/*/rechte` (wer welchen obersten Ordner der Firmendokumente sehen oder ändern darf; Vertrag in [`firmendokumente-api.md`](firmendokumente-api.md))
 - `/api/firma/**` – außer lesend `GET /api/firma`, `GET /api/firma/umsatzsteuer`, `GET /api/firma/logo`,
   `GET /api/firma/steuerberater` und `GET /api/firma/steuerberater/*`, die dürfen alle Angemeldeten
@@ -1189,6 +1190,37 @@ Abteilungen lesen (alle Angemeldeten) und pflegen (nur Admin). Fehler kommen als
 | `PUT` | `/{id}` | Abteilung umbenennen, Body `{ "name" }` *(nur Admin; 404, 409 wie oben)* |
 | `DELETE` | `/{id}` | Abteilung samt Rechten löschen *(nur Admin; 409 solange Mitarbeiter oder Arbeitsgänge zugeordnet sind)* |
 
+### PositionController
+
+**Basis-URL:** `/api/positionen`
+
+Aufgabe im Betrieb (Werkstattleiter, Büro), unabhängig von der Qualifikation. Lesen dürfen alle am PC Angemeldeten, ändern nur Admins. Vertrag: [`organigramm-api.md`](organigramm-api.md).
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/` | Alle Positionen nach Name (`id`, `name`, `beschreibung`, `anzahlMitarbeiter` samt ausgeschiedener) |
+| `POST` | `/` | Anlegen, Body `{ "name", "beschreibung" }` *(nur Admin; 400 ohne oder mit zu langem Namen, 409 Name schon vergeben)* |
+| `PUT` | `/{id}` | Ändern *(nur Admin; 404, sonst wie oben)* |
+| `DELETE` | `/{id}` | Löschen *(nur Admin; 409 solange Mitarbeiter sie haben, auch ausgeschiedene)* |
+
+### OrganigrammController und OrganigrammStandController
+
+**Basis-URL:** `/api/organigramm`
+
+Das eine Organigramm des Betriebs, sein PDF von A4 bis A1 und die festgehaltenen Stände. Ansehen und drucken darf jeder am PC, alles andere nur Admins; Handy-App nie. Felder, Grenzen und Fehler: [`organigramm-api.md`](organigramm-api.md).
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/` | Gespeichertes Organigramm mit heutigen Namen; `aenderungen` nur für Admins gefüllt |
+| `PUT` | `/` | Speichern, Body `{ "version", "inhalt", "bekannt" }` *(nur Admin; 409 mit `code` `VERALTET` oder `BELEGT`)* |
+| `GET` | `/bausteine` | Aktive Mitarbeiter, Abteilungen, Positionen für den Editor *(nur Admin)* |
+| `GET` | `/pdf` | PDF des gespeicherten Organigramms (404, wenn noch keins gespeichert ist) |
+| `POST` | `/pdf` | PDF des noch nicht gespeicherten Blatts, speichert nichts *(nur Admin)* |
+| `GET` | `/staende?seite=0&groesse=25` | Festgehaltene Stände als `Seite`, neueste zuerst, höchstens 100 *(nur Admin)* |
+| `POST` | `/staende` | Gespeicherten Stand mit den heutigen Namen festhalten, Body `{ "notiz" }` *(nur Admin, 201)* |
+| `GET` | `/staende/{id}`, `/staende/{id}/pdf` | Ein Stand mit den Namen von damals *(nur Admin)* |
+| `POST` | `/staende/{id}/wiederherstellen` | Body `{ "version", "bekannt" }`; hält das jetzige Blatt vorher fest, wenn es abweicht *(nur Admin; 409 wie beim Speichern)* |
+
 ### ArbeitsgangController
 
 **Basis-URL:** nur `/api` (volle Pfade in der Tabelle)
@@ -1840,6 +1872,8 @@ Ansehen dürfen alle Angemeldeten (Stammdaten, Dokumente, Notizen). Ändern, hoc
 Den App-Anmeldecode eines Mitarbeiters sehen und erneuern nur Admins und der Mitarbeiter selbst (`/{id}/anmelde-code`, `/{id}/qr-code`). Im `MitarbeiterDto` steht er nie, nur `hatAnmeldeCode` (`true`, wenn ein gültiger Code existiert). Gespeichert ist er nur als Hash plus verschlüsselte Fassung (siehe `docs/MOBILE_TOKEN_SECURITY.md`, „Anmelde-Code“).
 Lohnbeträge (`stundenlohn`, `festerMonatslohn`, `monatslohnAktuell`, `kalkulatorischerLohnMonat`, `geldwertVorteilMonat`, `produktiveStundenProWoche`) sind nur mit Lohnrecht gefüllt (`LohnZugriff`: Admin, Geschäftsführung, Abteilung mit „Löhne sehen“; sonst `null`, im Handy-Profil `/api/zeiterfassung/mein/profil` immer `null`). Gespeichert werden Lohnfelder (dazu Lohnart, „keine verkaufbaren Stunden“ und das Geschäftsführer-Kennzeichen) nur mit `mitLohnfeldern: true` im Request – sonst bleiben sie unverändert. `abteilungIds` ersetzt immer die bisherigen Abteilungen (leer oder ohne Angabe = keine). Der Stundenlohn-Verlauf ist nur mit Lohnrecht zu sehen (sonst 403). `produktiveStundenProWoche` (0–80, nur bei Geschäftsführern, sonst `null`; 400 „Die Stunden pro Woche müssen zwischen 0 und 80 liegen.“) siehe `docs/stundensatz-rechner-api.md`, Fachregel 11.
 
+`positionId`/`positionName` (Aufgabe im Betrieb) und `austrittsdatum` (letzter Tag, `yyyy-MM-dd`) stehen im `MitarbeiterDto`. Fehlen `positionId` oder `austrittsdatum` beim Ändern im JSON, bleiben sie unverändert; ausdrücklich `null` nimmt sie weg. Am Tag nach dem Austrittsdatum wird der Mitarbeiter von selbst nicht aktiv (`service/austritt/AustrittTageslauf`, 00:05 Uhr und beim Start); ein neu gesetztes vergangenes Datum wirkt sofort. 400 `{message}`: Austritt vor Eintritt, unbekannte Position, wieder aktiv mit vergangenem Austrittsdatum. Regeln in [`organigramm-api.md`](organigramm-api.md).
+
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/` | Alle Mitarbeiter auf einmal (Auswahllisten; Reihenfolge nicht festgelegt) |
@@ -2149,6 +2183,10 @@ Kategorie `LANGE_KRANKHEIT` sieht ebenfalls nur ein Admin, nie als Push oder E-M
 (wie `/vorschlaege`, Link zum vorausgefüllten Eintragen), `LK_LOHNFORTZAHLUNG_ENDET` (7 Tage vorher bis zum letzten Tag),
 `LK_UMSTELLEN`, `LK_URLAUB` (wartet auf das Attest) und `LK_GESPRAECH`. Alles kommt aus dem aktuellen Stand und verschwindet bei allen,
 sobald der Schritt erledigt ist; weggeklickt erinnern sie nach 7 Tagen erneut, nur `LK_LOHNFORTZAHLUNG_ENDET` nicht.
+
+Kategorie `ORGANIGRAMM` („Organigramm prüfen“, Icon `Network`, Link `/organigramm-editor`) sieht nur ein Admin und nur, wenn ein Organigramm
+gespeichert ist: neue Mitarbeiter und Abteilungen, unbesetzte Stellen (ohne Namen) und gelöschte Abteilungen, die beim letzten Speichern noch niemand gesehen hatte.
+Verschwindet mit dem nächsten Speichern, wenn der Editor die Änderung schon geladen hatte (`bekannt`); weggeklickt bleibt sie bis dahin weg.
 
 Einträge der Typen `ZEIT_UEBERSCHNEIDUNG` und `ZEIT_AUTO_BEENDET` verlinken direkt auf den Tag im Zeitkalender
 (`ZeitkalenderLink`): `/zeitbuchungen?mitarbeiterId=7&jahr=2026&monat=11&tag=2026-11-18&anlass=ueberschneidung&markiert=12,31`

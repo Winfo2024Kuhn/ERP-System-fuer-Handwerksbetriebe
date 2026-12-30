@@ -21,6 +21,11 @@ export interface Mitarbeiter {
     stundenlohn: number | null;
     geburtstag: string | null;
     eintrittsdatum: string | null;
+    /** Letzter Arbeitstag; am Tag danach stellt der Server auf nicht aktiv. */
+    austrittsdatum?: string | null;
+    /** Aufgabe im Betrieb (Firma, Organigramm, Positionen). */
+    positionId?: number | null;
+    positionName?: string | null;
     aktiv: boolean;
     abteilungIds: number[] | null;  // N:M - Multiple abteilungen
     abteilungNames: string | null;  // Komma-separiert

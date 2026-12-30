@@ -44,7 +44,9 @@ class MitarbeiterServiceGeschaeftsfuehrerTest {
                 mock(KrankenkasseRepository.class),
                 mock(MitarbeiterStundenlohnRepository.class),
                 mock(org.example.kalkulationsprogramm.service.lohn.MitarbeiterMonatslohn.class)
-        , mock(ApplicationEventPublisher.class));
+        , mock(ApplicationEventPublisher.class),
+                new PositionUndAustritt(mock(org.example.kalkulationsprogramm.repository.MitarbeiterPositionRepository.class),
+                java.time.Clock.systemDefaultZone()));
         when(mitarbeiterRepository.save(any(Mitarbeiter.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 

@@ -33,7 +33,7 @@ export interface Schritt<Stand, Ziel> {
 }
 
 export interface Verlauf<Stand, Ziel> {
-    /** Aeltester zuerst, neuester zuletzt. Maximal MAX_SCHRITTE Eintraege. */
+    /** Aeltester zuerst, neuester zuletzt. Hoechstens MAX_SCHRITTE bzw. `maxSchritte` Eintraege. */
     schritte: readonly Schritt<Stand, Ziel>[];
     /** Zurueckgenommene Schritte; der zuletzt zurueckgenommene steht zuletzt. */
     wiederholbar: readonly Schritt<Stand, Ziel>[];
@@ -148,12 +148,14 @@ export interface SchrittEntwurf<Stand, Ziel> {
  * erlaubt ist und die Pause seit der letzten Eingabe unter BUENDEL_PAUSE_MS
  * liegt. Ein leerer Entwurf (istLeer) veraendert den Verlauf nicht und liefert
  * dieselbe Referenz zurueck -- Aufrufer koennen das per `===` erkennen, um
- * einen unnoetigen Re-Render zu vermeiden.
+ * einen unnoetigen Re-Render zu vermeiden. `maxSchritte` erhoeht die Grenze fuer
+ * Editoren mit vielen kleinen Schritten (Organigramm: jedes Verschieben zaehlt).
  */
 export function schrittAufnehmen<Stand, Ziel>(
     verlauf: Verlauf<Stand, Ziel>,
     entwurf: SchrittEntwurf<Stand, Ziel>,
     jetzt: number,
+    maxSchritte = MAX_SCHRITTE,
 ): Verlauf<Stand, Ziel> {
     if (istLeer(entwurf.aenderungen)) return verlauf;
 
@@ -195,7 +197,7 @@ export function schrittAufnehmen<Stand, Ziel>(
     };
     const schritte = [...verlauf.schritte, neuerSchritt];
     return {
-        schritte: schritte.length > MAX_SCHRITTE ? schritte.slice(schritte.length - MAX_SCHRITTE) : schritte,
+        schritte: schritte.length > maxSchritte ? schritte.slice(schritte.length - maxSchritte) : schritte,
         wiederholbar: [],
         naechsteId: verlauf.naechsteId + 1,
         buendelnErlaubt: true,

@@ -95,6 +95,7 @@ const ITEM_ZU_KATEGORIE: Record<string, string> = {
     UPDATE: 'UPDATE',
     EHEGATTENGEHALT_FEHLT: 'EHEGATTENGEHALT_FEHLT',
     BANKVERBINDUNG_NEU: 'BANKVERBINDUNG_NEU',
+    ORGANIGRAMM: 'ORGANIGRAMM',
 };
 
 /** Adresse der Seite mit allen Meldungen – Ziel der Glocke. */

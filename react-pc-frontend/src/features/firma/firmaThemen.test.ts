@@ -45,6 +45,14 @@ describe('schreibeFirmaAdresse und firmaPfad', () => {
     });
 });
 
+describe('Reiter „Organigramm“', () => {
+    it('steht ganz hinten und beginnt mit der Übersicht', () => {
+        expect(FIRMA_REITER.at(-1)).toEqual({ id: 'organigramm', label: 'Organigramm' });
+        expect(lies('reiter=organigramm')).toEqual({ reiter: 'organigramm', thema: 'uebersicht' });
+        expect(FIRMA_THEMEN.organigramm.map(t => t.label)).toEqual(['Organigramm', 'Positionen']);
+    });
+});
+
 describe('themaZuFeld', () => {
     it('sagt, wo ein geprüftes Feld steht', () => {
         expect(themaZuFeld('tageBisErsteMahnung')).toEqual({ reiter: 'firma', thema: 'mahnverfahren' });

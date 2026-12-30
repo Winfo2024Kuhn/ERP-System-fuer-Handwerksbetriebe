@@ -30,6 +30,23 @@ describe('mitarbeiterPayload', () => {
     });
 });
 
+describe('mitarbeiterPayload: Position und Austrittsdatum', () => {
+    it('schickt beide immer mit, ohne Wert als null, damit der Server sie wegnimmt', () => {
+        expect(mitarbeiterPayload({ jahresUrlaub: '30' })).toMatchObject({ positionId: null, austrittsdatum: null });
+        expect(mitarbeiterPayload({ jahresUrlaub: '30', positionId: 4, austrittsdatum: '2099-01-31', aktiv: true }))
+            .toMatchObject({ positionId: 4, austrittsdatum: '2099-01-31', aktiv: true });
+        expect(mitarbeiterPayload({ jahresUrlaub: '30', austrittsdatum: '' })).toHaveProperty('austrittsdatum', null);
+    });
+
+    it('stellt bei einem vergangenen Austrittsdatum gleich auf nicht aktiv, wie am Feld angekündigt', () => {
+        expect(mitarbeiterPayload({ jahresUrlaub: '30', austrittsdatum: '2020-01-31', aktiv: true })).toHaveProperty('aktiv', false);
+    });
+
+    it('lehnt ein Austrittsdatum vor dem Eintrittsdatum ab', () => {
+        expect(() => mitarbeiterPayload({ jahresUrlaub: '30', eintrittsdatum: '2026-05-01', austrittsdatum: '2026-04-01' })).toThrow('Das Austrittsdatum liegt vor dem Eintrittsdatum.');
+    });
+});
+
 describe('antwortFehler', () => {
     const antwort = (json: () => Promise<unknown>) => ({ json }) as unknown as Response;
 

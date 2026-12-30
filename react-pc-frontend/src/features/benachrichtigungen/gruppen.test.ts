@@ -94,7 +94,7 @@ describe('GRUPPEN', () => {
         expect([...alle].sort()).toEqual([
             'ANFRAGEN_WEBSEITE', 'AUSGANG_UEBERFAELLIG', 'BANKVERBINDUNG_NEU', 'BAUTAGEBUCH', 'EHEGATTENGEHALT_FEHLT', 'EINGANG_FAELLIG', 'EMAILS',
             'EMAILS_OFFERS', 'EMAILS_PROJECTS', 'EMAILS_SPAM_VERDACHT', 'EMAILS_SUPPLIERS', 'FREIGABEN_ANGENOMMEN', 'LANGE_KRANKHEIT', 'LIEFERSCHEINE',
-            'MEIN_URLAUB', 'MONATSABSCHLUSS', 'RECHNUNGEN', 'REKLAMATIONEN', 'SICHERUNG', 'SPRACHNACHRICHTEN', 'TERMINE', 'UPDATE',
+            'MEIN_URLAUB', 'MONATSABSCHLUSS', 'ORGANIGRAMM', 'RECHNUNGEN', 'REKLAMATIONEN', 'SICHERUNG', 'SPRACHNACHRICHTEN', 'TERMINE', 'UPDATE',
             'URLAUBSANTRAEGE', 'VERPASSTE_ANRUFE', 'ZEITEN_AUTO_BEENDET', 'ZEITEN_UEBERSCHNEIDUNG',
         ]);
     });
@@ -258,5 +258,21 @@ describe('Neue Bankverbindung beim Lieferanten', () => {
         expect(EINTRAG_ICONS.BANKVERBINDUNG_NEU).toBeDefined();
         expect(EINTRAG_FARBEN.BANKVERBINDUNG_NEU).toBe('text-amber-600');
         expect(kategorieFuerEintrag({ type: 'BANKVERBINDUNG_NEU', link })).toBe('BANKVERBINDUNG_NEU');
+    });
+});
+
+describe('Organigramm', () => {
+    const meldung = eintrag('ORGANIGRAMM:7-M-4', 'ORGANIGRAMM', '/organigramm-editor');
+
+    it('steht unter „Personal“ mit eigenem Symbol und zählt zur Kategorie', () => {
+        expect(kategorieFuerEintrag(meldung)).toBe('ORGANIGRAMM');
+        const [gruppe] = gruppiere({ totalCount: 1, categories: [{ type: 'ORGANIGRAMM', label: 'Organigramm prüfen', count: 1, icon: 'Network', link: '/organigramm-editor' }], recentItems: [meldung] });
+        expect(gruppe.gruppe.id).toBe('personal');
+        expect(EINTRAG_ICONS.ORGANIGRAMM).toBeDefined();
+        expect(EINTRAG_FARBEN.ORGANIGRAMM).toBeDefined();
+    });
+
+    it('sagt, was zu tun ist, und bleibt beim Öffnen stehen, weil sie erst mit dem Speichern verschwindet', () => {
+        expect(EINTRAG_AKTIONEN.ORGANIGRAMM).toEqual({ text: 'Organigramm prüfen', wegklicken: 'Ausblenden', bleibtBeimOeffnen: true });
     });
 });

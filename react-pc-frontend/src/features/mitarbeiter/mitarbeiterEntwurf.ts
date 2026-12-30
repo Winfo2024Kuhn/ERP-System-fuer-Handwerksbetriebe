@@ -1,4 +1,6 @@
+import { heuteIso } from '../../lib/datum';
 import { formatDecimalInput, validateDecimalInput } from '../../lib/numberInput';
+import { austrittHinweis, pruefeAustritt } from './austritt';
 import { lohnWerteFuerSpeichern, ohneLohnFelder } from './lohnSpeichern';
 import type { Mitarbeiter } from './mitarbeiterTypen';
 
@@ -32,7 +34,14 @@ export function mitarbeiterPayload(formular: MitarbeiterEntwurf): MitarbeiterPay
     if (!lohn.ok) throw new Error(lohn.meldung);
     const urlaub = validateDecimalInput(jahresUrlaub ?? '', { label: 'Jahresurlaub', required: true, integer: true, min: 0 });
     if (!urlaub.valid) throw new Error(urlaub.message);
-    const payload: MitarbeiterPayload = { ...rest, ...lohn.werte, jahresUrlaub: urlaub.value, mitLohnfeldern: true };
+    const austrittFehler = pruefeAustritt(formular.eintrittsdatum, formular.austrittsdatum);
+    if (austrittFehler) throw new Error(austrittFehler);
+    const payload: MitarbeiterPayload = {
+        ...rest, ...lohn.werte, jahresUrlaub: urlaub.value, mitLohnfeldern: true,
+        // Fehlt eins der Felder, lässt der Server es unverändert; ausdrücklich null nimmt es weg.
+        positionId: formular.positionId ?? null, austrittsdatum: formular.austrittsdatum || null,
+    };
+    if (austrittHinweis(formular, heuteIso())) payload.aktiv = false;
     if (formular.id) delete payload.fuehrtZeitkonto;
     return payload;
 }

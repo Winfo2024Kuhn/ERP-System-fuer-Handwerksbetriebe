@@ -5,7 +5,7 @@ import { leseFehlermeldung } from '../../../lib/apiFehler';
 import { LOHN_PFAD } from './useLohnStammdaten';
 
 interface Optionen {
-    /** Teil der Adresse, z. B. „krankenkassen“. */
+    /** Teil der Adresse unter den Lohn-Stammdaten, z. B. „krankenkassen“, oder eine volle Adresse ab „/api/“. */
     pfad: string;
     /** Name in Meldungen, z. B. „Krankenkasse“. */
     name: string;
@@ -21,7 +21,7 @@ export function useStammdatenEintrag<E extends { id?: number }>({ pfad, name, ne
 
     /** Schickt die Anfrage; `true`, wenn der Server zugestimmt hat. Sonst steht der Grund im Toast. */
     const sende = async (id: number | undefined, init: RequestInit, ersatz: string): Promise<boolean> => {
-        const url = `${LOHN_PFAD}/${pfad}${id ? `/${encodeURIComponent(String(id))}` : ''}`;
+        const url = `${pfad.startsWith('/') ? pfad : `${LOHN_PFAD}/${pfad}`}${id ? `/${encodeURIComponent(String(id))}` : ''}`;
         try {
             const res = await fetch(url, init);
             if (res.ok) return true;

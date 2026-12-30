@@ -13,6 +13,7 @@ import org.springframework.stereotype.Repository;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.QueryHint;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.Optional;
 import java.util.List;
@@ -48,8 +49,17 @@ public interface MitarbeiterRepository extends JpaRepository<Mitarbeiter, Long>,
     @Query("SELECT m FROM Mitarbeiter m WHERE m.anmeldeCodeHash = :hash AND m.aktiv = true AND m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH")
     Optional<Mitarbeiter> findAktivenMenschZumAnmeldeCodeHash(@Param("hash") String hash);
 
-    /** Menschenstamm einschließlich ausgeschiedener Personen und Personen ohne Zeitkonto. */
-    @Query("SELECT m FROM Mitarbeiter m WHERE m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH")
+    /** Wie viele Mitarbeiter (auch ausgeschiedene) haben diese Position? Solange es welche gibt, darf sie nicht gelöscht werden. */
+    long countByPosition_Id(Long positionId);
+
+    /** Aktive Menschen, deren letzter Tag im Betrieb vor {@code heute} liegt. Nur für {@code service.austritt}. */
+    @Query("SELECT m.id FROM Mitarbeiter m WHERE m.austrittsdatum < :heute AND m.aktiv = true "
+            + "AND m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH ORDER BY m.id")
+    List<Long> findIdsMitVergangenemAustritt(@Param("heute") LocalDate heute);
+
+    /** Menschenstamm einschließlich ausgeschiedener Personen und Personen ohne Zeitkonto, samt Abteilungen und Position. */
+    @Query("SELECT DISTINCT m FROM Mitarbeiter m LEFT JOIN FETCH m.abteilungen LEFT JOIN FETCH m.position "
+            + "WHERE m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH")
     List<Mitarbeiter> findMenschen();
 
     @Query("SELECT m FROM Mitarbeiter m WHERE m.art = org.example.kalkulationsprogramm.domain.MitarbeiterArt.MENSCH AND m.aktiv = true")
@@ -77,8 +87,9 @@ public interface MitarbeiterRepository extends JpaRepository<Mitarbeiter, Long>,
     Page<Long> filtereMenschenIds(@Param("muster") String muster, @Param("abteilungId") Long abteilungId,
             @Param("aktiv") Boolean aktiv, Pageable seite);
 
-    /** Die Personen einer Seite samt Abteilungen und Krankenkasse in einer Abfrage (ohne Reihenfolge). */
+    /** Die Personen einer Seite samt Abteilungen, Krankenkasse und Position in einer Abfrage (ohne Reihenfolge). */
     @Query("SELECT DISTINCT m FROM Mitarbeiter m LEFT JOIN FETCH m.abteilungen LEFT JOIN FETCH m.krankenkasse "
+            + "LEFT JOIN FETCH m.position "
             + "WHERE m.id IN :ids")
     List<Mitarbeiter> findMitDetailsByIdIn(@Param("ids") Collection<Long> ids);
 
