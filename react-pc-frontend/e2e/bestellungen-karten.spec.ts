@@ -150,9 +150,9 @@ test.describe('Bestellungen – Karten', () => {
         await page.getByRole('tab', { name: /^Rechnung zuordnen/ }).click();
         await expect(karten).toHaveCount(ZUORDNEN.length);
         pruefeHoehen(await hoehen(karten), GRENZE.zuordnen);
-        // Lange Nummer ohne Trennstelle wird gekürzt, der volle Text steht im Titel
+        // Lange Nummer ohne Trennstelle: höchstens zwei Zeilen, so hoch wie der Knopf daneben. Der volle Text steht im Titel
         const langerText = karte(page, 220).getByText(/ist noch offen$/);
-        expect(await langerText.evaluate(p => p.clientHeight)).toBe(20);
+        expect(await langerText.evaluate(p => p.clientHeight)).toBe(36);
         await expect(langerText).toHaveAttribute('title', `${LANGE_NUMMER} ist noch offen`);
         await designPruefung(page, testInfo, 'karten-rechnung-zuordnen', { primaerAktion: page.getByRole('button', { name: 'Projekten zuordnen' }).first() });
 
@@ -337,7 +337,7 @@ test.describe('Bestellungen – Karten', () => {
         await page.keyboard.press('Escape');
         await page.getByRole('tab', { name: 'Vergangene' }).click();
         await page.getByRole('button', { name: 'Mehr zu: Vergangene' }).click();
-        await expect(page.getByText(/bezahlte Rechnung ohne Zuordnung bleibt vorne stehen/)).toBeVisible();
+        await expect(page.getByText(/bezahlte Rechnung oder eine Gutschrift ohne Zuordnung bleibt vorne stehen/)).toBeVisible();
         await designPruefung(page, testInfo, 'karten-info-vergangene');
         await page.keyboard.press('Escape');
         await page.getByRole('button', { name: 'Mehr zu: Abschluss' }).click();

@@ -2,6 +2,8 @@ package org.example.kalkulationsprogramm.repository;
 
 import java.math.BigDecimal;
 
+import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
+
 /**
  * Ein Lieferantendokument, das ganz oder teilweise einem Projekt zugeordnet ist – nur das, was die
  * Nachkalkulation braucht.
@@ -9,7 +11,8 @@ import java.math.BigDecimal;
  * @param prozent             Anteil des Projekts, {@code null} bei Aufteilung nach Betrag
  * @param gespeicherterBetrag beim Zuordnen gespeichert (Altdaten brutto)
  * @param betragNetto         Netto des ganzen Dokuments, {@code null} ohne Geschäftsdaten
+ * @param typ                 Gutschriften mindern die Kosten
  */
 public record LieferantenanteilZeile(Long projektId, Long dokumentId, Integer prozent,
-        BigDecimal gespeicherterBetrag, BigDecimal betragNetto) {
+        BigDecimal gespeicherterBetrag, BigDecimal betragNetto, LieferantDokumentTyp typ) {
 }

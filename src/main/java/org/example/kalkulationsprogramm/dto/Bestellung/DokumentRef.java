@@ -27,6 +27,10 @@ public class DokumentRef {
     public boolean bezahlt;
     /** Anzahl ausgelesener Positionen (0 = keine erkannt); {@code null} = in dieser Antwort nicht geladen. */
     public Integer positionenAnzahl;
+    /** Die direkt neuere Fassung in derselben Kette ({@code service/fassung/Fassungen}); {@code null} = dieser gilt. */
+    public Long ersetztDurchId;
+    /** Jemand hat die Ersetzung bestätigt. {@code false} bei gleicher Nummer: Da gibt es nichts rückgängig zu machen. */
+    public boolean ersetzungBestaetigt;
     public String dateiname;
     public String pdfUrl;
 }

@@ -511,7 +511,7 @@ public class ProjektController {
             EingangsrechnungDto dto = new EingangsrechnungDto();
             dto.id = anteil.getId();
             dto.prozent = anteil.getProzent();
-            dto.berechneterBetrag = anteil.getBerechneterBetrag();
+            dto.berechneterBetrag = anteil.getWirksamerBetrag();
             dto.beschreibung = anteil.getBeschreibung();
             dto.zugeordnetAm = anteil.getZugeordnetAm();
             if (anteil.getZugeordnetVon() != null) {
@@ -530,7 +530,7 @@ public class ProjektController {
                     dto.geschaeftsdokumentId = gd.getId();
                     dto.dokumentNummer = gd.getDokumentNummer();
                     dto.gesamtbetrag = gd.getBetragNetto();
-                    dto.berechneterBetrag = Lieferantenanteile.betrag(gd.getBetragNetto(), anteil.getProzent(),
+                    dto.berechneterBetrag = Lieferantenanteile.betrag(dok.getTyp(), gd.getBetragNetto(), anteil.getProzent(),
                             anteil.getBerechneterBetrag());
                     if (gd.getDokumentDatum() != null) {
                         dto.dokumentDatum = gd.getDokumentDatum();
@@ -573,7 +573,8 @@ public class ProjektController {
                     ad.prozent = a.getProzent();
                     BigDecimal nettoFuerAnteil = (a.getDokument() != null && a.getDokument().getGeschaeftsdaten() != null)
                             ? a.getDokument().getGeschaeftsdaten().getBetragNetto() : null;
-                    ad.berechneterBetrag = Lieferantenanteile.betrag(nettoFuerAnteil, a.getProzent(),
+                    ad.berechneterBetrag = Lieferantenanteile.betrag(
+                            a.getDokument() != null ? a.getDokument().getTyp() : null, nettoFuerAnteil, a.getProzent(),
                             a.getBerechneterBetrag());
                     ad.beschreibung = a.getBeschreibung();
                     ad.zugeordnetAm = a.getZugeordnetAm();

@@ -75,7 +75,7 @@ import jakarta.persistence.EntityManager;
         org.example.kalkulationsprogramm.service.scan.LieferantVorschlaege.class,
         org.example.kalkulationsprogramm.service.scan.ScanZugriff.class,
         BestellungsUebersichtController.class, BestellungsUebersichtService.class,
-        VergangeneBestellungenService.class, PositionenZaehler.class,
+        VergangeneBestellungenService.class, PositionenZaehler.class, BestellAblaufTestBasis.Vorschlaege.class,
         LieferantDokumentPositionService.class, LieferantDokumentPositionLeser.class,
         LieferantDokumentZuordnungService.class, LieferantDokumentDateiService.class,
         RechnungLieferscheinZuordnungIntegrationTest.Konfiguration.class })

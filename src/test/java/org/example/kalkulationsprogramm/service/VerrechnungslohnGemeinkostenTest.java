@@ -4,6 +4,9 @@ import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.BelegAufteilungsModus;
 import org.example.kalkulationsprogramm.domain.BelegKostenstellenAnteil;
 import org.example.kalkulationsprogramm.domain.Kostenstelle;
+import org.example.kalkulationsprogramm.domain.LieferantDokument;
+import org.example.kalkulationsprogramm.domain.LieferantDokumentProjektAnteil;
+import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.dto.Verrechnungslohn.VerrechnungslohnErgebnisDto;
 import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
@@ -230,5 +233,30 @@ class VerrechnungslohnGemeinkostenTest extends VerrechnungslohnTestAufbau {
 
         assertThat(dto.getGemeinkostenGesamt()).isEqualByComparingTo("40.00");
         assertThat(dto.getGemeinkostenZeilen()).hasSize(2);
+    }
+
+    /** Auch eine ältere Gutschrift, deren Anteil noch ohne Minus gespeichert ist, senkt die laufenden Kosten. */
+    @Test
+    void lieferantenGutschriftSenktDieGemeinkosten() {
+        Kostenstelle ks = new Kostenstelle();
+        ks.setId(60L);
+        ks.setBezeichnung("Werkzeug");
+        when(anteilRepository.findAktiveFixkostenAnteileImJahr(2024)).thenReturn(List.of(
+                lieferantenanteil(ks, LieferantDokumentTyp.RECHNUNG, "1000.00"),
+                lieferantenanteil(ks, LieferantDokumentTyp.GUTSCHRIFT, "-200.00"),
+                lieferantenanteil(ks, LieferantDokumentTyp.GUTSCHRIFT, "50.00")));
+
+        assertThat(service.berechne(2024).getGemeinkostenGesamt()).isEqualByComparingTo("750.00");
+    }
+
+    private static LieferantDokumentProjektAnteil lieferantenanteil(Kostenstelle ks, LieferantDokumentTyp typ,
+            String betrag) {
+        LieferantDokument dokument = new LieferantDokument();
+        dokument.setTyp(typ);
+        LieferantDokumentProjektAnteil anteil = new LieferantDokumentProjektAnteil();
+        anteil.setDokument(dokument);
+        anteil.setKostenstelle(ks);
+        anteil.setBerechneterBetrag(new BigDecimal(betrag));
+        return anteil;
     }
 }

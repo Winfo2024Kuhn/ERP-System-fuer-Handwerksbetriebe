@@ -7,7 +7,9 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 
+import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.repository.LieferantenanteilZeile;
+import org.example.kalkulationsprogramm.service.DokumentBetragsvorzeichen;
 
 /**
  * Mit welchem Betrag zugeordnete Lieferantendokumente im Projekt stehen (rein, ohne Spring) – für die Liste
@@ -23,13 +25,13 @@ public final class Lieferantenanteile {
     /**
      * Netto des Dokuments × Prozent, auf den Cent gerundet. Ohne Netto oder ohne Prozent (Aufteilung nach
      * Betrag) der gespeicherte Betrag. Der gespeicherte Betrag zählt sonst nicht, weil er bei alten
-     * Zuordnungen brutto ist.
+     * Zuordnungen brutto ist. Eine Gutschrift mindert die Kosten immer, auch wenn sie positiv gespeichert ist.
      */
-    public static BigDecimal betrag(BigDecimal netto, Integer prozent, BigDecimal gespeichert) {
-        if (netto == null || prozent == null) {
-            return gespeichert;
-        }
-        return netto.multiply(BigDecimal.valueOf(prozent)).divide(HUNDERT, 2, RoundingMode.HALF_UP);
+    public static BigDecimal betrag(LieferantDokumentTyp typ, BigDecimal netto, Integer prozent,
+            BigDecimal gespeichert) {
+        BigDecimal betrag = netto == null || prozent == null ? gespeichert
+                : netto.multiply(BigDecimal.valueOf(prozent)).divide(HUNDERT, 2, RoundingMode.HALF_UP);
+        return typ == LieferantDokumentTyp.GUTSCHRIFT ? DokumentBetragsvorzeichen.alsMinderung(betrag) : betrag;
     }
 
     /**
@@ -42,7 +44,7 @@ public final class Lieferantenanteile {
         }
         Map<Long, BigDecimal> jeDokument = new HashMap<>();
         anteile.forEach(a -> jeDokument.put(a.dokumentId(),
-                betrag(a.betragNetto(), a.prozent(), a.gespeicherterBetrag())));
+                betrag(a.typ(), a.betragNetto(), a.prozent(), a.gespeicherterBetrag())));
         return jeDokument.values().stream().filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }

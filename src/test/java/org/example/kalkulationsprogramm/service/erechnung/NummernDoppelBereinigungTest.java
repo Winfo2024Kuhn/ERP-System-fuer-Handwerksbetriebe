@@ -9,6 +9,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Stream;
 
+import org.example.kalkulationsprogramm.domain.ErsetzungsEntscheidung;
+import org.example.kalkulationsprogramm.domain.LieferantDokumentErsetzung;
 import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.EmailAttachment;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
@@ -71,6 +73,44 @@ class NummernDoppelBereinigungTest extends DoppelteBelegeTestBasis {
         var juengster = beleg("uuid_juengster.pdf", null, false);
 
         pruefeBereinigung(mitAnhang, ausgeblendet, ohneAnhang, juengster);
+    }
+
+    @Test
+    @DisplayName("Geänderte AB mit gleicher Nummer ist eine Fassung und bleibt, die Kopie davon geht")
+    void geaenderteAuftragsbestaetigungBleibt() {
+        var alt = ab("uuid_ab1.pdf", "1190.00");
+        var neu = ab("uuid_ab2.pdf", "1166.20");
+        var kopieDerNeuen = ab("uuid_ab3.pdf", "1166.20");
+
+        assertThat(nummernDoppel().vorschau(ADMIN).duplikateGesamt()).isEqualTo(1);
+        nummernDoppel().loesche(ADMIN);
+
+        assertThat(dokumentRepository.findAll()).extracting(LieferantDokument::getId)
+                .containsExactlyInAnyOrder(alt.getId(), neu.getId());
+        assertThat(dokumentRepository.findById(kopieDerNeuen.getId())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Bestätigte Ersetzung des gelöschten Doppels gilt danach für den bleibenden Beleg")
+    void ersetzungZiehtMitUm() {
+        var bleibt = ab("uuid_ab1.pdf", "1190.00");
+        var doppel = ab("uuid_ab2.pdf", "1190.00");
+        var nachfolgerin = beleg(LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG, "AB-1201", "uuid_ab4.pdf", null, false);
+        ersetzungen.saveAndFlush(new LieferantDokumentErsetzung(nachfolgerin.getId(), doppel.getId(),
+                ErsetzungsEntscheidung.NEUE_VERSION, null, false));
+
+        nummernDoppel().loesche(ADMIN);
+
+        assertThat(dokumentRepository.findById(doppel.getId())).isEmpty();
+        assertThat(ersetzungen.bestaetigte(List.of(bleibt.getId())))
+                .containsExactly(java.util.Map.entry(bleibt.getId(), nachfolgerin.getId()));
+    }
+
+    private LieferantDokument ab(String datei, String brutto) {
+        var ab = beleg(LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG, "AB-1184", datei, null, false);
+        transaktion.executeWithoutResult(status -> lade(ab).getGeschaeftsdaten()
+                .setBetragBrutto(new java.math.BigDecimal(brutto)));
+        return ab;
     }
 
     @Test

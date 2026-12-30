@@ -110,7 +110,7 @@ Für den Speicherort gibt es analog `getEffektiverGespeicherterDateiname()`. Das
 | `LIEFERSCHEIN` | Lieferschein | Lieferschein zur Warenlieferung |
 | `WERKSTOFFZEUGNIS` | Werkstoffzeugnis | Abnahmeprüfzeugnis 3.1/3.2 oder Werkszeugnis 2.2 zum Lieferschein, mit Werkstoff und Charge |
 | `RECHNUNG` | Rechnung | Eingangsrechnung des Lieferanten |
-| `GUTSCHRIFT` | Gutschrift | Gutschrift vom Lieferanten (Beträge werden negativ gespeichert) |
+| `GUTSCHRIFT` | Gutschrift | Gutschrift vom Lieferanten. Beträge werden negativ gespeichert; ältere ohne Minus zählen trotzdem als Minderung |
 | `SONSTIG` | Sonstiges | Kein Geschäftsdokument (Katalog, Infoblatt …) |
 | `BELEG` | Belege (Kasse, Bank) | Kein Dokumenttyp im engeren Sinn: steuert in den Berechtigungen den Zugriff auf „Belege & Kasse“ |
 
@@ -158,14 +158,14 @@ Die KI ist optional. Ohne eingerichteten KI-Schlüssel werden E-Rechnungen (ZUGF
 
 ### 3.4 Was die KI ausliest
 
-Dokumenttyp, Dokumentnummer, Datum, Beträge (netto/brutto), MwSt-Satz, Bestellnummer, Referenznummer, Liefertermin, Zahlungsbedingungen (Nettotage, Skontotage, Skontoprozent), Zahlungsart und – auf Wunsch – die einzelnen Positionen (bei Werkstoffzeugnissen mit Werkstoff, Charge und Abmessung). Das Roh-JSON der KI-Antwort steht in `aiRawJson`.
+Dokumenttyp, Dokumentnummer, Datum, Beträge (netto/brutto), MwSt-Satz, Bestellnummer, Referenznummer, bei einer geänderten Auftragsbestätigung die Nummer der ersetzten (`ersetztNummer`, steht nur in `aiRawJson`), Liefertermin, Zahlungsbedingungen (Nettotage, Skontotage, Skontoprozent), Zahlungsart und – auf Wunsch – die einzelnen Positionen (bei Werkstoffzeugnissen mit Werkstoff, Charge und Abmessung). Das Roh-JSON der KI-Antwort steht in `aiRawJson`.
 
 ### 3.5 E-Mail-Import im Detail (`EmailAttachmentProcessingService`)
 
 - Verarbeitet werden nur **eingehende** E-Mails, die einem Lieferanten zugeordnet sind, und nur PDF- und XML-Anhänge.
 - Hat ein Anhang denselben Inhalt wie ein schon bekannter Anhang desselben Lieferanten (z. B. AGB, die jeder Mail beiliegen), wird er nicht noch einmal ausgelesen.
 - XML-E-Rechnung und PDF aus derselben Mail werden ein Beleg; eine XML ohne PDF bekommt eine Lesefassung (Abschnitt 1.1a). XML-Anhänge werden vor den übrigen PDFs verarbeitet.
-- Gibt es beim Lieferanten schon ein Dokument mit derselben Dokumentnummer und derselben Art, wird kein zweites angelegt (`DoppelSuche.nummerVergeben`, auch im Import-Fenster). Die Auftragsbestätigung „123“ sperrt also nicht die Rechnung „123“. Stammt das vorhandene aus einem Scan und steht dort ein anderer Betrag, ist es ebenfalls ein anderes Papier; beim Mischbon genügt der Firmenanteil oder der volle Betrag. Fehlt der Betrag oder ist die Art nicht erkannt, gilt es im Zweifel als dasselbe. Ausnahmen: Zeigt das vorhandene Dokument nur eine Lesefassung und kommt jetzt ein PDF, ersetzt das PDF die Lesefassung. Hat das vorhandene Dokument noch keine Original-XML und kommt jetzt die XML, wird sie dort vermerkt (Abschnitt 1.1a).
+- Gibt es beim Lieferanten schon ein Dokument mit derselben Dokumentnummer und derselben Art, wird kein zweites angelegt (`DoppelSuche.nummerVergeben`, auch im Import-Fenster). Die Auftragsbestätigung „123“ sperrt also nicht die Rechnung „123“. Bei Angeboten und Auftragsbestätigungen wird zusätzlich der Inhalt verglichen (`service/fassung/FassungsVergleich`): Unterscheiden sich Datum, Betrag, Liefertermin oder Artikel, ist es eine geänderte Fassung und wird angelegt ([BESTELLWESEN.md](BESTELLWESEN.md), Abschnitt 7.3). Stammt das vorhandene aus einem Scan und steht dort ein anderer Betrag, ist es ebenfalls ein anderes Papier; beim Mischbon genügt der Firmenanteil oder der volle Betrag. Fehlt der Betrag oder ist die Art nicht erkannt, gilt es im Zweifel als dasselbe. Ausnahmen: Zeigt das vorhandene Dokument nur eine Lesefassung und kommt jetzt ein PDF, ersetzt das PDF die Lesefassung. Hat das vorhandene Dokument noch keine Original-XML und kommt jetzt die XML, wird sie dort vermerkt (Abschnitt 1.1a).
 - Nach dem Speichern sucht `BelegZuordnungService` die passende Kette (Abschnitt 8). Ist beim Lieferanten eine Standard-Kostenstelle hinterlegt, wird eine Rechnung automatisch zu 100 % dorthin gebucht. Ist der Lieferant auf **„Zahlung im Voraus“** gestellt, gilt die Rechnung sofort als bezahlt (Haken „Bereits bezahlt“ gesetzt, `bezahlt` + `bezahltAm` = Rechnungsdatum, zusätzlich `bereitsGezahlt` als Hinweis, Zahlungsart „VORAUSKASSE“) und steht nicht unter Offene Posten. Wer den Haken herausnimmt, holt sie zurück in die Offenen Posten. Schaltet man „Zahlung im Voraus“ am Lieferanten wieder ab, ändert das bereits eingegangene Rechnungen nicht.
 
 ### 3.6 Gescannte Belege (`service/beleg/BelegKette`)
@@ -316,7 +316,7 @@ Die Regel steht nur in `FreigegebeneRechnungSperre` (Höchstbetrag: `GezahltBetr
 
 ### 7.1 Entity `LieferantDokumentProjektAnteil`
 
-Jede Rechnung kann **mehreren Projekten oder Kostenstellen** zugeordnet werden (Einkauf › Bestellungen › „Projekten zuordnen“).
+Jede Rechnung und jede Gutschrift kann **mehreren Projekten oder Kostenstellen** zugeordnet werden (Einkauf › Bestellungen › „Projekten zuordnen“).
 
 | Feld | Typ | Beschreibung |
 |---|---|---|
@@ -326,7 +326,7 @@ Jede Rechnung kann **mehreren Projekten oder Kostenstellen** zugeordnet werden (
 | `kostenstelle` | `Kostenstelle` (FK, optional) | Zugeordnete Kostenstelle |
 | `prozent` | `Integer` | Prozentsatz (0–100) |
 | `absoluterBetrag` | `BigDecimal` | Optionaler fester Betrag statt Prozent |
-| `berechneterBetrag` | `BigDecimal` | Berechneter Anteil |
+| `berechneterBetrag` | `BigDecimal` | Berechneter Anteil, bei Gutschriften negativ |
 | `beschreibung` | `String` | Beschreibung der Zuordnung |
 | `zugeordnetAm` | `LocalDateTime` | Zeitpunkt der Zuordnung |
 | `zugeordnetVon` | `FrontendUserProfile` (FK) | Wer zugeordnet hat |
@@ -341,6 +341,9 @@ Die Summe der Prozentanteile darf 100 % nicht überschreiten. Wird ein Projekt z
 - Ist `absoluterBetrag` gesetzt → direkt verwenden.
 - Sonst **Projekte:** `brutto × prozent / 100`.
 - Sonst **Kostenstellen:** `netto × prozent / 100` (die Vorsteuer geht ans Finanzamt, nicht in die Gemeinkosten); fehlt der Nettobetrag, wird brutto genommen.
+- Bei einer **Gutschrift** ist das Ergebnis immer eine Minderung, egal ob ihre Beträge mit oder ohne Minus gespeichert sind. Wer Anteile summiert, nimmt `getWirksamerBetrag()` bzw. `Lieferantenanteile.betrag(…)`, nie `berechneterBetrag` direkt: Ältere Anteile können ohne Minus gespeichert sein.
+
+Wechselt die Art zwischen Rechnung und Gutschrift („Dokument bearbeiten“ oder Korrektur am Scan), dreht `DokumentBetragsvorzeichen.nachArtwechsel` Beträge und Anteile mit.
 
 ### 7.3 Kostenstreckung
 
@@ -389,7 +392,7 @@ Angebot ──► Auftragsbestätigung ──► Lieferschein ──► Rechnung
 Gutschrift ──► Rechnung
 ```
 
-Erlaubte Vorgänger: Rechnung → AB oder Lieferschein; Lieferschein → AB; Werkstoffzeugnis → Lieferschein oder AB; AB → Angebot; Angebot → Angebot (überarbeitete Fassung); Gutschrift → Rechnung.
+Erlaubte Vorgänger: Rechnung → AB oder Lieferschein; Lieferschein → AB; Werkstoffzeugnis → Lieferschein oder AB; AB → Angebot oder ältere Fassung derselben AB; Angebot → Angebot (überarbeitete Fassung); Gutschrift → Rechnung.
 
 **Teillieferungen und Teilrechnungen** sind möglich: eine Rechnung an mehreren Lieferscheinen, mehrere Rechnungen an einer AB.
 
@@ -404,6 +407,8 @@ Positionen kommen aus der gespeicherten KI-Antwort. Hat ein Beleg keine (E-Rechn
 
 Beim Start läuft der Abgleich einmal je Programmversion über den Bestand (`LieferantDokumentAbgleichBackfillRunner`).
 
+**Geänderte Fassungen.** Zwei ABs mit gleicher Nummer verknüpft das Einordnen von selbst, neu auf alt, auch ohne Angebot und unabhängig davon, welche zuerst ankam. Ob eine AB mit anderer Nummer eine ältere ersetzt, bestätigt ein Mensch. Nummern und Beträge überholter Fassungen machen den Abgleich nicht mehr mehrdeutig. Regeln: [BESTELLWESEN.md](BESTELLWESEN.md), Abschnitt 7.3.
+
 **Nummer nur im PDF-Text (`service/textbezug/`).** Manche ZUGFeRD-Rechnungen nennen den Auftrag nur im sichtbaren PDF („Ursprünglicher Auftrag AU-2026-1234“), nicht in den eingebetteten Daten. Nach dem Einordnen sucht das Programm deshalb im Hintergrund auch dort, ohne KI:
 
 - **Welche Rechnungen:** Typ Rechnung, Daten aus ZUGFeRD oder XML, mit PDF des Lieferanten. Eine Lesefassung zählt nicht; kommt das echte PDF später, wird erneut gesucht. Gelesen werden höchstens 50 Seiten und 30 MB. Ein Scan ohne Text ergibt nichts.
@@ -411,7 +416,7 @@ Beim Start läuft der Abgleich einmal je Programmversion über den Bestand (`Lie
 - **Was als Treffer zählt:** nur die ganze Nummer in einer Zeile, mit mindestens fünf Ziffern; Groß-/Kleinschreibung und Trennzeichen dürfen abweichen. Teile längerer Nummern, Beträge, Datumsangaben, die eigene Rechnungsnummer und Zahlen hinter „Kunden-Nr.“, „USt-IdNr.“, „IBAN“, „Telefon“, „Durchwahl“, „Artikel-Nr.“ und Ähnlichem zählen nicht – auch wenn die Beschriftung in der Zeile darüber steht.
 - **Kurze reine Zahlen** (bis sieben Ziffern, „70001“) könnten auch Postleitzahl, Menge oder Artikel sein. Sie zählen nur mit „Auftrag“, „AB“, „Lieferschein“, „LS“, „Bestellung“, „Kommission“ oder Ähnlichem davor (`AuftragsBeschriftung`), auch in einer Aufzählung: „Lieferscheine 70001, 70002 und 70003“, „70001,70002“ oder „70001/70002“ (gleich lange Zahlen). Steht die Beschriftung in der Zeile darüber, dann nur, wenn dort genau diese eine steht. Nummern mit Buchstaben („AU-2026-1234“) brauchen keine Beschriftung.
 - **Jahreszahl am Anfang:** „2026-15“ oder „2026-1234“ zählt nur mit sichtbarem Trennzeichen. „Zeitraum 2026 15 Tage“ ist kein Treffer.
-- **Was außerdem gilt:** Rechnungsdatum 10 Tage vor bis 150 Tage nach dem Beleg, Nummer nicht über mehr als 120 Tage verstreut (sonst Kundennummer), Nummer je Belegart eindeutig, von Hand gelöste Paare bleiben gelöst.
+- **Was außerdem gilt:** Rechnungsdatum 10 Tage vor bis 150 Tage nach dem Beleg, Nummer nicht über mehr als 120 Tage verstreut (sonst Kundennummer), Nummer je Belegart eindeutig (mehrere verknüpfte Fassungen einer AB zählen als eine, verknüpft wird die neueste), von Hand gelöste Paare bleiben gelöst.
 - **Wann gesucht wird:** nach jedem Einordnen, nach dem Zusammenführen von Doppeln, wenn der Beleg dabei ein neues PDF bekommt, und nach dem Neu-Verknüpfen von Hand (`/relink-all`, `/lieferant/{id}/relink`) für alle E-Rechnungen des Lieferanten. Alles läuft nacheinander in einem eigenen Hintergrund-Thread (`textbezugExecutor`); das Ergebnis steht deshalb erst etwas später da und ist in der gemeldeten Zahl `neuVerknuepft` nicht enthalten. Wird das Programm vorher beendet, verfällt der Rest – dann noch einmal von Hand neu verknüpfen.
 - **Altbestand:** `TextbezugNachlaufRunner` holt die Suche einmal beim Start für alle E-Rechnungen ohne Bestell- und Referenznummer nach (Merker `lieferant.textbezug.nachlauf.fertig`). Im Log stehen nur Zahlen (zugeordnet, offen, ohne Datei, nicht lesbar, Fehler) und IDs. Nach einem technischen Fehler oder wenn kein einziges gesuchtes PDF da war (Upload-Ordner fehlt), läuft er beim nächsten Start noch einmal; einzelne fehlende oder defekte PDFs lösen das nicht aus.
 - **Grenzen:**
@@ -455,7 +460,7 @@ In Offene Posten › Eingangsrechnungen zeigen die Spalten „Fällig“, „Sko
 | `POST` | `/process-assigned-emails` | Anhänge aller Lieferanten-E-Mails verarbeiten (Admin) |
 | `POST` | `/process-email/{emailId}` | Anhänge einer E-Mail verarbeiten (Admin) |
 | `POST` | `/lieferant/{lieferantId}/process-emails` | Anhänge der E-Mails eines Lieferanten verarbeiten (Admin) |
-| `GET` / `DELETE` | `/duplicates` | Doppelte Dokumente ansehen / löschen: gleicher Lieferant, gleiche Dokumentart, gleiche Nummer. Ein von Hand gepflegtes Dokument bleibt, bei mehreren gepflegten bleibt die Gruppe stehen und wird gemeldet (Admin, `LieferantDoppelController`) |
+| `GET` / `DELETE` | `/duplicates` | Doppelte Dokumente ansehen / löschen: gleicher Lieferant, gleiche Dokumentart, gleiche Nummer. Geänderte Fassungen von Angeboten und Auftragsbestätigungen bleiben. Ein von Hand gepflegtes Dokument bleibt, bei mehreren gepflegten bleibt die Gruppe stehen und wird gemeldet (Admin, `LieferantDoppelController`) |
 
 ### 10.2 Weitere Endpunkte
 
@@ -485,6 +490,7 @@ Die Endpunkte der Bestellübersicht (`/api/bestellungen-uebersicht/...`) stehen 
 | `LieferantGeschaeftsdokument` | Ausgelesene Geschäftsdaten (1:1 mit LieferantDokument) |
 | `LieferantDokumentPosition` | Ausgelesene Positionen |
 | `LieferantDokumentProjektAnteil` | Aufteilung auf Projekte und Kostenstellen |
+| `LieferantDokumentErsetzung` | Antwort, ob eine Auftragsbestätigung eine ältere mit anderer Nummer ersetzt |
 | `LieferantDokumentTyp` (Enum) | Angebot, AB, Lieferschein, Werkstoffzeugnis, Rechnung, Gutschrift, Sonstiges, Beleg |
 
 | Service | Verantwortung |
@@ -501,6 +507,8 @@ Die Endpunkte der Bestellübersicht (`/api/bestellungen-uebersicht/...`) stehen 
 | `service/wareneingang/*` | Wareneingangskontrolle am Handy ([WARENEINGANG.md](WARENEINGANG.md)) |
 | `service/beleg/BelegKette` | Gescannte Belege mit Lieferant als Dokument führen (Abschnitt 3.6) |
 | `RechnungsVorschlagService`, `KettenVorschlagService` | Vorschläge in der Bestellübersicht |
+| `service/fassung/*` | Geänderte Angebote und Auftragsbestätigungen erkennen, nachfragen, bestätigen |
+| `service/gutschrift/*` | Passende Rechnung zur Gutschrift und Aufteilung vorschlagen, bestätigen, ablehnen |
 | `LieferantDokumentZuordnungService` | Kosten auf Projekte/Kostenstellen verteilen |
 | `LieferantDokumentPositionService` | Positionen auslesen und zuordnen |
 | `LieferantStandardKostenstelleAutoAssigner` | Rechnung automatisch der Standard-Kostenstelle des Lieferanten zuordnen |

@@ -240,18 +240,18 @@ Die Bestellübersicht baut aus den Lieferanten-Dokumenten Ketten wie `Angebot �
 |---|---|
 | **Angebote** | „Angebote von Lieferanten, zu denen noch keine Bestellung kam.“ Ältere stehen zugeklappt unter „Ältere Angebote ohne Bestellung“. |
 | **Bestellt** | „Bestellt oder geliefert, die Rechnung fehlt noch.“ Oben steht, was „Seit über 2 Monaten keine Rechnung“ hat, darunter das Aktuelle. |
-| **Rechnung zuordnen** | „Die Rechnung ist da. Ordne die Kosten einem Projekt oder einer Kostenstelle zu.“ |
-| **Vergangene** (rechts, ohne Zahl) | Alles, woran nichts mehr zu tun ist: jede Rechnung ist zugeordnet, fürs Lager oder abgelegt – oder die ganze Bestellung ist abgelegt. Filter: Zeitraum, Lieferant und Abschluss. |
+| **Rechnung zuordnen** | Eine Rechnung oder Gutschrift gehört noch zu keinem Projekt und keiner Kostenstelle, ist nicht fürs Lager und nicht abgelegt. |
+| **Vergangene** (rechts, ohne Zahl) | Alles, woran nichts mehr zu tun ist: Jede Rechnung und jede Gutschrift ist zugeordnet, fürs Lager oder abgelegt, oder die ganze Bestellung ist abgelegt. Filter: Zeitraum, Lieferant und Abschluss. |
 
 Die ersten drei Reiter zeigen nur, was noch zu tun ist. Bei „Vergangene“ steht an jeder Bestellung, warum sie dort ist:
 
 | Abschluss | Bedeutung |
 |---|---|
-| **Bezahlt** (`BEZAHLT`) | Es gibt mindestens eine Rechnung, und alle Rechnungen sind als bezahlt markiert. |
-| **Zugeordnet** (`ZUGEORDNET`) | Es gibt mindestens eine Rechnung, und jede gehört zu einem Projekt oder einer Kostenstelle oder ist eine Lagerbestellung. |
+| **Bezahlt** (`BEZAHLT`) | Es gibt mindestens eine Rechnung, und alle Rechnungen sind als bezahlt markiert. Gutschriften spielen hier keine Rolle. |
+| **Zugeordnet** (`ZUGEORDNET`) | Es gibt mindestens eine Rechnung oder Gutschrift, und jede gehört zu einem Projekt oder einer Kostenstelle oder ist eine Lagerbestellung. |
 | **Abgelegt** (`ABGELEGT`) | Keins von beiden: Jemand hat sie von Hand abgelegt. |
 
-„Bezahlt“ und „zugeordnet“ können zusammen gelten. „Bezahlt“ allein macht eine Bestellung nicht vergangen: Eine bezahlte Rechnung ohne Projekt oder Kostenstelle bleibt unter „Rechnung zuordnen“, bis sie zugeordnet oder abgelegt ist. Der Zeitraum gilt für das neueste Datum der Bestellung (Belegdatum, sonst Eingang), beide Tage eingeschlossen.
+„Bezahlt“ und „zugeordnet“ können zusammen gelten. „Bezahlt“ allein macht eine Bestellung nicht vergangen: Eine bezahlte Rechnung ohne Projekt oder Kostenstelle bleibt unter „Rechnung zuordnen“, bis sie zugeordnet oder abgelegt ist. Kommt zu einer vergangenen Bestellung eine Gutschrift, steht die Bestellung wieder unter „Rechnung zuordnen“. Einen Stichtag gibt es nicht: Auch ältere Gutschriften ohne Zuordnung stehen dort. Eine Gutschrift ohne Rechnung und ohne Bestellung steht für sich; ist sie erledigt, ist sie vergangen. Die Regel steht zweimal gleichlautend, in `KettenBereich` (Java) und `VergangeneKettenSql` (Datenbank); `VergangeneKettenTestfaelle` prüft beide gegeneinander. Der Zeitraum gilt für das neueste Datum der Bestellung (Belegdatum, sonst Eingang), beide Tage eingeschlossen.
 
 Das Suchfeld über den Reitern durchsucht alle Bestellungen nach Lieferant, Nummer, Betrag oder Datum. Die Treffer stehen in zwei Abschnitten, „Laufend“ und „Vergangene“.
 
@@ -260,7 +260,7 @@ Das Suchfeld über den Reitern durchsucht alle Bestellungen nach Lieferant, Numm
 Rechts über den Bestellungen steht der Schalter **„Karten | Liste“**. Beide Ansichten zeigen dieselben Bestellungen mit denselben Knöpfen, in allen Reitern und in der Suche. Die Wahl merkt sich der Browser, Standard sind Karten. Zugeklappt stehen da: Lieferant, Betrag, letzte Bewegung, Lieferung, die Belegnummern je Schritt (Angebot, Bestellt, Geliefert, Rechnung) und der Knopf für den nächsten Schritt. Alles Seltene steckt hinter den drei Punkten.
 
 - **Lieferung** (Reiter „Bestellt“ und Suche nach Laufendem): „Kommt voraussichtlich Do, 15.10.2026, in 5 Tagen“, „Sollte da sein seit Di, 06.10.2026, 5 Tage überfällig“, „Geliefert am 30.09.2026“, „Termin war Di, 01.09.2026“ (Termin vorbei, Rechnung da, aber kein Lieferschein: vermutlich geliefert, nur nicht sicher) oder „Kein Termin bekannt“. Eine Auftragsbestätigung steht aus, solange kein Lieferschein mit ihr verbunden ist, direkt oder über eine Rechnung, an der nur diese eine Auftragsbestätigung hängt. Hängt die Lieferung nur an einer alten Version und ist die neue danach geschrieben, mit späterem Termin, steht sie weiter aus. Was noch kommt, steht vorne, dazu „weiterer Termin 22.10.2026“ und „ein Teil kam am 30.09.2026“. „Überfällig“ steht nur da, wenn jeder Lieferschein und jede Rechnung klar zu einer anderen Auftragsbestätigung gehört. Kommt zugleich noch etwas, steht das Kommende vorne und daneben „1 Lieferung fehlt seit 05.10.2026“. Kalenderwochen sind als Montag gespeichert: Fällt der Termin auf einen Montag, heißt es bis Freitag „Erwartet seit“, überfällig ist er erst ab Samstag, dann ohne Zahl der Tage. Bei mehreren Lieferscheinen heißt es „Zuletzt geliefert am“ mit der Anzahl.
-- **Welche Belege zählen:** Angebote und Auftragsbestätigungen mit gleicher Nummer sind geänderte Fassungen: Die neueste gilt, die anderen heißen „Alte Version“ und zählen nicht mit. Verschiedene Nummern zählen beide. Schickt der Lieferant eine geänderte Fassung mit gleicher Nummer per E-Mail oder kommt sie über den Import, wird sie bisher als Doppel übersprungen: Es bleibt vorerst die erste stehen, auch mit dem alten Betrag; den Liefertermin ändert man von Hand (Lieferant, Reiter „Dokumente“, Stift am Beleg, Feld „Liefertermin“). Einzeln abgelegte Angebote und Auftragsbestätigungen zählen nicht mit, abgelegte Rechnungen, Gutschriften und Lieferscheine schon.
+- **Welche Belege zählen:** Angebote und Auftragsbestätigungen mit gleicher Nummer sind geänderte Fassungen: Die neueste gilt, die anderen heißen „Alte Version“ und zählen nicht mit. Verschiedene Nummern zählen beide, bis jemand bestätigt, dass eine die andere ersetzt (Abschnitt 7.3). Einzeln abgelegte Angebote und Auftragsbestätigungen zählen nicht mit, abgelegte Rechnungen, Gutschriften und Lieferscheine schon.
 - **Betrag:** alle Rechnungen zusammen minus Gutschriften, sonst die Auftragsbestätigungen, sonst das neueste Angebot („laut älterem Angebot“, wenn auf dem neuesten kein Betrag steht), sonst die Lieferscheine. Nennt kein Beleg einen Betrag, steht dort „Betrag unbekannt“. Darunter steht die Herkunft („laut 2 Rechnungen, 1 Gutschrift“) und „1 Betrag fehlt“, wenn die Summe unvollständig ist. Eine Gutschrift ohne Rechnung wird nicht abgezogen.
 - **Belegnummern:** Ein Klick öffnet den Beleg. Zwei Belege einer Art stehen beide da, ab drei der neueste und „+2“ für die übrigen; der Knopf klappt die Bestellung auf. Gutschriften stehen beim Schritt „Rechnung“, zählen aber nicht als Rechnung.
 - **Aufklappen** („2 Belege, 4 Artikel“, ohne bekannte Artikelzahl „Mehr anzeigen“): alle Belege nach Art, neuester oben, mit Datum, Betrag, Liefertermin und „abgelegt“, dazu die ausgelesenen Artikel (`positionenAnzahl`) je Beleg. Gezählt werden die Artikel nur einer Belegart, weil Auftragsbestätigung, Lieferschein und Rechnung dieselben nennen. Mehrere Bestellungen können gleichzeitig offen sein.
@@ -268,12 +268,65 @@ Rechts über den Bestellungen steht der Schalter **„Karten | Liste“**. Beide
 - **„Rechnung suchen“ / „Rechnung hochladen“:** Fehlt die Rechnung, lässt sie sich selbst aussuchen (Fenster „Rechnung suchen“) oder als Papierrechnung (PDF, JPG, PNG bis 25 MB) hochladen; sie wird beim Lieferanten angelegt und im Hintergrund ausgelesen. „Rechnung suchen“ ist der Hauptknopf, solange es keinen Vorschlag gibt, sonst steht es wie das Hochladen hinter den drei Punkten.
 - **„Dokument hinzufügen“** (drei Punkte, nicht bei Angeboten): ein fehlendes Dokument, z. B. ein Werkstoffzeugnis oder einen Lieferschein, nachträglich in die Kette hängen (Fenster „Dokument zur Kette hinzufügen“).
 - **„Beleg abhängen“** (drei Punkte): einen Beleg, der nicht dazugehört, von der Bestellung lösen.
-- **„Projekten zuordnen“** (Reiter „Rechnung zuordnen“): die Rechnung prozentual, mit festen Beträgen oder Position für Position auf Projekte und Kostenstellen verteilen. Bei Kostenstellen lassen sich Kosten über mehrere Jahre verteilen („Kosten verteilen über …“).
-- **„Ablegen“ / „Zurückholen“:** „Ablegen“ (drei Punkte, für alte Angebote und Bestellungen auch gesammelt mit „Alle ablegen“) nimmt eine Bestellung von Hand aus der Arbeitsliste, z. B. ein Angebot, aus dem nichts wurde. Sie steht danach unter „Vergangene“; gelöscht wird nichts, und Zuordnungen und Zahlungen bleiben, wie sie sind. Automatisch legt das Programm nichts ab. „Zurückholen“ hebt das auf; wo die Bestellung dann steht, ergibt sich neu aus ihren Belegen (Rechnung offen → „Rechnung zuordnen“, Rechnung fehlt → „Bestellt“, nur Angebot → „Angebote“). Den Knopf gibt es nur, wenn etwas abgelegt ist und noch nicht alle Rechnungen zugeordnet sind; zugeordnete Bestellungen bleiben unter „Vergangene“. Kommt zu einer abgelegten Bestellung eine neue Rechnung dazu, erscheint sie von selbst unter „Rechnung zuordnen“. Beides gilt nur für Belege, die man selbst sehen darf.
+- **„Projekten zuordnen“** (Reiter „Rechnung zuordnen“): die Rechnung prozentual, mit festen Beträgen oder Position für Position auf Projekte und Kostenstellen verteilen. Bei Kostenstellen lassen sich Kosten über mehrere Jahre verteilen („Kosten verteilen über …“). Gutschriften: Abschnitt 7.4.
+- **„Ablegen“ / „Zurückholen“:** „Ablegen“ (drei Punkte, für alte Angebote und Bestellungen auch gesammelt mit „Alle ablegen“) nimmt eine Bestellung von Hand aus der Arbeitsliste, z. B. ein Angebot, aus dem nichts wurde. Sie steht danach unter „Vergangene“; gelöscht wird nichts, und Zuordnungen und Zahlungen bleiben, wie sie sind. Automatisch legt das Programm nichts ab. „Zurückholen“ hebt das auf; wo die Bestellung dann steht, ergibt sich neu aus ihren Belegen (Rechnung offen → „Rechnung zuordnen“, Rechnung fehlt → „Bestellt“, nur Angebot → „Angebote“). Den Knopf gibt es nur, wenn etwas abgelegt ist und noch nicht alle Rechnungen und Gutschriften zugeordnet sind; zugeordnete Bestellungen bleiben unter „Vergangene“. Kommt zu einer abgelegten Bestellung eine neue Rechnung oder Gutschrift dazu, erscheint sie von selbst unter „Rechnung zuordnen“. Beides gilt nur für Belege, die man selbst sehen darf.
 
 Die Markierung einer Rechnung als **Lagerbestellung** (kein Projekt nötig) gibt es nur über die API (`POST /lagerbestellung/{dokId}`), nicht als Knopf in der Oberfläche.
 
-### 7.3 Gescannte Belege
+### 7.3 Geänderte Auftragsbestätigungen
+
+Nach einer Nachverhandlung oder einem Anruf schickt der Lieferant die Auftragsbestätigung (AB) oft noch einmal. Welche gilt, entscheidet allein der Server (`service/fassung/Fassungen`); die Oberfläche liest nur `ersetztDurchId`.
+
+**Gleiche Nummer.** Kommt eine AB oder ein Angebot mit schon bekannter Nummer, vergleicht das Programm Datum, Beträge, Liefertermin und Artikel. Unterscheidet sich etwas, wird der Beleg als neue Fassung angelegt und mit der alten verknüpft. Ein Wert, der auf einer Seite fehlt, ist kein Unterschied, und eine leicht anders ausgelesene Kopie bleibt ein Doppel. Es gilt ohne Rückfrage die Fassung mit dem spätesten Belegdatum, bei gleichem oder fehlendem Datum die zuletzt eingegangene. Liegen die beiden mehr als 180 Tage auseinander, sind es vermutlich zwei Bestellungen (manche Lieferanten fangen jedes Jahr wieder bei 1 an): Dann verknüpft das Programm sie nicht von selbst. Bei Rechnungen und Gutschriften bleibt eine gleiche Nummer ein Doppel.
+
+**Andere Nummer.** Hier fragt das Programm nur. Die Frage steht an der Bestellung der neuen AB, höchstens drei je Bestellung, in den Reitern „Bestellt“ und „Rechnung zuordnen“. Verglichen werden ABs desselben Lieferanten, deren Bestellung noch nicht vergangen ist. Gefragt wird, wenn die alte AB älter ist und eines davon zutrifft:
+
+- Die neue nennt die Nummer der alten (die KI liest „ersetzt“, „geänderte Auftragsbestätigung“ und „Änderung zu“ in das eigene Feld `ersetztNummer`).
+- Die neue Nummer baut auf der alten auf, etwa „4711“ und „4711-2“.
+- Angebot, eigene Bestellnummer oder Kommission sind gleich, und dazu passen Artikel, Betrag oder Datum. Eine Bestellnummer auf vielen ABs zählt nicht, das ist meist die Kundennummer.
+- Mindestens zwei Artikel und mehr als die Hälfte der alten sind gleich, der Betrag ist anders, beide liegen höchstens 30 Tage auseinander, und Bestellnummer, Kommission oder Angebot sprechen nicht dagegen.
+
+Zwei ABs mit gleichen Artikeln zum gleichen Preis gelten als zwei echte Bestellungen, danach wird nicht gefragt. Hängt an der alten AB schon ein Lieferschein oder eine Rechnung, fragt das Programm nur, wenn die neue sie ausdrücklich nennt.
+
+**Antworten.** „Ja, neue Version“ verknüpft beide und speichert die Antwort in `lieferant_dokument_ersetzung` (wer, wann). „Nein, beide gelten“ wird ebenfalls gespeichert, dann kommt die Frage zu diesem Paar nicht mehr. „Rückgängig“ löscht die Antwort und löst die Verknüpfung nur, wenn erst das „Ja“ sie angelegt hat; danach kann die Frage wieder erscheinen. „Beleg abhängen“ nimmt auch die Ersetzung zurück. Ketten wie 1184, 1201, 1215 funktionieren, ein Kreis wird abgelehnt. Von Hand geht dasselbe über „Neue Version festlegen“: Zu einer neuen AB stehen die älteren desselben Lieferanten zur Wahl, die sie ersetzen kann. Es fehlen schon überholte ABs und solche, die selbst eine neuere Version der gewählten sind. Die Unterschiede sagen, was sich von der älteren zur neuen geändert hat. Wird aus einer der beiden später ein Beleg anderer Art, zählt die Antwort nicht mehr.
+
+**Zwei Stellen, eine Regel.** Übersicht und Wareneingang rechnen in Java (`Fassungen`), Artikelpreise, Lieferanten-Auswertung und die Suche von Hand in SQL (`repository/UeberholteBelege`). `UeberholteBelegeTestfaelle` prüft beide mit denselben Fällen. Eine Grenze bleibt: SQL findet Fassungen, die direkt oder über einen Beleg dazwischen verbunden sind, Java in der ganzen Kette. Wer die mittlere von drei Fassungen löscht, deren Nachbarn nur noch über mehrere andere Belege zusammenhängen, sieht die alte in der Übersicht als „Alte Version“, in der Auswertung zählt sie noch.
+
+**Was dann noch zählt.** Eine überholte AB bleibt als „Alte Version“ stehen, zählt aber nirgends mehr mit:
+
+| Stelle | Verhalten |
+|---|---|
+| Karte, Liste, Liefertermin | nur die geltende AB |
+| Rechnungsvorschlag | Betrag und Artikel der geltenden AB. Nennt die Rechnung noch die alte Nummer, zählt das für die geltende |
+| Nummer im PDF-Text einer E-Rechnung | mehrere verknüpfte Fassungen machen die Nummer nicht mehrdeutig, die neueste wird verknüpft |
+| Wareneingang | erwartet die Artikel der geltenden AB, auch wenn der Lieferschein an der alten hängt. Frühere Teillieferungen zählen mit |
+| Artikelpreise | der Nachlauf und „Neue Artikelnummern“ lassen überholte Angebote und ABs aus. Schon übernommene Preise bleiben, bis ein neuerer Beleg sie ablöst |
+| Lieferanten-Auswertung | Anzahl der Bestellungen und durchschnittliche Lieferzeit rechnen nur mit der geltenden AB |
+
+### 7.4 Gutschriften
+
+Beträge von Gutschriften sind mit Minus gespeichert, ältere manchmal ohne. Das Programm behandelt beide als Minderung und schreibt den Bestand nicht um. Eingegeben wird immer ohne Minus.
+
+**Passende Rechnung.** Ist die Gutschrift schon mit Rechnungen verknüpft, stehen nur diese zur Wahl. Sonst kommen Rechnungen desselben Lieferanten in Frage, die mindestens so hoch sind wie die Gutschrift und alle, die schon an ihr hängen, zusammen, und höchstens 14 Tage nach ihr und höchstens ein Jahr vor ihr geschrieben wurden. Bewertet werden sie wie überall nach genannter Nummer, Artikeln und Datum, die besten fünf stehen zur Auswahl. Gibt es keinen Hinweis außer der Zeit, wird nur eine einzige Rechnung aus den letzten 45 Tagen angeboten. „Gehört nicht dazu“ merkt sich das Programm.
+
+**Sicher** ist ein Vorschlag, wenn genau eine Rechnung schon verknüpft ist oder eindeutig genannt wird und die Aufteilung feststeht. Sind alle verknüpften Gutschriften zusammen höher als die Rechnung, bleibt sie zur Wahl, ist aber nicht sicher („Höher als der Rest der Rechnung“). Bestätigen geht nur, wenn Gutschrift und Rechnung vom selben Lieferanten sind. Auch bei einem sicheren Vorschlag ordnet das Programm nichts von selbst zu, auch nicht auf die Standard-Kostenstelle des Lieferanten.
+
+**Wohin der Betrag geht** (`service/gutschrift/GutschriftAufteilung`):
+
+| Rechnung | Aufteilung der Gutschrift |
+|---|---|
+| ein Ziel | ganz dorthin |
+| mehrere Ziele, jeder Artikel der Gutschrift passt zu einer Position mit eigenem Ziel | dorthin (`POSITION`) |
+| mehrere Ziele, auf der Gutschrift steht nur ein Nachlass | im Verhältnis der Rechnung (`GESAMT`) |
+| alles andere | kein Vorschlag, mit Grund (`UNKLAR`) |
+| noch nicht zugeordnet | kein Vorschlag: „Ordne zuerst die Rechnung … zu.“ |
+| Lagerbestellung | kein Vorschlag, mit dem Hinweis, die Gutschrift genauso zu markieren |
+
+Projekte rechnen brutto, Kostenstellen netto, der Rundungsrest geht an das größte Ziel. Verteilt die Rechnung ihre Kosten auf mehrere Jahre, mindert die Gutschrift dieselben Jahre. Ist die Rechnung in Prozent aufgeteilt, wird auch die Gutschrift in Prozent gespeichert, damit beide in der Nachkalkulation gleich zählen. Hat sich die Zuordnung der Rechnung seit dem Anzeigen geändert, lehnt der Server das Bestätigen mit 409 ab.
+
+Gespeicherte Anteile einer Gutschrift mindern Projektkosten, Nachkalkulation, Gemeinkosten und die Kostenstellen-Auswertung. Stellt jemand ein zugeordnetes Dokument von Rechnung auf Gutschrift um oder zurück, wechseln Beträge und Anteile ihr Vorzeichen mit.
+
+### 7.5 Gescannte Belege
 
 Ein Beleg aus „Belege & Kasse“ läuft wie ein Dokument aus einer E-Mail, sobald ein Lieferant daran steht:
 
@@ -323,8 +376,12 @@ Welche Dokumentarten jemand in der Übersicht sieht, richtet sich nach den Recht
 | `POST` | `/abhaengen` | „Gehört nicht dazu“: Verknüpfungen eines Dokuments lösen |
 | `POST` | `/rechnung-hochladen` | Papierrechnung zu einer Bestellung hochladen |
 | `POST` | `/ausblenden`, `/einblenden` | Kette ablegen bzw. zurückholen (setzt `ausgeblendet` an ihren Dokumenten) |
-| `GET` | `/geschaeftsdaten/{dokId}` | Geschäftsdaten eines Dokuments lesen; bei einem Scan mit `vorschlagKostenstelle` |
-| `POST` | `/zuordnen` | Rechnung anteilig Projekten und Kostenstellen zuordnen |
+| `POST` | `/fassung` | „Ja, neue Version“ oder „Nein, beide gelten“ (`FassungController`) |
+| `DELETE` | `/fassung/{altDokumentId}` | „Rückgängig“ |
+| `GET` | `/fassung-kandidaten/{dokumentId}` | ältere ABs, die `dokumentId` als neue Version ersetzen könnte, seitenweise |
+| `POST` | `/gutschrift-bestaetigen`, `/gutschrift-ablehnen` | Vorschlag zu einer Gutschrift übernehmen oder verwerfen (`GutschriftController`) |
+| `GET` | `/geschaeftsdaten/{dokId}` | Geschäftsdaten eines Dokuments lesen, mit `dokumentTyp`; bei einem Scan mit `vorschlagKostenstelle` |
+| `POST` | `/zuordnen` | Rechnung oder Gutschrift anteilig Projekten und Kostenstellen zuordnen, Beträge immer ohne Minus |
 | `POST` | `/lagerbestellung/{dokId}` | Rechnung als Lagerbestellung markieren |
 | `DELETE` | `/zuordnung/{dokId}` | Zuordnung einer Rechnung aufheben |
 | `GET` | `/zuordnungen/{dokId}` | Bestehende Zuordnungen eines Dokuments |

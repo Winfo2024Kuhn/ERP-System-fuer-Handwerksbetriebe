@@ -20,6 +20,7 @@ import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfung
 import org.example.kalkulationsprogramm.repository.LieferantReklamationRepository;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
 import org.example.kalkulationsprogramm.service.textbezug.BelegEingeordnet;
+import org.example.kalkulationsprogramm.service.fassung.ErsetzungUmzug;
 import org.example.kalkulationsprogramm.service.wareneingang.WareneingangSchutz;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -55,6 +56,7 @@ public class DoppelZusammenfuehrung {
     private final LieferantDokumentVerknuepfungSperreRepository sperreRepository;
     private final ERechnungBelegDateien belegDateien;
     private final WareneingangSchutz wareneingang;
+    private final ErsetzungUmzug ersetzungUmzug;
     private final ApplicationEventPublisher eventPublisher;
 
     /** Woran die Belege als Doppel erkannt wurden. Davon hängt ab, welche Dateien übergehen. */
@@ -119,8 +121,8 @@ public class DoppelZusammenfuehrung {
     }
 
     /**
-     * Überträgt Sperren, Verknüpfungen, Wareneingangskontrolle, Mail-Anhänge und Dateien der Doppel auf den
-     * bleibenden Beleg und löscht sie. In der Transaktion, in der die Belege geladen wurden.
+     * Überträgt Sperren, Verknüpfungen, Wareneingangskontrolle, Ersetzungen, Mail-Anhänge und Dateien der Doppel auf
+     * den bleibenden Beleg und löscht sie. In der Transaktion, in der die Belege geladen wurden.
      *
      * @return Anzahl gelöschter Belege
      * @throws NichtLoeschbar wenn ein Doppel scheitert; der Aufrufer rollt dann alles zurück
@@ -140,6 +142,7 @@ public class DoppelZusammenfuehrung {
                 uebernimmMailAnhaenge(duplikat, behalten);
                 uebernimmDateien(duplikat, behalten, art);
                 wareneingang.zieheUm(duplikat, behalten);
+                ersetzungUmzug.zieheUm(duplikat.getId(), behalten.getId());
                 loesche(duplikat);
             } catch (RuntimeException e) {
                 throw new NichtLoeschbar(duplikat.getId(), e);

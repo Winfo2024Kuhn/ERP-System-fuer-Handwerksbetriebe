@@ -35,6 +35,7 @@ class OffeneArtikelnummernRepositoryErweiterungImpl implements OffeneArtikelnumm
             + " JOIN lieferant_dokument d ON d.id = gd.id"
             + " WHERE d.lieferant_id = :lieferantId AND d.typ IN (:typen) AND p.positions_art = 'WARE'"
             + " AND TRIM(p.externe_artikelnummer) <> '' AND p.einzelpreis > 0"
+            + " AND " + UeberholteBelege.GILT_NOCH_SQL
             + " AND NOT EXISTS (SELECT 1 FROM lieferanten_artikel_preise lap WHERE lap.lieferant_id = :lieferantId"
             + " AND lap.aktuell = TRUE AND UPPER(TRIM(lap.externe_artikelnummer)) = " + SCHLUESSEL + ")"
             + " AND NOT EXISTS (SELECT 1 FROM lieferant_artikelnummer_ignoriert i"

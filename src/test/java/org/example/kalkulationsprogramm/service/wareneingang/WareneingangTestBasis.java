@@ -58,7 +58,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @DataJpaTest
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({WareneingangEinstellung.class, WareneingangZugriff.class, LieferungsPositionen.class, LieferungAbfrage.class,
+@Import({WareneingangEinstellung.class, WareneingangZugriff.class, LieferungsPositionen.class, GeltendeBestellung.class, LieferungAbfrage.class,
         KontrolleErfassung.class, KontrolleFotos.class, MangelReklamation.class, ReklamationErfassung.class,
         LieferantDokumentPositionNachtrag.class, LieferantDokumentPositionService.class, SystemSettingsService.class,
         LieferantDateiablage.class, LaufendesNachlesen.class, WareneingangSchutz.class, WareneingangTestBasis.Konfiguration.class})

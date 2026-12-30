@@ -2,6 +2,7 @@ package org.example.kalkulationsprogramm.service.nachkalkulation;
 
 import java.math.BigDecimal;
 
+import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.ArbeitsgangStundensatz;
 import org.example.kalkulationsprogramm.domain.Artikel;
 import org.example.kalkulationsprogramm.domain.ArtikelInProjekt;
@@ -68,7 +69,8 @@ public final class NachkalkulationTestDaten {
 
     public static LieferantenanteilZeile anteil(long projektId, long dokumentId, Integer prozent, String gespeichert,
             String netto) {
-        return new LieferantenanteilZeile(projektId, dokumentId, prozent, zahl(gespeichert), zahl(netto));
+        return new LieferantenanteilZeile(projektId, dokumentId, prozent, zahl(gespeichert), zahl(netto),
+                LieferantDokumentTyp.RECHNUNG);
     }
 
     private static BigDecimal zahl(String wert) {

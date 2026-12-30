@@ -1,6 +1,9 @@
 package org.example.kalkulationsprogramm.repository;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import org.example.kalkulationsprogramm.config.FlywayStartSetupConfig;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
@@ -24,5 +27,11 @@ class DatenbankKompatibilitaetOffeneArtikelnummernTest extends OffeneArtikelnumm
     @DynamicPropertySource
     static void datenbank(DynamicPropertyRegistry r) {
         KompatibilitaetsDatenbank.eintragen(r);
+    }
+
+    /** Datum minus Datum ergibt nur in PostgreSQL Tage, deshalb nicht bei den gemeinsamen Fällen. */
+    @Test
+    void lieferzeitNurAusDerGeltendenAuftragsbestaetigung() {
+        assertThat(geschaeftsdaten.calculateAverageLieferzeitByLieferantId(zweiFassungen())).isEqualTo(4.0);
     }
 }

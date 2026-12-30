@@ -231,6 +231,20 @@ abstract class KostenstellenBuchungenTestfaelle {
     }
 
     @Test
+    @DisplayName("Gutschriften mindern die Kostenstelle, auch ältere mit positivem Betrag und gestreckte")
+    void gutschriftenMindern() {
+        LocalDate tag = LocalDate.of(2026, 5, 4);
+        dokAnteil(ks, muster, LieferantDokumentTyp.RECHNUNG, tag, "RE-1", "1000.00", 100, 1, 2026);
+        dokAnteil(ks, muster, LieferantDokumentTyp.GUTSCHRIFT, tag, "GU-1", "-200.00", 100, 1, 2026);
+        dokAnteil(ks, muster, LieferantDokumentTyp.GUTSCHRIFT, tag, "GU-ALT", "50.00", 100, 1, 2026);
+        dokAnteil(ks, muster, LieferantDokumentTyp.GUTSCHRIFT, tag, "GU-2", "-300.00", 100, 3, 2026);
+        fertig();
+
+        assertThat(repo.summiereBuchungen(ALLES, zeitraum(ks, 2026, null)).summe()).isEqualByComparingTo("650.00");
+        assertThat(repo.summiereBuchungen(ALLES, zeitraum(ks, 2027, null)).summe()).isEqualByComparingTo("-100.00");
+    }
+
+    @Test
     @DisplayName("Jahresanteil wird kaufmännisch auf Cent gerundet")
     void jahresanteilGerundet() {
         dokAnteil(ks, muster, LieferantDokumentTyp.RECHNUNG, LocalDate.of(2026, 5, 4), null, "100.00", 100, 3, 2026);

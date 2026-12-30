@@ -52,6 +52,7 @@ export default function LieferantDokumentModal({ isOpen, onClose, dokument, lief
     const zuordnung = useDokumentZuordnung({
         dokumentId: dokument?.id ?? 0,
         netto,
+        gutschrift: formular.typ === "GUTSCHRIFT",
         aktiv: zuordnungAktiv,
         // Neue Zuordnung von außen (großes Zuordnungsfenster): neu laden.
         neuLadenSchluessel: JSON.stringify(dokument?.projektAnteile ?? []),
@@ -132,7 +133,6 @@ export default function LieferantDokumentModal({ isOpen, onClose, dokument, lief
                                 {zuordnungAktiv && (
                                     <ZuordnungAbschnitt
                                         zuordnung={zuordnung}
-                                        netto={netto}
                                         gesperrt={formGesperrt}
                                         onNachPositionen={onNachPositionen ? () => onNachPositionen(dokument) : undefined}
                                     />

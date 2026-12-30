@@ -36,6 +36,7 @@ import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfung
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import tools.jackson.databind.ObjectMapper;
 import org.example.kalkulationsprogramm.service.bestelluebersicht.KettenBau;
+import org.example.kalkulationsprogramm.service.bestelluebersicht.KettenHinweiseOhneVorschlag;
 import org.example.kalkulationsprogramm.service.bestelluebersicht.PositionenZaehler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -78,7 +79,8 @@ class BestellungsUebersichtServiceTest {
         service = new BestellungsUebersichtService(dokumentRepository,
                 projektAnteilRepository, rechnungsVorschlagService, new KettenVorschlagService(
                         new LieferantDokumentAbgleich(JsonMapper.builderWithJackson2Defaults().build(),
-                        mock(GespeichertePositionen.class)), dokumentRepository, sperreRepository), positionenZaehler);
+                        mock(GespeichertePositionen.class)), dokumentRepository, sperreRepository), positionenZaehler,
+                KettenHinweiseOhneVorschlag.hinweise());
         lieferant = lieferant(1L, "Max Mustermann GmbH");
         andererLieferant = lieferant(2L, "Erika Musterfrau KG");
         lenient().when(projektAnteilRepository.findAll()).thenReturn(List.of());

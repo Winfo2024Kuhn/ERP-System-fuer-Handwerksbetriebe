@@ -13,7 +13,7 @@ class LieferantGeschaeftsdokumentRepositoryErweiterungImpl implements LieferantG
             + "WHERE d.lieferant_id = :lieferantId "
             + "AND d.typ = 'AUFTRAGSBESTAETIGUNG' "
             + "AND gd.dokument_datum IS NOT NULL "
-            + "AND gd.liefertermin IS NOT NULL";
+            + "AND gd.liefertermin IS NOT NULL AND " + UeberholteBelege.GILT_NOCH_SQL;
 
     private final EntityManager entityManager;
 

@@ -25,6 +25,7 @@ import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRe
 import org.example.kalkulationsprogramm.service.DatensatzLockService;
 import org.example.kalkulationsprogramm.service.EmailAttachmentProcessingService;
 import org.example.kalkulationsprogramm.service.DokumentAnalyseService;
+import org.example.kalkulationsprogramm.service.DokumentBetragsvorzeichen;
 import org.example.kalkulationsprogramm.service.LieferantDokumentDateiService;
 import org.example.kalkulationsprogramm.service.LieferantGeschaeftsdatenUebernahme;
 import org.example.kalkulationsprogramm.service.LieferantDokumentService;
@@ -99,9 +100,7 @@ public class LieferantDokumentController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         if (!dokumentLockService.isHeldBy(SperrbarerTyp.EINGANG, dokumentId, principal.getId())) {
-            // Body bleibt leer — DTO-Generic ist <Response>, statt das zu sprengen
-            // verlassen wir uns auf den 409-Status. Frontend-Modal blockiert
-            // Save bereits, sobald acquire/heartbeat 409 liefern.
+            // Ohne Body, der Typ der Antwort ist <Response>. Das Frontend sperrt „Speichern“ schon selbst.
             return ResponseEntity.status(HttpStatus.CONFLICT).build();
         }
 
@@ -113,6 +112,7 @@ public class LieferantDokumentController {
             return ResponseEntity.notFound().build();
         }
 
+        LieferantDokumentTyp typVorher = dokument.getTyp();
         List<Object> kettenMerkmaleVorher = kettenMerkmale(dokument);
         var standVorher = freigabeSperre.merke(dokument);
 
@@ -143,6 +143,7 @@ public class LieferantDokumentController {
             // Prüft Datum und Textlängen (sonst 400) und übernimmt die Felder
             LieferantGeschaeftsdatenUebernahme.uebernimm(request.geschaeftsdaten, gd, LocalDate.now());
         }
+        DokumentBetragsvorzeichen.nachArtwechsel(dokument, typVorher);
 
         freigabeSperre.pruefeAenderung(standVorher, dokument, null, authentication);
 

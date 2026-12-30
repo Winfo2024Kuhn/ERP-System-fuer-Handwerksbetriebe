@@ -8,11 +8,14 @@ import { BestellungsKnoepfe } from '../teile/BestellungsKnoepfe';
 import { LieferungKarte } from '../teile/Lieferung';
 import { SchrittStatus } from '../teile/SchrittStatus';
 import type { EineBestellung } from '../umfeld';
+import { BestellungsVorschlaege } from '../vorschlag/BestellungsVorschlaege';
+import { hatVorschlaege } from '../vorschlag/vorschlagTexte';
 import { KartenFortschritt } from './KartenFortschritt';
 
 /**
  * Eine Bestellung als Karte. Zugeklappt hat jede Zone eine feste Höhe, deshalb sind alle Karten
- * eines Reiters gleich hoch. Was mehr Platz braucht, gehört in `BestellungsDetails`.
+ * eines Reiters gleich hoch. Nur eine Karte, auf der das Programm etwas fragt, bekommt darunter eine
+ * Zone dazu. Was mehr Platz braucht, gehört in `BestellungsDetails`.
  */
 export function BestellungsKarte({ kette, ort, heute, aktionen, beschaeftigt, offen, onAufklappen, fundort, mitLieferung }: EineBestellung) {
     const bereichId = useId();
@@ -34,13 +37,16 @@ export function BestellungsKarte({ kette, ort, heute, aktionen, beschaeftigt, of
                 {mitLieferung && <LieferungKarte kette={kette} heute={heute} />}
                 <KartenFortschritt dokumente={kette.dokumente} onOeffnen={aktionen.oeffnePdf} offen={offen} onAufklappen={onAufklappen} bereichId={bereichId} />
                 <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
-                    <SchrittStatus kette={kette} schritt={schritt} onOeffnen={aktionen.oeffnePdf} />
+                    <SchrittStatus kette={kette} schritt={schritt} onOeffnen={aktionen.oeffnePdf} zweizeilig />
                     <BestellungsKnoepfe kette={kette} ort={ort} aktionen={aktionen} beschaeftigt={beschaeftigt} schritt={schritt} />
                 </div>
             </div>
+            {hatVorschlaege(kette) && (
+                <div className="border-t border-slate-100 px-6 py-4"><BestellungsVorschlaege kette={kette} aktionen={aktionen} gesperrt={beschaeftigt} /></div>
+            )}
             <AufklappKnopf kette={kette} offen={offen} onUmschalten={onAufklappen} bereichId={bereichId}
                 className="h-9 w-full border-t border-slate-100 bg-slate-50 px-6 hover:bg-rose-50 focus-visible:ring-inset" />
-            {offen && <div className="bg-slate-50 px-6 pb-6 pt-3"><BestellungsDetails id={bereichId} kette={kette} schritt={schritt} onOeffnen={aktionen.oeffnePdf} /></div>}
+            {offen && <div className="bg-slate-50 px-6 pb-6 pt-3"><BestellungsDetails id={bereichId} kette={kette} schritt={schritt} aktionen={aktionen} gesperrt={beschaeftigt} /></div>}
         </Card>
     );
 }

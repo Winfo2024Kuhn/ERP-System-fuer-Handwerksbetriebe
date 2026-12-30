@@ -47,7 +47,8 @@ class RechnungsVorschlagServiceTest {
     void setUp() {
         service = new RechnungsVorschlagService(new LieferantDokumentAbgleich(JsonMapper.builderWithJackson2Defaults().build(),
                         mock(GespeichertePositionen.class)), dokumentRepository,
-                sperreRepository);
+                sperreRepository,
+                mock(org.example.kalkulationsprogramm.repository.LieferantDokumentErsetzungRepository.class));
         lieferant = lieferant(1L, "Max Mustermann GmbH");
         andererLieferant = lieferant(2L, "Erika Musterfrau KG");
     }

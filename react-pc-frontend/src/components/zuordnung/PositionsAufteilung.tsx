@@ -63,7 +63,7 @@ interface ZiehDaten {
 }
 
 /**
- * Aufteilung einer Lieferanten-Rechnung nach Positionen: Jede Warenposition
+ * Aufteilung einer Lieferanten-Rechnung oder Gutschrift nach Positionen: Jede Warenposition
  * geht ganz an genau ein Projekt oder eine Kostenstelle – per Ziehen auf die
  * Zielkarte oder per Auswahlliste in der Zeile. Nebenkosten und Rabatte
  * verteilt das Backend anteilig nach Warenwert – entweder auf alle Ziele oder,
@@ -204,12 +204,13 @@ export function PositionsAufteilung({ aufteilung, ziele, zielKarten, onProjektHi
         </div>
     );
 
+    const belegart = uebersicht.dokumentTyp === 'GUTSCHRIFT' ? 'Gutschrift' : 'Rechnung';
     const abweichungsHinweis = uebersicht.abweichungAuffaellig && positionen.length > 0 && (
         <div role="note" className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <p>
-                Die Positionen ergeben {formatBetrag(uebersicht.summePositionen)} €, die Rechnung {formatBetrag(uebersicht.betragNetto)} € netto
-                – die Differenz wird anteilig verteilt.
+                Die Positionen ergeben {formatBetrag(uebersicht.summePositionen)} €, die {belegart} {formatBetrag(uebersicht.betragNetto)} € netto.
+                Die Differenz wird anteilig verteilt.
             </p>
         </div>
     );
@@ -229,7 +230,7 @@ export function PositionsAufteilung({ aufteilung, ziele, zielKarten, onProjektHi
                         ) : (
                             <>
                                 <ListChecks className="mx-auto mb-3 h-8 w-8 text-slate-400" aria-hidden="true" />
-                                <p className="font-medium text-slate-700">Für diese Rechnung sind noch keine Positionen ausgelesen.</p>
+                                <p className="font-medium text-slate-700">Für diese {belegart} sind noch keine Positionen ausgelesen.</p>
                                 {kiAktiv ? (
                                     <p className="mt-1 text-sm text-slate-500">
                                         Die KI liest Artikel, Mengen und Preise aus dem Dokument. Danach ordnest du jede Position einem Projekt zu.
@@ -237,8 +238,8 @@ export function PositionsAufteilung({ aufteilung, ziele, zielKarten, onProjektHi
                                 ) : (
                                     <>
                                         <p className="mt-1 text-sm text-slate-500">
-                                            Ohne KI liest das Programm keine Positionen aus. Teil die Rechnung
-                                            stattdessen „Prozentual“ oder „Absolut“ auf.
+                                            Ohne KI liest das Programm keine Positionen aus. Teil
+                                            die {belegart} stattdessen „Prozentual“ oder „Absolut“ auf.
                                         </p>
                                         <p id={kiAusId} className="mx-auto mt-2 max-w-md text-xs text-slate-500">{KI_AUS_ERKLAERUNG}</p>
                                     </>
@@ -364,7 +365,7 @@ export function PositionsAufteilung({ aufteilung, ziele, zielKarten, onProjektHi
                         </div>
                     </div>
 
-                    <div role="list" aria-label="Positionen der Rechnung" className="divide-y divide-slate-100">
+                    <div role="list" aria-label={`Positionen der ${belegart}`} className="divide-y divide-slate-100">
                         {sichtbar.length === 0 ? (
                             <p className="px-3 py-6 text-center text-sm text-slate-500">Alle Positionen sind zugeordnet.</p>
                         ) : sichtbar.map(position => {

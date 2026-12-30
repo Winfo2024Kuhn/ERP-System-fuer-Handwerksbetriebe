@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { aufklappText, beleggruppen, hauptBeleg, stufen, weitereText } from './belegAngaben';
-import { beleg, VIELE_BELEGE } from './ketteBeispiele.testdaten';
+import { beleg, ersetztDurch, VIELE_BELEGE } from './ketteBeispiele.testdaten';
 import type { KetteDokument } from './ketteTypen';
 
 const dok = (id: number, typ: KetteDokument['typ'], positionenAnzahl: number | null = 4, datum = '2026-09-20') => beleg(id, typ, `NR-${id}`, datum, { positionenAnzahl });
@@ -38,10 +38,10 @@ describe('beleggruppen', () => {
     });
     it('die alte Version steht direkt unter ihrer neuen Fassung, abgelegte am Ende', () => {
         const ab = (id: number, nummer: string, datum: string, ausgeblendet = false) => beleg(id, 'AUFTRAGSBESTAETIGUNG', nummer, datum, { ausgeblendet });
-        const [gruppe] = beleggruppen([ab(1, 'A', '2026-09-01'), ab(2, 'B', '2026-09-05'), ab(3, 'A', '2026-09-09'), ab(4, 'C', '2026-09-20', true)]);
+        const [gruppe] = beleggruppen([ersetztDurch(ab(1, 'A', '2026-09-01'), 3), ab(2, 'B', '2026-09-05'), ab(3, 'A', '2026-09-09'), ab(4, 'C', '2026-09-20', true)]);
         expect(gruppe.zeilen.map(z => [z.dokument.id, z.alteVersion])).toEqual([[3, false], [1, true], [2, false], [4, false]]);
         // Die neuere ist abgelegt: Sie steht darunter, heißt aber nicht „Alte Version“
-        expect(beleggruppen([ab(1, 'A', '2026-09-01'), ab(2, 'A', '2026-09-05', true)])[0].zeilen.map(z => [z.dokument.id, z.alteVersion])).toEqual([[1, false], [2, false]]);
+        expect(beleggruppen([ersetztDurch(ab(1, 'A', '2026-09-01'), 2), ab(2, 'A', '2026-09-05', true)])[0].zeilen.map(z => [z.dokument.id, z.alteVersion])).toEqual([[1, false], [2, false]]);
     });
 });
 
@@ -65,8 +65,12 @@ describe('aufklappText', () => {
     });
     it('alte Versionen zählen als Beleg, ihre Artikel aber nicht doppelt; Angebote sind Alternativen', () => {
         const fassung = (id: number, anzahl: number) => beleg(id, 'AUFTRAGSBESTAETIGUNG', 'AB-1', `2026-09-0${id}`, { positionenAnzahl: anzahl });
-        expect(aufklappText([fassung(1, 6), fassung(2, 5)])).toBe('2 Belege, 5 Artikel');
+        expect(aufklappText([ersetztDurch(fassung(1, 6), 2), fassung(2, 5)])).toBe('2 Belege, 5 Artikel');
         expect(aufklappText([dok(1, 'ANGEBOT', 9), dok(2, 'ANGEBOT', 6, '2026-09-25')])).toBe('2 Belege, 6 Artikel');
+    });
+    it('nur eine Gutschrift: ihre Artikel zählen, neben einer Rechnung nicht', () => {
+        expect(aufklappText([dok(1, 'GUTSCHRIFT', 2)])).toBe('1 Beleg, 2 Artikel');
+        expect(aufklappText([dok(1, 'RECHNUNG', 1), dok(2, 'GUTSCHRIFT', 2)])).toBe('2 Belege, 1 Artikel');
     });
     it('ohne bekannte Artikelzahl', () => {
         expect(aufklappText([dok(1, 'AUFTRAGSBESTAETIGUNG', null)])).toBe('Mehr anzeigen');

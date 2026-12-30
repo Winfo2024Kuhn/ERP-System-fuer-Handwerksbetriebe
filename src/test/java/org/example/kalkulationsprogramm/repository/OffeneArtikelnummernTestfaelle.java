@@ -9,7 +9,9 @@ import java.util.List;
 import java.util.Set;
 
 import org.example.kalkulationsprogramm.domain.Artikel;
+import org.example.kalkulationsprogramm.domain.ErsetzungsEntscheidung;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
+import org.example.kalkulationsprogramm.domain.LieferantDokumentErsetzung;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.domain.PositionsArt;
@@ -19,6 +21,7 @@ import org.example.kalkulationsprogramm.service.preisuebernahme.PreisQuellen;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.EntityManager;
@@ -33,8 +36,11 @@ import jakarta.persistence.EntityManager;
 abstract class OffeneArtikelnummernTestfaelle {
 
     private static final Set<LieferantDokumentTyp> ALLE = PreisQuellen.PREIS_TYPEN;
+    private static final LieferantDokumentTyp AB = LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG;
 
     @Autowired LieferantArtikelnummerIgnoriertRepository offene;
+    @Autowired PreisUebernahmeBelegRepository belege;
+    @Autowired LieferantGeschaeftsdokumentRepository geschaeftsdaten;
     @Autowired EntityManager em;
 
     private PreisBelegTestdaten daten;
@@ -134,5 +140,72 @@ abstract class OffeneArtikelnummernTestfaelle {
         assertThat(offene.istOffen(lieferant.getId(), Set.of(), "NEU-2")).isFalse();
         // Lieferschein ist keine Preis-Belegart, auch wenn der Aufrufer ihn sehen darf
         assertThat(offene.istOffen(lieferant.getId(), Set.of(LieferantDokumentTyp.LIEFERSCHEIN), "LS-1")).isFalse();
+    }
+
+    /** Eine überholte Auftragsbestätigung liefert keine Preise mehr, weder offene Nummern noch den Nachlauf. */
+    @Test
+    void ueberholteAuftragsbestaetigungZaehltNicht() {
+        LieferantDokument alt = daten.beleg(lieferant, AB, "1184", LocalDate.of(2026, 9, 2));
+        daten.position(alt, 1, PositionsArt.WARE, "NUR-ALT", "Rundrohr verzinkt", "9.00", "1 kg");
+        LieferantDokument neu = daten.beleg(lieferant, AB, " 1184", LocalDate.of(2026, 9, 5));
+        daten.position(neu, 1, PositionsArt.WARE, "NUR-NEU", "Rundrohr roh", "8.00", "1 kg");
+        neu.getVerknuepfteDokumente().add(alt);
+        em.flush();
+
+        assertThat(offene.istOffen(lieferant.getId(), ALLE, "NUR-ALT")).isFalse();
+        assertThat(offene.istOffen(lieferant.getId(), ALLE, "NUR-NEU")).isTrue();
+        assertThat(preisbelege("NUR-ALT")).isEmpty();
+        assertThat(preisbelege("NUR-NEU")).containsExactly(neu.getId());
+        assertThat(nachlauf()).contains(neu.getId()).doesNotContain(alt.getId());
+    }
+
+    /** Verknüpft und andere Nummer heißt noch nicht ersetzt: Das entscheidet erst die Bestätigung. */
+    @Test
+    void andereNummerZaehltBisZurBestaetigung() {
+        LieferantDokument alt = daten.beleg(lieferant, AB, "1184", LocalDate.of(2026, 9, 2));
+        daten.position(alt, 1, PositionsArt.WARE, "NUR-ALT", "Rundrohr verzinkt", "9.00", "1 kg");
+        LieferantDokument neu = daten.beleg(lieferant, AB, "1201", LocalDate.of(2026, 9, 5));
+        neu.getVerknuepfteDokumente().add(alt);
+        em.flush();
+        assertThat(preisbelege("NUR-ALT")).containsExactly(alt.getId());
+        assertThat(geschaeftsdaten.countBestellungenByLieferantId(lieferant.getId())).isEqualTo(2);
+
+        em.persist(new LieferantDokumentErsetzung(neu.getId(), alt.getId(), ErsetzungsEntscheidung.NEUE_VERSION, null,
+                false));
+        em.flush();
+
+        assertThat(preisbelege("NUR-ALT")).isEmpty();
+        assertThat(offene.istOffen(lieferant.getId(), ALLE, "NUR-ALT")).isFalse();
+        assertThat(nachlauf()).doesNotContain(alt.getId());
+        assertThat(geschaeftsdaten.countBestellungenByLieferantId(lieferant.getId())).isEqualTo(1);
+    }
+
+    /** Anzahl der Bestellungen in der Auswertung: eine geänderte Bestellung ist eine. */
+    @Test
+    void statistikZaehltNurDieGeltende() {
+        zweiFassungen();
+
+        assertThat(geschaeftsdaten.countBestellungenByLieferantId(lieferant.getId())).isEqualTo(1);
+        assertThat(geschaeftsdaten.getLieferantenPerformance()).filteredOn(z -> "Muster Stahl KG".equals(z[0]))
+                .extracting(z -> ((Number) z[1]).intValue()).contains(1).doesNotContain(2);
+    }
+
+    /** Lieferzeit der alten Fassung zehn Tage, der neuen vier. */
+    Long zweiFassungen() {
+        LieferantDokument alt = daten.beleg(lieferant, AB, "1184", LocalDate.of(2026, 9, 2));
+        alt.getGeschaeftsdaten().setLiefertermin(LocalDate.of(2026, 9, 12));
+        LieferantDokument neu = daten.beleg(lieferant, AB, "1184", LocalDate.of(2026, 9, 5));
+        neu.getGeschaeftsdaten().setLiefertermin(LocalDate.of(2026, 9, 9));
+        neu.getVerknuepfteDokumente().add(alt);
+        em.flush();
+        return lieferant.getId();
+    }
+
+    private List<Long> preisbelege(String schluessel) {
+        return belege.findeBelegeMitArtikelnummer(lieferant.getId(), ALLE, schluessel, PageRequest.of(0, 10));
+    }
+
+    private List<Long> nachlauf() {
+        return belege.findeBelegeAb(ALLE, LocalDateTime.of(2000, 1, 1, 0, 0), PageRequest.of(0, 500));
     }
 }

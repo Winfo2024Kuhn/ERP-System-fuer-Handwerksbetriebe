@@ -51,15 +51,16 @@ class EmailAttachmentProcessingServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new EmailAttachmentProcessingService(
-                emailRepository, emailAttachmentRepository, lieferantDokumentRepository,
-                lieferantenRepository, lieferantGeschaeftsdokumentRepository, dokumentAnalyseService,
-                standardKostenstelleAutoAssigner, vorauskasseAutoAssigner, belegZuordnungService,
-                positionService,
-                new org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien(lesefassung,
+        var belegDateien = new org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien(lesefassung,
                         new LieferantDateiablage(tempDir.resolve("uploads").toString()),
                         lieferantGeschaeftsdokumentRepository, lieferantDokumentRepository,
-                        org.mockito.Mockito.mock(LieferantDokumentDateiService.class)),
+                        org.mockito.Mockito.mock(LieferantDokumentDateiService.class));
+        service = new EmailAttachmentProcessingService(
+                emailRepository, emailAttachmentRepository, lieferantDokumentRepository,
+                lieferantenRepository, EmailTestBausteine.doppel(lieferantGeschaeftsdokumentRepository, belegDateien, lieferantDokumentRepository, belegZuordnungService), dokumentAnalyseService,
+                standardKostenstelleAutoAssigner, vorauskasseAutoAssigner, belegZuordnungService,
+                positionService,
+                belegDateien,
                 eRechnungNachlauf, org.mockito.Mockito.mock(
                         org.example.kalkulationsprogramm.service.preisuebernahme.PreisUebernahmeNachBelegSpeichern.class),
                 org.mockito.Mockito.mock(org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern.class));

@@ -49,6 +49,9 @@ import lombok.extern.slf4j.Slf4j;
  * Ordnet Lieferanten-Rechnungen Projekten und Kostenstellen zu – nach
  * Prozent, nach Betrag oder nach Positionen.
  *
+ * <p>Bei Gutschriften arbeitet der Nutzer mit positiven Beträgen; gespeichert wird die Minderung negativ
+ * ({@link Betragsansicht}).
+ *
  * <p>Alle drei Wege enden in {@link LieferantDokumentProjektAnteil}: Projekt-
  * kosten, Kostenstellen-Auswertung und Nachkalkulation kennen nur diese
  * Anteile. Die Positionsaufteilung merkt sich zusätzlich an jeder Position ihr
@@ -126,13 +129,13 @@ public class LieferantDokumentZuordnungService {
         LieferantGeschaeftsdokument gd = ladeGeschaeftsdokument(geschaeftsdokumentId);
         List<LieferantDokumentPosition> positionen = positionRepository.findByGeschaeftsdokumentId(gd.getId());
 
+        Betragsansicht ansicht = Betragsansicht.von(gd, positionen);
+        BigDecimal netto = ansicht.beleg(gd.getBetragNetto());
         BigDecimal summe = positionen.stream()
-                .map(LieferantDokumentPosition::getGesamtpreisNetto)
+                .map(p -> ansicht.zeile(p.getGesamtpreisNetto()))
                 .filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal abweichung = gd.getBetragNetto() != null && !positionen.isEmpty()
-                ? gd.getBetragNetto().subtract(summe)
-                : null;
+        BigDecimal abweichung = netto != null && !positionen.isEmpty() ? netto.subtract(summe) : null;
         boolean nachPositionen = positionen.stream()
                 .anyMatch(p -> p.getProjekt() != null || p.getKostenstelle() != null);
         var typ = gd.getDokument() != null ? gd.getDokument().getTyp() : null;
@@ -141,13 +144,13 @@ public class LieferantDokumentZuordnungService {
                 gd.getId(),
                 typ != null ? typ.name() : null,
                 LieferantDokumentPositionService.hatPositionen(typ),
-                gd.getBetragNetto(),
-                gd.getBetragBrutto(),
+                netto,
+                ansicht.beleg(gd.getBetragBrutto()),
                 summe,
                 abweichung,
-                istAuffaellig(abweichung, gd.getBetragNetto()),
+                istAuffaellig(abweichung, netto),
                 nachPositionen,
-                positionen.stream().map(LieferantDokumentZuordnungService::alsDto).toList());
+                positionen.stream().map(p -> alsDto(p, ansicht)).toList());
     }
 
     /** Rechnet eine Positionsaufteilung durch, ohne zu speichern. */
@@ -156,7 +159,8 @@ public class LieferantDokumentZuordnungService {
             List<DokumentPositionenDto.PositionsZiel> zuordnung) {
         LieferantGeschaeftsdokument gd = ladeGeschaeftsdokument(geschaeftsdokumentId);
         List<LieferantDokumentPosition> positionen = positionRepository.findByGeschaeftsdokumentId(gd.getId());
-        PositionsAufteilung.Ergebnis ergebnis = berechne(gd, positionen, Auswahl.aus(positionen, zuordnung));
+        PositionsAufteilung.Ergebnis ergebnis = teileAuf(gd, positionen,
+                Auswahl.aus(positionen, zuordnung));
         String hinweis = pruefe(ergebnis, positionen);
         return new DokumentPositionenDto.Vorschau(
                 ergebnis.ziele().stream().map(LieferantDokumentZuordnungService::alsDto).toList(),
@@ -184,7 +188,7 @@ public class LieferantDokumentZuordnungService {
         LieferantGeschaeftsdokument gd = ladeGeschaeftsdokument(geschaeftsdokumentId);
         List<LieferantDokumentPosition> positionen = positionRepository.findByGeschaeftsdokumentId(gd.getId());
         Auswahl auswahl = Auswahl.aus(positionen, request.positionen());
-        PositionsAufteilung.Ergebnis ergebnis = berechne(gd, positionen, auswahl);
+        PositionsAufteilung.Ergebnis ergebnis = teileAuf(gd, positionen, auswahl);
         String fehler = pruefe(ergebnis, positionen);
         if (fehler != null) {
             throw new IllegalArgumentException(fehler);
@@ -307,33 +311,20 @@ public class LieferantDokumentZuordnungService {
             if (bezug.isEmpty()) {
                 return Set.of();
             }
-            if (istWare(position)) {
+            if (position.istWare()) {
                 throw new IllegalArgumentException("Nur Nebenkosten und Rabatte können zu einzelnen Positionen gehören.");
             }
-            boolean nurWare = bezug.stream().allMatch(id -> nachId.containsKey(id) && istWare(nachId.get(id)));
+            boolean nurWare = bezug.stream().allMatch(id -> nachId.containsKey(id) && nachId.get(id).istWare());
             if (!nurWare) {
                 throw new IllegalArgumentException("Ein Zuschlag kann nur zu Warenpositionen dieses Belegs gehören.");
             }
             return new LinkedHashSet<>(bezug);
         }
-
-        /** Gewählter Bezug, sonst der gespeicherte. */
-        Set<Long> bezugVon(LieferantDokumentPosition p) {
-            return bezuege.getOrDefault(p.getId(), p.getBezugPositionIds());
-        }
     }
 
-    private static boolean istWare(LieferantDokumentPosition p) {
-        return p.getPositionsArt() == null || p.getPositionsArt() == PositionsArt.WARE;
-    }
-
-    private static PositionsAufteilung.Ergebnis berechne(LieferantGeschaeftsdokument gd,
+    private static PositionsAufteilung.Ergebnis teileAuf(LieferantGeschaeftsdokument gd,
             List<LieferantDokumentPosition> positionen, Auswahl auswahl) {
-        List<PositionsAufteilung.Eingabe> eingabe = positionen.stream()
-                .map(p -> new PositionsAufteilung.Eingabe(p.getId(), p.getPositionsArt(), p.getGesamtpreisNetto(),
-                        auswahl.ziele().get(p.getId()), istWare(p) ? Set.of() : auswahl.bezugVon(p)))
-                .toList();
-        return PositionsAufteilung.berechne(eingabe, gd.getBetragNetto(), gd.getBetragBrutto());
+        return Betragsansicht.teileAuf(gd, positionen, auswahl.ziele(), auswahl.bezuege());
     }
 
     /** @return Fehlertext in Handwerker-Sprache, oder {@code null} wenn speicherbar */
@@ -355,8 +346,8 @@ public class LieferantDokumentZuordnungService {
         boolean nichtPositiv = ergebnis.ziele().stream()
                 .anyMatch(z -> z.betrag() == null || z.betrag().signum() <= 0);
         if (nichtPositiv) {
-            return "Diese Aufteilung ergibt keinen positiven Betrag je Projekt (z. B. bei Gutschriften "
-                    + "oder wenn ein Rabatt größer ist als die Ware, zu der er gehört). "
+            return "Diese Aufteilung ergibt keinen positiven Betrag je Projekt (z. B. "
+                    + "wenn ein Rabatt größer ist als die Ware, zu der er gehört). "
                     + "Bitte den Rabatt anders zuordnen oder nach Prozent oder Betrag aufteilen.";
         }
         return null;
@@ -373,7 +364,8 @@ public class LieferantDokumentZuordnungService {
             throw new IllegalArgumentException("Kein Basis-Dokument vorhanden");
         }
         List<Anteil> liste = anteile != null ? anteile : List.of();
-        pruefeAnteile(gd, liste);
+        Betragsansicht ansicht = Betragsansicht.von(gd, List.of());
+        pruefeAnteile(gd, liste, ansicht);
 
         // Ziele vorab laden: Fehler sollen auftreten, bevor etwas gelöscht wird.
         List<LieferantDokumentProjektAnteil> neu = new ArrayList<>();
@@ -393,7 +385,7 @@ public class LieferantDokumentZuordnungService {
             if (anteil.prozentanteil() != null) {
                 pa.setProzent(anteil.prozentanteil().intValue());
             } else {
-                pa.setAbsoluterBetrag(anteil.betrag());
+                pa.setAbsoluterBetrag(ansicht.gespeichert(anteil.betrag()));
             }
             pa.setBeschreibung(anteil.beschreibung());
 
@@ -424,10 +416,11 @@ public class LieferantDokumentZuordnungService {
         return neu.size();
     }
 
-    private static void pruefeAnteile(LieferantGeschaeftsdokument gd, List<Anteil> anteile) {
+    private static void pruefeAnteile(LieferantGeschaeftsdokument gd, List<Anteil> anteile, Betragsansicht ansicht) {
         BigDecimal absolutSumme = BigDecimal.ZERO;
         BigDecimal prozentSumme = BigDecimal.ZERO;
-        BigDecimal maximalbetrag = gd.getBetragBrutto() != null ? gd.getBetragBrutto() : gd.getBetragNetto();
+        BigDecimal maximalbetrag = ansicht.beleg(
+                gd.getBetragBrutto() != null ? gd.getBetragBrutto() : gd.getBetragNetto());
         for (Anteil anteil : anteile) {
             if (anteil.prozentanteil() != null && anteil.betrag() != null) {
                 throw new IllegalArgumentException("Nur Prozent oder Betrag angeben");
@@ -453,7 +446,9 @@ public class LieferantDokumentZuordnungService {
             throw new IllegalArgumentException("Summe der Prozent-Anteile darf 100% nicht ueberschreiten");
         }
         if (maximalbetrag != null && absolutSumme.compareTo(maximalbetrag) > 0) {
-            throw new IllegalArgumentException("Summe der Betraege darf den Rechnungsbetrag nicht ueberschreiten");
+            throw new IllegalArgumentException(ansicht.gutschrift()
+                    ? "Die Summe darf nicht höher sein als die Gutschrift."
+                    : "Summe der Betraege darf den Rechnungsbetrag nicht ueberschreiten");
         }
     }
 
@@ -537,12 +532,12 @@ public class LieferantDokumentZuordnungService {
         return name.replaceAll("[^a-zA-Z0-9äöüÄÖÜß_-]", "_").replaceAll("_{2,}", "_");
     }
 
-    private static DokumentPositionenDto.Position alsDto(LieferantDokumentPosition p) {
+    private static DokumentPositionenDto.Position alsDto(LieferantDokumentPosition p, Betragsansicht ansicht) {
         return new DokumentPositionenDto.Position(
                 p.getId(), p.getPositionNr(),
                 p.getPositionsArt() != null ? p.getPositionsArt().name() : PositionsArt.WARE.name(),
-                p.getExterneArtikelnummer(), p.getBezeichnung(), p.getMenge(), p.getMengeneinheit(),
-                p.getEinzelpreis(), p.getPreiseinheit(), p.getGesamtpreisNetto(),
+                p.getExterneArtikelnummer(), p.getBezeichnung(), ansicht.ohneMinus(p.getMenge()), p.getMengeneinheit(),
+                ansicht.ohneMinus(p.getEinzelpreis()), p.getPreiseinheit(), ansicht.zeile(p.getGesamtpreisNetto()),
                 p.getProjekt() != null ? p.getProjekt().getId() : null,
                 p.getProjekt() != null ? p.getProjekt().getBauvorhaben() : null,
                 ProjektKennzeichen.auftragsnummer(p.getProjekt()),

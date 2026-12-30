@@ -158,11 +158,11 @@ public interface LieferantGeschaeftsdokumentRepository extends JpaRepository<Lie
 
         /**
          * Zählt die Anzahl der Bestellungen (Auftragsbestätigungen) für einen
-         * Lieferanten.
+         * Lieferanten. Eine geänderte Auftragsbestätigung zählt nur einmal.
          */
         @NativeQuery("SELECT COUNT(*) FROM lieferant_dokument d " +
                         "WHERE d.lieferant_id = :lieferantId " +
-                        "AND d.typ = 'AUFTRAGSBESTAETIGUNG'")
+                        "AND d.typ = 'AUFTRAGSBESTAETIGUNG' AND " + UeberholteBelege.GILT_NOCH_SQL)
         Long countBestellungenByLieferantId(@Param("lieferantId") Long lieferantId);
 
         /**
@@ -196,7 +196,8 @@ public interface LieferantGeschaeftsdokumentRepository extends JpaRepository<Lie
          * Netto).
          */
         @NativeQuery("SELECT l.lieferantenname, " +
-                        "COUNT(CASE WHEN d.typ = 'AUFTRAGSBESTAETIGUNG' THEN 1 END) as bestellungen, " +
+                        "COUNT(CASE WHEN d.typ = 'AUFTRAGSBESTAETIGUNG' AND " + UeberholteBelege.GILT_NOCH_SQL +
+                        "THEN 1 END) as bestellungen, " +
                         "SUM(CASE WHEN d.typ = 'RECHNUNG' THEN gd.betrag_netto ELSE 0 END) as netto " +
                         "FROM lieferanten l " +
                         "LEFT JOIN lieferant_dokument d ON d.lieferant_id = l.id " +
@@ -210,7 +211,8 @@ public interface LieferantGeschaeftsdokumentRepository extends JpaRepository<Lie
          * Lieferanten-Performance gefiltert nach Jahr und optionalem Monat.
          */
         @NativeQuery("SELECT l.lieferantenname, " +
-                        "COUNT(CASE WHEN d.typ = 'AUFTRAGSBESTAETIGUNG' THEN 1 END) as bestellungen, " +
+                        "COUNT(CASE WHEN d.typ = 'AUFTRAGSBESTAETIGUNG' AND " + UeberholteBelege.GILT_NOCH_SQL +
+                        "THEN 1 END) as bestellungen, " +
                         "SUM(CASE WHEN d.typ = 'RECHNUNG' THEN gd.betrag_netto ELSE 0 END) as netto " +
                         "FROM lieferanten l " +
                         "LEFT JOIN lieferant_dokument d ON d.lieferant_id = l.id " +

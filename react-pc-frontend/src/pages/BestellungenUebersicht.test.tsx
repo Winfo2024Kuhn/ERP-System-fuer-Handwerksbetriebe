@@ -259,20 +259,20 @@ describe('BestellungenUebersicht – Tabs', () => {
         await waitFor(() => expect(uebersichtAufrufe()).toHaveLength(2));
     });
 
-    it('„Projekten zuordnen“ nennt die offenen Rechnungen und öffnet die erste offene mit Leiste', async () => {
+    it('„Projekten zuordnen“ nennt die offenen Belege und öffnet die erste offene mit Leiste', async () => {
         zeige();
         await screen.findByText('Max Mustermann GmbH');
         await userEvent.click(tab(/Rechnung zuordnen/));
         await userEvent.click(await screen.findByRole('button', { name: 'Projekten zuordnen' }));
         expect(await screen.findByRole('heading', { name: 'Rechnung RE-4712' })).toBeInTheDocument();
-        const leiste = screen.getByRole('group', { name: 'Rechnungen dieser Bestellung' });
-        // nur Rechnungen, keine Gutschrift
+        const leiste = screen.getByRole('group', { name: 'Rechnungen und Gutschriften dieser Bestellung' });
         expect(within(leiste).getAllByRole('button').map(b => b.textContent)).toEqual([
             expect.stringMatching(/^RE-4711.*zugeordnet$/), expect.stringMatching(/^RE-4712.*offen$/), expect.stringMatching(/^RE-4713.*offen$/),
+            expect.stringMatching(/^Gutschrift GS-1.*-20,00.*offen$/),
         ]);
         // Schließen ohne Speichern lädt nicht neu
         await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
-        expect(screen.queryByRole('group', { name: 'Rechnungen dieser Bestellung' })).toBeNull();
+        expect(screen.queryByRole('group', { name: 'Rechnungen und Gutschriften dieser Bestellung' })).toBeNull();
         expect(uebersichtAufrufe()).toHaveLength(1);
     });
 });

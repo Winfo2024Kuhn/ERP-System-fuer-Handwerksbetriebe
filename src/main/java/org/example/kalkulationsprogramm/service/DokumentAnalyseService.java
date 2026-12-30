@@ -32,6 +32,8 @@ import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfungSperreRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
+import org.example.kalkulationsprogramm.service.fassung.FassungsVergleich;
+import org.example.kalkulationsprogramm.service.fassung.FassungsVerknuepfung;
 import org.example.kalkulationsprogramm.service.LieferantDokumentPositionLeser.KiAntwort;
 import org.example.kalkulationsprogramm.service.preisuebernahme.PreisQuellen;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungSkonto;
@@ -197,6 +199,7 @@ public class DokumentAnalyseService {
                 "bestellnummer": "Unsere Bestellnummer ('Ihre Bestellung', 'Ihre Bestell-Nr.', 'Ihr Auftrag Nr.') oder null. Bei ANGEBOT fast immer null. NICHT die Kundennummer!",
                 "referenzNummer": "Nummer die auf ein VORHERIGES Dokument verweist. PRIORITÄT je nach Dokumenttyp: Bei AB→Angebots-Nr. suchen. Bei RECHNUNG/LIEFERSCHEIN→Auftrags-Nr./AB-Nr. suchen. Bei WERKSTOFFZEUGNIS→Lieferschein-Nr., sonst Auftrags-Nr. Bei GUTSCHRIFT→Rechnungs-Nr. suchen. Suche nach: 'Ihr Angebot', 'unser Angebot', 'gemäß Angebot', 'Angebots-Nr.', 'Auftrags-Nr.', 'AB-Nr.', 'Ihre Bestellung', 'Rechnungs-Nr.'",
                 "weitereReferenzen": ["ALLE weiteren im Dokument genannten Nummern anderer Geschäftsdokumente: Angebots-Nr., Auftrags-/AB-Nr., Lieferschein-Nr., Rechnungs-Nr., Vorgangs-Nr. NICHT die eigene dokumentNummer, NICHT Kundennummer, Artikelnummer, Telefon, IBAN oder Steuernummer. Leeres Array wenn keine."],
+                "ersetztNummer": "NUR bei AUFTRAGSBESTAETIGUNG: Nummer der früheren Auftragsbestätigung, die dieses Dokument ausdrücklich ersetzt oder ändert ('ersetzt AB', 'geänderte Auftragsbestätigung zu', 'Änderung zu Auftrag', 'Revision zu'), sonst null",
                 "kommission": "Kommission / Bauvorhaben / Projekt / Objekt / 'Ihr Zeichen' falls angegeben (z.B. 'BV Mustermann, Hauptstr. 5'), sonst null",
                 "bereitsGezahlt": true/false,
                 "zahlungsart": "VORAUSKASSE|SEPA_LASTSCHRIFT|KREDITKARTE|PAYPAL|AMAZON_PAY|UEBERWEISUNG|BAR|SONSTIGE|null",
@@ -359,6 +362,10 @@ public class DokumentAnalyseService {
                 - Bei ANGEBOT: Ist es ein geändertes Angebot ("ersetzt Angebot", "Änderung zu Angebot",
                   "Revision", "Nachtragsangebot zu"), dann die Nummer des ursprünglichen Angebots als
                   referenzNummer eintragen.
+                - Bei AUFTRAGSBESTAETIGUNG: Nennt sie eine frühere Auftragsbestätigung, die sie ersetzt oder ändert
+                  ("ersetzt", "ersetzt unsere AB vom", "geänderte Auftragsbestätigung", "Änderung zu", "Revision"),
+                  dann deren Nummer NUR in "ersetztNummer" eintragen. "referenzNummer" bleibt die Angebotsnummer.
+                  Steht nur "geänderte Auftragsbestätigung" ohne frühere Nummer da, bleibt "ersetztNummer" null.
                 - Alle übrigen genannten Belegnummern zusätzlich in "weitereReferenzen" eintragen.
                 - "kommission" IMMER mit ausfüllen, wenn Kommission/Bauvorhaben/Projekt genannt ist –
                   besonders bei ANGEBOT, denn dort fehlt die Bestellnummer noch und die Kommission ist
@@ -616,6 +623,7 @@ public class DokumentAnalyseService {
                     "bestellnummer": "...",
                     "referenzNummer": "...",
                     "weitereReferenzen": ["weitere genannte Belegnummern (Angebot, AB, Lieferschein, Rechnung), nicht Kundennummer"],
+                    "ersetztNummer": "nur bei AUFTRAGSBESTAETIGUNG: Nummer der AB, die sie ausdrücklich ersetzt oder ändert, sonst null",
                     "kommission": "Kommission/Bauvorhaben falls angegeben, sonst null",
                     "bereitsGezahlt": true,
                                         "zahlungsart": "SEPA_LASTSCHRIFT",
@@ -1362,6 +1370,10 @@ public class DokumentAnalyseService {
                 // Nur denselben Beleg abgleichen: ein Werkstoffzeugnis, dessen Nummer
                 // zufällig einem Lieferschein gleicht, darf dessen Daten nicht überschreiben.
                 .filter(gd -> gleicherBelegTyp(eigenerTyp, gd))
+                // Eine geänderte AB mit gleicher Nummer ist ein eigener Beleg: Sie darf den alten nicht überschreiben.
+                .filter(gd -> !FassungsVergleich.istAndereFassung(FassungsVergleich.Stand.von(eigenerTyp, neu, null),
+                        FassungsVergleich.Stand.von(gd.getDokument() == null ? null : gd.getDokument().getTyp(), gd,
+                                null)))
                 // Bei mehreren Treffern immer derselbe (der älteste)
                 .min(Comparator.comparing(LieferantGeschaeftsdokument::getId))
                 .orElse(null);
@@ -2180,20 +2192,18 @@ public class DokumentAnalyseService {
     }
 
     private void automatischeVerknuepfung(LieferantDokument dokument, LieferantGeschaeftsdokument geschaeftsdaten,
-            List<LieferantDokument> vorhandeneKandidaten, LieferantDokumentAbgleich.Merkmalspeicher speicher) {
+            List<LieferantDokument> kandidaten, LieferantDokumentAbgleich.Merkmalspeicher speicher) {
         if (dokument.getLieferant() == null) {
             log.warn("[Verknüpfung] Dokument {} hat keinen Lieferanten!", dokument.getId());
             return;
         }
-        List<LieferantDokumentTyp> vorgaengerTypen = LieferantDokumentAbgleich.vorgaengerTypen(dokument.getTyp());
-        if (vorgaengerTypen.isEmpty()) {
+        // Geänderte Fassung mit gleicher Nummer: gehört auch ohne Angebot zur selben Bestellung
+        FassungsVerknuepfung.suche(dokument, geschaeftsdaten, kandidaten, speicher::istGesperrt).aeltere()
+                .ifPresent(dokument.getVerknuepfteDokumente()::add);
+        if (LieferantDokumentAbgleich.vorgaengerTypen(dokument.getTyp()).isEmpty()) {
             log.debug("[Verknüpfung] Dokumenttyp {} hat keine Vorgängertypen definiert", dokument.getTyp());
             return;
         }
-
-        List<LieferantDokument> kandidaten = vorhandeneKandidaten != null
-                ? vorhandeneKandidaten
-                : dokumentRepository.findByLieferantIdAndTypIn(dokument.getLieferant().getId(), vorgaengerTypen);
 
         var ergebnis = dokumentAbgleich.findeVorgaenger(dokument, geschaeftsdaten, kandidaten, speicher);
         dokument.getVerknuepfteDokumente().addAll(ergebnis.sicher());
@@ -2239,6 +2249,12 @@ public class DokumentAnalyseService {
         // Das Angebot kommt erst nach der Auftragsbestätigung ins Postfach. Alle
         // Dokumente als Kandidaten: Der Abgleich filtert die Typen selbst, braucht aber
         // alle Belege, um Kundennummern von Auftragsnummern zu unterscheiden.
+        FassungsVerknuepfung.suche(dokument, dokument.getGeschaeftsdaten(), alleDokumente, speicher::istGesperrt)
+                .neuere().ifPresent(neuere -> {
+                    if (neuere.getVerknuepfteDokumente().add(dokument)) {
+                        dokumentRepository.save(neuere);
+                    }
+                });
         LieferantDokumentTyp meinTyp = dokument.getTyp();
         for (LieferantDokument anderes : alleDokumente) {
             if (anderes == dokument || anderes.getGeschaeftsdaten() == null

@@ -22,6 +22,7 @@ import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.VergangeneKettenRepositoryErweiterung.Kette;
 import org.example.kalkulationsprogramm.repository.VergangeneKettenRepositoryErweiterung.Mitglied;
 import org.example.kalkulationsprogramm.repository.VergangeneKettenRepositoryErweiterung.Verknuepfung;
+import org.example.kalkulationsprogramm.service.fassung.FassungsKennzeichen;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -41,6 +42,7 @@ public class VergangeneBestellungenService {
     private final LieferantDokumentRepository dokumentRepository;
     private final LieferantDokumentProjektAnteilRepository projektAnteilRepository;
     private final PositionenZaehler positionenZaehler;
+    private final FassungsKennzeichen fassungsKennzeichen;
 
     /**
      * Eine Seite vergangener Ketten, neueste zuerst. Löscht jemand währenddessen Belege, fehlen sie in der Antwort;
@@ -61,6 +63,7 @@ public class VergangeneBestellungenService {
                 .kette(dokumente.get(k.id()), id -> vorgaenger.getOrDefault(id, List.of()))
                 .mitAbschluessen(KettenAbschluss.fuer(k.bezahlt(), k.zugeordnet()))).toList();
         ergaenzeStatus(eintraege.stream().flatMap(k -> k.dokumente().stream()).toList());
+        fassungsKennzeichen.trageEin(eintraege);
         return new Seite<>(eintraege, ketten.getTotalElements(), ketten.getNumber(), ketten.getSize());
     }
 

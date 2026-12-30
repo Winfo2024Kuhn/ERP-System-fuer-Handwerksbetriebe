@@ -37,7 +37,7 @@ export const OFFENE_TABS: Record<OffenerTab, OffenerTabAngaben> = {
     },
     zuordnen: {
         label: 'Rechnung zuordnen', icon: <CheckCircle className="h-4 w-4" aria-hidden="true" />, gruppe: 'abgeschlossen', zaehler: 'abgeschlossen',
-        erklaerung: 'Die Rechnung ist da. Ordne die Kosten einem Projekt oder einer Kostenstelle zu.', leer: 'Keine Rechnung zum Zuordnen.',
+        erklaerung: 'Rechnung oder Gutschrift ist da. Ordne sie einem Projekt oder einer Kostenstelle zu.', leer: 'Keine Rechnung zum Zuordnen.',
     },
 };
 export const OFFENE_TAB_FOLGE = Object.keys(OFFENE_TABS) as OffenerTab[];

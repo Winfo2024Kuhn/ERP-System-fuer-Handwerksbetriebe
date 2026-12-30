@@ -90,6 +90,21 @@ class TextbezugAuswahlTest {
         assertThat(waehle(TEXT + " LS-70001", ab("AU-2026-1234"), ab("au 2026/1234"), ls)).containsExactly(ls);
     }
 
+    /** Zwei Fassungen derselben Auftragsbestätigung sind verknüpft: Die neueste zählt. */
+    @Test
+    void vonMehrerenFassungenZaehltDieNeueste() {
+        LieferantDokument v1 = ab("AU-2026-1234");
+        LieferantDokument v3 = ab("AU-2026-1234");
+        v3.getGeschaeftsdaten().setDokumentDatum(LocalDate.of(2026, 7, 9));
+        LieferantDokument v2 = ab("AU-2026-1234");
+        v2.getGeschaeftsdaten().setDokumentDatum(LocalDate.of(2026, 7, 5));
+        v2.getVerknuepfteDokumente().add(v1);
+        v3.getVerknuepfteDokumente().add(v2);
+
+        assertThat(waehle(TEXT, v1, v2, v3)).containsExactly(v3);
+        assertThat(waehle(TEXT, v1, v2, v3, ab("AU-2026-1234"))).as("eine vierte ohne Verbindung").isEmpty();
+    }
+
     @Test
     void doppelteNummerZaehltAuchAusserhalbDesFensters() {
         LieferantDokument alt = ab("AU-2026-1234");

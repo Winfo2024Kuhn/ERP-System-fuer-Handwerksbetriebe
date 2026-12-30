@@ -64,6 +64,17 @@ public interface LieferantDokumentPositionRepository extends JpaRepository<Liefe
     List<LieferantDokumentPosition> findByGeschaeftsdokumentId(
             @Param("geschaeftsdokumentId") Long geschaeftsdokumentId);
 
+    /** Wie {@link #findByGeschaeftsdokumentId} für viele Dokumente auf einmal. Der Aufrufer begrenzt die IDs. */
+    @Query("SELECT p FROM LieferantDokumentPosition p "
+            + "LEFT JOIN FETCH p.projekt pr "
+            + "LEFT JOIN FETCH pr.kundenId "
+            + "LEFT JOIN FETCH p.kostenstelle "
+            + "LEFT JOIN FETCH p.bezugPositionIds "
+            + "WHERE p.geschaeftsdokument.id IN :geschaeftsdokumentIds "
+            + "ORDER BY p.geschaeftsdokument.id, p.positionNr")
+    List<LieferantDokumentPosition> findeMitZielen(
+            @Param("geschaeftsdokumentIds") Collection<Long> geschaeftsdokumentIds);
+
     /**
      * Positionen vieler Dokumente auf einmal in Belegreihenfolge, nur mit den Spalten für den Vergleich
      * von Belegen ({@code service/GespeichertePositionen}, {@code service/wareneingang}). Der Aufrufer begrenzt

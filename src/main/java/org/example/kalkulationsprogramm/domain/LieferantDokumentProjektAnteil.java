@@ -121,12 +121,15 @@ public class LieferantDokumentProjektAnteil {
      * konnte), fallen wir auf brutto zurueck — besser ein leichter Overhead in
      * den Gemeinkosten als ein Anteil von 0,00 EUR.
      *
+     * Eine Gutschrift mindert die Kosten: Ihr Anteil ist immer negativ, auch wenn der Beleg
+     * (aeltere Daten) oder der eingegebene Betrag positiv ist.
+     *
      * @param nettoBetrag  Nettobetrag des Dokuments (fuer Kostenstellen-Zuordnung)
      * @param bruttoBetrag Bruttobetrag des Dokuments (fuer Projekt-Zuordnung)
      */
     public void berechneAnteil(BigDecimal nettoBetrag, BigDecimal bruttoBetrag) {
         if (absoluterBetrag != null) {
-            this.berechneterBetrag = absoluterBetrag;
+            this.berechneterBetrag = mitVorzeichen(absoluterBetrag);
             return;
         }
         if (prozent == null) {
@@ -138,23 +141,20 @@ public class LieferantDokumentProjektAnteil {
         if (basis == null) {
             return;
         }
-        this.berechneterBetrag = basis
+        this.berechneterBetrag = mitVorzeichen(basis
                 .multiply(BigDecimal.valueOf(prozent))
-                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP));
     }
 
-    /**
-     * Rueckwaerts-kompatible Variante fuer Aufrufer, die nur einen Betrag haben.
-     * Verwendet diesen Wert sowohl als Netto wie als Brutto — was bei reinen
-     * Projekt-Zuordnungen das alte Verhalten exakt erhaelt, bei Kostenstellen-
-     * Zuordnungen aber leicht zu hoch ist. Neue Aufrufer sollten die
-     * (netto, brutto)-Variante verwenden.
-     *
-     * @deprecated Use {@link #berechneAnteil(BigDecimal, BigDecimal)} instead.
-     */
-    @Deprecated
-    public void berechneAnteil(BigDecimal gesamtBetrag) {
-        berechneAnteil(gesamtBetrag, gesamtBetrag);
+    private BigDecimal mitVorzeichen(BigDecimal betrag) {
+        boolean gutschrift = dokument != null && dokument.getTyp() == LieferantDokumentTyp.GUTSCHRIFT;
+        return gutschrift && betrag != null ? betrag.abs().negate() : betrag;
+    }
+
+    /** Der Betrag, der in Summen zaehlt: bei Gutschriften immer eine Minderung, auch bei positiv gespeicherten. */
+    @Transient
+    public BigDecimal getWirksamerBetrag() {
+        return mitVorzeichen(berechneterBetrag);
     }
 
     /**
@@ -169,9 +169,9 @@ public class LieferantDokumentProjektAnteil {
             return BigDecimal.ZERO;
         }
         if (streckungJahre == null || streckungJahre <= 1) {
-            return berechneterBetrag;
+            return getWirksamerBetrag();
         }
-        return berechneterBetrag.divide(
+        return getWirksamerBetrag().divide(
                 BigDecimal.valueOf(streckungJahre), 2, RoundingMode.HALF_UP);
     }
 
