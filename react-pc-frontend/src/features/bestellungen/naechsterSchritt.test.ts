@@ -100,8 +100,8 @@ describe('naechsterSchritt – übrige Orte', () => {
         expect(text(r2, g1)).toBe('Gutschrift GS-2041 ist noch offen');
         expect(text({ ...g1, dokumentNummer: null })).toBe('Die Gutschrift ist noch offen');
         expect(text(g1, g2)).toBe('2 von 2 Gutschriften offen');
-        expect(text(r1, r2, g1)).toBe('1 von 2 Rechnungen offen, 1 Gutschrift offen');
-        expect(text(r1, g1, g2)).toBe('1 Rechnung offen, 2 Gutschriften offen');
+        expect(text(r1, r2, g1)).toBe('1 von 2 Rechnungen, 1 Gutschrift offen');
+        expect(text(r1, g1, g2)).toBe('1 Rechnung, 2 Gutschriften offen');
         expect(text(r1, { ...g1, zugeordnet: true })).toBe('RE-1 ist noch offen');
         expect(text(dok(9, 'LIEFERSCHEIN', '2026-09-20'))).toBe('Ein Projekt fehlt noch');
     });

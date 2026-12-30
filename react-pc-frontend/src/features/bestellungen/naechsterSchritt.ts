@@ -61,26 +61,26 @@ function zuordnen(kette: DokumentenKette): NaechsterSchritt {
     return { art: 'zuordnen', ton: 'achtung', text: offenText(kette.dokumente), aktion: 'projekt-zuordnen' };
 }
 
-/** „RE-1 ist noch offen“, „1 von 2 Rechnungen offen, 1 Gutschrift offen“ */
+/** „RE-1 ist noch offen“, „1 von 2 Rechnungen, 1 Gutschrift offen“ */
 function offenText(dokumente: readonly KetteDokument[]): string {
     const rechnungen = dokumente.filter(d => d.typ === 'RECHNUNG');
     const gutschriften = dokumente.filter(d => d.typ === 'GUTSCHRIFT');
     const offeneRechnungen = rechnungen.filter(istOffenerBeleg);
     const offeneGutschriften = gutschriften.filter(istOffenerBeleg);
     const anzahl = (offen: number, alle: number, einzahl: string, mehrzahl: string) =>
-        (alle > 1 ? `${offen} von ${alle} ${mehrzahl} offen` : `${offen} ${offen === 1 ? einzahl : mehrzahl} offen`);
+        (alle > 1 ? `${offen} von ${alle} ${mehrzahl}` : `${offen} ${offen === 1 ? einzahl : mehrzahl}`);
 
     if (offeneGutschriften.length === 0) {
-        if (rechnungen.length > 1) return anzahl(offeneRechnungen.length, rechnungen.length, 'Rechnung', 'Rechnungen');
+        if (rechnungen.length > 1) return `${anzahl(offeneRechnungen.length, rechnungen.length, 'Rechnung', 'Rechnungen')} offen`;
         return rechnungen.length === 0 ? 'Ein Projekt fehlt noch' : `${rechnungen[0].dokumentNummer || 'Die Rechnung'} ist noch offen`;
     }
     if (offeneRechnungen.length === 0) {
-        if (offeneGutschriften.length > 1) return anzahl(offeneGutschriften.length, gutschriften.length, 'Gutschrift', 'Gutschriften');
+        if (offeneGutschriften.length > 1) return `${anzahl(offeneGutschriften.length, gutschriften.length, 'Gutschrift', 'Gutschriften')} offen`;
         const { dokumentNummer } = offeneGutschriften[0];
         return dokumentNummer ? `Gutschrift ${dokumentNummer} ist noch offen` : 'Die Gutschrift ist noch offen';
     }
-    // Beides offen: bei den Gutschriften reicht die Zahl der offenen, sonst wird die Zeile zu lang
-    return `${anzahl(offeneRechnungen.length, rechnungen.length, 'Rechnung', 'Rechnungen')}, ${anzahl(offeneGutschriften.length, 1, 'Gutschrift', 'Gutschriften')}`;
+    // Beides offen: „offen“ nur einmal und bei den Gutschriften nur die Zahl der offenen, sonst wird die Zeile zu lang
+    return `${anzahl(offeneRechnungen.length, rechnungen.length, 'Rechnung', 'Rechnungen')}, ${anzahl(offeneGutschriften.length, 1, 'Gutschrift', 'Gutschriften')} offen`;
 }
 
 function abschluss(kette: DokumentenKette): NaechsterSchritt {
