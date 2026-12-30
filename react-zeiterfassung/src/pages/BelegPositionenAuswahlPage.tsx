@@ -4,7 +4,8 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { ListenKopf } from '../components/ListenKopf'
 import { useToast } from '../components/ui/toast'
 import { PositionsListe } from '../features/dokumente-scannen/PositionsListe'
-import { ladeScan, ScanFehler, speichereAenderung, speicherePositionen } from '../features/dokumente-scannen/scanApi'
+import { ApiFehler } from '../lib/apiAnfrage'
+import { ladeScan, speichereAenderung, speicherePositionen } from '../features/dokumente-scannen/scanApi'
 import { scanSeiteOffen } from '../features/dokumente-scannen/scanBeobachter'
 import { SCAN_SEITE } from '../features/dokumente-scannen/scanWege'
 import { useBelegPositionen } from '../features/dokumente-scannen/useBelegPositionen'
@@ -29,7 +30,7 @@ export default function BelegPositionenAuswahlPage() {
             toast.success(erfolg)
             zurListe()
         } catch (f) {
-            toast.error(f instanceof ScanFehler ? f.message : 'Die Auswahl konnte nicht gespeichert werden.')
+            toast.error(f instanceof ApiFehler ? f.message : 'Die Auswahl konnte nicht gespeichert werden.')
             setSpeichert(false)
         }
     }

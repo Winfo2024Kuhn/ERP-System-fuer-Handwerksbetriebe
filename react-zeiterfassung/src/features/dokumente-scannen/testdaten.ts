@@ -7,7 +7,7 @@ export function scan(teil: Partial<Scan> = {}): Scan {
         art: 'LIEFERSCHEIN', artName: 'Lieferschein', nummer: 'LS-4711', datum: '2026-11-30',
         lieferantId: 3, lieferantName: 'Stahlhandel Muster', gelesenerLieferant: 'Stahlhandel Muster',
         lieferantVorschlaege: [], betragBrutto: null, aufteilung: 'VOLLSTAENDIG',
-        meldung: null, nachtraeglichErlaubt: false, positionenGelesen: true, aenderbar: true, hatVorschau: false, version: 0,
+        meldung: null, nachtraeglichErlaubt: false, positionenGelesen: true, aenderbar: true, hatVorschau: false, lieferungId: null, version: 0,
         ...teil,
     }
 }

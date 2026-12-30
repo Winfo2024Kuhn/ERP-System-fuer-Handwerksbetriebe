@@ -134,7 +134,7 @@ class ScanSecurityTest {
                  "artName":"Lieferschein","nummer":"LS-1","datum":"2026-09-01","lieferantId":null,"lieferantName":null,
                  "gelesenerLieferant":"Stahlhandel","lieferantVorschlaege":[{"id":3,"name":"Stahlhandel Muster"}],
                  "betragBrutto":119.00,"aufteilung":"VOLLSTAENDIG","meldung":null,"aenderbar":true,"hatVorschau":true,
-                 "nachtraeglichErlaubt":false,"positionenGelesen":false,"version":4}
+                 "nachtraeglichErlaubt":false,"positionenGelesen":false,"lieferungId":31,"version":4}
                 """, org.springframework.test.json.JsonCompareMode.STRICT));
     }
 
@@ -249,6 +249,6 @@ class ScanSecurityTest {
         return new ScanDto.Scan(40L, ScanStand.LIEFERANT_OFFEN, LocalDateTime.of(2026, 9, 1, 8, 15, 0, 123_000_000),
                 LieferantDokumentTyp.LIEFERSCHEIN, "Lieferschein", "LS-1", LocalDate.of(2026, 9, 1), null, null,
                 "Stahlhandel", List.of(new ScanDto.Lieferant(3L, "Stahlhandel Muster")), new BigDecimal("119.00"),
-                BelegAufteilungsModus.VOLLSTAENDIG, null, true, true, false, false, 4L);
+                BelegAufteilungsModus.VOLLSTAENDIG, null, true, true, false, false, 31L, 4L);
     }
 }

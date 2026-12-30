@@ -14,6 +14,10 @@ Lass die App nur offen, solange „Wird hochgeladen …“ dasteht. Das Lesen l�
 
 Die Kachel fehlt? Dann darf deine Abteilung nichts scannen. Der Administrator legt das unter **Einstellungen → Abteilungen & Rechte** fest (siehe [Einstellungen](einstellungen.md)). Was du scannen darfst, steht in der App oben unter dem Titel.
 
+## Lieferschein gescannt, Ware prüfen
+
+Ist im Betrieb die erweiterte Wareneingangskontrolle eingeschaltet, steht an einem gelesenen Lieferschein „Ware kontrollieren“: im Hinweis, in der Liste und im geöffneten Scan. Dort vergleichst du die Ware mit der Bestellung und meldest Mängel mit Foto (siehe [Ware angekommen](wareneingang.md)).
+
 ## Was bedeutet der Stand am Scan?
 
 - **„Gespeichert, wird gelesen …“:** Das Programm liest den Scan gerade.

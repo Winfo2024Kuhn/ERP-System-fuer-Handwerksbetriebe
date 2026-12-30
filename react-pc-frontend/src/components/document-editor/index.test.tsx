@@ -1245,7 +1245,7 @@ describe('DocumentEditor – 409 beim Speichern: zwei verschiedene Ursachen', ()
                     headers: new Headers({ 'content-type': 'application/json' }),
                     json: () => Promise.resolve({
                         status: 409,
-                        message: 'Jemand anders hat diese Daten gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden.',
+                        message: 'Jemand anders hat diese Daten gerade gespeichert. Deine Änderungen wurden nicht übernommen — bitte neu laden.',
                         field: null, fields: [], details: null,
                     }),
                     text: () => Promise.resolve('{"status":409,"message":"..."}'),

@@ -1,6 +1,8 @@
-import { AlertTriangle, Check, ChevronRight, Loader2, XCircle } from 'lucide-react'
+import { AlertTriangle, Check, ChevronRight, Loader2, PackageCheck, XCircle } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { cn } from '../../lib/utils'
-import { lieferantText, scanTitel, standAnzeige, type Scan } from './scan'
+import { kontrollAdresse } from '../wareneingang/wareneingangWege'
+import { kontrollierbareLieferung, lieferantText, scanTitel, standAnzeige, type Scan } from './scan'
 import { datumText } from './anzeige'
 import { ServerScanBild } from './ScanBild'
 
@@ -13,15 +15,18 @@ const TEXT = { ruhig: 'text-slate-600', gelb: 'text-amber-900', rot: 'text-red-8
 
 /** Ein Scan in der Liste. Farbig nur, wenn der Nutzer etwas tun kann. Antippen öffnet ihn. */
 export function ScanKarte({ scan, onOeffnen }: { scan: Scan; onOeffnen: (scan: Scan) => void }) {
+    const navigate = useNavigate()
     const { ton, text } = standAnzeige(scan)
+    const lieferungId = kontrollierbareLieferung(scan)
     const Symbol = scan.stand === 'WIRD_GELESEN' ? Loader2 : ton === 'gelb' ? AlertTriangle : ton === 'rot' ? XCircle : Check
-    return (
+    const karte = (
         <button
             type="button"
             onClick={() => onOeffnen(scan)}
             className={cn(
                 'flex min-h-20 w-full items-center gap-3 rounded-xl border p-3 text-left active:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500',
                 RAND[ton],
+                lieferungId !== null && 'rounded-b-none',
             )}
         >
             <ServerScanBild id={scan.id} hatVorschau={scan.hatVorschau} />
@@ -37,5 +42,21 @@ export function ScanKarte({ scan, onOeffnen }: { scan: Scan; onOeffnen: (scan: S
             </span>
             <ChevronRight aria-hidden="true" className="h-5 w-5 shrink-0 text-slate-400" />
         </button>
+    )
+    if (lieferungId === null) return karte
+    // Eigener Knopf unter der Karte: Der Scan selbst bleibt mit einem Tipp erreichbar.
+    return (
+        <div>
+            {karte}
+            <button
+                type="button"
+                onClick={() => navigate(kontrollAdresse(lieferungId))}
+                className="flex min-h-12 w-full items-center gap-2 rounded-b-xl border border-t-0 border-slate-200 bg-white px-4 text-left font-semibold text-rose-700 active:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-rose-500"
+            >
+                <PackageCheck aria-hidden="true" className="h-5 w-5 shrink-0" />
+                <span className="flex-1">Ware kontrollieren</span>
+                <ChevronRight aria-hidden="true" className="h-5 w-5 shrink-0" />
+            </button>
+        </div>
     )
 }

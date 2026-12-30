@@ -327,7 +327,8 @@ export default function VoiceInputButton({
 
             {zeigtDatenschutzHinweis && createPortal(
                 <div
-                    className="fixed inset-0 z-[10010] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+                    data-ueber-sheet
+                    className="pointer-events-auto fixed inset-0 z-[10010] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
                     onClick={event => { if (event.target === event.currentTarget) setZeigtDatenschutzHinweis(false) }}
                 >
                     <div

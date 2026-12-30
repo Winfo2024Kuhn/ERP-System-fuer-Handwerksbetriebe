@@ -3,7 +3,8 @@ import { CheckCircle2, XCircle } from 'lucide-react'
 import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from '../../components/ui/drawer'
 import { useToast } from '../../components/ui/toast'
 import { artSatz, istAufteilbar, type Scan, type ScanArt } from './scan'
-import { markiereGesehen, ScanFehler, speichereAenderung } from './scanApi'
+import { ApiFehler } from '../../lib/apiAnfrage'
+import { markiereGesehen, speichereAenderung } from './scanApi'
 import { ServerScanBild } from './ScanBild'
 
 interface Props {
@@ -33,8 +34,8 @@ export function NichtErlaubtDialog({ scan, arten, onGesehen, onAngenommen, onSpa
         try {
             await arbeit()
         } catch (fehler) {
-            toast.error(fehler instanceof ScanFehler ? fehler.message : 'Das hat nicht geklappt. Bitte versuch es noch einmal.')
-            if (fehler instanceof ScanFehler && [404, 409].includes(fehler.status)) onVeraltet(scan.id)
+            toast.error(fehler instanceof ApiFehler ? fehler.message : 'Das hat nicht geklappt. Bitte versuch es noch einmal.')
+            if (fehler instanceof ApiFehler && [404, 409].includes(fehler.status)) onVeraltet(scan.id)
             setLaeuft(false)
         }
     }

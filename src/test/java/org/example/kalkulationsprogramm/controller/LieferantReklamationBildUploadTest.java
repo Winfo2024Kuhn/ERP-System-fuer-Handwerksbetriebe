@@ -16,14 +16,14 @@ import org.example.kalkulationsprogramm.repository.LieferantBildRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantReklamationRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
-import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.service.LieferantDateiablage;
+import org.example.kalkulationsprogramm.service.reklamation.ReklamationErfassung;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
@@ -35,10 +35,15 @@ class LieferantReklamationBildUploadTest {
     @Mock private LieferantReklamationRepository reklamationRepository;
     @Mock private LieferantenRepository lieferantenRepository;
     @Mock private LieferantDokumentRepository dokumentRepository;
-    @Mock private MitarbeiterRepository mitarbeiterRepository;
     @Mock private LieferantBildRepository bildRepository;
     @Mock private LieferantDateiablage dateiablage;
-    @InjectMocks private LieferantReklamationController controller;
+    private LieferantReklamationController controller;
+
+    @BeforeEach
+    void aufbauen() {
+        controller = new LieferantReklamationController(reklamationRepository, lieferantenRepository, dokumentRepository,
+                null, new ReklamationErfassung(reklamationRepository, bildRepository, dateiablage), null);
+    }
 
     @ParameterizedTest
     @ValueSource(strings = { "image/svg+xml", "text/html", "application/pdf", "application/octet-stream" })

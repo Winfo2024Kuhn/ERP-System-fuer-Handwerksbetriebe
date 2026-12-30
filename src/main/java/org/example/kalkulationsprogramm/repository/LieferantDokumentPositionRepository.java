@@ -66,10 +66,11 @@ public interface LieferantDokumentPositionRepository extends JpaRepository<Liefe
 
     /**
      * Positionen vieler Dokumente auf einmal in Belegreihenfolge, nur mit den Spalten für den Vergleich
-     * zweier Belege ({@code service/GespeichertePositionen}). Der Aufrufer begrenzt die Anzahl der IDs.
+     * von Belegen ({@code service/GespeichertePositionen}, {@code service/wareneingang}). Der Aufrufer begrenzt
+     * die Anzahl der IDs.
      */
     @Query("SELECT new org.example.kalkulationsprogramm.dto.GespeichertePosition("
-            + "p.geschaeftsdokument.id, p.positionsArt, p.externeArtikelnummer, p.bezeichnung, p.menge, "
+            + "p.id, p.geschaeftsdokument.id, p.positionsArt, p.externeArtikelnummer, p.bezeichnung, p.menge, "
             + "p.mengeneinheit, p.werkstoff, p.charge, p.abmessung) "
             + "FROM LieferantDokumentPosition p WHERE p.geschaeftsdokument.id IN :geschaeftsdokumentIds "
             + "ORDER BY p.geschaeftsdokument.id, p.positionNr")

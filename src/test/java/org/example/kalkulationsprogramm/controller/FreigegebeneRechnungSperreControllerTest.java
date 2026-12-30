@@ -82,7 +82,8 @@ class FreigegebeneRechnungSperreControllerTest {
         var dokumente = mock(LieferantDokumentService.class);
         when(dokumente.getDokumentById(1L)).thenReturn(new LieferantDokumentDto.Response());
         mockMvc = MockMvcBuilders.standaloneSetup(new LieferantDokumentController(dokumentRepository, gdRepository,
-                dokumente, zugriff, analyse, null, null, locks, null, new FreigegebeneRechnungSperre(recht)))
+                dokumente, zugriff, analyse, null, null, locks, null, new FreigegebeneRechnungSperre(recht),
+                mock(org.example.kalkulationsprogramm.service.wareneingang.WareneingangSchutz.class)))
                 .setControllerAdvice(new RestExceptionHandler(null))
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(
                         JsonMapper.builderWithJackson2Defaults().build()))

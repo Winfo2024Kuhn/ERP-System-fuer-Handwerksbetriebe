@@ -185,3 +185,16 @@ export function ZeitkorrekturenInfo() {
         </InfoButton>
     );
 }
+
+export function WareneingangInfo() {
+    return (
+        <InfoButton titel="Wareneingang">
+            <InfoAbschnitt titel={HINTERGRUND}>
+                <p>Bei der erweiterten Kontrolle liest das Programm die Positionen vom Lieferschein und sucht die passende Auftragsbestätigung.</p>
+            </InfoAbschnitt>
+            <InfoAbschnitt titel={WIRKUNG}>
+                <p>Am Handy erscheint „Ware angekommen“ für alle, die Lieferscheine scannen dürfen. Schaltest du zurück, bleiben frühere Kontrollen erhalten.</p>
+            </InfoAbschnitt>
+        </InfoButton>
+    );
+}

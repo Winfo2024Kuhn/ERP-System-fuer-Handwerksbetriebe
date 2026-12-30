@@ -143,7 +143,7 @@ public class BelegKette {
                 ? null : doppel.finde(ScanDokumentAbgleich.merkmaleDanach(dokument, vorher, jetzt, gesperrt),
                         dokument.getId()).orElse(null);
         if (vorhandenes != null) {
-            entfernung.entferne(dokument);
+            entfernung.entferneZugunsten(dokument, vorhandenes);
             kostenUmzug.uebergibAnVorhandenes(beleg, vorhandenes, alteArt == LieferantDokumentTyp.LIEFERSCHEIN,
                     aenderungen);
             return BelegUebernahme.SCHON_VORHANDEN;

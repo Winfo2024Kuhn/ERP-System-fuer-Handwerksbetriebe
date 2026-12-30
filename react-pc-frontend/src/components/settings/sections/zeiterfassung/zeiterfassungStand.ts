@@ -3,7 +3,7 @@ import { STUNDENART_TEXT, zugangEingetragen } from '../../../../features/monatsa
 import type { Konfiguration } from '../../../../features/monatsabschluss/types';
 import type { ThemenGruppe } from '../../../themen/themen';
 import { verfallsTagText } from './urlaubsverfall';
-import type { SteuerberaterStundenart, UrlaubEintrittsjahrRegel, UrlaubsverfallRegel, ZeiterfassungStart, ZeitkorrekturenRegel, ZugangStand } from './zeiterfassungApi';
+import type { SteuerberaterStundenart, UrlaubEintrittsjahrRegel, UrlaubsverfallRegel, ZeiterfassungStart, WareneingangEinstellung, ZeitkorrekturenRegel, ZugangStand } from './zeiterfassungApi';
 
 /** Gespeicherter Stand je Einstellung; `null`, solange er nicht geladen ist oder nicht geladen werden konnte. */
 export interface ZeiterfassungStaende {
@@ -14,6 +14,7 @@ export interface ZeiterfassungStaende {
     steuerberater: SteuerberaterStundenart | null;
     datev: Konfiguration | null;
     zugang: Pick<ZugangStand, 'funnelFreigegeben'> | null;
+    wareneingang: WareneingangEinstellung | null;
 }
 
 export const tagText = (iso: string) =>
@@ -23,7 +24,7 @@ const stundenartText = (art: SteuerberaterStundenart['stundenart']) =>
     art === null ? 'noch nicht festgelegt' : art === 'IST' ? 'Iststunden' : 'Sollstunden';
 
 /** Themen des Reiters „Zeiterfassung“ mit ihrem Stand. Neue Einstellungen bekommen hier einen eigenen Eintrag. */
-export function zeiterfassungThemen({ start, resturlaub, eintrittsjahr, zeitkorrekturen, steuerberater, datev, zugang }: ZeiterfassungStaende): ThemenGruppe[] {
+export function zeiterfassungThemen({ start, resturlaub, eintrittsjahr, zeitkorrekturen, steuerberater, datev, zugang, wareneingang }: ZeiterfassungStaende): ThemenGruppe[] {
     return [
         {
             titel: 'Arbeitszeit und Urlaub',
@@ -46,6 +47,7 @@ export function zeiterfassungThemen({ start, resturlaub, eintrittsjahr, zeitkorr
             eintraege: [
                 { id: 'handy', label: 'Link und QR-Codes' },
                 { id: 'unterwegs', label: 'Zugang von unterwegs', stand: zugang ? (zugang.funnelFreigegeben ? 'über Tailscale Funnel' : 'mit der Tailscale-App') : undefined },
+                { id: 'wareneingang', label: 'Wareneingang', stand: wareneingang ? (wareneingang.erweitert ? 'erweiterte Kontrolle' : 'nur Lieferschein scannen') : undefined },
             ],
         },
     ];

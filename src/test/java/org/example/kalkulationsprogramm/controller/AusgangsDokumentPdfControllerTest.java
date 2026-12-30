@@ -132,7 +132,7 @@ class AusgangsDokumentPdfControllerTest {
                             .content(new byte[]{0x25, 0x50, 0x44, 0x46}))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.message").value(
-                            "Jemand anders hat diese Daten gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden."))
+                            "Jemand anders hat diese Daten gerade gespeichert. Deine Änderungen wurden nicht übernommen — bitte neu laden."))
                     .andExpect(content().string(org.hamcrest.Matchers.not(
                             org.hamcrest.Matchers.containsString("ObjectOptimisticLockingFailureException"))));
         }

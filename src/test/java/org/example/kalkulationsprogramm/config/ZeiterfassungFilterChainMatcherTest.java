@@ -35,6 +35,8 @@ class ZeiterfassungFilterChainMatcherTest {
         assertThat(nutztMobileFilterkette("/api/buchhaltung/mobile/belege/40")).isTrue();
         assertThat(nutztMobileFilterkette("/api/scans")).isTrue();
         assertThat(nutztMobileFilterkette("/api/scans/40/vorschau")).isTrue();
+        assertThat(nutztMobileFilterkette("/api/wareneingang/lieferungen/40/kontrolle")).isTrue();
+        assertThat(nutztMobileFilterkette("/api/einstellungen/wareneingang")).isFalse();
         assertThat(nutztMobileFilterkette("/api/spracheingabe/transkribieren")).isTrue();
         assertThat(nutztMobileFilterkette("/api/spracheingabe/verfuegbar")).isTrue();
     }

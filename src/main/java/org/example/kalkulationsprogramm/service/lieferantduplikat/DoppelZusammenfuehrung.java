@@ -20,6 +20,7 @@ import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfung
 import org.example.kalkulationsprogramm.repository.LieferantReklamationRepository;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
 import org.example.kalkulationsprogramm.service.textbezug.BelegEingeordnet;
+import org.example.kalkulationsprogramm.service.wareneingang.WareneingangSchutz;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -35,7 +36,9 @@ import lombok.RequiredArgsConstructor;
  *
  * <p>Von Hand Gepflegtes geht nicht verloren: Ist genau ein Beleg bezahlt, freigegeben, als
  * Lagerbestellung markiert, zugeordnet, reklamiert oder aus einem Scan entstanden, bleibt dieser. Sind es
- * mehrere, bleibt die ganze Gruppe unangetastet und jemand muss sie von Hand prüfen.
+ * mehrere, bleibt die ganze Gruppe unangetastet und jemand muss sie von Hand prüfen. Eine
+ * Wareneingangskontrolle vom Handy zieht zum bleibenden Lieferschein um; sind mehrere kontrolliert, gilt
+ * dasselbe wie bei mehreren gepflegten.
  */
 @Service
 @RequiredArgsConstructor
@@ -51,6 +54,7 @@ public class DoppelZusammenfuehrung {
     private final LieferantReklamationRepository reklamationRepository;
     private final LieferantDokumentVerknuepfungSperreRepository sperreRepository;
     private final ERechnungBelegDateien belegDateien;
+    private final WareneingangSchutz wareneingang;
     private final ApplicationEventPublisher eventPublisher;
 
     /** Woran die Belege als Doppel erkannt wurden. Davon hängt ab, welche Dateien übergehen. */
@@ -101,12 +105,22 @@ public class DoppelZusammenfuehrung {
             return Entscheidung.vonHand(GRUND_MEHRERE_GEPFLEGT);
         }
         LieferantDokument behalten = vonHandGepflegt.isEmpty() ? waehleBehalten(dokumente) : vonHandGepflegt.get(0);
+        if (kontrollenPassenNicht(dokumente, behalten)) {
+            return Entscheidung.vonHand(GRUND_MEHRERE_GEPFLEGT);
+        }
         return new Entscheidung(behalten, dokumente.stream().filter(d -> d != behalten).toList(), null);
     }
 
+    /** Mehrere Kontrollen, oder die einzige könnte nicht umziehen, weil der bleibende Beleg kein Lieferschein ist. */
+    private boolean kontrollenPassenNicht(List<LieferantDokument> dokumente, LieferantDokument behalten) {
+        Set<Long> kontrolliert = wareneingang.kontrollierte(dokumente.stream().map(LieferantDokument::getId).toList());
+        return kontrolliert.size() > 1 || !kontrolliert.isEmpty() && !kontrolliert.contains(behalten.getId())
+                && behalten.getTyp() != LieferantDokumentTyp.LIEFERSCHEIN;
+    }
+
     /**
-     * Überträgt Sperren, Verknüpfungen, Mail-Anhänge und Dateien der Doppel auf den bleibenden Beleg und
-     * löscht sie. In der Transaktion, in der die Belege geladen wurden.
+     * Überträgt Sperren, Verknüpfungen, Wareneingangskontrolle, Mail-Anhänge und Dateien der Doppel auf den
+     * bleibenden Beleg und löscht sie. In der Transaktion, in der die Belege geladen wurden.
      *
      * @return Anzahl gelöschter Belege
      * @throws NichtLoeschbar wenn ein Doppel scheitert; der Aufrufer rollt dann alles zurück
@@ -125,6 +139,7 @@ public class DoppelZusammenfuehrung {
                 uebernimmVerknuepfungen(duplikat, behalten, gruppenIds, gesperrtMitBehalten);
                 uebernimmMailAnhaenge(duplikat, behalten);
                 uebernimmDateien(duplikat, behalten, art);
+                wareneingang.zieheUm(duplikat, behalten);
                 loesche(duplikat);
             } catch (RuntimeException e) {
                 throw new NichtLoeschbar(duplikat.getId(), e);

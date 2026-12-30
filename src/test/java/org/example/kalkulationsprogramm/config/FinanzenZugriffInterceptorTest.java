@@ -124,7 +124,7 @@ class FinanzenZugriffInterceptorTest {
                 "/api/bestellungen-uebersicht/kostenstellen/auswertung");
         assertThat(gesperrt).rejects(
                 "/api/finanzen/sichtbarkeit",
-                "/api/buchhaltung/mobile/belege/4", "/api/scans",
+                "/api/buchhaltung/mobile/belege/4", "/api/scans", "/api/wareneingang/stand",
                 "/api/buchhaltung/belege/4/datei", "/api/buchhaltung/me/permissions", "/api/buchhaltung/mwst-rechner",
                 "/api/bestellungen-uebersicht/kostenstellen", "/api/projekte", "/api/projekte/7",
                 "/api/projekte/7/dokumente", "/api/firma", "/api/lieferanten", "/api/benachrichtigungen",

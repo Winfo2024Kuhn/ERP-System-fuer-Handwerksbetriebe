@@ -23,11 +23,15 @@ import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfung
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantReklamationRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
+import org.example.kalkulationsprogramm.repository.LieferungRepository;
+import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
+import org.example.kalkulationsprogramm.repository.WareneingangKontrolleRepository;
 import org.example.kalkulationsprogramm.service.LieferantDateiablage;
 import org.example.kalkulationsprogramm.service.LieferantDokumentDateiService;
 import org.example.kalkulationsprogramm.service.lieferantduplikat.DoppelZusammenfuehrung;
 import org.example.kalkulationsprogramm.service.lieferantduplikat.NummernDoppelBereinigung;
 import org.example.kalkulationsprogramm.service.offeneposten.FreigegebeneRechnungSperre;
+import org.example.kalkulationsprogramm.service.wareneingang.WareneingangSchutz;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.io.TempDir;
@@ -65,6 +69,9 @@ abstract class DoppelteBelegeTestBasis {
     @Autowired LieferantDokumentVerknuepfungSperreRepository sperreRepository;
     @Autowired LieferantDokumentPositionRepository positionRepository;
     @Autowired BelegRepository belegRepository;
+    @Autowired WareneingangKontrolleRepository kontrollen;
+    @Autowired LieferungRepository lieferungen;
+    @Autowired MitarbeiterRepository mitarbeiterRepository;
     @Autowired PlatformTransactionManager transactionManager;
 
     @TempDir
@@ -94,6 +101,8 @@ abstract class DoppelteBelegeTestBasis {
 
     @AfterEach
     void aufraeumen() {
+        kontrollen.deleteAll();
+        mitarbeiterRepository.deleteAll();
         reklamationRepository.deleteAll();
         positionRepository.deleteAll();
         sperreRepository.deleteAll();
@@ -110,7 +119,8 @@ abstract class DoppelteBelegeTestBasis {
 
     DoppelZusammenfuehrung zusammenfuehrung() {
         return new DoppelZusammenfuehrung(dokumentRepository, anhangRepository, reklamationRepository,
-                sperreRepository, belegDateien, ereignisse);
+                sperreRepository, belegDateien,
+                new WareneingangSchutz(kontrollen, geschaeftsdokumentRepository, lieferungen), ereignisse);
     }
 
     /** Der Dienst hinter {@code /duplicates}, mit seinen echten {@code @Transactional}-Grenzen. */

@@ -1,5 +1,6 @@
 import { kleinesBild } from './kleinesBild'
-import { ladeVorschau, ScanFehler } from './scanApi'
+import { ApiFehler } from '../../lib/apiAnfrage'
+import { ladeVorschau } from './scanApi'
 
 /**
  * Kleine Vorschaubilder für die Liste. `<img src>` kann den Anmelde-Code nicht mitschicken, deshalb
@@ -30,7 +31,7 @@ async function mitNachfassen(id: number): Promise<Blob> {
     try {
         return await ladeVorschau(id)
     } catch (fehler) {
-        if (!(fehler instanceof ScanFehler) || ![429, 503].includes(fehler.status)) throw fehler
+        if (!(fehler instanceof ApiFehler) || ![429, 503].includes(fehler.status)) throw fehler
         await new Promise(weiter => setTimeout(weiter, PAUSE_MS))
         return ladeVorschau(id)
     }

@@ -73,6 +73,10 @@ Solange der Beleg `NEU` (oder nicht angenommen), nicht festgeschrieben und nicht
 
 Hat inzwischen jemand anderes gespeichert, antwortet der Server ebenfalls mit 409, statt dessen Arbeit zu überschreiben: `Scan.version` ist der Versionszähler des Belegs, das Ändern schickt sie mit. Die App lädt den Scan dann neu.
 
+## Lieferschein: Ware kontrollieren
+
+Ist die Wareneingangskontrolle eingeschaltet, nennt `Scan.lieferungId` den Lieferschein, der noch zu kontrollieren ist, auch wenn die E-Mail schneller war und der Scan nur ein Doppel ist (`LieferungZuScan`). Nur dann speichert der Scan auch die Positionen des Lieferscheins. Ein kontrollierter Lieferschein behält seine Art und bleibt in den Bestellungen (409). Alles Weitere: [WARENEINGANG.md](WARENEINGANG.md).
+
 ## Was steht im Büro unter „Neu“?
 
 Ein Lieferschein mit Nummer, der beim Lieferanten schon steht (eigenes Dokument oder Doppel), braucht keine Prüfung. Er fehlt in „Neu“ und in der Zahl am Reiter, steht aber unter „Alle Belege“. Der Status bleibt `NEU`. Beim Monatsabschluss der Kasse zählt er nicht als ungeprüft, sonst würde er den Abschluss blockieren, ohne auffindbar zu sein. **Bar bezahlte Lieferscheine bleiben unter „Neu“**, weil sie ins Kassenbuch gehören. Bedingung: `BelegRepository.IM_EINGANG`, eine Quelle für Liste, Zahl und Abschluss.

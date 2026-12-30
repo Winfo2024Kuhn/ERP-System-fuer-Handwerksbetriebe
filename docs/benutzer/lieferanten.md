@@ -144,7 +144,7 @@ Im Fenster „Dokument bearbeiten“ (Stift am Beleg) im Abschnitt „Zuordnung�
 
 ## Reklamation an einen Lieferanten
 
-In der Lieferantenansicht, Reiter „Reklamationen“ → „Neue Reklamation“: Grund beschreiben, bei Bedarf den Lieferschein suchen und Fotos hinzufügen, dann „Reklamation speichern“. Mit „Per E-Mail melden“ gehen Beschreibung, Fotos und Lieferschein an den Lieferanten. Ist die Sache erledigt, „Abschließen“.
+In der Lieferantenansicht, Reiter „Reklamationen“ → „Neue Reklamation“: Grund beschreiben, bei Bedarf den Lieferschein suchen und Fotos hinzufügen, dann „Reklamation speichern“. Meldet jemand am Handy beim [Wareneingang](wareneingang.md) einen Mangel, steht die Reklamation mit Lieferschein und Fotos schon hier. Mit „Per E-Mail melden“ gehen Beschreibung, Fotos und Lieferschein an den Lieferanten. Ist die Sache erledigt, „Abschließen“.
 
 ## Beleg löschen
 

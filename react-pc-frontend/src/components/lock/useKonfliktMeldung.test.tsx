@@ -87,7 +87,7 @@ describe('useKonfliktMeldung', () => {
             JSON.stringify({
                 status: 409,
                 message:
-                    'Jemand anders hat diese Daten gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden.',
+                    'Jemand anders hat diese Daten gerade gespeichert. Deine Änderungen wurden nicht übernommen — bitte neu laden.',
             }),
             { status: 409 }
         );

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { istVoruebergehenderFehler } from '../../services/buchungsWarteschlange'
 import type { BelegPositionen } from './positionen'
-import { ladePositionen, ScanFehler } from './scanApi'
+import { ApiFehler } from '../../lib/apiAnfrage'
+import { ladePositionen } from './scanApi'
 
 const ABSTAENDE_MS = [1500, 3000, 5000, 10_000]
 
@@ -24,9 +25,9 @@ export function useBelegPositionen(id: number) {
                 setGewaehlt(new Set(daten.positionen.filter(p => p.istFuerFirma).map(p => p.id)))
                 return true
             }, (f: unknown) => {
-                const status = f instanceof ScanFehler ? f.status : 0
+                const status = f instanceof ApiFehler ? f.status : 0
                 const endgueltig = status !== 0 && !istVoruebergehenderFehler(status)
-                if (aktiv) setFehler({ text: f instanceof ScanFehler ? f.message : 'Die Positionen konnten nicht geladen werden.', endgueltig })
+                if (aktiv) setFehler({ text: f instanceof ApiFehler ? f.message : 'Die Positionen konnten nicht geladen werden.', endgueltig })
                 return endgueltig
             }).then(fertig => {
                 if (aktiv && !fertig) timer = setTimeout(lade, ABSTAENDE_MS[Math.min(runde++, ABSTAENDE_MS.length - 1)])

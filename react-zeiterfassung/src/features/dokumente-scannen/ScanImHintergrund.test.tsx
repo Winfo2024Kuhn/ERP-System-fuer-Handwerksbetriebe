@@ -71,3 +71,18 @@ it('schweigt, solange die Scan-Seite offen ist', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     zu()
 })
+it('führt vom gelesenen Lieferschein direkt zur Kontrolle der Ware', async () => {
+    gelesen({ nummer: 'LS-1', lieferungId: 77 })
+    expect(screen.getByRole('status')).toHaveTextContent('Lieferschein LS-1 von Stahlhandel Muster ist abgelegt.')
+    await userEvent.click(screen.getByRole('button', { name: 'Ware kontrollieren' }))
+    expect(ort()).toHaveTextContent('/wareneingang/77')
+})
+it('führt bei mehreren Lieferungen in die Liste', async () => {
+    gelesen({ lieferungId: 77 }, { lieferungId: 78 })
+    await userEvent.click(screen.getByRole('button', { name: 'Ware kontrollieren' }))
+    expect(ort().textContent).toBe('/wareneingang')
+})
+it('bietet ohne offene Lieferung keine Kontrolle an', () => {
+    gelesen({ nummer: 'LS-1' })
+    expect(screen.queryByRole('button', { name: 'Ware kontrollieren' })).not.toBeInTheDocument()
+})

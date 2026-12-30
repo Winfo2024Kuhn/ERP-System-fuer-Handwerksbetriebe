@@ -32,6 +32,7 @@ import org.example.kalkulationsprogramm.service.scan.ScanBearbeitung;
 import org.example.kalkulationsprogramm.service.scan.ScanPositionenNachlesen;
 import org.example.kalkulationsprogramm.service.scan.ScanRechte;
 import org.example.kalkulationsprogramm.service.scan.ScanUpload;
+import org.example.kalkulationsprogramm.service.wareneingang.LieferungZuScan;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -52,7 +53,8 @@ import org.springframework.web.server.ResponseStatusException;
  * Hintergrundaufgaben sammelt der Test und startet sie selbst; so ist auch der Stand dazwischen prüfbar.
  */
 @Import({ScanUpload.class, ScanAbfrage.class, ScanBearbeitung.class, ScanPositionenNachlesen.class, ScanAnsicht.class,
-        LieferantVorschlaege.class, BelegUpload.class, ScanAblaufTestBasis.Hintergrund.class})
+        LieferantVorschlaege.class, BelegUpload.class, LieferungZuScan.class,
+        ScanAblaufTestBasis.Hintergrund.class})
 abstract class ScanAblaufTestBasis extends BelegKettenTestBasis {
 
     static final Queue<Runnable> WARTEND = new ArrayDeque<>();
@@ -93,6 +95,8 @@ abstract class ScanAblaufTestBasis extends BelegKettenTestBasis {
     @AfterEach
     void mitarbeiterEntfernen() {
         tx.executeWithoutResult(s -> {
+            em.createQuery("DELETE FROM WareneingangKontrolle").executeUpdate();
+            em.createQuery("DELETE FROM LieferantDokumentPosition").executeUpdate();
             belegRepository.deleteAll(belegRepository.findAll().stream().filter(b -> b.getUploadedBy() != null)
                     .filter(b -> dokumentRepository.findByBelegId(b.getId()).isEmpty()).toList());
             dokumentRepository.deleteAll();

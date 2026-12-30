@@ -47,7 +47,7 @@ async function stubbeApi(page: Page, bezahltAntwort: { status: number; body?: un
 }
 
 test('zeigt bei einem Konflikt die Meldung und lässt den Haken offen', async ({ page }, testInfo) => {
-    const meldung = 'Jemand anders hat diese Daten gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden.';
+    const meldung = 'Jemand anders hat diese Daten gerade gespeichert. Deine Änderungen wurden nicht übernommen — bitte neu laden.';
     await stubbeApi(page, { status: 409, body: { status: 409, message: meldung, fields: [] } });
     await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/offeneposten');
@@ -117,7 +117,7 @@ test('erklärt am Status, was der Haken im Hintergrund auslöst', async ({ page 
 });
 
 test('Eingangsrechnungen: zeigt bei einem Konflikt die Meldung und lässt den Haken offen', async ({ page }, testInfo) => {
-    const meldung = 'Jemand anders hat diese Daten gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden.';
+    const meldung = 'Jemand anders hat diese Daten gerade gespeichert. Deine Änderungen wurden nicht übernommen — bitte neu laden.';
     await stubbeApi(page, { status: 204 });
     const lieferantenRechnung = {
         id: 11, dokumentId: 21, lieferantId: 31, lieferantName: 'Musterstahl GmbH',

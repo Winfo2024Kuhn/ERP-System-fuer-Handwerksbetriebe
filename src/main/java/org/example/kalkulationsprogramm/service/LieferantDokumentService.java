@@ -26,6 +26,8 @@ import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRe
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungLinks;
+import org.example.kalkulationsprogramm.service.wareneingang.WareneingangSchutz;
+import org.example.kalkulationsprogramm.util.NachCommit;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,6 +50,7 @@ public class LieferantDokumentService {
         @Lazy
         private final BelegZuordnungService belegZuordnungService;
         private final LieferantDateiablage dateiablage;
+        private final WareneingangSchutz wareneingang;
 
         /**
          * Ermittelt die sichtbaren und scanbaren Dokumenttypen für einen Mitarbeiter
@@ -230,7 +233,8 @@ public class LieferantDokumentService {
                                         gespeichert.originalDateiname(), gespeichert.gespeicherterDateiname(),
                                         hochgeladenVon);
                         // Rollt die Transaktion später noch zurück, darf keine verwaiste Datei bleiben.
-                        loescheDateiBeiRollback(lieferant.getId(), gespeichert.gespeicherterDateiname());
+                        NachCommit.beiRollback(() -> dateiablage.loescheDokument(lieferant.getId(),
+                                        gespeichert.gespeicherterDateiname()));
                         belegZuordnungService.analysiereUndOrdneEinNachCommit(rechnung.getId());
                         // Nur IDs (DSGVO)
                         log.info("[Bestellübersicht] Rechnung {} zu Bestelldokument {} hochgeladen",
@@ -255,22 +259,6 @@ public class LieferantDokumentService {
                 rechnung.getVerknuepfteDokumente().add(bestellung);
                 bestellung.getVerknuepftVon().add(rechnung);
                 return dokumentRepository.saveAndFlush(rechnung);
-        }
-
-        private void loescheDateiBeiRollback(Long lieferantId, String gespeicherterDateiname) {
-                if (!org.springframework.transaction.support.TransactionSynchronizationManager
-                                .isSynchronizationActive()) {
-                        return;
-                }
-                org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
-                                new org.springframework.transaction.support.TransactionSynchronization() {
-                                        @Override
-                                        public void afterCompletion(int status) {
-                                                if (status == STATUS_ROLLED_BACK) {
-                                                        dateiablage.loescheDokument(lieferantId, gespeicherterDateiname);
-                                                }
-                                        }
-                                });
         }
 
         /**
@@ -504,7 +492,7 @@ public class LieferantDokumentService {
          * aus GoBD-Gründen gesperrt — zuerst Typ auf SONSTIG ändern.
          *
          * @throws jakarta.persistence.EntityNotFoundException wenn das Dokument nicht existiert
-         * @throws IllegalArgumentException wenn der Dokumenttyp GoBD-geschützt ist
+         * @throws IllegalArgumentException wenn der Dokumenttyp GoBD-geschützt oder die Lieferung schon kontrolliert ist
          */
         @Transactional
         public void loescheDokument(Long id, String adminUsername) {
@@ -517,6 +505,11 @@ public class LieferantDokumentService {
                         throw new IllegalArgumentException(
                                 "Eine " + art + " muss aufbewahrt werden und kann deshalb nicht gelöscht werden. "
                                 + "Ist das Dokument gar keine " + art + ", bitte zuerst die Art auf „Sonstiges“ ändern.");
+                }
+
+                if (wareneingang.istKontrolliert(dokument)) {
+                        throw new IllegalArgumentException("Diese Lieferung wurde am Handy schon kontrolliert, der "
+                                + "Lieferschein kann deshalb nicht gelöscht werden. Du kannst ihn stattdessen ausblenden.");
                 }
 
                 log.info("Admin '{}' löscht Lieferantendokument ID={}", adminUsername, id);

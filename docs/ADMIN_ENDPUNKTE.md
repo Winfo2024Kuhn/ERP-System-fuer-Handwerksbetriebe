@@ -185,14 +185,15 @@ Nummer oder mit der Profilkennung `urn:…` statt einer Nummer.
 - Keins ist gepflegt: Ein sichtbares bleibt vor einem ausgeblendeten, eine bestimmte Dokumentart vor
   „Sonstiges“, eins mit Mail-Anhang vor einem ohne. Ist alles gleich, bleibt das älteste.
 - Mehrere sind gepflegt: Die ganze Gruppe bleibt stehen, wie sie ist. Sie steht in der Antwort mit
-  `vonHandPruefen: true`, den IDs (`dokumentIds`) und dem Grund. Bitte selbst klären.
+  `vonHandPruefen: true`, den IDs (`dokumentIds`) und dem Grund. Bitte selbst klären. Dasselbe gilt,
+  wenn mehrere Lieferscheine der Gruppe am Handy kontrolliert wurden.
 
 Ein freigegebenes Dokument ist damit immer gepflegt und bleibt. Als zweites Netz prüft das Löschen
 zusätzlich das Recht „Rechnungen genehmigen“; im Normalfall greift das nie.
 
 **Was geht über?** Das bleibende Dokument übernimmt die Verknüpfungen der gelöschten zu anderen
 Dokumenten, von Hand gelöste Verknüpfungen bleiben gelöst. Auch die Mail-Anhänge hängen danach am
-bleibenden Dokument und werden nicht neu ausgelesen. Fehlt ihm die Original-XML der E-Rechnung,
+bleibenden Dokument und werden nicht neu ausgelesen, ebenso eine Wareneingangskontrolle vom Handy. Fehlt ihm die Original-XML der E-Rechnung,
 übernimmt es die des Doppels. Zeigt es nur eine Lesefassung oder die rohe XML und ein Doppel das PDF
 des Lieferanten, zeigt es danach das PDF, außer die Datei fehlt auf der Platte. Hat es schon ein
 eigenes PDF, bleibt dieses die Anzeige. Von den Dateien wird nur eine nicht mehr gebrauchte

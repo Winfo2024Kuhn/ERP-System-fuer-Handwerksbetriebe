@@ -1,15 +1,12 @@
 import { useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronRight, CloudOff, ScanLine, XCircle, type LucideIcon } from 'lucide-react'
+import { CloudOff, ScanLine, XCircle } from 'lucide-react'
+import { KachelKnopf, KachelRahmen, KachelZeile } from '../dashboard/StartKachel'
 import { artenKurz } from './scan'
 import { abonniereLokaleScans, lokaleScans } from './scanWarteschlange'
 import { oeffneScanKamera, oeffneScanListe } from './scanWege'
 import { useScanRechte } from './useScanRechte'
 
-const TON = {
-    rot: 'border-red-200 bg-red-50 text-red-800 active:bg-red-100',
-    ruhig: 'border-slate-200 bg-slate-50 text-slate-700 active:bg-slate-100',
-}
 const scansText = (anzahl: number, einer: string, mehrere: string) => anzahl === 1 ? `1 Scan ${einer}` : `${anzahl} Scans ${mehrere}`
 
 /**
@@ -26,37 +23,14 @@ export function ScanKachel() {
     const abgelehnt = darf ? rechte.nichtAngenommen : 0
     if (!darf && fehler + wartet === 0) return null
     // Führt in die Liste statt in die Kamera: Hier will jemand nachsehen, nicht scannen.
-    const zeile = (Symbol: LucideIcon, text: string, ton: keyof typeof TON) => (
-        <button
-            type="button"
-            onClick={() => oeffneScanListe(navigate)}
-            className={`flex min-h-12 w-full items-center gap-2 border-t px-4 text-left text-sm font-medium first:border-t-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-rose-500 ${TON[ton]}`}
-        >
-            <Symbol aria-hidden="true" className="h-4 w-4 shrink-0" />
-            <span className="flex-1">{text}</span>
-            <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
-        </button>
-    )
+    const liste = () => oeffneScanListe(navigate)
 
     return (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-            {darf && <button
-                type="button"
-                onClick={() => oeffneScanKamera(navigate)}
-                className="flex w-full items-center gap-4 p-4 text-left active:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-rose-500"
-            >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-rose-50">
-                    <ScanLine aria-hidden="true" className="h-5 w-5 text-rose-600" />
-                </span>
-                <span className="min-w-0 flex-1">
-                    <span className="block font-semibold text-slate-900">Dokumente scannen</span>
-                    <span className="block text-sm text-slate-500">{artenKurz(rechte.arten)}</span>
-                </span>
-                <ChevronRight aria-hidden="true" className="h-5 w-5 shrink-0 text-slate-400" />
-            </button>}
-            {abgelehnt > 0 && zeile(XCircle, scansText(abgelehnt, 'nicht angenommen', 'nicht angenommen'), 'rot')}
-            {fehler > 0 && zeile(XCircle, scansText(fehler, 'konnte nicht hochgeladen werden', 'konnten nicht hochgeladen werden'), 'rot')}
-            {wartet > 0 && zeile(CloudOff, scansText(wartet, 'wartet auf Netz', 'warten auf Netz'), 'ruhig')}
-        </div>
+        <KachelRahmen>
+            {darf && <KachelKnopf icon={ScanLine} titel="Dokumente scannen" text={artenKurz(rechte.arten)} onClick={() => oeffneScanKamera(navigate)} />}
+            {abgelehnt > 0 && <KachelZeile icon={XCircle} ton="rot" onClick={liste} text={scansText(abgelehnt, 'nicht angenommen', 'nicht angenommen')} />}
+            {fehler > 0 && <KachelZeile icon={XCircle} ton="rot" onClick={liste} text={scansText(fehler, 'konnte nicht hochgeladen werden', 'konnten nicht hochgeladen werden')} />}
+            {wartet > 0 && <KachelZeile icon={CloudOff} ton="ruhig" onClick={liste} text={scansText(wartet, 'wartet auf Netz', 'warten auf Netz')} />}
+        </KachelRahmen>
     )
 }

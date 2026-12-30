@@ -13,6 +13,7 @@ import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.service.LieferantVorauskasseAutoAssigner;
 import org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern;
+import org.example.kalkulationsprogramm.service.wareneingang.LieferscheinPositionen;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -29,6 +30,7 @@ import java.time.LocalDate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 /** Was aus Beleg und KI-Auslesung im Lieferanten-Dokument landet. */
@@ -45,7 +47,8 @@ class ScanDokumentAnlageTest {
 
     @BeforeEach
     void setUp() {
-        anlage = new ScanDokumentAnlage(dokumente, geschaeftsdaten, vorauskasse, bankverbindung, objectMapper);
+        anlage = new ScanDokumentAnlage(dokumente, geschaeftsdaten, vorauskasse, bankverbindung,
+                mock(LieferscheinPositionen.class), objectMapper);
         lenient().when(dokumente.save(any(LieferantDokument.class))).thenAnswer(i -> i.getArgument(0));
     }
 

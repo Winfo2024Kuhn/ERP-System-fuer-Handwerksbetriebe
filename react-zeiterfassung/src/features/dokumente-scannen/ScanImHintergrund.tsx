@@ -1,12 +1,15 @@
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useToast } from '../../components/ui/toast'
-import { hinweisBraucht, hinweisFertig, SCAN_HINWEIS, standAnzeige, type Scan } from './scan'
+import { kontrollAdresse, WARENEINGANG_SEITE } from '../wareneingang/wareneingangWege'
+import { hinweisBraucht, hinweisFertig, kontrollierbareLieferung, SCAN_HINWEIS, standAnzeige, type Scan } from './scan'
 import { beiErgebnis, istScanSeiteOffen } from './scanBeobachter'
 import { oeffneScan, oeffneScanListe } from './scanWege'
 import { useScanUebertragung } from './useScanUebertragung'
 
 const SCAN_FERTIG = 'scan-fertig'
+/** Mit Knopf bleibt der Hinweis länger stehen, sonst ist er am Lkw schon wieder weg. */
+const MIT_AKTION_MS = 12_000
 
 /**
  * Läuft in der ganzen App mit, solange jemand angemeldet ist: lädt Scans hoch, wartet auf das
@@ -28,7 +31,15 @@ export function ScanImHintergrund() {
             const [ruhig, braucht] = [fertig.filter(s => standAnzeige(s).ton === 'ruhig'), fertig.filter(s => standAnzeige(s).ton !== 'ruhig')]
             if (ruhig.length > 0) {
                 ruhig.forEach(s => fertige.set(s.id, s))
-                toast.success(hinweisFertig([...fertige.values()]), { schluessel: SCAN_FERTIG, onSchliessen: () => fertige.clear() })
+                const lieferungen = [...fertige.values()].flatMap(s => kontrollierbareLieferung(s) ?? [])
+                toast.success(hinweisFertig([...fertige.values()]), {
+                    schluessel: SCAN_FERTIG,
+                    onSchliessen: () => fertige.clear(),
+                    ...(lieferungen.length > 0 && {
+                        dauer: MIT_AKTION_MS,
+                        aktion: { label: 'Ware kontrollieren', onClick: () => navigate(lieferungen.length === 1 ? kontrollAdresse(lieferungen[0]) : WARENEINGANG_SEITE) },
+                    }),
+                })
             }
             if (braucht.length > 0) {
                 braucht.forEach(s => offene.set(s.id, s))

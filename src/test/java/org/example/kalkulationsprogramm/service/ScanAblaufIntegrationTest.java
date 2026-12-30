@@ -400,6 +400,7 @@ class ScanAblaufIntegrationTest extends ScanAblaufTestBasis {
         assertThat(abfrage.liste(max, 0, 25).eintraege()).hasSize(3)
                 .allSatisfy(s -> assertThat(s.lieferantVorschlaege()).hasSize(1));
 
-        assertThat(statistik.getPrepareStatementCount()).isLessThanOrEqualTo(2);
+        // Belege, Lieferanten und der Schalter der Wareneingangskontrolle, unabhängig von der Zahl der Scans
+        assertThat(statistik.getPrepareStatementCount()).isLessThanOrEqualTo(3);
     }
 }

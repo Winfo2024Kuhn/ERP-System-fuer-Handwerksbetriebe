@@ -11,11 +11,9 @@ import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.ReklamationStatus;
 import org.example.kalkulationsprogramm.dto.LieferantReklamationDto;
-import org.example.kalkulationsprogramm.repository.LieferantBildRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantReklamationRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
-import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -32,8 +30,6 @@ class LieferantReklamationDetailTest {
     @Mock private LieferantReklamationRepository reklamationRepository;
     @Mock private LieferantenRepository lieferantenRepository;
     @Mock private LieferantDokumentRepository dokumentRepository;
-    @Mock private MitarbeiterRepository mitarbeiterRepository;
-    @Mock private LieferantBildRepository bildRepository;
     @InjectMocks private LieferantReklamationController controller;
 
     @Test

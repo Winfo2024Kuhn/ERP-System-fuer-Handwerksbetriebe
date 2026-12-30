@@ -5,7 +5,7 @@ import { oeffneBuchungsDB } from './buchungsWarteschlange'
  * Sie hängen an der Mitarbeiter-ID, nie am Anmelde-Code: Der Code ist ein Schlüssel zur
  * App und gehört weder in Adressen noch in Speicher-Schlüssel.
  */
-export type MeinCacheArt = 'heute_gearbeitet' | 'zeitkonto_status' | 'tagesbuchungen' | 'scan_rechte'
+export type MeinCacheArt = 'heute_gearbeitet' | 'zeitkonto_status' | 'tagesbuchungen' | 'scan_rechte' | 'wareneingang_stand'
 
 /** Mitarbeiter-ID aus der gespeicherten Anmeldung (`App.tsx` legt sie zusammen mit dem Code ab). */
 export function eigeneMitarbeiterId(): number | null {

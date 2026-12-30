@@ -587,7 +587,7 @@ class AusgangsGeschaeftsDokumentControllerTest {
                             .content(objectMapper.writeValueAsString(dto)))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.message").value(
-                            "Jemand anders hat diese Daten gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden."))
+                            "Jemand anders hat diese Daten gerade gespeichert. Deine Änderungen wurden nicht übernommen — bitte neu laden."))
                     .andExpect(content().string(org.hamcrest.Matchers.not(
                             org.hamcrest.Matchers.containsString("ObjectOptimisticLockingFailureException"))));
         }
@@ -795,7 +795,7 @@ class AusgangsGeschaeftsDokumentControllerTest {
             mockMvc.perform(post("/api/ausgangs-dokumente/1/buchen"))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.message").value(
-                            "Jemand anders hat diese Daten gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden."))
+                            "Jemand anders hat diese Daten gerade gespeichert. Deine Änderungen wurden nicht übernommen — bitte neu laden."))
                     .andExpect(content().string(org.hamcrest.Matchers.not(
                             org.hamcrest.Matchers.containsString("ObjectOptimisticLockingFailureException"))));
         }
@@ -836,7 +836,7 @@ class AusgangsGeschaeftsDokumentControllerTest {
             mockMvc.perform(post("/api/ausgangs-dokumente/1/email-versendet"))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.message").value(
-                            "Jemand anders hat diese Daten gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden."))
+                            "Jemand anders hat diese Daten gerade gespeichert. Deine Änderungen wurden nicht übernommen — bitte neu laden."))
                     .andExpect(content().string(org.hamcrest.Matchers.not(
                             org.hamcrest.Matchers.containsString("ObjectOptimisticLockingFailureException"))));
         }
@@ -891,7 +891,7 @@ class AusgangsGeschaeftsDokumentControllerTest {
                             .param("begruendung", "Test"))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.message").value(
-                            "Jemand anders hat diese Daten gerade gespeichert. Ihre Änderungen wurden nicht übernommen — bitte neu laden."))
+                            "Jemand anders hat diese Daten gerade gespeichert. Deine Änderungen wurden nicht übernommen — bitte neu laden."))
                     .andExpect(content().string(org.hamcrest.Matchers.not(
                             org.hamcrest.Matchers.containsString("ObjectOptimisticLockingFailureException"))));
         }

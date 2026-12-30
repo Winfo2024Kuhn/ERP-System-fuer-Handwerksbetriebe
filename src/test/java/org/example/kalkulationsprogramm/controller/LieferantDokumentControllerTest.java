@@ -93,6 +93,9 @@ class LieferantDokumentControllerTest {
     private org.example.kalkulationsprogramm.service.offeneposten.FreigegebeneRechnungSperre freigabeSperre;
 
     @MockitoBean
+    private org.example.kalkulationsprogramm.service.wareneingang.WareneingangSchutz wareneingang;
+
+    @MockitoBean
     private DatensatzLockService dokumentLockService;
 
     @MockitoBean
@@ -200,6 +203,26 @@ class LieferantDokumentControllerTest {
             response.setId(1L);
             given(dokumentService.getDokumentById(1L)).willReturn(response);
             return dokument;
+        }
+
+        @Test
+        @DisplayName("Schon kontrollierter Lieferschein bleibt ein Lieferschein: 409 mit Meldung, nichts gespeichert")
+        void kontrollierterLieferscheinBehaeltSeineArt() throws Exception {
+            LieferantDokument dokument = rechnungMitNummer("LS-1");
+            dokument.setTyp(LieferantDokumentTyp.LIEFERSCHEIN);
+            org.mockito.Mockito.doThrow(new org.springframework.web.server.ResponseStatusException(
+                            org.springframework.http.HttpStatus.CONFLICT, "Diese Lieferung wurde schon kontrolliert."))
+                    .when(wareneingang).pruefeArtwechsel(dokument, LieferantDokumentTyp.SONSTIG);
+
+            mockMvc.perform(put("/api/lieferant-dokumente/1")
+                            .principal(testAuth())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"typ\": \"SONSTIG\"}"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.message").value("Diese Lieferung wurde schon kontrolliert."));
+
+            assertThat(dokument.getTyp()).isEqualTo(LieferantDokumentTyp.LIEFERSCHEIN);
+            verify(dokumentRepository, never()).save(any());
         }
 
         @Test

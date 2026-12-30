@@ -166,6 +166,8 @@ public class SecurityConfig {
             "/api/buchhaltung/mobile/**",
             // Dokumente scannen in der Handy-App; ohne Handy-Anmeldung 403 (HandyAnmeldung).
             "/api/scans", "/api/scans/**",
+            // Angekommene Ware kontrollieren; ebenso nur mit Handy-Anmeldung.
+            "/api/wareneingang/**",
             // Mobiles Diktat mit zentraler Token-Prüfung und zusätzlichen Controller-Rechten.
             "/api/spracheingabe/**"
     };
@@ -337,6 +339,8 @@ public class SecurityConfig {
                 // KostenstelleController selbst: Admins oder Abteilungen mit „Kostenstellen verwalten“.
                 .requestMatchers("/api/firma/kostenstellen", "/api/firma/kostenstellen/**").authenticated()
                 .requestMatchers("/api/firma/**", "/api/settings/**", "/api/frontend-users/**", "/api/postfaecher", "/api/postfaecher/**").hasRole("ADMIN")
+                // Schalter für die Wareneingangskontrolle: lesen darf jeder Angemeldete, ändern nur ein Admin.
+                .requestMatchers(HttpMethod.PUT, "/api/einstellungen/wareneingang").hasRole("ADMIN")
                 // Einstellungen → Kalender (Antwortfrist, Wer sieht was): nur Admins.
                 .requestMatchers("/api/kalender/einstellungen", "/api/kalender/anfrage-frist/**").hasRole("ADMIN")
                 // Einrichtungs-Dateien des OpenFile Launchers gibt es nur unter Einstellungen (Admin)

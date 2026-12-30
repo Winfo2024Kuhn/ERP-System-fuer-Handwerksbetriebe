@@ -145,7 +145,7 @@ describe('ConfirmDialog', () => {
                 <TestComponentMitOptionen
                     optionen={{
                         title: 'Nicht gespeichert',
-                        message: 'Ihre Änderungen wurden nicht übernommen — bitte neu laden.',
+                        message: 'Deine Änderungen wurden nicht übernommen — bitte neu laden.',
                         confirmLabel: 'Neu laden',
                         cancelLabel: 'Abbrechen',
                         variant: 'fehlschlag',

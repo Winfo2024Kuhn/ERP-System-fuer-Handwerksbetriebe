@@ -7,6 +7,7 @@ import { zeitkontoHinweis } from '../types/zeitkonto'
 import { useZeitkontoStatus } from '../hooks/useZeitkontoStatus'
 import { DashboardKopf } from '../features/dashboard/DashboardKopf'
 import { ScanKachel } from '../features/dokumente-scannen/ScanKachel'
+import { WareneingangKachel } from '../features/wareneingang/WareneingangKachel'
 import { useToast } from '../components/ui/toast'
 import { meinAdresse } from '../auth/meinApi'
 
@@ -990,6 +991,7 @@ export default function DashboardPage({ mitarbeiter, syncStatus, abgleichNummer 
                 {/* Full-width actions */}
                 <div className="space-y-3">
 
+                    <WareneingangKachel />
                     <ScanKachel />
 
                     <button

@@ -73,7 +73,7 @@ class LieferantDokumentAbgleichPositionenTest {
 
     private void positionen(long id) {
         for (int i = 1; i <= 3; i++) {
-            gespeichert.add(new GespeichertePosition(id, PositionsArt.WARE, "ART-100" + i, "Flachstahl Muster " + i,
+            gespeichert.add(new GespeichertePosition(null, id, PositionsArt.WARE, "ART-100" + i, "Flachstahl Muster " + i,
                     BigDecimal.valueOf(i), "Stück", null, null, null));
         }
     }

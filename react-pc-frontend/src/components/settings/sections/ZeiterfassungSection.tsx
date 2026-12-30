@@ -5,6 +5,7 @@ import { ResturlaubKarte } from './zeiterfassung/ResturlaubKarte';
 import { StartDerZeiterfassungKarte } from './zeiterfassung/StartDerZeiterfassungKarte';
 import { SteuerberaterStundenartKarte } from './zeiterfassung/SteuerberaterStundenartKarte';
 import { UrlaubEintrittsjahrKarte } from './zeiterfassung/UrlaubEintrittsjahrKarte';
+import { WareneingangKarte } from './zeiterfassung/WareneingangKarte';
 import { ZeitkorrekturenKarte } from './zeiterfassung/ZeitkorrekturenKarte';
 import { ZugangVonUnterwegsKarte } from './zeiterfassung/ZugangVonUnterwegsKarte';
 import { useZeiterfassungEinstellungen } from './zeiterfassung/useZeiterfassungEinstellungen';
@@ -16,6 +17,7 @@ export function ZeiterfassungSection({ thema, onThema, onSaved }: BereichProps) 
     const gruppen = zeiterfassungThemen({
         start: e.start.wert, resturlaub: e.resturlaub.wert, eintrittsjahr: e.eintrittsjahr.wert,
         zeitkorrekturen: e.zeitkorrekturen.wert, steuerberater: e.steuerberater.wert, datev: e.datev.wert, zugang: e.zugang.wert,
+        wareneingang: e.wareneingang.wert,
     });
     return (
         <BereichThemen reiter="zeiterfassung" ariaLabel="Themen der Zeiterfassung" gruppen={gruppen} thema={thema} onThema={onThema}>
@@ -28,6 +30,7 @@ export function ZeiterfassungSection({ thema, onThema, onSaved }: BereichProps) 
                     case 'datev': return <DatevEinstellungenKarte einstellung={e.datev} onSaved={onSaved} />;
                     case 'handy': return <HandyAppKarte />;
                     case 'unterwegs': return <ZugangVonUnterwegsKarte einstellung={e.zugang} onSaved={onSaved} />;
+                    case 'wareneingang': return <WareneingangKarte einstellung={e.wareneingang} onSaved={onSaved} />;
                     default: return <StartDerZeiterfassungKarte einstellung={e.start} onSaved={onSaved} />;
                 }
             }}
