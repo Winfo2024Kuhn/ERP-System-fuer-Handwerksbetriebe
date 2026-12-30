@@ -783,6 +783,7 @@ class EmailImportServiceTest {
             service.setSelf(selbst);
             when(store.getFolder("INBOX")).thenReturn(ordner);
             when(ordner.exists()).thenReturn(true);
+            lenient().when(ordner.getType()).thenReturn(jakarta.mail.Folder.HOLDS_MESSAGES);
             when(ordner.getMessages()).thenReturn(new Message[] { nachricht });
             lenient().when(ordner.getUID(nachricht)).thenReturn(42L);
             lenient().when(ordner.getUIDValidity()).thenReturn(7L);

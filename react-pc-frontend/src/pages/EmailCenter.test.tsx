@@ -783,6 +783,190 @@ describe('EmailCenter', () => {
         });
     });
 
+    describe('Synchronisieren', () => {
+        const neueMail = { ...mockEmails[0], id: 77, subject: 'Mail ist raus', isRead: true };
+
+        /** Die Synchronisierung hängt, bis der Test sie freigibt; erst danach kennt der Server die neue Mail. */
+        function mitSync(overrides: Record<string, unknown> = {}) {
+            const basis = mockFetchResponses(overrides);
+            const stand = { fertig: false };
+            let antworten!: () => void;
+            const mock = vi.fn((url: string, options?: RequestInit) => {
+                if (url === '/api/emails/abrufen') {
+                    return new Promise(resolve => {
+                        antworten = () => { stand.fertig = true; resolve(new Response(JSON.stringify({ status: 'FERTIG', meldung: 'Alles geholt.' }))); };
+                    });
+                }
+                if (stand.fertig && url.startsWith('/api/emails/inbox?')) {
+                    return Promise.resolve({ ok: true, json: () => Promise.resolve([neueMail, ...mockEmails.slice(0, 2)]) });
+                }
+                return basis(url, options);
+            });
+            global.fetch = mock as unknown as typeof fetch;
+            const aufrufe = (anfang: string) => mock.mock.calls.filter(([url]) => url.startsWith(anfang)).length;
+            return { aufrufe, gibFrei: () => act(async () => { antworten(); }) };
+        }
+        const nutzer = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime, delay: null });
+
+        it('zeigt danach die neue Mail und frische Zahlen, die geöffnete Mail bleibt', async () => {
+            const { aufrufe, gibFrei } = mitSync({ '/api/emails/2': mockEmails[1] });
+            const user = nutzer();
+            renderEmailCenter();
+            await user.click(await screen.findByText('Rechnung 2024-001'));
+            const kopf = await screen.findByRole('heading', { name: 'Rechnung 2024-001' });
+            await user.click(screen.getByRole('button', { name: 'Synchronisieren' }));
+            const zahlenVorher = aufrufe('/api/emails/stats');
+            await gibFrei();
+
+            expect(await screen.findByText('Mail ist raus')).toBeInTheDocument();
+            expect(aufrufe('/api/emails/stats')).toBeGreaterThan(zahlenVorher);
+            expect(kopf).toBeInTheDocument();
+        });
+
+        it('zeigt nach einem Ordnerwechsel nicht die Liste des alten Ordners, zurück im Posteingang aber die neue Mail', async () => {
+            const { aufrufe, gibFrei } = mitSync();
+            const user = nutzer();
+            renderEmailCenter();
+            await screen.findByText('Angebot für Treppe');
+            await user.click(screen.getByRole('button', { name: 'Synchronisieren' }));
+            await user.click(screen.getByRole('button', { name: /^Gesendet/ }));
+            await screen.findByText('Re: Terminbestätigung');
+            const gesendetVorher = aufrufe('/api/emails/sent');
+            const posteingangVorher = aufrufe('/api/emails/inbox');
+            await gibFrei();
+
+            await waitFor(() => expect(aufrufe('/api/emails/sent')).toBeGreaterThan(gesendetVorher));
+            expect(aufrufe('/api/emails/inbox')).toBe(posteingangVorher);
+            expect(screen.getByText('Re: Terminbestätigung')).toBeInTheDocument();
+            expect(screen.queryByText('Mail ist raus')).not.toBeInTheDocument();
+
+            await user.click(screen.getByRole('button', { name: /^Posteingang/ }));
+            expect(await screen.findByText('Mail ist raus')).toBeInTheDocument();
+        });
+
+        it('lässt Suchbegriff und Treffer stehen und holt die Treffer still neu', async () => {
+            const { aufrufe, gibFrei } = mitSync({ '/api/emails/suche': { eintraege: [mockEmails[1]], hatMehr: false } });
+            const user = nutzer();
+            renderEmailCenter();
+            const feld = await screen.findByRole('searchbox', { name: 'E-Mails durchsuchen' });
+            await user.type(feld, 'rechnung');
+            await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+            await screen.findByText('1 Treffer in diesem Ordner');
+            await user.click(screen.getByRole('button', { name: 'Synchronisieren' }));
+            const sucheVorher = aufrufe('/api/emails/suche');
+            await gibFrei();
+
+            await waitFor(() => expect(aufrufe('/api/emails/suche')).toBeGreaterThan(sucheVorher));
+            expect(feld).toHaveValue('rechnung');
+            expect(screen.getByText('Rechnung 2024-001')).toBeInTheDocument();
+        });
+    });
+
+    describe('Späte Antworten der Mail-Liste', () => {
+        const nutzer = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime, delay: null });
+
+        /** Hält den Inhalt der Posteingang-Antworten zurück, für die `haelt` zutrifft. */
+        function mitHaengenderAntwort(posteingang: (url: string) => unknown, haelt: (url: string) => boolean, overrides: Record<string, unknown> = {}) {
+            const basis = mockFetchResponses(overrides);
+            const offen: (() => void)[] = [];
+            const mock = vi.fn((url: string, options?: RequestInit) => {
+                if (!url.startsWith('/api/emails/inbox?')) return basis(url, options);
+                const daten = posteingang(url);
+                return Promise.resolve({
+                    ok: true,
+                    json: () => haelt(url) ? new Promise(resolve => { offen.push(() => resolve(daten)); }) : Promise.resolve(daten),
+                });
+            });
+            global.fetch = mock as unknown as typeof fetch;
+            return { offen, gibFrei: () => act(async () => { offen.splice(0).forEach(frei => frei()); }) };
+        }
+
+        it('verwirft die Liste des alten Ordners, auch wenn ihr Inhalt erst nach dem Wechsel ankommt', async () => {
+            const { offen, gibFrei } = mitHaengenderAntwort(() => mockEmails.slice(0, 2), () => true);
+            renderEmailCenter();
+            await waitFor(() => expect(offen).toHaveLength(1));
+            await nutzer().click(screen.getByRole('button', { name: /^Gesendet/ }));
+            await screen.findByText('Re: Terminbestätigung');
+            await gibFrei();
+            expect(screen.getByText('Re: Terminbestätigung')).toBeInTheDocument();
+            expect(screen.queryByText('Angebot für Treppe')).not.toBeInTheDocument();
+        });
+
+        it('hängt nachgeladene Mails nicht an die Liste eines anderen Ordners', async () => {
+            const viele = Array.from({ length: 60 }, (_, i) => ({ ...mockEmails[0], id: 5000 + i, subject: `Anfrage ${i + 1}` }));
+            const { offen, gibFrei } = mitHaengenderAntwort(
+                url => { const offset = Number(new URL(url, 'http://x').searchParams.get('offset')); return viele.slice(offset, offset + 50); },
+                url => url.includes('offset=50'));
+            const user = nutzer();
+            renderEmailCenter();
+            await user.click(await screen.findByRole('button', { name: 'Weitere laden' }));
+            await waitFor(() => expect(offen).toHaveLength(1));
+            await user.click(screen.getByRole('button', { name: /^Gesendet/ }));
+            await screen.findByText('Re: Terminbestätigung');
+            await gibFrei();
+            expect(screen.queryByText('Anfrage 55')).not.toBeInTheDocument();
+        });
+
+        it('überschreibt die frischere Liste nicht mit einem älteren Ladevorgang desselben Ordners', async () => {
+            let abruf = 0;
+            const neu = { ...mockEmails[0], id: 77, subject: 'Mail ist raus' };
+            const { offen, gibFrei } = mitHaengenderAntwort(
+                () => (++abruf === 1 ? mockEmails.slice(0, 2) : [neu, ...mockEmails.slice(0, 2)]), () => abruf === 1);
+            renderEmailCenter();
+            await waitFor(() => expect(offen).toHaveLength(1));
+            await act(async () => { window.dispatchEvent(new Event('emails:refresh')); });
+            await waitFor(() => expect(abruf).toBeGreaterThan(1));
+            await gibFrei();
+            expect(await screen.findByText('Mail ist raus')).toBeInTheDocument();
+        });
+
+        it('mischt beim stillen Neuladen keine Mails des vorigen Ordners unter, solange der neue noch lädt', async () => {
+            const liste = (anzahl: number, ab: number, name: string) =>
+                Array.from({ length: anzahl }, (_, i) => ({ ...mockEmails[0], id: ab + i, subject: `${name} ${i + 1}` }));
+            const werbung = liste(250, 5000, 'Werbung');
+            const anfragen = liste(260, 7000, 'Anfrage');
+            const seite = (alle: unknown[], url: string) => {
+                const params = new URL(url, 'http://x').searchParams;
+                const offset = Number(params.get('offset'));
+                return alle.slice(offset, offset + Number(params.get('limit')));
+            };
+            let abruf = 0;
+            const { offen, gibFrei } = mitHaengenderAntwort(url => { abruf++; return seite(anfragen, url); }, () => abruf === 1);
+            const basis = global.fetch;
+            global.fetch = ((url: string, options?: RequestInit) => url.startsWith('/api/emails/spam?')
+                ? Promise.resolve({ ok: true, json: () => Promise.resolve(seite(werbung, url)) }) : basis(url, options)) as unknown as typeof fetch;
+            const user = nutzer();
+            renderEmailCenter('spam');
+            for (const letzte of [100, 150, 200, 250]) {
+                await user.click(await screen.findByRole('button', { name: 'Weitere laden' }));
+                await screen.findByText(`Werbung ${letzte}`);
+            }
+            await user.click(screen.getByRole('button', { name: /^Posteingang/ }));
+            await waitFor(() => expect(offen).toHaveLength(1));
+            await act(async () => { window.dispatchEvent(new Event('emails:refresh')); });
+            await waitFor(() => expect(abruf).toBeGreaterThan(1));
+            await gibFrei();
+            expect(await screen.findByText('Anfrage 1')).toBeInTheDocument();
+            expect(screen.queryAllByText(/^Werbung/)).toHaveLength(0);
+        });
+
+        it('beendet die Ladeanzeige eines Ordners nicht, weil ein verlassener Ordner fertig ist', async () => {
+            const { offen, gibFrei } = mitHaengenderAntwort(() => mockEmails.slice(0, 2), () => true);
+            const user = nutzer();
+            renderEmailCenter('sent');
+            await screen.findByText('Re: Terminbestätigung');
+            await user.click(screen.getByRole('button', { name: /^Posteingang/ }));
+            await waitFor(() => expect(offen).toHaveLength(1));
+            const basis = global.fetch;
+            global.fetch = ((url: string, options?: RequestInit) => url.startsWith('/api/emails/spam?')
+                ? new Promise(() => {}) : basis(url, options)) as unknown as typeof fetch;
+            await user.click(screen.getByRole('button', { name: /^Spam/ }));
+            await gibFrei();
+            expect(screen.queryByText('Angebot für Treppe')).not.toBeInTheDocument();
+            expect(screen.queryByText('Re: Terminbestätigung')).not.toBeInTheDocument();
+        });
+    });
+
     describe('Neue E-Mail schreiben', () => {
         it('öffnet Compose-Dialog bei Klick auf Neue E-Mail', async () => {
             const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime, delay: null });

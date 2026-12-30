@@ -145,4 +145,80 @@ describe('useEmailSuche', () => {
         await act(async () => { offen[1].antworten(seite([1, 2], false)); });
         expect(result.current.treffer.map(e => e.id)).toEqual([1, 2]);
     });
+
+    describe('still neu laden', () => {
+        const mitTreffern = async (ids: number[], hatMehr = false) => {
+            const { offen } = offeneAntworten();
+            const { result } = starte();
+            act(() => result.current.setBegriff('geländer'));
+            await warteEntprellen();
+            await act(async () => { offen[0].antworten(seite(ids, hatMehr)); });
+            return { offen, result };
+        };
+
+        it('lässt die Treffer stehen, bis die neuen da sind', async () => {
+            const { offen, result } = await mitTreffern([2]);
+            act(() => result.current.stillNeuLaden());
+            expect(result.current.laedt).toBe(false);
+            expect(result.current.treffer.map(e => e.id)).toEqual([2]);
+            await act(async () => { offen[1].antworten(seite([1, 2], false)); });
+            expect(result.current.treffer.map(e => e.id)).toEqual([1, 2]);
+        });
+
+        it('behält nachgeladene Treffer und „Weitere laden“', async () => {
+            const erste = Array.from({ length: 25 }, (_, i) => i + 1);
+            const { offen, result } = await mitTreffern(erste, true);
+            act(() => result.current.mehrLaden());
+            await act(async () => { offen[1].antworten(seite([26, 27], true)); });
+            act(() => result.current.stillNeuLaden());
+            await act(async () => { offen[2].antworten(seite([99, ...erste.slice(0, 24)], true)); });
+            expect(result.current.treffer.map(e => e.id)).toEqual([99, ...erste, 26, 27]);
+            expect(result.current.hatMehr).toBe(true);
+        });
+
+        it('verwirft die Antwort, wenn inzwischen etwas anderes gesucht wird', async () => {
+            const { offen, result } = await mitTreffern([2]);
+            act(() => result.current.stillNeuLaden());
+            act(() => result.current.setBegriff('mustermann'));
+            await warteEntprellen();
+            await act(async () => { offen[2].antworten(seite([7], false)); });
+            await act(async () => { offen[1].antworten(seite([1, 2], false)); });
+            expect(result.current.treffer.map(e => e.id)).toEqual([7]);
+        });
+
+        it('lässt die Treffer bei einem Fehler stehen', async () => {
+            const { offen, result } = await mitTreffern([2]);
+            act(() => result.current.stillNeuLaden());
+            await act(async () => { offen[1].antworten(new Response('', { status: 500 })); });
+            expect(result.current.fehler).toBe(false);
+            expect(result.current.treffer.map(e => e.id)).toEqual([2]);
+        });
+
+        it('holt eine inzwischen gelöschte Mail nicht aus der älteren Antwort zurück', async () => {
+            const { offen, result } = await mitTreffern([1, 2]);
+            act(() => result.current.stillNeuLaden());
+            act(() => result.current.aendereTreffer(liste => liste.filter(e => e.id !== 2)));
+            await act(async () => { offen[1].antworten(seite([3, 1, 2], false)); });
+            expect(result.current.treffer.map(e => e.id)).toEqual([3, 1]);
+        });
+
+        it('zeigt eine zurückgeholte Mail nach „Rückgängig“ wieder', async () => {
+            const { offen, result } = await mitTreffern([1, 2]);
+            act(() => result.current.aendereTreffer(liste => liste.filter(e => e.id !== 2)));
+            act(() => result.current.neuLaden());
+            await warteEntprellen();
+            await act(async () => { offen[1].antworten(seite([1, 2], false)); });
+            act(() => result.current.stillNeuLaden());
+            await act(async () => { offen[2].antworten(seite([1, 2], false)); });
+            expect(result.current.treffer.map(e => e.id)).toEqual([1, 2]);
+        });
+
+        it('fragt ohne aktive Suche nichts', async () => {
+            const { fetchMock } = offeneAntworten();
+            const { result } = starte();
+            act(() => result.current.stillNeuLaden());
+            await warteEntprellen();
+            expect(fetchMock).not.toHaveBeenCalled();
+        });
+    });
 });

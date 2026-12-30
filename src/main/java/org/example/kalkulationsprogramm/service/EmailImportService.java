@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.concurrent.locks.ReentrantLock;
 
 import org.example.kalkulationsprogramm.domain.Email;
 import org.example.kalkulationsprogramm.domain.EmailDirection;
@@ -81,6 +82,21 @@ public class EmailImportService {
 
     private final EmailImportFehlversuche fehlversuche = new EmailImportFehlversuche();
 
+    /** Nie zwei Abrufe gleichzeitig: Sie würden dieselben neuen Mails doppelt anlegen wollen. */
+    private final ReentrantLock abrufSperre = new ReentrantLock();
+
+    /** Ergebnis eines Laufs über alle Postfächer; {@code neueMails} zählt Eingang und Gesendet. */
+    public record Abruf(int postfaecher, int mitFehler, int neueMails) {
+    }
+
+    /** Ergebnis eines Ordners oder Postfachs; {@code fehler} ist der erste Fehler oder {@code null}. */
+    record Teilergebnis(int neueMails, Exception fehler) {
+
+        Teilergebnis plus(Teilergebnis weiteres) {
+            return new Teilergebnis(neueMails + weiteres.neueMails, fehler != null ? fehler : weiteres.fehler);
+        }
+    }
+
     /**
      * Schaltet abgelaufene Abwesenheitspläne (endAt < heute) automatisch aus.
      * Läuft einmal pro Stunde, damit der "active=true"-Status nicht über
@@ -100,15 +116,13 @@ public class EmailImportService {
 
     /**
      * Importiert alle neuen E-Mails aus IMAP.
-     * Wird alle 60 Sekunden automatisch ausgeführt.
+     * Wird alle 60 Sekunden automatisch ausgeführt; setzt aus, solange schon ein Abruf läuft
+     * (z. B. über „Synchronisieren“, {@code PostfachAbruf}).
      */
     @Scheduled(fixedDelay = 60_000, initialDelay = 10_000)
     public void importNewEmails() {
-        if (!emailFeaturesEnabled) {
-            return;
-        }
         try {
-            int imported = doImport();
+            int imported = triggerImport();
             if (imported > 0) {
                 log.info("[EmailImport] {} neue E-Mails importiert", imported);
             }
@@ -117,35 +131,50 @@ public class EmailImportService {
         }
     }
 
+    /** Wie {@link #rufeAb()}, liefert nur die Zahl neuer Mails. */
+    public int doImport() {
+        return rufeAb().neueMails();
+    }
+
     /**
-     * Führt den IMAP-Import durch.
+     * Ruft alle Postfächer ab. Läuft schon ein Abruf, wartet dieser hier, bis er fertig ist.
      * Bewusst NICHT @Transactional: jede Mail bekommt via importMessage()
      * (über self-Proxy) eine eigene Mini-Transaktion. Sonst würde der gesamte
      * Import (alle Ordner, alle Mails, alle KI-Calls) in einer einzigen
      * minutenlangen Transaktion laufen und Connections blockieren.
      */
-    public int doImport() {
+    public Abruf rufeAb() {
+        abrufSperre.lock();
+        try {
+            return rufeAllePostfaecherAb();
+        } finally {
+            abrufSperre.unlock();
+        }
+    }
+
+    private Abruf rufeAllePostfaecherAb() {
         List<PostfachZugang> zugaenge = abrufZugaenge();
         if (zugaenge.isEmpty()) {
             log.debug("[EmailImport] Kein Postfach mit Zugang eingerichtet (Einstellungen → E-Mail → Postfächer)");
-            return 0;
+            return new Abruf(0, 0, 0);
         }
         int totalImported = 0;
+        int mitFehler = 0;
         // Nacheinander und jedes Postfach für sich: ein falsches Passwort bei max@
         // darf den Abruf von info@ nicht aufhalten.
         for (PostfachZugang zugang : zugaenge) {
-            try {
-                totalImported += importierePostfach(zugang);
+            Teilergebnis ergebnis = importierePostfach(zugang);
+            totalImported += ergebnis.neueMails();
+            if (ergebnis.fehler() == null) {
                 postfachService.merkeAbruf(zugang.postfachId(), null);
-            } catch (MessagingException e) {
-                log.error("[EmailImport] IMAP-Fehler bei Postfach {}: {}", zugang.postfachId(), e.getMessage());
-                postfachService.merkeAbruf(zugang.postfachId(), ImapAbrufFehler.abrufFehlerText(e));
-            } catch (RuntimeException e) {
-                log.error("[EmailImport] Abruf von Postfach {} fehlgeschlagen: {}", zugang.postfachId(), e.getMessage());
-                postfachService.merkeAbruf(zugang.postfachId(), ImapAbrufFehler.abrufFehlerText(e));
+            } else {
+                mitFehler++;
+                log.error("[EmailImport] Abruf von Postfach {} fehlgeschlagen: {}", zugang.postfachId(),
+                        ergebnis.fehler().getMessage());
+                postfachService.merkeAbruf(zugang.postfachId(), ImapAbrufFehler.abrufFehlerText(ergebnis.fehler()));
             }
         }
-        return totalImported;
+        return new Abruf(zugaenge.size(), mitFehler, totalImported);
     }
 
     /**
@@ -165,8 +194,8 @@ public class EmailImportService {
                 null, PostfachZugang.STANDARD_SMTP_PORT, alt.host(), alt.port(), true));
     }
 
-    /** Ruft ein Postfach ab: Eingang und Gesendet. */
-    private int importierePostfach(PostfachZugang zugang) throws MessagingException {
+    /** Verbundener Mail-Speicher des Postfachs; der Aufrufer schließt ihn. */
+    Store verbinde(PostfachZugang zugang) throws MessagingException {
         Properties props = new Properties();
         props.put("mail.store.protocol", "imaps");
         props.put("mail.mime.address.strict", "false");
@@ -174,32 +203,40 @@ public class EmailImportService {
         props.put("mail.imaps.connectiontimeout", "15000");
         props.put("mail.imaps.timeout", "30000");
 
-        Session session = Session.getInstance(props);
-        int imported = 0;
-
-        try (Store store = session.getStore("imaps")) {
-            store.connect(zugang.imapHost(), zugang.imapPort(), zugang.benutzername(), zugang.passwort());
-            log.debug("[EmailImport] IMAP-Verbindung zu Postfach {} hergestellt", zugang.postfachId());
-
-            for (String folderName : EmailImapOrdner.eingang(zugang.hauptpostfach())) {
-                imported += importFromFolder(store, folderName, EmailDirection.IN, zugang.postfachId());
-            }
-            for (String folderName : EmailImapOrdner.gesendet(zugang.hauptpostfach())) {
-                imported += importFromFolder(store, folderName, EmailDirection.OUT, zugang.postfachId());
-            }
-        }
-        return imported;
+        Store store = Session.getInstance(props).getStore("imaps");
+        store.connect(zugang.imapHost(), zugang.imapPort(), zugang.benutzername(), zugang.passwort());
+        log.debug("[EmailImport] IMAP-Verbindung zu Postfach {} hergestellt", zugang.postfachId());
+        return store;
     }
 
+    /** Ruft ein Postfach ab: Eingang und Gesendet. Ein Fehler in einem Ordner hält die übrigen nicht auf. */
+    private Teilergebnis importierePostfach(PostfachZugang zugang) {
+        Teilergebnis ergebnis = new Teilergebnis(0, null);
+        try (Store store = verbinde(zugang)) {
+            for (String folderName : EmailImapOrdner.eingang(zugang.hauptpostfach())) {
+                ergebnis = ergebnis.plus(
+                        importFromFolder(store, folderName, EmailDirection.IN, zugang.postfachId()));
+            }
+            for (String folderName : EmailImapOrdner.gesendet(zugang.hauptpostfach())) {
+                ergebnis = ergebnis.plus(
+                        importFromFolder(store, folderName, EmailDirection.OUT, zugang.postfachId()));
+            }
+        } catch (MessagingException | RuntimeException e) {
+            ergebnis = ergebnis.plus(new Teilergebnis(0, e));
+        }
+        return ergebnis;
+    }
 
     /**
-     * Importiert E-Mails aus einem einzelnen IMAP-Ordner.
+     * Importiert E-Mails aus einem einzelnen IMAP-Ordner. Fehlt der Ordner oder enthält er nur
+     * Unterordner, ist das kein Fehler, eine einzelne kaputte Mail auch nicht.
      */
-    int importFromFolder(Store store, String folderName, EmailDirection direction, Long postfachId) {
+    Teilergebnis importFromFolder(Store store, String folderName, EmailDirection direction, Long postfachId) {
         try {
             Folder genericFolder = store.getFolder(folderName);
-            if (!(genericFolder instanceof IMAPFolder folder) || !folder.exists()) {
-                return 0;
+            if (!(genericFolder instanceof IMAPFolder folder) || !folder.exists()
+                    || (folder.getType() & Folder.HOLDS_MESSAGES) == 0) {
+                return new Teilergebnis(0, null);
             }
 
             folder.open(Folder.READ_ONLY);
@@ -216,6 +253,7 @@ public class EmailImportService {
 
                 long uidValidity = uidValidityOderNull(folder);
                 int imported = 0;
+                Exception abbruch = null;
                 for (Message msg : messages) {
                     long uid = uidOderMinusEins(folder, msg);
                     String schluessel = uid < 0 ? null
@@ -242,6 +280,7 @@ public class EmailImportService {
                             log.warn("[EmailImport] Verbindung oder Ordner '{}' wurde getrennt/geschlossen "
                                     + "(bei UID {}: {}). Breche weiteren Import in diesem Ordner ab.",
                                     folderName, uid, ImapAbrufFehler.fehlerKurz(e));
+                            abbruch = e;
                             break;
                         }
                         // Vorübergehende Störungen (Datenbank kurz weg) zählen nicht – sonst
@@ -262,18 +301,18 @@ public class EmailImportService {
                 if (imported > 0) {
                     log.info("[EmailImport] Ordner {}: {} E-Mails importiert", folderName, imported);
                 }
-                return imported;
+                return new Teilergebnis(imported, abbruch);
 
             } finally {
                 try {
                     folder.close(false);
-                } catch (MessagingException ignored) {
+                } catch (MessagingException | RuntimeException ignored) {
                 }
             }
 
-        } catch (MessagingException e) {
+        } catch (MessagingException | RuntimeException e) {
             log.warn("[EmailImport] Ordner '{}' nicht verfügbar: {}", folderName, e.getMessage());
-            return 0;
+            return new Teilergebnis(0, e);
         }
     }
 
@@ -504,10 +543,18 @@ public class EmailImportService {
     }
 
     /**
-     * Manueller Import-Trigger (z.B. für REST-API).
+     * Abruf für den Zeitplan und {@code POST /api/emails/import}: 0 ohne Abruf, wenn die
+     * E-Mail-Funktion ausgeschaltet ist oder schon ein Abruf läuft. Wartet nie auf einen anderen Lauf.
      */
     public int triggerImport() {
-        return doImport();
+        if (!emailFeaturesEnabled || !abrufSperre.tryLock()) {
+            return 0;
+        }
+        try {
+            return doImport();
+        } finally {
+            abrufSperre.unlock();
+        }
     }
 
     /**
