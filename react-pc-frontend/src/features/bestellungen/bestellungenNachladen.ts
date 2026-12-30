@@ -9,12 +9,12 @@ import { istAlt, type Kette } from './bestellungenListe';
 
 /** So viele Ketten lädt die Seite je Reiter auf einmal. */
 export const SEITEN_GROESSE = 25;
+/** Mehr Ketten je Reiter gibt der Server nicht heraus; darüber hinaus hilft die Suche. */
+export const MAX_ANZAHL = 1000;
 /** Längere Suchbegriffe lehnt der Server ab. */
 export const SUCHE_MAX_LAENGE = 200;
 /** Kürzere Suchbegriffe behandelt der Server wie keine Suche – die Seite fragt dann gar nicht erst. */
 export const SUCHE_MIN_LAENGE = 2;
-/** So lange wartet die Suche nach dem letzten Tastendruck, bevor sie den Server fragt. */
-export const SUCHE_VERZOEGERUNG_MS = 400;
 
 /** Anzahl je Gruppe nach der Suche, vor dem Kürzen. */
 export interface GruppenGesamt {
@@ -25,8 +25,6 @@ export interface GruppenGesamt {
     /** Laufende Bestellungen, die sich in den letzten 60 Tagen bewegt haben. */
     laufendeBestellungenAktuell: number;
     abgeschlossen: number;
-    zugeordnet: number;
-    ausgeblendet: number;
 }
 
 export type GruppenSchluessel = Exclude<keyof GruppenGesamt, 'offeneAnfragenAktuell' | 'laufendeBestellungenAktuell'>;
@@ -37,14 +35,12 @@ const AKTUELL_ZAEHLER = {
     laufendeBestellungen: 'laufendeBestellungenAktuell',
 } as const satisfies Partial<Record<GruppenSchluessel, keyof GruppenGesamt>>;
 
-export const GRUPPEN: GruppenSchluessel[] = ['offeneAnfragen', 'laufendeBestellungen', 'abgeschlossen', 'zugeordnet', 'ausgeblendet'];
+const GRUPPEN: GruppenSchluessel[] = ['offeneAnfragen', 'laufendeBestellungen', 'abgeschlossen'];
 
 export interface UebersichtListen<T> {
     offeneAnfragen: T[];
     laufendeBestellungen: T[];
     abgeschlossen: T[];
-    zugeordnet: T[];
-    ausgeblendet: T[];
     gesamt?: GruppenGesamt | null;
 }
 
@@ -76,8 +72,6 @@ export function normalisiereUebersicht<T>(json: unknown): UebersichtListen<T> {
         offeneAnfragen: liste(roh.offeneAnfragen),
         laufendeBestellungen: liste(roh.laufendeBestellungen),
         abgeschlossen: liste(roh.abgeschlossen),
-        zugeordnet: liste(roh.zugeordnet),
-        ausgeblendet: liste(roh.ausgeblendet),
         gesamt,
     };
 }
@@ -99,8 +93,6 @@ export function gesamtJeGruppe<T extends Kette>(daten: UebersichtListen<T>, heut
         laufendeBestellungen: zahlOder(g?.laufendeBestellungen, daten.laufendeBestellungen.length),
         laufendeBestellungenAktuell: zahlOder(g?.laufendeBestellungenAktuell, aktuellGeladen(daten.laufendeBestellungen)),
         abgeschlossen: zahlOder(g?.abgeschlossen, daten.abgeschlossen.length),
-        zugeordnet: zahlOder(g?.zugeordnet, daten.zugeordnet.length),
-        ausgeblendet: zahlOder(g?.ausgeblendet, daten.ausgeblendet.length),
     };
 }
 
@@ -133,66 +125,23 @@ export function ladeStand<T extends Kette>(
 }
 
 /**
- * Teilt die angezeigten Ketten in Blöcke nach der Lade-Runde, in der sie kamen.
- * `teil` ist genau ein vom Server getrennt gekürzter Teil (aktuell oder alt bzw.
- * die ganze Gruppe), neueste zuerst – die Runde ist also Position / Seitengröße.
- * So bleiben schon sichtbare Karten im Mauerwerk stehen, wenn „Mehr laden“ neue
- * anhängt – sonst würden die Spalten neu aufgeteilt und alles verrutscht.
+ * Sofort-Anzeige beim Ablegen: Die Ketten verschwinden aus der Liste, die Zähler
+ * ziehen mit. Den echten Stand bringt danach das stille Neuladen.
  */
-export function inLadeBloecke<T>(teil: T[], seite = SEITEN_GROESSE): T[][] {
-    const bloecke: T[][] = [];
-    for (let i = 0; i < teil.length; i += seite) bloecke.push(teil.slice(i, i + seite));
-    return bloecke;
-}
-
-/**
- * Sofort-Anzeige beim Ausblenden: Ketten wandern nach „Ausgeblendet“, die
- * Zähler ziehen mit. Der Server-Stand kommt danach mit dem stillen Neuladen.
- */
-export function ausblendenOptimistisch<T extends Kette & { id: string }>(
+export function ohneAbgelegte<T extends Kette & { id: string }>(
     daten: UebersichtListen<T>,
-    ketten: T[],
+    ids: ReadonlySet<string>,
     heute: Date,
 ): UebersichtListen<T> {
-    const ids = new Set(ketten.map(k => k.id));
     const gesamt = gesamtJeGruppe(daten, heute);
-    const neu = { ...gesamt };
+    const neu = { ...daten, gesamt: { ...gesamt } };
     for (const gruppe of GRUPPEN) {
-        if (gruppe === 'ausgeblendet') continue;
         const entfernt = daten[gruppe].filter(k => ids.has(k.id));
-        neu[gruppe] = Math.max(0, gesamt[gruppe] - entfernt.length);
-        if (gruppe === 'offeneAnfragen' || gruppe === 'laufendeBestellungen') {
-            const zaehler = AKTUELL_ZAEHLER[gruppe];
-            const aktuell = entfernt.filter(k => !istAlt(k, heute)).length;
-            neu[zaehler] = Math.max(0, gesamt[zaehler] - aktuell);
-        }
+        neu[gruppe] = daten[gruppe].filter(k => !ids.has(k.id));
+        neu.gesamt[gruppe] = Math.max(0, gesamt[gruppe] - entfernt.length);
+        if (gruppe === 'abgeschlossen') continue;
+        const zaehler = AKTUELL_ZAEHLER[gruppe];
+        neu.gesamt[zaehler] = Math.max(0, gesamt[zaehler] - entfernt.filter(k => !istAlt(k, heute)).length);
     }
-    const schonAusgeblendet = daten.ausgeblendet.filter(k => ids.has(k.id)).length;
-    neu.ausgeblendet = gesamt.ausgeblendet + ketten.length - schonAusgeblendet;
-    return {
-        offeneAnfragen: daten.offeneAnfragen.filter(k => !ids.has(k.id)),
-        laufendeBestellungen: daten.laufendeBestellungen.filter(k => !ids.has(k.id)),
-        abgeschlossen: daten.abgeschlossen.filter(k => !ids.has(k.id)),
-        zugeordnet: daten.zugeordnet.filter(k => !ids.has(k.id)),
-        ausgeblendet: [...ketten, ...daten.ausgeblendet.filter(k => !ids.has(k.id))],
-        gesamt: neu,
-    };
-}
-
-/**
- * Sofort-Anzeige beim Einblenden: Die Kette verschwindet aus „Ausgeblendet“.
- * In welchen Reiter sie zurückkehrt, weiß erst der Server (stilles Neuladen).
- */
-export function einblendenOptimistisch<T extends Kette & { id: string }>(
-    daten: UebersichtListen<T>,
-    kette: T,
-    heute: Date,
-): UebersichtListen<T> {
-    const gesamt = gesamtJeGruppe(daten, heute);
-    const war = daten.ausgeblendet.some(k => k.id === kette.id);
-    return {
-        ...daten,
-        ausgeblendet: daten.ausgeblendet.filter(k => k.id !== kette.id),
-        gesamt: { ...gesamt, ausgeblendet: Math.max(0, gesamt.ausgeblendet - (war ? 1 : 0)) },
-    };
+    return neu;
 }

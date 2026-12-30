@@ -26,6 +26,10 @@ public interface LieferantDokumentProjektAnteilRepository extends JpaRepository<
             + "      AND :jahr < pa.streckungStartJahr + pa.streckungJahre))")
     List<LieferantDokumentProjektAnteil> findAktiveFixkostenAnteileImJahr(@Param("jahr") int jahr);
 
+    /** Welche dieser Dokumente sind einem Projekt oder einer Kostenstelle zugeordnet? */
+    @Query("SELECT DISTINCT pa.dokument.id FROM LieferantDokumentProjektAnteil pa WHERE pa.dokument.id IN :dokumentIds")
+    List<Long> findZugeordneteDokumentIds(@Param("dokumentIds") Collection<Long> dokumentIds);
+
     /**
      * Findet alle Projekt-Anteile für ein bestimmtes Dokument.
      */

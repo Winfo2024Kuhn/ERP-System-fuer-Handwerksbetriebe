@@ -12,7 +12,8 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface LieferantDokumentRepository extends JpaRepository<LieferantDokument, Long> {
+public interface LieferantDokumentRepository extends JpaRepository<LieferantDokument, Long>,
+                VergangeneKettenRepositoryErweiterung {
 
         // JOIN FETCH lädt Geschäftsdaten + Uploader + Lieferant in EINEM Query mit,
         // sonst gibt es N+1 wenn das DTO später darauf zugreift.
@@ -124,6 +125,14 @@ public interface LieferantDokumentRepository extends JpaRepository<LieferantDoku
         /** Viele Dokumente auf einmal samt Geschäftsdaten, sonst lädt Hibernate diese je Dokument nach. */
         @Query("SELECT d FROM LieferantDokument d LEFT JOIN FETCH d.geschaeftsdaten WHERE d.id IN :ids")
         List<LieferantDokument> findMitGeschaeftsdatenByIdIn(@Param("ids") Collection<Long> ids);
+
+        /**
+         * Viele Dokumente mit allem, was eine Zeile der Bestellübersicht zeigt (Lieferant, Geschäftsdaten, Mail-Anhang).
+         * Die Rollen des Lieferanten lädt Hibernate immer mit – hier gleich dazu, sonst eine Abfrage je Lieferant.
+         */
+        @Query("SELECT d FROM LieferantDokument d LEFT JOIN FETCH d.geschaeftsdaten LEFT JOIN FETCH d.lieferant l "
+                        + "LEFT JOIN FETCH l.rollen LEFT JOIN FETCH d.attachment WHERE d.id IN :ids")
+        List<LieferantDokument> findFuerBestelluebersicht(@Param("ids") Collection<Long> ids);
 
         /**
          * IDs der Dokumente, deren Anzeige-Datei noch eine XML ist – aufsteigend ab {@code nachId},

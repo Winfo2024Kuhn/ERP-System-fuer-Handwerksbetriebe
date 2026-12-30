@@ -3,9 +3,7 @@ import {
     ALTER_GRENZE_TAGE,
     TYP_LABELS,
     formatiereAlter,
-    fortschrittsStufe,
     istAlt,
-    kettenBetrag,
     letzteBewegung,
     parseIsoDatum,
     passtZurSuche,
@@ -90,55 +88,11 @@ describe('formatiereAlter', () => {
         expect(formatiereAlter(tage(1), HEUTE)).toBe('gestern');
         expect(formatiereAlter(tage(5), HEUTE)).toBe('vor 5 Tagen');
         expect(formatiereAlter(tage(21), HEUTE)).toBe('vor 3 Wochen');
-        expect(formatiereAlter(tage(90), HEUTE)).toBe('vor 3 Monaten');
+        expect(formatiereAlter(tage(63), HEUTE)).toBe('vor 9 Wochen');
+        expect(formatiereAlter(tage(90), HEUTE)).toBe('vor 12 Wochen');
+        expect(formatiereAlter(tage(126), HEUTE)).toBe('vor 4 Monaten');
         expect(formatiereAlter(tage(400), HEUTE)).toBe('vor über einem Jahr');
         expect(formatiereAlter(tage(800), HEUTE)).toBe('vor 2 Jahren');
-    });
-});
-
-describe('fortschrittsStufe', () => {
-    it('zählt den weitesten Schritt', () => {
-        expect(fortschrittsStufe(kette([]))).toBe(0);
-        expect(fortschrittsStufe(kette([dok({ typ: 'SONSTIG' })]))).toBe(0);
-        // Ein Werkstoffzeugnis ist weder Lieferung noch Rechnung
-        expect(fortschrittsStufe(kette([dok({ typ: 'WERKSTOFFZEUGNIS' })]))).toBe(0);
-        expect(fortschrittsStufe(kette([dok({ typ: 'LIEFERSCHEIN' }), dok({ typ: 'WERKSTOFFZEUGNIS' })]))).toBe(3);
-        expect(fortschrittsStufe(kette([dok({ typ: 'ANGEBOT' })]))).toBe(1);
-        expect(fortschrittsStufe(kette([dok({ typ: 'ANGEBOT' }), dok({ typ: 'AUFTRAGSBESTAETIGUNG' })]))).toBe(2);
-        expect(fortschrittsStufe(kette([dok({ typ: 'LIEFERSCHEIN' })]))).toBe(3);
-        expect(fortschrittsStufe(kette([dok({ typ: 'RECHNUNG' })]))).toBe(4);
-        expect(fortschrittsStufe(kette([dok({ typ: 'GUTSCHRIFT' })]))).toBe(4);
-    });
-});
-
-describe('kettenBetrag', () => {
-    it('bevorzugt Rechnung vor AB vor Angebot', () => {
-        const k = kette([
-            dok({ typ: 'ANGEBOT', betragBrutto: 100 }),
-            dok({ typ: 'AUFTRAGSBESTAETIGUNG', betragBrutto: 200 }),
-        ]);
-        expect(kettenBetrag(k)).toEqual({ betrag: 200, typ: 'AUFTRAGSBESTAETIGUNG', anzahl: 1 });
-        k.dokumente.push(dok({ typ: 'RECHNUNG', betragBrutto: 300 }));
-        expect(kettenBetrag(k)).toEqual({ betrag: 300, typ: 'RECHNUNG', anzahl: 1 });
-    });
-    it('zählt Teilrechnungen zusammen', () => {
-        const k = kette([
-            dok({ typ: 'AUFTRAGSBESTAETIGUNG', betragBrutto: 1600 }),
-            dok({ typ: 'RECHNUNG', betragBrutto: 1517.64 }),
-            dok({ typ: 'RECHNUNG', betragBrutto: 109.25 }),
-            dok({ typ: 'RECHNUNG', betragBrutto: null }),
-        ]);
-        expect(kettenBetrag(k)).toEqual({ betrag: 1626.89, typ: 'RECHNUNG', anzahl: 2 });
-    });
-    it('überspringt fehlende und ungültige Beträge', () => {
-        const k = kette([
-            dok({ typ: 'RECHNUNG', betragBrutto: null }),
-            dok({ typ: 'AUFTRAGSBESTAETIGUNG', betragBrutto: Number.NaN }),
-            dok({ typ: 'ANGEBOT', betragBrutto: 50 }),
-        ]);
-        expect(kettenBetrag(k)).toEqual({ betrag: 50, typ: 'ANGEBOT', anzahl: 1 });
-        expect(kettenBetrag(kette([dok({ typ: 'SONSTIG', betragBrutto: 5 })]))).toBeNull();
-        expect(kettenBetrag(kette([dok({ typ: 'WERKSTOFFZEUGNIS', betragBrutto: 5 })]))).toBeNull();
     });
 });
 

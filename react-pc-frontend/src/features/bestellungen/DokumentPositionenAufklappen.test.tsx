@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../components/ui/toast';
 import type { DokumentPosition } from '../../components/zuordnung/positionen';
-import { DokumentPositionenListe, PositionenKnopf } from './DokumentPositionenAufklappen';
+import { ArtikelKnopf, DokumentPositionenListe, PositionenKnopf } from './DokumentPositionenAufklappen';
 import { vergissDokumentPositionen } from './dokumentPositionen';
 
 function position(id: number, extra: Partial<DokumentPosition> = {}): DokumentPosition {
@@ -168,5 +168,61 @@ describe('PositionenKnopf', () => {
 
         rerender(<div onClick={aussen}><PositionenKnopf offen onUmschalten={onUmschalten} dokumentName="Lieferschein LS-1" bereichId="b1" /></div>);
         expect(screen.getByRole('button', { name: 'Positionen von Lieferschein LS-1 ausblenden' })).toHaveAttribute('aria-expanded', 'true');
+    });
+});
+
+describe('ArtikelKnopf', () => {
+    const zeige = (anzahl: number | null, offen = false, onUmschalten = vi.fn()) => {
+        render(<ArtikelKnopf anzahl={anzahl} offen={offen} onUmschalten={onUmschalten} dokumentName="Lieferschein LS-1" bereichId="b1" />);
+        return onUmschalten;
+    };
+    it.each([[4, '4 Artikel'], [1, '1 Artikel'], [null, 'Artikel']])('ist sichtbar beschriftet: %s', async (anzahl, text) => {
+        const onUmschalten = zeige(anzahl);
+        const knopf = screen.getByRole('button', { name: `${text} von Lieferschein LS-1 anzeigen` });
+        expect(knopf).toHaveTextContent(text);
+        expect(knopf).toHaveAttribute('aria-expanded', 'false');
+        await userEvent.click(knopf);
+        expect(onUmschalten).toHaveBeenCalledTimes(1);
+    });
+    it('heißt offen „ausblenden“', () => {
+        zeige(2, true);
+        expect(screen.getByRole('button', { name: '2 Artikel von Lieferschein LS-1 ausblenden' })).toHaveAttribute('aria-expanded', 'true');
+    });
+    it('ohne erkannte Artikel: Hinweis statt Knopf', () => {
+        zeige(0);
+        expect(screen.getByText('Keine Artikel erkannt')).toBeInTheDocument();
+        expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    });
+});
+
+describe('DokumentPositionenListe als Zeilen (schmale Karte)', () => {
+    beforeEach(() => {
+        vergissDokumentPositionen();
+        vi.stubGlobal('fetch', vi.fn());
+    });
+    afterEach(() => vi.unstubAllGlobals());
+    const zeige = () => render(<ToastProvider><DokumentPositionenListe id="b" dokumentId={7} darstellung="zeilen" zuerst={5} /></ToastProvider>);
+
+    it('zeigt erst 5 Artikel, dann auf Wunsch alle, und wieder weniger', async () => {
+        vi.mocked(fetch).mockResolvedValueOnce(antwort({ positionen: Array.from({ length: 40 }, (_, i) => position(i + 1)) }));
+        zeige();
+        const liste = await screen.findByRole('list', { name: 'Artikelpositionen' });
+        expect(within(liste).getAllByRole('listitem')).toHaveLength(5);
+        await userEvent.click(screen.getByRole('button', { name: 'Alle 40 anzeigen' }));
+        expect(within(liste).getAllByRole('listitem')).toHaveLength(40);
+        await userEvent.click(screen.getByRole('button', { name: 'Weniger anzeigen' }));
+        expect(within(liste).getAllByRole('listitem')).toHaveLength(5);
+        expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    });
+    it('nennt Bezeichnung, Artikelnummer, Menge, Preise, Werkstoff und Charge; ohne Knopf bei höchstens 5', async () => {
+        vi.mocked(fetch).mockResolvedValueOnce(antwort({ positionen: [position(1, { werkstoff: 'S235JR', charge: '123456', preiseinheit: '100 kg' }), position(2, { bezeichnung: null, menge: null, einzelpreis: null, gesamtpreisNetto: null, externeArtikelnummer: null })] }));
+        zeige();
+        const [erste, zweite] = await screen.findAllByRole('listitem');
+        expect(erste).toHaveTextContent('Rundrohr Nr. 1');
+        expect(erste).toHaveTextContent('8,75 €');
+        expect(erste).toHaveTextContent('2,5 m zu 3,50 € / 100 kg');
+        expect(erste).toHaveTextContent('Art.-Nr. ART-1 · Werkstoff S235JR · Charge 123456');
+        expect(zweite).toHaveTextContent('–');
+        expect(screen.queryByRole('button')).not.toBeInTheDocument();
     });
 });

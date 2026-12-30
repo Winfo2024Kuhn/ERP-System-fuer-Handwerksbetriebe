@@ -2,7 +2,7 @@ import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { stubbeOffeneBelege } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
-import { bestellungenAntwort } from './hilfen/bestellungen';
+import { bestellungenAntwort, vergangeneAntwort } from './hilfen/bestellungen';
 
 /**
  * Bestellungen: Je Reiter lädt die Seite nur die 25 neuesten Ketten,
@@ -41,7 +41,7 @@ const UEBERFAELLIG = Array.from({ length: 27 }, (_, i) => {
     };
 });
 
-const DATEN = { offeneAnfragen: [], laufendeBestellungen: [...AKTUELL, ...UEBERFAELLIG], abgeschlossen: [], zugeordnet: [], ausgeblendet: [] };
+const DATEN = { offeneAnfragen: [], laufendeBestellungen: [...AKTUELL, ...UEBERFAELLIG], abgeschlossen: [] };
 
 function json(route: Route, body: unknown) {
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
@@ -60,6 +60,7 @@ async function stubApi(page: Page, anfragen: URL[]) {
             anfragen.push(url);
             return json(route, bestellungenAntwort(DATEN, url, HEUTE));
         }
+        if (pfad === '/api/bestellungen-uebersicht/vergangene') return json(route, vergangeneAntwort([], url));
         return json(route, []);
     });
 }
@@ -101,6 +102,29 @@ test.describe('Bestellungen – Mehr laden und Suche über alle', () => {
         await expect(page.getByRole('heading', { level: 3, name: 'Musterbau 30 GmbH' })).toBeVisible();
     });
 
+    test('Liste: „Mehr laden“ lässt die Zeile unter dem Zeiger stehen; der Wechsel zu Karten lädt nicht neu', async ({ page }) => {
+        const anfragen: URL[] = [];
+        await stubApi(page, anfragen);
+        await stubbeOffeneBelege(page);
+        await page.goto('/bestellungen');
+        await page.getByRole('radio', { name: 'Liste' }).click();
+        const zeilen = page.locator('tbody[data-kette-id]');
+        await expect(zeilen).toHaveCount(50);
+
+        const mehr = page.getByRole('button', { name: 'Mehr laden', exact: true });
+        await mehr.scrollIntoViewIfNeeded();
+        const letzte = page.locator(`[data-kette-id="${await zeilen.last().getAttribute('data-kette-id')}"]`);
+        const vorher = (await letzte.boundingBox())!.y;
+        await mehr.click();
+        await expect(zeilen).toHaveCount(57);
+        await expect.poll(async () => Math.abs((await letzte.boundingBox())!.y - vorher)).toBeLessThanOrEqual(2);
+
+        const geladen = anfragen.length;
+        await page.getByRole('radio', { name: 'Karten' }).click();
+        await expect(page.locator('div[data-kette-id]')).toHaveCount(57);
+        expect(anfragen).toHaveLength(geladen);
+    });
+
     test('Suche fragt den Server und findet auch noch nicht geladene Bestellungen', async ({ page }, testInfo) => {
         const anfragen: URL[] = [];
         await stubApi(page, anfragen);
@@ -114,7 +138,8 @@ test.describe('Bestellungen – Mehr laden und Suche über alle', () => {
         await antwort;
         await expect(karten(page)).toHaveCount(1);
         await expect(page.getByRole('heading', { level: 3, name: 'Musterbau 28 GmbH' })).toBeVisible();
-        await expect(page.getByRole('tab', { name: /^Bestellt\s*1$/ })).toBeVisible();
+        // die Zahl am Tab bleibt die der offenen Arbeit
+        await expect(page.getByRole('tab', { name: /^Bestellt\s*57$/ })).toBeVisible();
         await expect(ueberfaellige(page)).toHaveCount(0);
         await expect(page.getByRole('button', { name: 'Mehr laden', exact: true })).toHaveCount(0);
         const suche = anfragen.find(u => u.searchParams.get('suche') === 'AB-1028');
@@ -132,7 +157,7 @@ test.describe('Bestellungen – Mehr laden und Suche über alle', () => {
         await expect(page.getByText('Keine Bestellung passt zu „Gibt es nicht“.')).toBeVisible();
         await designPruefung(page, testInfo, 'bestellungen-suche-ohne-treffer');
 
-        await page.getByRole('button', { name: 'Suche löschen' }).click();
+        await page.getByRole('button', { name: 'Suche beenden' }).click();
         await expect(page.getByText('50 von 57 angezeigt')).toBeVisible();
     });
 });

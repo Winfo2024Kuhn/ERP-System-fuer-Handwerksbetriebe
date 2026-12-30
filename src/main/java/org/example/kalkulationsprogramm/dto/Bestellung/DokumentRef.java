@@ -17,12 +17,16 @@ public class DokumentRef {
     public LocalDate liefertermin;
     /** Wann das Dokument ins System kam – Ersatz, wenn kein Belegdatum erkannt wurde. */
     public LocalDate eingangsDatum;
-    /** Ausgeblendet (z. B. bezahlte Rechnung) – gehört trotzdem zur Kette. */
+    /** Von Hand abgelegt („Ablegen“) – gehört trotzdem zur Kette. */
     public boolean ausgeblendet;
     /** Hat schon Projekt- oder Kostenstellen-Anteile (auch die automatische Standard-Kostenstelle). */
     public boolean zugeordnet;
     /** Als Lagerbestellung markiert – braucht keine Projekt-Zuordnung. */
     public boolean lagerbestellung;
+    /** Als bezahlt markiert (Haken „Bezahlt“ in den Offenen Posten). */
+    public boolean bezahlt;
+    /** Anzahl ausgelesener Positionen (0 = keine erkannt); {@code null} = in dieser Antwort nicht geladen. */
+    public Integer positionenAnzahl;
     public String dateiname;
     public String pdfUrl;
 }

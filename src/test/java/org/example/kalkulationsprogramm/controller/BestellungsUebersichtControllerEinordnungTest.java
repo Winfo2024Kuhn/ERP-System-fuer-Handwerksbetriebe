@@ -17,6 +17,7 @@ import org.example.kalkulationsprogramm.service.LieferantDokumentService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentAbgleich;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
 import org.example.kalkulationsprogramm.service.RechnungsVorschlagService;
+import org.example.kalkulationsprogramm.service.bestelluebersicht.PositionenZaehler;
 import org.springframework.http.HttpStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -74,15 +75,15 @@ class BestellungsUebersichtControllerEinordnungTest {
                 vorschlagService,
                 kettenVorschlagService,
                 lieferantDokumentService,
-                new BestellungsUebersichtService(dokumentRepository, geschaeftsdokumentRepository,
-                        projektAnteilRepository, vorschlagService, kettenVorschlagService),
+                new BestellungsUebersichtService(dokumentRepository,
+                        projektAnteilRepository, vorschlagService, kettenVorschlagService,
+                        mock(PositionenZaehler.class)),
                 null,
                 zugriffService, null);
         lieferant = new Lieferanten();
         lieferant.setId(1L);
         lieferant.setLieferantenname("Max Mustermann GmbH");
         lenient().when(projektAnteilRepository.findAll()).thenReturn(List.of());
-        lenient().when(geschaeftsdokumentRepository.findAll()).thenReturn(List.of());
         lenient().when(zugriffService.sichtbareTypen(any(), any()))
                 .thenReturn(Optional.of(EnumSet.allOf(LieferantDokumentTyp.class)));
         lenient().when(zugriffService.istSichtbar(any(), any())).thenReturn(true);
@@ -299,7 +300,7 @@ class BestellungsUebersichtControllerEinordnungTest {
 
     @Test
     void ausgeblendeteRechnungMachtKetteErledigt() {
-        // Bezahlte Rechnungen werden ausgeblendet – ihr Lieferschein stand früher
+        // Rechnung abgelegt – ihr Lieferschein stand früher
         // trotzdem ewig unter „Rechnung fehlt“.
         LieferantDokument lieferschein = dokument(1L, LieferantDokumentTyp.LIEFERSCHEIN);
         LieferantDokument rechnung = dokument(2L, LieferantDokumentTyp.RECHNUNG);
@@ -310,12 +311,10 @@ class BestellungsUebersichtControllerEinordnungTest {
         var dto = controller.getUebersicht(null, BestellungsUebersichtController.ANZAHL_MAX, null, null).getBody();
 
         assertThat(dto).isNotNull();
+        // Steht unter „Vergangene“ (VergangeneKettenTestfaelle#abgelegteRechnung), hier in keiner Gruppe
         assertThat(dto.laufendeBestellungen()).isEmpty();
-        assertThat(dto.ausgeblendet()).hasSize(1);
-        var kette = dto.ausgeblendet().get(0);
-        assertThat(kette.dokumente()).extracting(d -> d.id, d -> d.ausgeblendet)
-                .containsExactly(org.assertj.core.groups.Tuple.tuple(1L, false),
-                        org.assertj.core.groups.Tuple.tuple(2L, true));
+        assertThat(dto.abgeschlossen()).isEmpty();
+        assertThat(dto.offeneAnfragen()).isEmpty();
     }
 
     @Test
@@ -333,7 +332,6 @@ class BestellungsUebersichtControllerEinordnungTest {
         assertThat(dto).isNotNull();
         assertThat(dto.abgeschlossen()).hasSize(1);
         assertThat(dto.abgeschlossen().get(0).dokumente()).hasSize(3);
-        assertThat(dto.ausgeblendet()).isEmpty();
     }
 
     @Test
@@ -355,8 +353,10 @@ class BestellungsUebersichtControllerEinordnungTest {
         var dto = controller.getUebersicht(null, BestellungsUebersichtController.ANZAHL_MAX, null, null).getBody();
 
         assertThat(dto).isNotNull();
-        assertThat(dto.zugeordnet()).hasSize(1);
-        assertThat(dto.ausgeblendet()).extracting(k -> k.dokumente().get(0).id).containsExactly(3L);
+        // Zugeordnete Rechnung und abgelegtes Angebot sind vergangen, stehen also in keiner Gruppe
+        // (unter „Vergangene“: VergangeneKettenTestfaelle)
+        assertThat(dto.abgeschlossen()).isEmpty();
+        assertThat(dto.offeneAnfragen()).isEmpty();
         // Nur die AB ist ausgeblendet, der Lieferschein nicht -> weiter laufend
         assertThat(dto.laufendeBestellungen()).hasSize(1);
         assertThat(dto.laufendeBestellungen().get(0).dokumente()).hasSize(2);

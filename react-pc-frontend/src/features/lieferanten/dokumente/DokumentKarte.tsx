@@ -9,7 +9,7 @@ import { cn } from '../../../lib/utils';
 import { formatEur } from '../../../lib/dezimalZahl';
 import { formatDatum } from '../../../lib/datum';
 import { getConfig } from './dokumentTypConfig';
-import { AusgeblendetBadge, AusgeblendetInfo } from './Ausgeblendet';
+import { AbgelegtBadge, AbgelegtInfo } from './Abgelegt';
 import { ZuordnungsAnzeige } from './ZuordnungsAnzeige';
 import { ERechnungHinweis } from './ERechnungHinweis';
 
@@ -53,8 +53,8 @@ export function DokumentKarte({ dokument, onBearbeiten, onNavigate, onZuKetteZuo
                 <div className="flex items-center gap-1">
                     {dokument.ausgeblendet && (
                         <span className="inline-flex items-center gap-0.5">
-                            <AusgeblendetBadge />
-                            <AusgeblendetInfo />
+                            <AbgelegtBadge />
+                            <AbgelegtInfo />
                         </span>
                     )}
                     {confidence !== undefined && (

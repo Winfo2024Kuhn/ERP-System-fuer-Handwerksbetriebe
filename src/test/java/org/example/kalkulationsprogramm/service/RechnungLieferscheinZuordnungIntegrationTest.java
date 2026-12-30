@@ -26,6 +26,9 @@ import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfungSperreRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
+import org.example.kalkulationsprogramm.service.bestelluebersicht.PositionenZaehler;
+import org.example.kalkulationsprogramm.service.bestelluebersicht.VergangeneBestellungenService;
+import org.example.kalkulationsprogramm.util.SeitenAnfrage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -72,6 +75,7 @@ import jakarta.persistence.EntityManager;
         org.example.kalkulationsprogramm.service.scan.LieferantVorschlaege.class,
         org.example.kalkulationsprogramm.service.scan.ScanZugriff.class,
         BestellungsUebersichtController.class, BestellungsUebersichtService.class,
+        VergangeneBestellungenService.class, PositionenZaehler.class,
         LieferantDokumentPositionService.class, LieferantDokumentPositionLeser.class,
         LieferantDokumentZuordnungService.class, LieferantDokumentDateiService.class,
         RechnungLieferscheinZuordnungIntegrationTest.Konfiguration.class })
@@ -103,6 +107,7 @@ class RechnungLieferscheinZuordnungIntegrationTest {
     @Autowired private RechnungsVorschlagService vorschlagService;
     @Autowired private BelegKiAnalyseService belegKiAnalyseService;
     @Autowired private BestellungsUebersichtService uebersichtService;
+    @Autowired private VergangeneBestellungenService vergangeneService;
     @Autowired private SystemSettingsService systemSettingsService;
     @Autowired private BestellungsUebersichtController uebersichtController;
     @Autowired private LieferantDokumentRepository dokumentRepository;
@@ -297,8 +302,10 @@ class RechnungLieferscheinZuordnungIntegrationTest {
 
         assertThat(dto).isNotNull();
         assertThat(dto.laufendeBestellungen()).isEmpty();
-        assertThat(dto.ausgeblendet()).hasSize(1);
-        var kette = dto.ausgeblendet().get(0);
+        var vergangen = vergangeneService.lade(EnumSet.allOf(LieferantDokumentTyp.class),
+                VergangeneBestellungenService.Filter.OHNE, SeitenAnfrage.von(0, 25, 100, null));
+        assertThat(vergangen.gesamt()).isEqualTo(1);
+        var kette = vergangen.eintraege().getFirst();
         assertThat(kette.dokumente()).extracting(d -> d.id).containsExactlyInAnyOrder(ls.getId(), rechnung.getId());
         assertThat(kette.verbindungen())
                 .containsExactly(new Verbindung(rechnung.getId(), ls.getId()));
@@ -318,7 +325,8 @@ class RechnungLieferscheinZuordnungIntegrationTest {
 
         assertThat(dto).isNotNull();
         assertThat(dto.abgeschlossen()).hasSize(1);
-        assertThat(dto.ausgeblendet()).isEmpty();
+        assertThat(vergangeneService.lade(EnumSet.allOf(LieferantDokumentTyp.class),
+                VergangeneBestellungenService.Filter.OHNE, SeitenAnfrage.von(0, 25, 100, null)).gesamt()).isZero();
         assertThat(dto.abgeschlossen().get(0).verbindungen()).containsExactlyInAnyOrder(
                 new Verbindung(bezahlt.getId(), ab.getId()),
                 new Verbindung(offen.getId(), ab.getId()));

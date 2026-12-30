@@ -1,8 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AlertCircle, ChevronDown, ChevronRight } from 'lucide-react';
 import { useToast } from '../../components/ui/toast';
-import { formatMenge, type DokumentPosition } from '../../components/zuordnung/positionen';
-import { formatBetrag } from '../../lib/dezimalZahl';
+import type { DokumentPosition } from '../../components/zuordnung/positionen';
+import { PositionenZeilen } from './PositionenZeilen';
 import {
     POSITIONEN_FEHLER_TEXT,
     abonnierePositionen,
@@ -11,6 +11,7 @@ import {
     positionTrifftSuche,
     positionenStand,
 } from './dokumentPositionen';
+import { euro, mengeMitEinheit, positionsZusatz, strich } from './positionenTexte';
 
 type Zustand =
     | { art: 'laden' }
@@ -50,19 +51,6 @@ function useDokumentPositionen(dokumentId: number): Zustand {
     return ergebnis?.schluessel === schluessel ? ergebnis.zustand : { art: 'laden' };
 }
 
-const strich = (wert: string | null | undefined) => (wert && wert.trim() ? wert : '–');
-
-function mengeMitEinheit(position: DokumentPosition): string {
-    if (position.menge == null) return '–';
-    const menge = formatMenge(position.menge);
-    return position.mengeneinheit ? `${menge} ${position.mengeneinheit}` : menge;
-}
-
-function euro(wert: number | null | undefined): string {
-    const text = formatBetrag(wert);
-    return text === '–' ? text : `${text} €`;
-}
-
 interface PositionenKnopfProps {
     offen: boolean;
     onUmschalten: () => void;
@@ -97,6 +85,31 @@ export function PositionenKnopf({ offen, onUmschalten, dokumentName, bereichId, 
     );
 }
 
+interface ArtikelKnopfProps extends PositionenKnopfProps {
+    /** Erkannte Artikel laut Server: 0 = keine, null = nicht bekannt (Knopf ohne Zahl). */
+    anzahl: number | null;
+}
+
+/** Wie {@link PositionenKnopf}, aber sichtbar beschriftet: „4 Artikel“. Ohne erkannte Artikel steht dort nur ein Hinweis. */
+export function ArtikelKnopf({ anzahl, offen, onUmschalten, dokumentName, bereichId, className = '' }: ArtikelKnopfProps) {
+    if (anzahl === 0) return <span className={`text-xs text-slate-500 ${className}`}>Keine Artikel erkannt</span>;
+    const Icon = offen ? ChevronDown : ChevronRight;
+    const text = anzahl === null ? 'Artikel' : `${anzahl} Artikel`;
+    return (
+        <button
+            type="button"
+            onClick={onUmschalten}
+            aria-expanded={offen}
+            aria-controls={offen ? bereichId : undefined}
+            aria-label={`${text} von ${dokumentName} ${offen ? 'ausblenden' : 'anzeigen'}`}
+            className={`inline-flex flex-shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded px-1.5 py-1 text-xs font-medium tabular-nums text-slate-700 transition-colors hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 ${className}`}
+        >
+            <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+            {text}
+        </button>
+    );
+}
+
 interface DokumentPositionenListeProps {
     /** Geschäftsdokument-ID des Lieferanten-Dokuments. */
     dokumentId: number;
@@ -106,6 +119,10 @@ interface DokumentPositionenListeProps {
     id?: string;
     /** Schmale Spalte (Kette in einer Karte): Art.-Nr. steht grau unter der Bezeichnung statt in eigener Spalte. */
     kompakt?: boolean;
+    /** `zeilen`: ohne Tabelle, für schmale Karten, in denen fünf Spalten nicht nebeneinander passen. */
+    darstellung?: 'tabelle' | 'zeilen';
+    /** Nur mit `zeilen`: so viele Artikel zuerst, der Rest hinter „Alle … anzeigen“. */
+    zuerst?: number;
     className?: string;
 }
 
@@ -114,7 +131,7 @@ interface DokumentPositionenListeProps {
  * Menge, Einzelpreis, Gesamt netto. Werkstoff, Charge und Abmessung stehen grau unter
  * der Bezeichnung, wenn das Dokument welche hat (bei Werkstoffzeugnissen der Normalfall).
  */
-export function DokumentPositionenListe({ dokumentId, suchbegriff, id, kompakt = false, className = '' }: DokumentPositionenListeProps) {
+export function DokumentPositionenListe({ dokumentId, suchbegriff, id, kompakt = false, darstellung = 'tabelle', zuerst, className = '' }: DokumentPositionenListeProps) {
     const zustand = useDokumentPositionen(dokumentId);
 
     if (zustand.art === 'laden') {
@@ -135,6 +152,9 @@ export function DokumentPositionenListe({ dokumentId, suchbegriff, id, kompakt =
     if (zustand.positionen.length === 0) {
         return <p id={id} className={`text-xs text-slate-500 ${className}`}>Keine Artikelpositionen erkannt.</p>;
     }
+    if (darstellung === 'zeilen') {
+        return <PositionenZeilen id={id} positionen={zustand.positionen} suchbegriff={suchbegriff} zuerst={zuerst} className={className} />;
+    }
 
     return (
         <div id={id} className={`overflow-x-auto ${className}`}>
@@ -152,13 +172,7 @@ export function DokumentPositionenListe({ dokumentId, suchbegriff, id, kompakt =
                 <tbody className="divide-y divide-slate-100">
                     {zustand.positionen.map(position => {
                         const treffer = positionTrifftSuche(position, suchbegriff);
-                        const artikelnummer = position.externeArtikelnummer?.trim();
-                        const zusatz = [
-                            kompakt && artikelnummer && `Art.-Nr. ${artikelnummer}`,
-                            position.werkstoff?.trim() && `Werkstoff ${position.werkstoff.trim()}`,
-                            position.charge?.trim() && `Charge ${position.charge.trim()}`,
-                            position.abmessung?.trim() && `Abmessung ${position.abmessung.trim()}`,
-                        ].filter(Boolean).join(' · ');
+                        const zusatz = positionsZusatz(position, kompakt);
                         return (
                             <tr key={position.id} className={treffer ? 'bg-rose-50' : undefined} data-treffer={treffer ? '' : undefined}>
                                 <td className="py-1 pr-2 align-top tabular-nums">{position.positionNr}</td>

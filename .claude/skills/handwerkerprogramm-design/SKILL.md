@@ -143,6 +143,8 @@ Dieselbe Handlung heißt überall im Programm gleich, auf dem PC und auf dem Han
 | Statt eines gewählten Werts einen anderen auswählen (Kunde, Telefon, Zuordnung, Projekt) | **Wechseln** (aria-label „Kunde wechseln“) | Ändern, Anders wählen |
 | Neuen eigenständigen Eintrag beginnen | **Neuer/Neue/Neues …** („Neuer Kunde“) | „… anlegen“, „… erstellen“, „Hinzufügen“ |
 | Etwas zu einem bestehenden Eintrag dazugeben (Position, Bild, Kategorie) | **… hinzufügen** | „… anlegen“, „Neu“ |
+| Bestellung oder Beleg weglegen, ohne etwas zu löschen (Zustand „abgelegt“) | **Ablegen** | Ausblenden, Archivieren, Erledigt |
+| Abgelegtes wieder nach vorne holen | **Zurückholen** | Wieder einblenden, Wiederherstellen |
 | Aus einem Dokument ein anderes machen (Angebot → Rechnung) | **… erstellen** („Rechnung erstellen“) | „… anlegen“, „Umwandeln“, „Generieren“ |
 
 - **Übernehmen** gibt es nur, wenn ein Wert in ein noch offenes Formular eingesetzt wird, ohne dass schon gespeichert wird (z. B. KI-Vorschlag oder Adresse aus einer Auswahl ins Formular). Schreibt der Klick in die Datenbank, heißt er „Speichern“.

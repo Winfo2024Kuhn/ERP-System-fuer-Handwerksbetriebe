@@ -92,7 +92,7 @@ Für den Speicherort gibt es analog `getEffektiverGespeicherterDateiname()`. Das
 | `originalXmlDateiname` | `String` | Gespeicherter Dateiname der Original-XML einer E-Rechnung, sonst `null` (V460) |
 | `lesefassung` | `boolean` | `true`: die Anzeige-Datei ist die aus der XML erzeugte Lesefassung (V460) |
 | `uploadDatum` | `LocalDateTime` | Zeitpunkt des Imports |
-| `ausgeblendet` | `boolean` | In der Bestellübersicht ausgeblendet |
+| `ausgeblendet` | `boolean` | In der Bestellübersicht von Hand abgelegt („Ablegen“, siehe [BESTELLWESEN.md](BESTELLWESEN.md) 7.2) |
 | `uploadedBy` | `Mitarbeiter` (FK) | Hochladender Mitarbeiter |
 | `beleg` | `Beleg` (FK) | Optionaler Beleg aus „Belege & Kasse“ |
 | `geschaeftsdaten` | `LieferantGeschaeftsdokument` (1:1) | Ausgelesene Geschäftsdaten |

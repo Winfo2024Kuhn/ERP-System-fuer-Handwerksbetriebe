@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { CheckCircle2, CircleDashed, EyeOff, Package } from 'lucide-react';
+import { CheckCircle2, CircleDashed, Archive, Package } from 'lucide-react';
 import { InfoAbschnitt, InfoButton } from '../../components/ui/info-button';
 import { cn } from '../../lib/utils';
 import { parseIsoDatum } from './bestellungenListe';
@@ -9,7 +9,7 @@ const STATUS: Record<RechnungsStatus, { text: string; Icon: typeof CheckCircle2;
     offen: { text: 'offen', Icon: CircleDashed, klasse: 'text-amber-700' },
     zugeordnet: { text: 'zugeordnet', Icon: CheckCircle2, klasse: 'text-emerald-700' },
     lager: { text: 'Lager', Icon: Package, klasse: 'text-slate-600' },
-    ausgeblendet: { text: 'ausgeblendet', Icon: EyeOff, klasse: 'text-slate-500' },
+    ausgeblendet: { text: 'abgelegt', Icon: Archive, klasse: 'text-slate-500' },
 };
 
 const formatDatum = (dokument: LeistenDokument): string => {
@@ -57,7 +57,7 @@ export function RechnungsLeiste({ rechnungen, aktivId, onWaehlen, autoFokus }: R
                     </InfoAbschnitt>
                     <InfoAbschnitt titel="Was bewirkt das?">
                         <p>
-                            Die Bestellung wechselt erst in den Reiter ‚Erledigt‘, wenn jede Rechnung zugeordnet oder als
+                            Die Bestellung wechselt erst in den Reiter „Vergangene“, wenn jede Rechnung zugeordnet oder als
                             Lagerbestellung markiert ist. Schon zugeordnete Rechnungen kannst du hier ansehen und ändern.
                         </p>
                     </InfoAbschnitt>

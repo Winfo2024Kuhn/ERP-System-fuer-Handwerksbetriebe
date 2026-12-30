@@ -17,8 +17,15 @@ export interface KettenBeleg {
     liefertermin: string | null;
     dateiname: string;
     pdfUrl: string | null;
-    /** Ausgeblendete Belege bleiben in der Kette sichtbar, nur gedämpft. */
+    /** Von Hand abgelegt. Der Beleg bleibt in der Kette sichtbar, nur gedämpft. */
     ausgeblendet?: boolean;
+    /** Hat schon Projekt- oder Kostenstellen-Anteile (fehlt bei älteren Antworten = nein). */
+    zugeordnet?: boolean;
+    /** Als Lagerbestellung markiert (fehlt bei älteren Antworten = nein). */
+    lagerbestellung?: boolean;
+    /** Erkannte Artikel auf dem Beleg: 0 = keine, null oder fehlend = nicht bekannt. */
+    positionenAnzahl?: number | null;
+    bezahlt?: boolean;
 }
 
 export interface RechnungsVorschlag {
@@ -79,11 +86,23 @@ export function rueckfrage(vorschlag: RechnungsVorschlag): Rueckfrage | null {
     return { title: 'Rechnung wirklich zuordnen?', message: rueckfrageText(vorschlag), confirmLabel: 'Zuordnen', variant: 'warning' };
 }
 
+/** Gründe, die gegen den Vorschlag sprechen, und reine Zeitabstände (Texte aus dem Abgleich des Servers). */
+const KEINE_UEBEREINSTIMMUNG = /^(?:Andere|Datum fehlt|Datum passt nicht|Liegt zeitlich zu weit|\d+ Tage? (?:danach|Abstand))/;
+const GLEICHER_LIEFERANT = 'Gleicher Lieferant';
+
+/** Was wirklich übereinstimmt. „Gleicher Lieferant“ steht nur da, wenn es sonst nichts gibt. */
+export function uebereinstimmungen(gruende: readonly string[]): string[] {
+    const passend = gruende.filter(grund => !KEINE_UEBEREINSTIMMUNG.test(grund));
+    const ohneLieferant = passend.filter(grund => grund !== GLEICHER_LIEFERANT);
+    return ohneLieferant.length > 0 ? ohneLieferant : passend;
+}
+
 export function rueckfrageText(vorschlag: RechnungsVorschlag): string {
     const nummer = vorschlag.rechnung.dokumentNummer ?? vorschlag.rechnung.dateiname;
-    const grund = vorschlag.eindeutig
-        ? `Die Trefferquote liegt nur bei ${formatiereQuote(vorschlag.trefferquote)}.`
-        : 'Eine andere Rechnung passt genauso gut.';
+    const gleich = uebereinstimmungen(vorschlag.gruende).join(', ');
+    const grund = !vorschlag.eindeutig
+        ? 'Eine andere Rechnung passt genauso gut.'
+        : gleich ? `Es stimmt nur wenig überein: ${gleich}.` : 'Es stimmt fast nichts überein.';
     return `${grund} Rechnung ${nummer} trotzdem dieser Bestellung zuordnen? Falls es nicht passt, lässt sie sich später wieder abhängen.`;
 }
 

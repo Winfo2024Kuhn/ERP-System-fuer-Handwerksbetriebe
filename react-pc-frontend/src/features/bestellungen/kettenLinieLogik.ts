@@ -53,6 +53,11 @@ export function alsKettenTyp(typ: string | null | undefined): KettenDokumentTyp 
     return typ && BEKANNTE_TYPEN.has(typ) ? (typ as KettenDokumentTyp) : 'SONSTIG';
 }
 
+/** „Lieferschein LS-1“ – ohne Nummer nur die Art. */
+export function belegTitel(dok: { typ: KettenDokumentTyp; dokumentNummer: string | null }): string {
+    return `${KETTEN_LABELS[alsKettenTyp(dok.typ)]}${dok.dokumentNummer ? ` ${dok.dokumentNummer}` : ''}`;
+}
+
 const RECHNUNGS_TYPEN: ReadonlySet<KettenDokumentTyp> = new Set(['RECHNUNG', 'GUTSCHRIFT']);
 
 /** Begleitpapiere gehören zur Lieferung, sind aber selbst keine Bestellstufe (keine Rechnung hängt an ihnen). */
@@ -68,6 +73,11 @@ const STUFE: Record<KettenDokumentTyp, number> = {
     RECHNUNG: 6,
     GUTSCHRIFT: 7,
 };
+
+/** Wievielter Schritt im Ablauf eine Dokumentart ist (Angebot = 1 … Gutschrift = 7). */
+export function ablaufStufe(typ: KettenDokumentTyp): number {
+    return STUFE[typ];
+}
 
 export function istRechnungsTyp(typ: KettenDokumentTyp): boolean {
     return RECHNUNGS_TYPEN.has(typ);
