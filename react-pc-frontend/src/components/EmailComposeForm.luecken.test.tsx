@@ -320,7 +320,7 @@ describe('EmailComposeForm – Anhänge', () => {
 
         await userEvent.click(screen.getByRole('button', { name: 'Vorschau für foto.png' }));
         expect(screen.getByRole('img', { name: 'foto.png' })).toHaveAttribute('src', 'blob:vorschau');
-        await userEvent.click(screen.getByRole('button', { name: 'Bildvorschau schließen' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Vorschau schließen' }));
 
         await userEvent.click(screen.getByRole('button', { name: 'angebot.pdf entfernen' }));
         expect(screen.queryByText('angebot.pdf')).not.toBeInTheDocument();
@@ -361,7 +361,7 @@ describe('EmailComposeForm – Anhänge', () => {
         render(<EmailComposeForm onClose={() => {}} projektId={41} />);
 
         await userEvent.click(await screen.findByRole('button', { name: /Dateien aus Projekt hinzufügen/ }));
-        const auswahl = screen.getByText('Projekt-Dateien').closest('div.flex.h-\\[82vh\\]') as HTMLElement;
+        const auswahl = screen.getByRole('dialog', { name: 'Projekt-Dateien' });
         await userEvent.click(within(auswahl).getByText('Planungsdokumente'));
         await userEvent.click(within(auswahl).getByText('Bautagebuch'));
         const checkboxAufmass = within(auswahl).getByText('aufmass.pdf').closest('label')!.querySelector('input')!;

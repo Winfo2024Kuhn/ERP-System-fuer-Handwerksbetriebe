@@ -321,7 +321,7 @@ describe('EmailComposeForm – Einzelversand', () => {
         expect(screen.getByText(/Höchstens 50 Empfänger pro Sammel-Mail\. Eingetragen sind 51\./)).toBeInTheDocument();
         const senden = screen.getByRole('button', { name: /E-Mail senden/ });
         expect(senden).toBeDisabled();
-        expect(senden).toHaveAttribute('title', 'Höchstens 50 Empfänger pro Sammel-Mail.');
+        expect(senden).toHaveAccessibleDescription('Höchstens 50 Empfänger pro Sammel-Mail.');
         // Ohne Einzelversand gilt die Grenze nicht.
         await userEvent.click(screen.getByLabelText(/Als Rundmail verschicken/));
         expect(senden).toBeEnabled();

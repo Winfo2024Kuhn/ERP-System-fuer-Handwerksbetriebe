@@ -1,4 +1,6 @@
 import { EINZELVERSAND_ZU_VIELE } from '../einzelversand';
+import { ANHANG_ZU_GROSS } from './anhangGrenze';
+import { BETREFF_FEHLT, EMPFAENGER_FEHLT } from './emailVersandPruefung';
 
 /** Lieferant aus „Bestellanfrage: Musterhandel GmbH“; leer, wenn der Betreff keiner ist. */
 function bestellEmpfaenger(betreff: string): string {
@@ -39,8 +41,8 @@ export function emailComposeUntertitel({ vorgang, betreff }: UntertitelAngaben):
 export const KI_SCHREIBT_NOCH = 'Die KI schreibt noch.';
 
 export interface SendenZustand {
-    /** Senden, Speichern, Bilder verkleinern oder Dokumente laden läuft gerade. */
-    beschaeftigt: boolean;
+    /** Was gerade läuft (siehe `verlassenSperrGrund`); `null` = nichts. */
+    beschaeftigt: string | null;
     originalAnhaengeLaden: boolean;
     empfaengerFehlt: boolean;
     betreffFehlt: boolean;
@@ -53,15 +55,20 @@ export interface SendenZustand {
     kundeLaedt: boolean;
 }
 
-/** Ob „E-Mail senden“ gesperrt ist und welcher Tooltip den Grund nennt. */
+/** Ob „E-Mail senden“ gesperrt ist und welcher Grund daneben steht. */
 export function sendenSperre(zustand: SendenZustand, pflichtanhangHinweis?: string): { gesperrt: boolean; hinweis?: string } {
-    const gesperrt = zustand.beschaeftigt || zustand.originalAnhaengeLaden || zustand.empfaengerFehlt
+    const gesperrt = zustand.beschaeftigt !== null || zustand.originalAnhaengeLaden || zustand.empfaengerFehlt
         || zustand.betreffFehlt || zustand.anhaengeZuGross || zustand.zuVieleEmpfaenger || zustand.pflichtanhangFehlt
         || zustand.kiSchreibt || zustand.kundeLaedt;
     const hinweis = zustand.kiSchreibt ? KI_SCHREIBT_NOCH
+        : zustand.beschaeftigt !== null ? zustand.beschaeftigt
         : zustand.kundeLaedt ? 'Die Kundendaten werden noch geladen.'
         : zustand.zuVieleEmpfaenger ? EINZELVERSAND_ZU_VIELE
         : zustand.pflichtanhangFehlt ? pflichtanhangHinweis
+        : zustand.empfaengerFehlt && zustand.betreffFehlt ? 'Bitte Empfänger und Betreff angeben.'
+        : zustand.empfaengerFehlt ? EMPFAENGER_FEHLT
+        : zustand.betreffFehlt ? BETREFF_FEHLT
+        : zustand.anhaengeZuGross ? ANHANG_ZU_GROSS
         : zustand.originalAnhaengeLaden ? 'Die Anhänge der Original-Mail werden noch geladen.'
         : undefined;
     return { gesperrt, hinweis };

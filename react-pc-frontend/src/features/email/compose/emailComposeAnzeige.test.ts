@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EINZELVERSAND_ZU_VIELE } from '../einzelversand';
+import { ANHANG_ZU_GROSS } from './anhangGrenze';
 import {
     emailComposeTitel, emailComposeUntertitel, sendenSperre, verlassenSperrGrund, type SendenZustand,
 } from './emailComposeAnzeige';
@@ -43,7 +44,7 @@ describe('emailComposeUntertitel', () => {
 
 describe('sendenSperre', () => {
     const frei: SendenZustand = {
-        beschaeftigt: false, originalAnhaengeLaden: false, empfaengerFehlt: false, betreffFehlt: false,
+        beschaeftigt: null, originalAnhaengeLaden: false, empfaengerFehlt: false, betreffFehlt: false,
         anhaengeZuGross: false, zuVieleEmpfaenger: false, pflichtanhangFehlt: false, kiSchreibt: false,
         kundeLaedt: false,
     };
@@ -53,9 +54,19 @@ describe('sendenSperre', () => {
     });
 
     it.each([
-        ['beschaeftigt'], ['empfaengerFehlt'], ['betreffFehlt'], ['anhaengeZuGross'],
-    ] as const)('sperrt bei %s ohne eigenen Hinweis', (feld) => {
-        expect(sendenSperre({ ...frei, [feld]: true })).toEqual({ gesperrt: true, hinweis: undefined });
+        [{ empfaengerFehlt: true }, 'Bitte Empfänger angeben.'],
+        [{ betreffFehlt: true }, 'Bitte Betreff angeben.'],
+        [{ empfaengerFehlt: true, betreffFehlt: true }, 'Bitte Empfänger und Betreff angeben.'],
+        [{ anhaengeZuGross: true }, ANHANG_ZU_GROSS],
+        [{ anhaengeZuGross: true, betreffFehlt: true }, 'Bitte Betreff angeben.'],
+        [{ beschaeftigt: 'Bilder werden verkleinert…' }, 'Bilder werden verkleinert…'],
+        [{ beschaeftigt: 'Dateien werden angehängt…', betreffFehlt: true }, 'Dateien werden angehängt…'],
+    ] satisfies [Partial<SendenZustand>, string][])('sperrt bei %j und sagt, was zu tun ist', (zustand, hinweis) => {
+        expect(sendenSperre({ ...frei, ...zustand })).toEqual({ gesperrt: true, hinweis });
+    });
+
+    it('sperrt bei fehlendem Pflichtanhang auch ohne eigenen Hinweis', () => {
+        expect(sendenSperre({ ...frei, pflichtanhangFehlt: true })).toEqual({ gesperrt: true, hinweis: undefined });
     });
 
     it('erklärt zu viele Empfänger vor fehlendem Pflichtanhang und ladenden Anhängen', () => {

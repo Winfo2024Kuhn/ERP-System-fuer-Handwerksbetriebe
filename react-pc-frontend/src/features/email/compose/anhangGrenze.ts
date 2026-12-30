@@ -36,8 +36,23 @@ export const formatFileSize = (bytes: number): string => {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 };
 
-export const isImageAttachment = (file: File): boolean =>
-    file.type.startsWith('image/') || /\.(jpe?g|png|gif|webp|bmp)$/i.test(file.name);
+const RASTERBILD_TYPEN: Record<string, string> = {
+    jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp',
+};
+
+/**
+ * Sicherer Bildtyp für die Vorschau, `null` = kein Rasterbild. Die Endung zählt vor dem gemeldeten
+ * Typ: Eine als .png benannte Webseite bekäme sonst eine Adresse im Programm, die ihr Skript ausführt.
+ * SVG bleibt draußen, weil es selbst Skripte enthalten kann.
+ */
+export function rasterbildTyp(file: File): string | null {
+    const endung = file.name.split('.').pop()?.toLowerCase() ?? '';
+    const typ = file.type.toLowerCase();
+    if (endung === 'svg' || typ.startsWith('image/svg')) return null;
+    return RASTERBILD_TYPEN[endung] ?? (typ.startsWith('image/') ? typ : null);
+}
+
+export const isImageAttachment = (file: File): boolean => rasterbildTyp(file) !== null;
 
 export const isPdfAttachment = (file: File): boolean =>
     file.type === 'application/pdf' || /\.pdf$/i.test(file.name);

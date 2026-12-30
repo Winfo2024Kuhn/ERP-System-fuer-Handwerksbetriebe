@@ -104,7 +104,7 @@ describe('EmailComposeForm – Wechsel zu einem anderen Kunden', () => {
         halte('/api/kunden/9/ansprechpartner');
         await wechsleZu(user, 'Balkon');
         expect(sendeknopf()).toBeDisabled();
-        expect(sendeknopf()).toHaveAttribute('title', 'Die Kundendaten werden noch geladen.');
+        expect(sendeknopf()).toHaveAccessibleDescription('Die Kundendaten werden noch geladen.');
         await freigeben('/api/projekte/77');
         expect(sendeknopf()).toBeDisabled();
         // Kein Zwischenstand mit der allgemeinen Adresse, bevor die Hauptperson bekannt ist.

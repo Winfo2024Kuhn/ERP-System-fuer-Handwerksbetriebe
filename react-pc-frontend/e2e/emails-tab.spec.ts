@@ -328,6 +328,58 @@ test.describe('E-Mail-Reiter in der Anfrage', () => {
         await expect(antwortenImKopf).toBeFocused();
         expect(stand.entwurfGespeichert).toBe(1);
     });
+
+    test('Fenster des Formulars liegen über „Neue E-Mail“ und über dem Verlauf, Escape schließt nur sie', async ({ page }, testInfo) => {
+        const stand = await stubbeApi(page);
+        // Verlauf ohne Entwurf: „Antworten“ im Kopf nimmt den letzten Eintrag
+        stand.entwurfGeloescht = true;
+        await page.goto(`/anfragen?anfrageId=${ANFRAGE_ID}&tab=emails`);
+
+        // „Neue E-Mail“: Anfrage-Dateien und Vorschau. Der Klick aufs X trifft nur, wenn das Fenster oben liegt.
+        await page.getByRole('button', { name: 'Neue E-Mail' }).click();
+        const dateienKnopf = page.getByRole('button', { name: 'Dateien aus Anfrage hinzufügen' });
+        await dateienKnopf.click();
+        const dateien = page.getByRole('dialog', { name: 'Anfrage-Dateien' });
+        await designPruefung(page, testInfo, 'emails-tab-anfrage-dateien', { primaerAktion: dateien.getByRole('button', { name: 'Auswahl übernehmen' }) });
+        await dateien.getByRole('button', { name: 'Fenster schließen' }).click();
+        await expect(dateien).toBeHidden();
+        await expect(dateienKnopf).toBeFocused();
+
+        await page.locator('input[type=file]').setInputFiles({ name: 'skizze.png', mimeType: 'image/png', buffer: PIXEL_PNG });
+        const ansehen = page.getByRole('button', { name: 'Vorschau für skizze.png' });
+        await ansehen.click();
+        const vorschau = page.getByRole('dialog', { name: 'skizze.png' });
+        await expect(vorschau.getByRole('button', { name: 'Vorschau schließen' })).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(vorschau).toBeHidden();
+        await expect(ansehen).toBeFocused();
+        await page.getByRole('button', { name: 'Schließen', exact: true }).click();
+        await expect(ansehen).toBeHidden();
+
+        // Antwort im Verlauf mit offener Lücke: Rückfrage über dem Dialog, danach steht der Cursor in der Lücke
+        await page.getByRole('button', { name: BETREFF, exact: true }).click();
+        await page.getByRole('dialog', { name: BETREFF }).getByRole('button', { name: 'Antworten', exact: true }).first().click();
+        const antwort = page.getByRole('dialog', { name: 'Antwort', exact: true });
+        const nachricht = antwort.getByRole('textbox', { name: 'Nachricht' });
+        await expect(nachricht).toBeFocused();
+        await page.keyboard.type('Wir kommen am [Termin eintragen].');
+        const senden = antwort.getByRole('button', { name: /E-Mail senden/ });
+        await senden.click();
+        const frage = page.getByRole('dialog', { name: 'Da fehlt noch etwas' });
+        const ausfuellen = frage.getByRole('button', { name: 'Lücke ausfüllen' });
+        await expect(ausfuellen).toBeFocused();
+        await designPruefung(page, testInfo, 'emails-tab-luecke-rueckfrage', { primaerAktion: ausfuellen });
+        await page.keyboard.press('Escape');
+        await expect(frage).toBeHidden();
+        await expect(antwort).toBeVisible();
+        await expect(senden).toBeFocused();
+
+        await senden.click();
+        await ausfuellen.click();
+        await expect(nachricht).toBeFocused();
+        await page.keyboard.type('Dienstag');
+        await expect(nachricht).toContainText('Wir kommen am Dienstag.');
+    });
 });
 
 test.describe('E-Mail-Reiter beim Kunden', () => {

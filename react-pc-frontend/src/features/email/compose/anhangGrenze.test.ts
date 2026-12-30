@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_ATTACHMENT_BYTES, formatFileSize, isImageAttachment, isPdfAttachment, neuerAnhang, passendeAnhaenge } from './anhangGrenze';
+import { MAX_ATTACHMENT_BYTES, formatFileSize, isImageAttachment, isPdfAttachment, neuerAnhang, passendeAnhaenge, rasterbildTyp } from './anhangGrenze';
 
 describe('anhangGrenze', () => {
     it('gibt jedem Anhang eine feste, eindeutige Kennung', () => {
@@ -17,6 +17,19 @@ describe('anhangGrenze', () => {
         expect(isPdfAttachment(new File([''], 'x', { type: 'application/pdf' }))).toBe(true);
         expect(formatFileSize(10)).toBe('1 KB');
         expect(formatFileSize(3 * 1024 * 1024)).toBe('3.0 MB');
+    });
+
+    it.each([
+        ['foto.JPG', '', 'image/jpeg'],
+        ['x.png', 'text/html', 'image/png'],
+        ['ohne-endung', 'image/webp', 'image/webp'],
+        ['handy.heic', 'image/heic', 'image/heic'],
+        ['logo.svg', 'image/svg+xml', null],
+        ['logo.svg', 'image/png', null],
+        ['logo', 'IMAGE/SVG+XML', null],
+        ['liste.html', 'text/html', null],
+    ])('zeigt %s (%s) als %s', (name, type, erwartet) => {
+        expect(rasterbildTyp(new File([''], name, { type }))).toBe(erwartet);
     });
 
     it('nimmt nur so viele Dateien an, wie in die Grenze passen', () => {

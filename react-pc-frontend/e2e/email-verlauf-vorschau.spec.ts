@@ -1,18 +1,21 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
+import { MINI_PDF } from './hilfen/firmendokumente';
 
 /**
  * Verlauf im E-Mail-Center mit eingehender Mail (Rose), eigener Antwort (Slate, nicht
  * mehr Grün) und Entwurf (Amber, Papierkorb mit Namen). Ein Foto-Anhang öffnet den
  * ImageViewer als eigenes Fenster: Name = Dateiname, Fokus auf „Schließen“, Entf löscht
  * nichts, Escape schließt nur die Vorschau und gibt den Fokus an den Anhang zurück.
+ * PDFs verhalten sich genauso (gemeinsame Dokumentvorschau).
  *
  * /api ist gestubbt, kein Backend; nur Dummy-Daten (DSGVO): Max Mustermann.
  */
 
 const BETREFF = 'Geländer Baustelle Mustermann';
 const FOTO = 'Max-Mustermann-Baustelle.jpg';
+const PDF_NAME = 'Zeichnung Geländer.pdf';
 const POSTFACH = { id: 3, emailAdresse: 'info@musterbetrieb.example', anzeigename: 'Musterbetrieb' };
 
 /** Ein ruhiges Platzhalterbild statt eines echten Fotos. */
@@ -22,13 +25,14 @@ const BILD_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="60
 <rect x="120" y="200" width="720" height="14" fill="#475569"/></svg>`;
 
 const anhang = { id: 31, originalFilename: FOTO, mimeType: 'image/jpeg', sizeBytes: 482_000 };
+const pdfAnhang = { id: 32, originalFilename: PDF_NAME, mimeType: 'application/pdf', sizeBytes: 96_000 };
 
 const eingang = {
     id: 961, type: 'EMAIL', subject: BETREFF, sender: 'Max Mustermann',
     fromAddress: '"Max Mustermann" <max@example.com>', recipient: 'info@musterbetrieb.example',
     direction: 'IN', sentAt: '2026-11-03T09:15:00', isRead: true, zuordnungTyp: 'KEINE',
     postfaecher: [POSTFACH], htmlBody: '<p>Guten Tag, anbei ein Foto vom Treppenaufgang.</p>',
-    snippet: 'Guten Tag, anbei ein Foto vom Treppenaufgang.', attachments: [anhang],
+    snippet: 'Guten Tag, anbei ein Foto vom Treppenaufgang.', attachments: [anhang, pdfAnhang],
 };
 
 const verlauf = {
@@ -55,6 +59,9 @@ async function stubbeApi(page: Page) {
         if (request.method() === 'DELETE' || pfad.includes('/papierkorb') || pfad.includes('/trash')) loeschAufrufe.push(pfad);
         if (pfad === '/api/emails/961/attachments/31') {
             return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: BILD_SVG });
+        }
+        if (pfad === '/api/emails/961/attachments/32') {
+            return route.fulfill({ status: 200, contentType: 'application/pdf', body: MINI_PDF });
         }
         let body: unknown = [];
         if (pfad === '/api/emails/inbox') body = [eingang];
@@ -108,5 +115,31 @@ test('E-Mail-Center: Verlauf in Rose/Slate, Foto-Vorschau als eigenes Fenster', 
     await expect(vorschau).toBeHidden();
     await expect(fotoKnopf).toBeFocused();
     await expect(page.getByText(BETREFF, { exact: true }).first()).toBeVisible();
+    expect(loeschAufrufe).toEqual([]);
+});
+
+test('E-Mail-Center: PDF-Anhang in der Dokumentvorschau, Escape führt zurück auf den Anhang', async ({ page }, testInfo) => {
+    const loeschAufrufe = await stubbeApi(page);
+    await page.goto('/emails/inbox');
+    await page.getByText(BETREFF, { exact: true }).first().click();
+    const verlaufsBereich = page.getByTestId('email-verlauf');
+    const pdfKnopf = verlaufsBereich.getByRole('button', { name: PDF_NAME });
+
+    await pdfKnopf.click();
+    const vorschau = page.getByRole('dialog', { name: PDF_NAME });
+    const schliessen = vorschau.getByRole('button', { name: 'Vorschau schließen' });
+    await expect(schliessen).toBeFocused();
+    await expect(vorschau.locator('canvas').first()).toBeVisible();
+    await designPruefung(page, testInfo, 'email-center-pdf-vorschau', { primaerAktion: schliessen });
+
+    // „Herunterladen“ liefert die Datei unter ihrem Namen samt Endung
+    const download = page.waitForEvent('download');
+    await vorschau.getByRole('button', { name: 'Herunterladen' }).click();
+    expect((await download).suggestedFilename()).toBe(PDF_NAME);
+
+    await page.keyboard.press('Escape');
+    await expect(vorschau).toBeHidden();
+    await expect(pdfKnopf).toBeFocused();
+    await expect(verlaufsBereich.getByText('Danke, wir kommen am Freitag zum Aufmaß.')).toBeVisible();
     expect(loeschAufrufe).toEqual([]);
 });

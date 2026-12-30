@@ -37,11 +37,20 @@ describe('EmailComposeFusszeile', () => {
         expect(screen.getByRole('button', { name: 'Wird gespeichert…' })).toBeDisabled();
     });
 
-    it('sperrt „E-Mail senden“ mit Hinweis und zeigt den Versand an', () => {
+    it('sperrt „E-Mail senden“ und nennt den Grund sichtbar und für Screenreader', () => {
         zeige({ sendenGesperrt: true, sendenHinweis: 'Höchstens 50 Empfänger pro Sammel-Mail.' });
         const senden = screen.getByRole('button', { name: 'E-Mail senden' });
         expect(senden).toBeDisabled();
-        expect(senden).toHaveAttribute('title', 'Höchstens 50 Empfänger pro Sammel-Mail.');
+        expect(screen.getByText('Höchstens 50 Empfänger pro Sammel-Mail.')).toBeVisible();
+        expect(senden).toHaveAccessibleDescription('Höchstens 50 Empfänger pro Sammel-Mail.');
+    });
+
+    it('zeigt keinen Grund, wenn der Knopf frei ist oder schon ein Knopf sagt, was läuft', () => {
+        const grund = 'Wird gerade gemacht';
+        zeige({ sendenHinweis: grund });
+        zeige({ sendet: true, sendenGesperrt: true, sendenHinweis: grund });
+        zeige({ speichert: true, sendenGesperrt: true, sendenHinweis: grund });
+        expect(screen.queryByText(grund)).toBeNull();
     });
 
     it('meldet einen laufenden Versand', () => {

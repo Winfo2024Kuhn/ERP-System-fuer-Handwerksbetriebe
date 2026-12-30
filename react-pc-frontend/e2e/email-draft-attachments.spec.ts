@@ -1,4 +1,6 @@
 import { test, expect } from './hilfen/test';
+import { designPruefung } from './hilfen/design';
+import { MINI_PDF } from './hilfen/firmendokumente';
 import type { Page, Route } from '@playwright/test';
 
 interface Attachment { id: number; filename: string; contentType: string; size: number; bytes: Buffer }
@@ -184,4 +186,92 @@ test('PDF aus Projekt-Dateien mit geratenem Server-Typ geht als application/pdf 
     expect(state.draft!.attachments[0].bytes.equals(plan)).toBe(true);
     await expect(page.getByText('Entwurf nicht gespeichert', { exact: false })).toHaveCount(0);
     await expect(page.getByText('nicht erlaubt', { exact: false })).toHaveCount(0);
+});
+
+test('Vorschau und Rückfrage im Formular: Escape schließt nur das oberste Fenster, der Fokus kehrt zurück', async ({ page }, info) => {
+    const entwurf = existingDraft();
+    entwurf.attachments[0] = { ...entwurf.attachments[0], size: MINI_PDF.length, bytes: MINI_PDF };
+    const state = await setup(page, entwurf);
+    await page.getByText('Entwurf mit Plan', { exact: true }).click();
+
+    const ansehen = page.getByRole('button', { name: 'Vorschau für plan.pdf' });
+    await ansehen.click();
+    const vorschau = page.getByRole('dialog', { name: 'plan.pdf' });
+    const vorschauSchliessen = vorschau.getByRole('button', { name: 'Vorschau schließen' });
+    await expect(vorschauSchliessen).toBeFocused();
+    await expect(vorschau.locator('canvas').first()).toBeVisible();
+    await designPruefung(page, info, 'email-formular-pdf-vorschau', { primaerAktion: vorschauSchliessen });
+    await page.keyboard.press('Escape');
+    await expect(vorschau).toBeHidden();
+    await expect(ansehen).toBeFocused();
+
+    const senden = page.getByRole('button', { name: 'E-Mail senden', exact: true });
+    await senden.click();
+    const frage = page.getByRole('dialog', { name: 'Kein Projekt und keine Anfrage verknüpft' });
+    const auswaehlen = frage.getByRole('button', { name: 'Projekt oder Anfrage auswählen' });
+    await expect(auswaehlen).toBeFocused();
+    await designPruefung(page, info, 'email-formular-rueckfrage', { primaerAktion: auswaehlen });
+    await page.keyboard.press('Escape');
+    await expect(frage).toBeHidden();
+    await expect(senden).toBeFocused();
+
+    // Klick neben das Fenster heißt „Abbrechen“
+    await senden.click();
+    await expect(frage).toBeVisible();
+    await page.mouse.click(8, 8);
+    await expect(frage).toBeHidden();
+    expect(state.sent).toHaveLength(0);
+
+    // Der Hauptweg setzt den Fokus ins Suchfeld
+    await senden.click();
+    await auswaehlen.click();
+    await expect(page.getByPlaceholder(/^Suchen \(Bauvorhaben/)).toBeFocused();
+});
+
+test('Projekt-Dateien und „Adresse speichern?“ als Fenster: Escape lässt die E-Mail offen bzw. heißt „Nicht speichern“', async ({ page }, info) => {
+    const state = await setup(page, { ...existingDraft(), cc: '', projektId: 5 });
+    await page.route('**/api/projekte/5/dokumente', route => json(route, [{
+        id: 7, originalDateiname: 'Kundenzeichnung Zaun.pdf', dateityp: 'application/pdf',
+        url: '/api/dokumente/7', dokumentGruppe: 'PLANUNGSDOKUMENTE',
+    }]));
+    await page.getByText('Entwurf mit Plan', { exact: true }).click();
+    const oeffnen = page.getByRole('button', { name: 'Dateien aus Projekt hinzufügen', exact: true });
+    await oeffnen.click();
+    const dateien = page.getByRole('dialog', { name: 'Projekt-Dateien' });
+    await dateien.getByRole('button', { name: /Planungsdokumente/ }).click();
+    await expect(dateien.getByRole('checkbox', { name: 'Kundenzeichnung Zaun.pdf' })).toBeVisible();
+    await designPruefung(page, info, 'email-formular-projekt-dateien', { primaerAktion: dateien.getByRole('button', { name: 'Auswahl übernehmen' }) });
+    await page.keyboard.press('Escape');
+    await expect(dateien).toBeHidden();
+    await expect(oeffnen).toBeFocused();
+
+    await page.getByRole('button', { name: 'E-Mail senden', exact: true }).click();
+    const frage = page.getByRole('dialog', { name: 'E-Mail-Adresse speichern?' });
+    const speichern = frage.getByRole('button', { name: 'Als Projekt-E-Mail speichern' });
+    await expect(speichern).toBeFocused();
+    await designPruefung(page, info, 'email-formular-adresse-speichern', { primaerAktion: speichern });
+    await page.keyboard.press('Escape');
+    await expect(frage).toBeHidden();
+    await expect(page.getByRole('textbox', { name: 'Nachricht', exact: true })).toHaveCount(0);
+    expect(state.sent).toHaveLength(1);
+});
+
+test('Gesperrtes „E-Mail senden“ nennt den Grund daneben, die Fußleiste springt dabei nicht', async ({ page }, info) => {
+    await setup(page);
+    await page.getByRole('button', { name: 'Neue E-Mail', exact: true }).click();
+    const senden = page.getByRole('button', { name: 'E-Mail senden', exact: true });
+    const empfaenger = page.getByPlaceholder('Name, Firma oder E-Mail eingeben');
+    await expect(page.getByText('Bitte Empfänger und Betreff angeben.')).toBeVisible();
+    await expect(senden).toBeDisabled();
+    await expect(senden).toHaveAccessibleDescription('Bitte Empfänger und Betreff angeben.');
+    await designPruefung(page, info, 'email-formular-senden-gesperrt', { primaerAktion: senden });
+    const vorher = (await senden.boundingBox())!;
+
+    await empfaenger.fill('test@example.com');
+    await expect(page.getByText('Bitte Betreff angeben.')).toBeVisible();
+    expect((await senden.boundingBox())!.y).toBe(vorher.y);
+    await page.getByPlaceholder('Betreff eingeben').fill('Plan zum Prüfen');
+    await expect(senden).toBeEnabled();
+    await expect(page.getByText(/^Bitte .*angeben\.$/)).toHaveCount(0);
+    expect((await senden.boundingBox())!.y).toBe(vorher.y);
 });

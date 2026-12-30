@@ -2,6 +2,8 @@ import { extractEmailAddress, isSingleEmailAddress } from '../../../lib/emailAdd
 import { EINZELVERSAND_ZU_VIELE } from '../einzelversand';
 import { ANHANG_ZU_GROSS } from './anhangGrenze';
 
+export const EMPFAENGER_FEHLT = 'Bitte Empfänger angeben.';
+export const BETREFF_FEHLT = 'Bitte Betreff angeben.';
 export const SENDEFEHLER = 'E-Mail konnte nicht gesendet werden. Bitte erneut versuchen.';
 
 /** Fehler mit einer Meldung, die so beim Anwender ankommen darf (aus dem Backend oder eigener Text). */
@@ -21,8 +23,8 @@ export interface VersandStand {
  * ohne eigenen Hinweis) oder `undefined`, wenn gesendet werden darf.
  */
 export function versandHindernis(stand: VersandStand): string | null | undefined {
-    if (!stand.empfaenger.trim()) return 'Bitte Empfänger angeben.';
-    if (!stand.betreff.trim()) return 'Bitte Betreff angeben.';
+    if (!stand.empfaenger.trim()) return EMPFAENGER_FEHLT;
+    if (!stand.betreff.trim()) return BETREFF_FEHLT;
     if (stand.anhaengeZuGross) return ANHANG_ZU_GROSS;
     if (stand.zuVieleEmpfaenger) return EINZELVERSAND_ZU_VIELE;
     if (stand.pflichtanhangFehlt) return stand.pflichtanhangHinweis ?? null;

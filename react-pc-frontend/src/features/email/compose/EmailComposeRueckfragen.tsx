@@ -1,6 +1,8 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { AlertTriangle, Link2, Loader2, Mail, Pencil, Save, Send, X, type LucideIcon } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../../components/ui/dialog';
 import type { EmailZuordnung } from '../../../components/EmailZuordnungSearchModal';
 import type { AdresseSpeichern, AdressZiel } from './useAdresseSpeichern';
 import type { EmailVersand } from './useEmailVersand';
@@ -14,31 +16,30 @@ interface VersandWarnungProps {
     onAbbrechen: () => void;
 }
 
-/** Fenster einer Rückfrage vor dem Senden: Hauptweg, „Trotzdem senden“ oder abbrechen. */
+/** Fenster einer Rückfrage vor dem Senden: Hauptweg, „Trotzdem senden“ oder abbrechen (auch Escape, X, Klick daneben). */
 function VersandWarnung({ titel, children, haupt: { icon: Icon, text, onClick }, onTrotzdemSenden, onAbbrechen }: VersandWarnungProps) {
     const titelId = useId();
+    const hauptRef = useRef<HTMLButtonElement>(null);
+    // Folgt eine zweite Frage im selben Fenster, gehört der Fokus wieder auf ihren Hauptknopf.
+    useLayoutEffect(() => { hauptRef.current?.focus(); }, [titel]);
+    // Der zweite Klick eines Doppelklicks darf die nächste Frage nicht ungelesen bestätigen.
+    const trotzdemSenden = (event: MouseEvent) => { if (event.detail < 2) onTrotzdemSenden(); };
     return (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={onAbbrechen}>
-            <div
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby={titelId}
-                className="mx-4 w-full max-w-md rounded-xl bg-white p-6 shadow-2xl"
-                onClick={(event) => event.stopPropagation()}
-            >
-                <div className="mb-4 flex items-center gap-3">
+        <Dialog open onOpenChange={onAbbrechen} aussenklickSchliesst aria-labelledby={titelId} className="w-full max-w-md">
+            <DialogContent>
+                <DialogHeader className="flex-row items-center gap-3 space-y-0 pr-10">
                     <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-amber-100">
-                        <AlertTriangle className="h-5 w-5 text-amber-600" />
+                        <AlertTriangle aria-hidden="true" className="h-5 w-5 text-amber-600" />
                     </div>
-                    <h3 id={titelId} className="text-lg font-semibold text-slate-900">{titel}</h3>
-                </div>
-                <div className="mb-4 text-sm text-slate-600">{children}</div>
+                    <DialogTitle id={titelId} className="leading-snug text-slate-900">{titel}</DialogTitle>
+                </DialogHeader>
+                <div className="text-sm text-slate-600">{children}</div>
                 <div className="flex flex-col gap-2">
-                    <Button onClick={onClick} autoFocus className="w-full justify-start bg-rose-600 text-white hover:bg-rose-700" size="sm">
+                    <Button ref={hauptRef} onClick={onClick} className="w-full justify-start bg-rose-600 text-white hover:bg-rose-700" size="sm">
                         <Icon className="mr-2 h-4 w-4" />
                         {text}
                     </Button>
-                    <Button variant="outline" onClick={onTrotzdemSenden} className="w-full justify-start border-slate-300 text-slate-700" size="sm">
+                    <Button variant="outline" onClick={trotzdemSenden} className="w-full justify-start border-slate-300 text-slate-700" size="sm">
                         <Send className="mr-2 h-4 w-4" />
                         Trotzdem senden
                     </Button>
@@ -47,8 +48,8 @@ function VersandWarnung({ titel, children, haupt: { icon: Icon, text, onClick },
                         Abbrechen
                     </Button>
                 </div>
-            </div>
-        </div>
+            </DialogContent>
+        </Dialog>
     );
 }
 
@@ -63,7 +64,11 @@ interface VersandRueckfrageDialogProps {
 export function VersandRueckfrageDialog({ versand, onZuordnungSuchen, onLueckeAusfuellen }: VersandRueckfrageDialogProps) {
     const { rueckfrage, rueckfrageSchliessen } = versand;
     if (!rueckfrage) return null;
-    const mitSchliessen = (weiter: () => void) => () => { rueckfrageSchliessen(); weiter(); };
+    // Erst das Fenster abbauen: Es gibt den Fokus an „Senden“ zurück, danach setzt der Hauptweg ihn neu.
+    const mitSchliessen = (weiter: () => void) => () => {
+        flushSync(rueckfrageSchliessen);
+        queueMicrotask(weiter);
+    };
     if (rueckfrage.art === 'luecken') {
         return (
             <VersandWarnung
@@ -99,9 +104,9 @@ interface AdresseSpeichernDialogProps {
     zuordnung: EmailZuordnung | null;
 }
 
-function SpeichernKnopf({ stand, ziel, text }: { stand: AdresseSpeichern; ziel: AdressZiel; text: string }) {
+function SpeichernKnopf({ stand, ziel, text, autoFocus }: { stand: AdresseSpeichern; ziel: AdressZiel; text: string; autoFocus?: boolean }) {
     return (
-        <Button onClick={() => stand.speichern(ziel)} disabled={stand.speichert}
+        <Button autoFocus={autoFocus} onClick={() => stand.speichern(ziel)} disabled={stand.speichert}
             className="w-full bg-rose-600 hover:bg-rose-700 text-white justify-start" size="sm">
             {stand.speichert ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Mail className="w-4 h-4 mr-2" />}
             {text}
@@ -109,35 +114,38 @@ function SpeichernKnopf({ stand, ziel, text }: { stand: AdresseSpeichern; ziel: 
     );
 }
 
-/** Nach dem Senden an eine neue Adresse: beim Kunden, Projekt oder der Anfrage speichern? */
+/**
+ * Nach dem Senden an eine neue Adresse: beim Kunden, Projekt oder der Anfrage speichern?
+ * Escape und X heißen „Nicht speichern“; solange gespeichert wird, bleibt das Fenster offen.
+ */
 export function AdresseSpeichernDialog({ stand, kundeId, zuordnung }: AdresseSpeichernDialogProps) {
+    const titelId = useId();
     return (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 backdrop-blur-sm">
-            {/* role/aria-modal: Ein umgebender Dialog erkennt die Rückfrage als oberste Ebene und schließt nicht auf Escape. */}
-            <div role="dialog" aria-modal="true" aria-labelledby="email-adresse-speichern-titel" className="bg-white rounded-xl shadow-2xl max-w-md w-full mx-4 p-6" onClick={e => e.stopPropagation()}>
-                <div className="flex items-center gap-3 mb-4">
-                    <div className="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center">
-                        <Save className="w-5 h-5 text-rose-600" />
+        <Dialog open onOpenChange={() => { if (!stand.speichert) stand.ueberspringen(); }} aria-labelledby={titelId} className="w-full max-w-md">
+            <DialogContent>
+                <DialogHeader className="flex-row items-center gap-3 space-y-0 pr-10">
+                    <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-rose-100">
+                        <Save aria-hidden="true" className="h-5 w-5 text-rose-600" />
                     </div>
-                    <div>
-                        <h3 id="email-adresse-speichern-titel" className="text-lg font-semibold text-slate-900">E-Mail-Adresse speichern?</h3>
-                        <p className="text-sm text-slate-500">
+                    <div className="min-w-0">
+                        <DialogTitle id={titelId} className="leading-snug text-slate-900">E-Mail-Adresse speichern?</DialogTitle>
+                        <p className="break-words text-sm text-slate-500">
                             <span className="font-medium text-slate-700">{stand.adresse}</span> ist noch nicht gespeichert.
                         </p>
                     </div>
-                </div>
-                <p className="text-sm text-slate-600 mb-4">Willst du diese E-Mail-Adresse für später speichern?</p>
+                </DialogHeader>
+                <p className="text-sm text-slate-600">Willst du diese E-Mail-Adresse für später speichern?</p>
                 <div className="flex flex-col gap-2">
-                    {kundeId && <SpeichernKnopf stand={stand} ziel="kunde" text="Beim Kunden speichern" />}
-                    {zuordnung?.typ === 'PROJEKT' && <SpeichernKnopf stand={stand} ziel="projekt" text="Als Projekt-E-Mail speichern" />}
-                    {zuordnung?.typ === 'ANFRAGE' && <SpeichernKnopf stand={stand} ziel="anfrage" text="Als Anfrage-E-Mail speichern" />}
+                    {kundeId && <SpeichernKnopf autoFocus stand={stand} ziel="kunde" text="Beim Kunden speichern" />}
+                    {zuordnung?.typ === 'PROJEKT' && <SpeichernKnopf autoFocus={!kundeId} stand={stand} ziel="projekt" text="Als Projekt-E-Mail speichern" />}
+                    {zuordnung?.typ === 'ANFRAGE' && <SpeichernKnopf autoFocus={!kundeId} stand={stand} ziel="anfrage" text="Als Anfrage-E-Mail speichern" />}
                     <Button variant="outline" onClick={stand.ueberspringen} disabled={stand.speichert}
                         className="w-full border-slate-300 text-slate-700 justify-start" size="sm">
                         <X className="w-4 h-4 mr-2" />
                         Nicht speichern
                     </Button>
                 </div>
-            </div>
-        </div>
+            </DialogContent>
+        </Dialog>
     );
 }

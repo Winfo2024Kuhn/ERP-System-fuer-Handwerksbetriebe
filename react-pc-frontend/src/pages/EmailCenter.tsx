@@ -1300,7 +1300,7 @@ export default function EmailCenter() {
                 onUnassign={handleUnassign}
             />
 
-            {/* Anhang-Vorschau: Bilder als Galerie, PDFs im Dialog */}
+            {/* Anhang-Vorschau: Bilder als Galerie, PDFs in der Dokumentvorschau */}
             <EmailAnhangVorschau email={selectedEmail} vorschau={previewAttachment} onSchliessen={() => setPreviewAttachment(null)} />
         </div>
         <DragOverlay dropAnimation={null}>

@@ -25,6 +25,23 @@ describe('Dialog', () => {
         expect(container.firstChild).toBeNull();
     });
 
+    it('schließt beim Klick daneben nur mit `aussenklickSchliesst`', () => {
+        const schliessen = vi.fn();
+        const dialog = (aussenklick?: boolean) => (
+            <Dialog open onOpenChange={schliessen} aria-label="Frage" aussenklickSchliesst={aussenklick}><p>Inhalt</p></Dialog>
+        );
+        const { rerender } = render(dialog());
+        const daneben = () => screen.getByRole('dialog', { name: 'Frage' }).parentElement!;
+        fireEvent.click(daneben());
+        expect(schliessen).not.toHaveBeenCalled();
+
+        rerender(dialog(true));
+        fireEvent.click(screen.getByText('Inhalt'));
+        expect(schliessen).not.toHaveBeenCalled();
+        fireEvent.click(daneben());
+        expect(schliessen).toHaveBeenCalledExactlyOnceWith(false);
+    });
+
     it('rendert Inhalt wenn open=true', () => {
         render(
             <Dialog open={true}>
