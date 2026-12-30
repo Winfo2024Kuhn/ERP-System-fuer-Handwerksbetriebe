@@ -63,7 +63,7 @@ const VORSCHAU_FOTO = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAADAAAAAkCAIAAABAJy5dA
 const VORSCHAU_SEITE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAADAAAABACAIAAADTQmMRAAAAXUlEQVR42u3SQQkAIBBFQZN4N4M1bWAJ2+nVALoIzrIBBv5L87FLQEAfgHKpRx4oDCRqIKDboNZH2JsMSNQmAxK1hoBEDSRqUQOJWtRAojYZkKg1BCRqDYla1ED7LYOtr6i+rnp+AAAAAElFTkSuQmCC', 'base64');
 
 /** Ein winziges, gültiges PDF für Vorschau und Druck. */
-const MINI_PDF = Buffer.from(
+export const MINI_PDF = Buffer.from(
     '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj '
     + '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF',
 );

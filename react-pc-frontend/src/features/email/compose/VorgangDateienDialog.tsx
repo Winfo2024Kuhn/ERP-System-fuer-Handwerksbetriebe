@@ -1,5 +1,6 @@
-import { X } from 'lucide-react';
+import { useId } from 'react';
 import { Button } from '../../../components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../../components/ui/dialog';
 import { EmailEntityDocumentPicker } from '../../../components/EmailEntityDocumentPicker';
 import type { ProjektDokument } from '../../../types';
 
@@ -14,21 +15,18 @@ interface VorgangDateienDialogProps {
     onSchliessen: () => void;
 }
 
-/** Auswahl der Dateien aus Projekt bzw. Anfrage als Anhang. */
+/** Auswahl der Dateien aus Projekt bzw. Anfrage als Anhang; Escape oder X lassen die Auswahl stehen. */
 export function VorgangDateienDialog(p: VorgangDateienDialogProps) {
+    const titelId = useId();
     return (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4">
-            <div className="flex h-[82vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-                <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-                    <div>
-                        <h3 className="font-semibold text-slate-900">{p.anfrage ? 'Anfrage-Dateien' : 'Projekt-Dateien'}</h3>
-                        <p className="mt-1 text-xs text-slate-500">Dateien anklicken, um sie als E-Mail-Anhang auszuwählen.</p>
-                    </div>
-                    <Button type="button" variant="ghost" size="sm" onClick={p.onSchliessen} aria-label="Dateiauswahl schließen">
-                        <X className="h-5 w-5" />
-                    </Button>
-                </div>
-                <div className="flex-1 overflow-y-auto p-4">
+        <Dialog open onOpenChange={p.onSchliessen} aria-labelledby={titelId} aria-describedby={`${titelId}-hinweis`}
+            className="h-[82vh] w-full max-w-5xl overflow-hidden p-0">
+            <DialogContent className="gap-0">
+                <DialogHeader className="space-y-0 border-b border-slate-200 py-4 pl-5 pr-14">
+                    <DialogTitle id={titelId} className="text-base leading-normal text-slate-900">{p.anfrage ? 'Anfrage-Dateien' : 'Projekt-Dateien'}</DialogTitle>
+                    <p id={`${titelId}-hinweis`} className="mt-1 text-xs text-slate-500">Dateien anklicken, um sie als E-Mail-Anhang auszuwählen.</p>
+                </DialogHeader>
+                <div className="min-h-0 flex-1 overflow-y-auto p-4">
                     <EmailEntityDocumentPicker
                         documents={p.dokumente}
                         loading={p.laedt}
@@ -38,11 +36,11 @@ export function VorgangDateienDialog(p: VorgangDateienDialogProps) {
                         bautagebuchDocuments={p.bautagebuch}
                     />
                 </div>
-                <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-5 py-3">
+                <div className="flex shrink-0 items-center justify-between border-t border-slate-200 bg-slate-50 px-5 py-3">
                     <span className="text-xs text-slate-500">{p.gewaehlteIds.size} Datei(en) ausgewählt</span>
                     <Button type="button" onClick={p.onSchliessen}>Auswahl übernehmen</Button>
                 </div>
-            </div>
-        </div>
+            </DialogContent>
+        </Dialog>
     );
 }

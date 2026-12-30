@@ -11,7 +11,7 @@ import { EmailComposeFusszeile } from '../features/email/compose/EmailComposeFus
 import { EmailComposeDetails } from '../features/email/compose/EmailComposeDetails';
 import { EmailComposeNachricht } from '../features/email/compose/EmailComposeNachricht';
 import { AutomatischAngehaengt, EmailComposeAnhaenge } from '../features/email/compose/EmailComposeAnhaenge';
-import { AnhangVorschau } from '../features/email/compose/AnhangVorschau';
+import { EmailAnhangVorschau } from '../features/email/EmailAnhangVorschau';
 import { AdresseSpeichernDialog, VersandRueckfrageDialog } from '../features/email/compose/EmailComposeRueckfragen';
 import { EinzelversandTeilfehler, EntwurfLadenAnzeige } from '../features/email/compose/EmailComposeZustaende';
 import { emailComposeTitel, emailComposeUntertitel, sendenSperre, verlassenSperrGrund } from '../features/email/compose/emailComposeAnzeige';
@@ -161,43 +161,35 @@ export function EmailComposeForm(props: EmailComposeFormProps) {
         freigabenAbloesenFuerDokumentId,
     });
 
-    /** Senden, Speichern, Bildverkleinern oder Dokument-Laden läuft: weder schließen noch zurück. */
-    const verlassenGesperrt = versand.sending || closing || anhaenge.komprimiere || anhaenge.ladendeDokumentIds.size > 0;
+    /** Senden, Speichern, Bildverkleinern oder Laden läuft: weder schließen noch zurück. */
     const verlassenGrund = verlassenSperrGrund({
         sendet: versand.sending, speichert: closing, verkleinert: anhaenge.komprimiere,
         laedtDokumente: anhaenge.ladendeDokumentIds.size > 0, laedtEntwurf: entwurf.laedt,
     });
+    const verlassenGesperrt = verlassenGrund !== null;
     useEffect(() => { onKopfDaten?.({ betreff: subject, gesperrt: verlassenGrund }); }, [onKopfDaten, subject, verlassenGrund]);
     useEffect(() => () => onKopfDaten?.(null), [onKopfDaten]);
-    const flushDraft = draft.flush;
-    const saveBeforeLeave = useCallback(async () => {
-        if (verlassenGrund) return false;
-        setClosing(true);
-        try { await flushDraft(); return true; }
-        catch { return false; }
-        finally { setClosing(false); }
-    }, [verlassenGrund, flushDraft]);
-    const saveBeforeLeaveRef = useRef(saveBeforeLeave);
-    useEffect(() => { saveBeforeLeaveRef.current = saveBeforeLeave; }, [saveBeforeLeave]);
-    useEffect(() => {
-        onBeforeLeave?.(() => saveBeforeLeaveRef.current());
-        return () => onBeforeLeave?.(null);
-    }, [onBeforeLeave]);
-
-    const handleClose = async () => {
-        if (verlassenGesperrt) return;
+    /** Der eine Weg hinaus: erst den Entwurf sichern, dann `weiter`. Klappt das nicht, bleibt alles stehen (Meldung kommt aus dem Entwurf). */
+    const verlassen = async (weiter?: () => Promise<void>): Promise<boolean> => {
+        if (verlassenGesperrt) return false;
         setClosing(true);
         try {
             await draft.flush();
-            await draft.pause();
-            onClose();
-        } catch {
-            // flush already reports the failure; retain the complete local draft for retry.
-        } finally { setClosing(false); }
+            await weiter?.();
+            return true;
+        } catch { return false; } finally { setClosing(false); }
     };
+    const handleClose = () => { void verlassen(async () => { await draft.pause(); onClose(); }); };
+    // Ein umgebender Dialog sichert über denselben Weg und schließt selbst.
+    const verlassenRef = useRef(verlassen);
+    useEffect(() => { verlassenRef.current = verlassen; });
+    useEffect(() => {
+        onBeforeLeave?.(() => verlassenRef.current());
+        return () => onBeforeLeave?.(null);
+    }, [onBeforeLeave]);
 
     const senden = sendenSperre({
-        beschaeftigt: verlassenGesperrt, originalAnhaengeLaden: original.laedt,
+        beschaeftigt: verlassenGrund, originalAnhaengeLaden: original.laedt,
         empfaengerFehlt: !empfaenger.recipient.trim() && !empfaenger.anEntwurfVorhanden, betreffFehlt: !subject.trim(),
         anhaengeZuGross: anhaenge.limitUeberschritten, zuVieleEmpfaenger: empfaenger.zuVieleEmpfaenger, pflichtanhangFehlt,
         kiSchreibt: nachricht.kiLaeuft, kundeLaedt: empfaenger.kundeLaedt,
@@ -219,7 +211,7 @@ export function EmailComposeForm(props: EmailComposeFormProps) {
                         vorgang: vorgang.entityName ? { typ: isAnfrageContext ? 'Anfrage' : 'Projekt', name: vorgang.entityName } : undefined,
                         betreff: initialSubject || subject,
                     })}
-                    onSchliessen={() => { void handleClose(); }}
+                    onSchliessen={handleClose}
                     schliessenGesperrt={verlassenGesperrt}
                 />
             )}
@@ -235,7 +227,7 @@ export function EmailComposeForm(props: EmailComposeFormProps) {
                             hinweis={anhangHinweis}
                             vorschauGesperrt={anhangVorschauGesperrt}
                             erstesPdf={uploadedFiles.find(eintrag => eintrag.file.type === 'application/pdf')}
-                            onPdfVorschau={vorschau.zeigePdf}
+                            onPdfVorschau={vorschau.zeigeDatei}
                         />
                     )}
                     <EmailComposeDetails
@@ -263,7 +255,7 @@ export function EmailComposeForm(props: EmailComposeFormProps) {
                     />
                 </div>
             </div>
-            <AnhangVorschau vorschau={vorschau} />
+            <EmailAnhangVorschau vorschau={vorschau.vorschau} onSchliessen={vorschau.schliessen} />
 
             <EmailComposeFusszeile
                 entwurfHinweis={entwurfSpeichern ? draft.label : 'Wird nicht als Entwurf gespeichert'}
@@ -272,7 +264,7 @@ export function EmailComposeForm(props: EmailComposeFormProps) {
                 zurueckText={schliessenText}
                 speichert={closing}
                 zurueckGesperrt={verlassenGesperrt}
-                onZurueck={() => { void handleClose(); }}
+                onZurueck={handleClose}
                 sendet={versand.sending}
                 sendenGesperrt={senden.gesperrt}
                 sendenHinweis={senden.hinweis}

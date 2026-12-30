@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useToast } from '../../../components/ui/toast';
 import { parseErrorMessage } from '../../../components/settings/settingsApi';
 import type { EmailZuordnung } from '../../../components/EmailZuordnungSearchModal';
@@ -49,17 +49,7 @@ export function useEmailVersand(o: VersandOptionen) {
     const toast = useToast();
     const [sending, setSending] = useState(false);
     const [rueckfrage, setRueckfrage] = useState<VersandRueckfrage | null>(null);
-    const { empfaenger, draft, setError } = o;
-
-    // Escape schließt die Rückfrage vor dem Senden
-    useEffect(() => {
-        if (!rueckfrage) return;
-        const beiTaste = (event: KeyboardEvent) => { if (event.key === 'Escape') setRueckfrage(null); };
-        document.addEventListener('keydown', beiTaste);
-        return () => document.removeEventListener('keydown', beiTaste);
-    }, [rueckfrage]);
-
-    const { fertig } = o;
+    const { empfaenger, draft, setError, fertig } = o;
 
     const nachEinzelversand = async (res: Response) => {
         const ergebnis = parseEinzelversandErgebnis(await res.json().catch(() => null));

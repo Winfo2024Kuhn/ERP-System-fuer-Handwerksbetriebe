@@ -1,47 +1,36 @@
 import { useEffect, useRef, useState } from 'react';
 import { toSafeResourceUrl } from '../../../lib/htmlSanitizer';
-import { isImageAttachment } from './anhangGrenze';
+import type { AnhangVorschau } from '../EmailAnhangVorschau';
+import { isPdfAttachment, rasterbildTyp } from './anhangGrenze';
 
 /**
- * Offene Vorschau eines Anhangs: PDF oder Bild (Blob-Adresse der Datei). Blob-Adressen
- * werden beim Schließen, beim Wechsel und beim Abbauen wieder freigegeben.
+ * Offene Vorschau eines Anhangs im Formular (Bild oder PDF, Blob-Adresse der Datei). Die
+ * Blob-Adresse wird beim Schließen, beim Wechsel und beim Abbauen wieder freigegeben.
  */
 export function useAnhangVorschau() {
-    const [pdfUrl, setPdfUrl] = useState<string | null>(null);
-    const [bild, setBild] = useState<{ url: string; name: string } | null>(null);
-    const offen = useRef<{ pdf: string | null; bild: string | null }>({ pdf: null, bild: null });
+    const [vorschau, setVorschau] = useState<AnhangVorschau | null>(null);
+    const adresse = useRef<string | null>(null);
 
-    useEffect(() => {
-        const adressen = offen.current;
-        return () => {
-            if (adressen.pdf) URL.revokeObjectURL(adressen.pdf);
-            if (adressen.bild) URL.revokeObjectURL(adressen.bild);
-        };
-    }, []);
-
-    const setzePdf = (url: string | null) => {
-        if (offen.current.pdf && offen.current.pdf !== url) URL.revokeObjectURL(offen.current.pdf);
-        offen.current.pdf = url;
-        setPdfUrl(url);
+    const freigeben = () => {
+        if (adresse.current) URL.revokeObjectURL(adresse.current);
+        adresse.current = null;
     };
-    const setzeBild = (neu: { url: string; name: string } | null) => {
-        if (offen.current.bild && offen.current.bild !== neu?.url) URL.revokeObjectURL(offen.current.bild);
-        offen.current.bild = neu?.url ?? null;
-        setBild(neu);
-    };
-
-    const zeigeDatei = (datei: File) => {
-        const sicher = toSafeResourceUrl(URL.createObjectURL(datei));
-        if (!sicher) return;
-        if (isImageAttachment(datei)) setzeBild({ url: sicher, name: datei.name });
-        else setzePdf(sicher);
-    };
+    useEffect(() => freigeben, []);
 
     return {
-        pdfUrl, bild, zeigeDatei,
-        zeigePdf: (datei: File) => setzePdf(URL.createObjectURL(datei)),
-        schliessePdf: () => setzePdf(null),
-        schliesseBild: () => setzeBild(null),
+        vorschau,
+        /** Öffnet Bilder und PDFs; für andere Dateien gibt es keine Vorschau. */
+        zeigeDatei: (datei: File) => {
+            const bildTyp = rasterbildTyp(datei);
+            const typ = bildTyp ?? (isPdfAttachment(datei) ? 'application/pdf' : null);
+            if (!typ) return;
+            freigeben();
+            // Typ selbst festlegen: „Neuer Tab“ und „Herunterladen“ dürfen keine als Bild oder PDF
+            // benannte Webseite im Programm öffnen.
+            adresse.current = URL.createObjectURL(new Blob([datei], { type: typ }));
+            setVorschau({ url: toSafeResourceUrl(adresse.current), type: bildTyp ? 'image' : 'pdf', name: datei.name });
+        },
+        schliessen: () => { freigeben(); setVorschau(null); },
     };
 }
 

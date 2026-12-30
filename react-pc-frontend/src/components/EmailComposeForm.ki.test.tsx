@@ -78,7 +78,7 @@ describe('EmailComposeForm – KI', () => {
         expect(leiste.closest('[inert]')).not.toBeNull();
         const senden = screen.getByRole('button', { name: /E-Mail senden/ });
         expect(senden).toBeDisabled();
-        expect(senden).toHaveAttribute('title', 'Die KI schreibt noch.');
+        expect(senden).toHaveAccessibleDescription('Die KI schreibt noch.');
 
         antworte(antwort());
         await waitFor(() => expect(editor.closest('[inert]')).toBeNull());

@@ -44,7 +44,7 @@ Bei E-Mails, die das Programm verschickt hat, steht im Verlauf der Absendername,
 
 Adressen im Text (`https://…`, `www.…`, E-Mail-Adressen) sind in allen E-Mails anklickbar, auch wenn der Absender sie nur als Text geschrieben hat. Ein Klick öffnet sie in einem neuen Tab.
 
-Anhänge stehen unter der E-Mail, und zwar alle: auch Bilder, die der Absender in den Text eingefügt hat (das machen Handys bei Fotos oft). Sie stehen nicht im Text, sondern als Anhang darunter, so stimmt die Zahl an der Büroklammer in der Liste immer mit den Anhängen der geöffneten Mail überein. PDFs öffnen sich in einer Vorschau mit „Download“, Bilder in einem Bildbetrachter, andere Dateien werden heruntergeladen. Escape schließt nur die Vorschau, der Verlauf bleibt offen. Bei mehreren Anhängen lädt „Alle Anhänge herunterladen“ (im Menü „…“) alle als ZIP-Datei.
+Anhänge stehen unter der E-Mail, und zwar alle: auch Bilder, die der Absender in den Text eingefügt hat (das machen Handys bei Fotos oft). Sie stehen nicht im Text, sondern als Anhang darunter, so stimmt die Zahl an der Büroklammer in der Liste immer mit den Anhängen der geöffneten Mail überein. PDFs öffnen sich in einer Vorschau mit „Herunterladen“, Bilder in einem Bildbetrachter, andere Dateien werden heruntergeladen. Escape schließt nur die Vorschau, die E-Mail bleibt offen. Bei mehreren Anhängen lädt „Alle Anhänge herunterladen“ (im Menü „…“) alle als ZIP-Datei.
 
 ## E-Mail einem Projekt oder einer Anfrage zuordnen
 

@@ -33,8 +33,13 @@ const Dialog = React.forwardRef<
         onOpenChange?: (open: boolean) => void;
         /** `rechts`: volle Höhe am rechten Rand (Seitenpanel, siehe `seiten-panel.tsx`); Klick daneben schließt. */
         ausrichtung?: 'mitte' | 'rechts';
+        /**
+         * Klick neben das Fenster schließt. Standard: nur beim Seitenpanel. In der Mitte nur für
+         * reine Rückfragen ohne Eingaben, bei denen „daneben“ dasselbe heißt wie „Abbrechen“.
+         */
+        aussenklickSchliesst?: boolean;
     }
->(({ className, open, onOpenChange, ausrichtung = 'mitte', children, ...props }, ref) => {
+>(({ className, open, onOpenChange, ausrichtung = 'mitte', aussenklickSchliesst = ausrichtung === 'rechts', children, ...props }, ref) => {
     const rechts = ausrichtung === 'rechts';
     const depth = React.useContext(DialogDepth);
     const panelRef = React.useRef<HTMLDivElement | null>(null);
@@ -120,15 +125,14 @@ const Dialog = React.forwardRef<
             <div
                 className={cn("fixed inset-0 z-50", rechts ? "bg-slate-900/20" : "bg-black/50 backdrop-blur-sm")}
                 style={{ zIndex: DIALOG_Z_BASIS + depth }}
-                // Kein Backdrop-Klick: Schließen über Dialogaktionen oder Escape.
+                // Kein Klick hier: Der Container darüber liegt auf der ganzen Fläche.
             />
             {/* Dialog Container */}
             <div
                 className={cn("fixed inset-0 z-50 flex", rechts ? "justify-end" : "items-center justify-center p-4")}
                 style={{ zIndex: DIALOG_Z_BASIS + depth }}
                 data-testid={rechts ? "seiten-panel-daneben" : undefined}
-                // Seitenpanel: Klick neben das Panel schließt es (nur Ansicht, nichts geht verloren).
-                onClick={rechts ? (event) => { if (event.target === event.currentTarget) onOpenChange?.(false) } : undefined}
+                onClick={aussenklickSchliesst ? (event) => { if (event.target === event.currentTarget) onOpenChange?.(false) } : undefined}
             >
                 <div
                     ref={element => {

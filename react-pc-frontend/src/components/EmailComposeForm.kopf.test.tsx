@@ -1,4 +1,4 @@
-import { render as rtlRender, screen, waitFor } from '@testing-library/react';
+import { act, render as rtlRender, screen, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -109,5 +109,32 @@ describe('EmailComposeForm – Kopf', () => {
         onKopfDaten.mockClear();
         unmount();
         expect(onKopfDaten).toHaveBeenCalledWith(null);
+    });
+
+    it('Schließen und Verlassen von außen: erst speichern, bei Fehler offen bleiben, dann geht es weiter', async () => {
+        let speichernGeht = false;
+        stubFetch();
+        const vorher = globalThis.fetch;
+        vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+            String(input).startsWith('/api/emails/drafts') && init?.method && !speichernGeht
+                ? Promise.resolve(json({ message: 'kaputt' }, 500)) : vorher(input, init)));
+        const onClose = vi.fn();
+        let vonAussen: (() => Promise<boolean>) | null = null;
+        render(<EmailComposeForm onClose={onClose} replyEmailId={5} initialSubject="AW: Angebot Treppengeländer"
+            initialRecipient="max@example.com" antwortPostfach={POSTFACH} onBeforeLeave={speichern => { vonAussen = speichern; }} />);
+        const verlassen = async () => { let ok: boolean | undefined; await act(async () => { ok = await vonAussen!(); }); return ok; };
+        await userEvent.type(screen.getByRole('textbox', { name: 'Betreff' }), ' heute');
+
+        expect(await verlassen()).toBe(false);
+        await userEvent.click(screen.getByRole('button', { name: 'Schließen' }));
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Schließen' })).toBeEnabled());
+        expect(onClose).not.toHaveBeenCalled();
+
+        speichernGeht = true;
+        expect(await verlassen()).toBe(true);
+        // Von außen verlassen schließt nicht selbst, das macht der umgebende Dialog.
+        expect(onClose).not.toHaveBeenCalled();
+        await userEvent.click(screen.getByRole('button', { name: 'Schließen' }));
+        await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     });
 });

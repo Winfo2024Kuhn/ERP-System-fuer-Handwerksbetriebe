@@ -10,10 +10,11 @@ import type { EmailsTabReply } from './useEmailsTabReply';
  * Das Formular ist ersetzt. Dummy-Daten (DSGVO): Max Mustermann.
  */
 type KopfDaten = { betreff: string; gesperrt: string | null } | null;
-const formular = vi.hoisted(() => ({ onKopfDaten: undefined as ((daten: KopfDaten) => void) | undefined }));
+const formular = vi.hoisted(() => ({ onKopfDaten: undefined as ((daten: KopfDaten) => void) | undefined, gerendert: 0 }));
 vi.mock('../../../components/EmailComposeForm', () => ({
     EmailComposeForm: (props: { onKopfDaten?: (daten: KopfDaten) => void }) => {
         formular.onKopfDaten = props.onKopfDaten;
+        formular.gerendert++;
         return <div data-testid="antwort-formular" />;
     },
 }));
@@ -65,5 +66,15 @@ describe('EmailsTabThreadDialog – Fokus', () => {
         act(() => formular.onKopfDaten?.({ betreff: 'AW: Anfrage Geländer', gesperrt: null }));
         expect(pfeil).toBeEnabled();
         expect(document.activeElement).toBe(pfeil);
+    });
+});
+
+describe('EmailsTabThreadDialog – Tippen im Betreff', () => {
+    it('zeichnet das Formular nicht noch einmal, wenn es den neuen Betreff nach oben meldet', () => {
+        zeige(true, true);
+        const vorher = formular.gerendert;
+        act(() => formular.onKopfDaten?.({ betreff: 'AW: Anfrage Geländer heute', gesperrt: null }));
+        expect(screen.getByText('AW: Anfrage Geländer heute')).toBeInTheDocument();
+        expect(formular.gerendert).toBe(vorher);
     });
 });

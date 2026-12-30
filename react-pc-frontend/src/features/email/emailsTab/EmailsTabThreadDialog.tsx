@@ -1,14 +1,13 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogContent } from '../../../components/ui/dialog';
 import { useToast } from '../../../components/ui/toast';
-import { ImageViewer } from '../../../components/ui/image-viewer';
-import DocumentPreviewModal from '../../../components/DocumentPreviewModal';
 import { EmailComposeForm } from '../../../components/EmailComposeForm';
 import { EmailThreadView } from '../../../components/EmailThreadView';
 import type { EmailThread, EmailThreadEntry } from '../../../components/EmailThreadView';
 import { toSafeResourceUrl } from '../../../lib/htmlSanitizer';
+import { EmailAnhangVorschau, type AnhangVorschau } from '../EmailAnhangVorschau';
 import type { EmailComposeKopfDaten } from '../compose/emailComposeAnzeige';
 import { VerlaufSkeleton } from '../thread/VerlaufSkeleton';
 import { AntwortKopf, VerlaufKopf } from './EmailsTabThreadKopf';
@@ -29,14 +28,12 @@ export interface EmailsTabThreadDialogProps {
     onOpenDraft: (entry: EmailThreadEntry) => void;
 }
 
-interface Anhang { url: string; type: 'image' | 'pdf'; name: string }
-
 /**
  * Verlauf im E-Mail-Reiter als gemeinsamer Dialog (Fokusfalle, Escape, Titel = Betreff)
  * mit Antwort-Formular und Anhang-Vorschau.
  *
- * Die Anhang-Vorschau ist eine eigene modale Ebene über dem Verlauf (ImageViewer bzw.
- * DocumentPreviewModal): Escape schließt nur sie, danach steht der Fokus wieder auf dem
+ * Die Anhang-Vorschau (`EmailAnhangVorschau`) ist eine eigene modale Ebene über dem
+ * Verlauf: Escape schließt nur sie, danach steht der Fokus wieder auf dem
  * Anhang-Knopf. Beim Schließen während einer Antwort wird der Entwurf erst gespeichert;
  * scheitert das, bleibt der Verlauf offen.
  *
@@ -51,7 +48,7 @@ interface Anhang { url: string; type: 'image' | 'pdf'; name: string }
 export function EmailsTabThreadDialog(props: EmailsTabThreadDialogProps) {
     const { thread, reply, onClose, onReloadThread } = props;
     const titelId = useId();
-    const [anhang, setAnhang] = useState<Anhang | null>(null);
+    const [anhang, setAnhang] = useState<AnhangVorschau | null>(null);
     const speichernVorDemSchliessen = useRef<(() => Promise<boolean>) | null>(null);
     const verlassenLaeuft = useRef(false);
     const [kopfDaten, setKopfDaten] = useState<EmailComposeKopfDaten | null>(null);
@@ -65,7 +62,7 @@ export function EmailsTabThreadDialog(props: EmailsTabThreadDialogProps) {
     const toast = useToast();
 
     /** Nur sichere Adressen öffnen; sonst Meldung statt einer Vorschau, die nichts zeigt. */
-    const vorschauOeffnen = (url: string, type: Anhang['type'], name: string) => {
+    const vorschauOeffnen = (url: string, type: AnhangVorschau['type'], name: string) => {
         const sichereUrl = toSafeResourceUrl(url);
         if (!sichereUrl) {
             toast.error('Der Anhang kann nicht angezeigt werden. Bitte herunterladen.');
@@ -136,11 +133,14 @@ export function EmailsTabThreadDialog(props: EmailsTabThreadDialogProps) {
                     onPreview={vorschauOeffnen}
                     onDeleteDraft={entwurfLoeschen}
                 />
-                <EmailsTabAnhangVorschau anhang={anhang} onClose={() => setAnhang(null)} />
+                <EmailAnhangVorschau vorschau={anhang} onSchliessen={() => setAnhang(null)} />
             </DialogContent>
         </Dialog>
     );
 }
+
+/** Meldet das Formular beim Tippen den Betreff an den Kopf, zeichnet der Dialog neu, das Formular selbst nicht. */
+const AntwortFormular = memo(EmailComposeForm);
 
 interface ContentProps extends EmailsTabThreadDialogProps {
     onBeforeLeave: (speichern: (() => Promise<boolean>) | null) => void;
@@ -156,7 +156,7 @@ function EmailsTabThreadContent({
     if (reply.isReplying && reply.replyToEmail) {
         return (
             <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
-                <EmailComposeForm
+                <AntwortFormular
                     onClose={reply.cancelReply}
                     onBeforeLeave={onBeforeLeave}
                     onKopfDaten={onKopfDaten}
@@ -194,11 +194,4 @@ function EmailsTabThreadContent({
             </Button>
         </div>
     );
-}
-
-/** Bilder im gemeinsamen ImageViewer, PDFs in der gemeinsamen Dokumentvorschau (URL schon geprüft). */
-function EmailsTabAnhangVorschau({ anhang, onClose }: { anhang: Anhang | null; onClose: () => void }) {
-    if (!anhang) return null;
-    if (anhang.type === 'image') return <ImageViewer src={anhang.url} alt={anhang.name} onClose={onClose} />;
-    return <DocumentPreviewModal doc={{ url: anhang.url, title: anhang.name }} isPdf onClose={onClose} />;
 }
