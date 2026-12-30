@@ -15,10 +15,13 @@ public interface LieferantDokumentProjektAnteilRepository extends JpaRepository<
      * Anteile auf Fixkosten-Kostenstellen, die im Jahr zählen – gleiche Regel wie
      * {@link LieferantDokumentProjektAnteil#isStreckungAktivFuerJahr(int)}: ohne Startjahr in jedem
      * Jahr, ohne Streckung nur im Startjahr, gestreckt vom Startjahr an so viele Jahre wie
-     * {@code streckungJahre}. Die Kostenstelle kommt gleich mit (keine Abfrage je Anteil).
+     * {@code streckungJahre}. Kostenstelle und Dokument (Gutschriften zählen negativ) kommen gleich mit, keine
+     * Abfrage je Anteil.
      */
     @Query("SELECT pa FROM LieferantDokumentProjektAnteil pa "
             + "JOIN FETCH pa.kostenstelle ks "
+            + "JOIN FETCH pa.dokument d "
+            + "LEFT JOIN FETCH d.geschaeftsdaten "
             + "WHERE ks.istFixkosten = true "
             + "AND (pa.streckungStartJahr IS NULL "
             + "  OR ((pa.streckungJahre IS NULL OR pa.streckungJahre <= 1) AND pa.streckungStartJahr = :jahr) "
@@ -45,6 +48,13 @@ public interface LieferantDokumentProjektAnteilRepository extends JpaRepository<
             "WHERE pa.dokument.id = :dokumentId")
     List<LieferantDokumentProjektAnteil> findByDokumentIdEager(@Param("dokumentId") Long dokumentId);
 
+    /** Anteile vieler Dokumente auf einmal, mit Projekt samt Kunde und Kostenstelle, in fester Reihenfolge. */
+    @Query("SELECT pa FROM LieferantDokumentProjektAnteil pa "
+            + "LEFT JOIN FETCH pa.projekt pr LEFT JOIN FETCH pr.kundenId "
+            + "LEFT JOIN FETCH pa.kostenstelle "
+            + "WHERE pa.dokument.id IN :dokumentIds ORDER BY pa.id")
+    List<LieferantDokumentProjektAnteil> findeZuDokumenten(@Param("dokumentIds") Collection<Long> dokumentIds);
+
     /**
      * Findet alle Dokument-Anteile für ein Projekt mit eager-loaded Dokument + Geschäftsdaten + Lieferant,
      * nach ID sortiert (bei doppelter Zuordnung zählt die letzte).
@@ -64,7 +74,7 @@ public interface LieferantDokumentProjektAnteilRepository extends JpaRepository<
      * sortiert, damit bei doppelter Zuordnung immer dieselbe zählt.
      */
     @Query("SELECT new org.example.kalkulationsprogramm.repository.LieferantenanteilZeile(pa.projekt.id, d.id, "
-            + "pa.prozent, pa.berechneterBetrag, gd.betragNetto) "
+            + "pa.prozent, pa.berechneterBetrag, gd.betragNetto, d.typ) "
             + "FROM LieferantDokumentProjektAnteil pa JOIN pa.dokument d LEFT JOIN d.geschaeftsdaten gd "
             + "WHERE pa.projekt.id IN :ids ORDER BY pa.id ASC")
     List<LieferantenanteilZeile> findLieferantenanteileJeProjekt(@Param("ids") Collection<Long> ids);

@@ -348,7 +348,7 @@ test.describe('Rechnung nach Positionen auf Projekte aufteilen', () => {
 
         await expect(dialog.getByRole('list', { name: 'Positionen der Rechnung' }).getByRole('listitem')).toHaveCount(8);
         await expect(dialog.getByText('Alle 8 zugeordnet')).toBeVisible();
-        await expect(dialog.getByRole('note')).toContainText('die Rechnung 1.500,00 € netto – die Differenz wird anteilig verteilt.');
+        await expect(dialog.getByRole('note')).toContainText('die Rechnung 1.500,00 € netto. Die Differenz wird anteilig verteilt.');
         await expect(dialog.getByRole('button', { name: 'Speichern' })).toBeEnabled();
         await designPruefung(page, testInfo, 'zuordnung-positionen-ausgelesen', { primaerAktion: dialog.getByRole('button', { name: 'Speichern' }) });
     });
@@ -448,16 +448,16 @@ test.describe('Rechnung nach Positionen auf Projekte aufteilen', () => {
         await expect(leiste.getByRole('button', { name: /^RE-2026-0815/ })).toHaveAttribute('aria-pressed', 'true');
         await expect(leiste.getByRole('button', { name: /^RE-2026-0816/ })).toContainText('595,00 €');
         await expect(erste.getByText('noch 2 offen')).toBeVisible();
-        await erste.getByRole('button', { name: 'Mehr zu: Mehrere Rechnungen zu einer Bestellung' }).click();
-        await expect(page.getByRole('dialog', { name: 'Mehrere Rechnungen zu einer Bestellung' })).toContainText('Reiter „Vergangene“');
+        await erste.getByRole('button', { name: 'Mehr zu: Mehrere Rechnungen und Gutschriften' }).click();
+        await expect(page.getByRole('dialog', { name: 'Mehrere Rechnungen und Gutschriften' })).toContainText('Reiter „Vergangene“');
         await designPruefung(page, testInfo, 'zuordnung-mehrere-rechnungen', { primaerAktion: erste.getByRole('button', { name: 'Speichern' }) });
         await page.keyboard.press('Escape');
-        await expect(page.getByRole('dialog', { name: 'Mehrere Rechnungen zu einer Bestellung' })).toHaveCount(0);
+        await expect(page.getByRole('dialog', { name: 'Mehrere Rechnungen und Gutschriften' })).toHaveCount(0);
 
         await erste.getByRole('button', { name: 'Speichern' }).click();
         const zweite = page.getByRole('dialog', { name: 'Rechnung RE-2026-0816' });
         await expect(zweite.getByText('Verteilungsmodus:')).toBeVisible();
-        await expect(page.getByText('Rechnung RE-2026-0815 zugeordnet – weiter mit RE-2026-0816.')).toBeVisible();
+        await expect(page.getByText('Rechnung RE-2026-0815 zugeordnet. Weiter mit Rechnung RE-2026-0816.')).toBeVisible();
         const leiste2 = zweite.getByRole('group', { name: 'Rechnungen dieser Bestellung' });
         await expect(leiste2.getByRole('button', { name: /^RE-2026-0815/ })).toContainText('zugeordnet');
         await expect(leiste2.getByRole('button', { name: /^RE-2026-0816/ })).toHaveAttribute('aria-pressed', 'true');

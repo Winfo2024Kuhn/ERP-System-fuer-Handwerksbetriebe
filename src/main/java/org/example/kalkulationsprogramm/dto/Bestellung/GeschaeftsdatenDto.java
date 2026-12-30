@@ -8,6 +8,8 @@ import java.time.LocalDate;
 /** Eckdaten eines Dokuments oder Belegs für das Zuordnungs-Fenster. */
 public class GeschaeftsdatenDto {
     public Long id;
+    /** Dokumentart als Enum-Name; bei {@code GUTSCHRIFT} sind die Beträge negativ. */
+    public String dokumentTyp;
     public String dokumentNummer;
     public LocalDate dokumentDatum;
     public BigDecimal betragNetto;

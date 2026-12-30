@@ -69,11 +69,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import({ BildVorschauService.class, org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien.class,
     org.example.kalkulationsprogramm.service.LieferantStammdatenService.class,
     org.example.kalkulationsprogramm.service.LieferantDokumentImportService.class,
+    org.example.kalkulationsprogramm.service.fassung.NummernPruefung.class,
     org.example.kalkulationsprogramm.service.LieferantBildService.class,
     org.example.kalkulationsprogramm.service.LieferantNotizService.class,
     org.example.kalkulationsprogramm.service.LieferantEmailVersandService.class })
 @AutoConfigureMockMvc(addFilters = false)
 class LieferantenControllerTest {
+
+  @MockitoBean
+  private org.example.kalkulationsprogramm.repository.LieferantDokumentPositionRepository positionRepository;
 
   @Autowired
   private MockMvc mockMvc;
@@ -949,6 +953,33 @@ class LieferantenControllerTest {
     org.assertj.core.api.Assertions.assertThat(lieferantOrdner(TEST_LIEFERANT_ID).resolve("uuid_xrechnung.xml")).exists();
     org.assertj.core.api.Assertions.assertThat(daten.getDatenquelle()).isEqualTo("XML");
     verify(lieferantGeschaeftsdokumentRepository, org.mockito.Mockito.never()).saveAndFlush(any());
+  }
+
+  @Test
+  @DisplayName("Import einer geaenderten AB mit gleicher Nummer: neue Fassung statt 409")
+  void dokumentImportGeaenderteAbWirdAngelegt() throws Exception {
+    when(lieferantenRepository.findById(TEST_LIEFERANT_ID)).thenReturn(Optional.of(lieferant(TEST_LIEFERANT_ID)));
+    var alt = new LieferantDokument();
+    alt.setId(56L);
+    alt.setTyp(org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG);
+    var daten = new org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument();
+    daten.setId(56L);
+    daten.setDokument(alt);
+    daten.setBetragBrutto(new java.math.BigDecimal("1190.00"));
+    when(lieferantGeschaeftsdokumentRepository.existsByLieferantIdAndDokumentNummer(TEST_LIEFERANT_ID, "AB-1184"))
+        .thenReturn(true);
+    when(lieferantGeschaeftsdokumentRepository.findByLieferantIdAndDokumentNummer(TEST_LIEFERANT_ID, "AB-1184"))
+        .thenReturn(java.util.List.of(daten));
+    when(lieferantDokumentRepository.save(any())).thenAnswer(aufruf -> aufruf.getArgument(0));
+    when(lieferantGeschaeftsdokumentRepository.saveAndFlush(any())).thenAnswer(aufruf -> aufruf.getArgument(0));
+    var datei = new MockMultipartFile("datei", "AB.pdf", "application/pdf", "%PDF-1.4 Muster".getBytes());
+    var metadata = new MockMultipartFile("metadata", "", MediaType.APPLICATION_JSON_VALUE,
+        "{\"dokumentTyp\":\"AUFTRAGSBESTAETIGUNG\",\"dokumentNummer\":\"AB-1184\",\"betragBrutto\":1166.20}".getBytes());
+
+    mockMvc.perform(multipart("/api/lieferanten/" + TEST_LIEFERANT_ID + "/dokumente/import").file(datei).file(metadata))
+        .andExpect(status().isOk());
+
+    verify(lieferantGeschaeftsdokumentRepository).saveAndFlush(any());
   }
 
   @Test

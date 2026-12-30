@@ -12,19 +12,18 @@ import { ZuordnungEintragZeile } from './ZuordnungEintragZeile';
 
 interface Props {
     zuordnung: DokumentZuordnung;
-    netto: number;
     gesperrt: boolean;
     /** Öffnet das große Zuordnungsfenster mit der Aufteilung nach Positionen. */
     onNachPositionen?: () => void;
 }
 
-const INFO_HINTERGRUND = 'Die Kosten dieser Rechnung (netto) werden auf die gewählten Projekte und Kostenstellen verteilt. Bei mehreren Zielen bekommt das letzte automatisch den Rest.';
-const INFO_WIRKUNG = 'Die Beträge erscheinen als Kosten im Projekt bzw. bei der Kostenstelle. Gespeichert wird zusammen mit den übrigen Angaben über „Speichern“.';
+const INFO_HINTERGRUND = 'Der Netto-Betrag wird auf die gewählten Projekte und Kostenstellen verteilt. Bei mehreren Zielen bekommt das letzte automatisch den Rest. Bei einer Gutschrift stehen die Beträge hier ohne Minus.';
+const INFO_WIRKUNG = 'Eine Rechnung erhöht die Kosten im Projekt oder bei der Kostenstelle, eine Gutschrift senkt sie. Gespeichert wird zusammen mit den übrigen Angaben über „Speichern“.';
 
 /** Abschnitt „Zuordnung“ im Dialog „Dokument bearbeiten“: Projekte und Kostenstellen. */
-export function ZuordnungAbschnitt({ zuordnung, netto, gesperrt, onNachPositionen }: Props) {
+export function ZuordnungAbschnitt({ zuordnung, gesperrt, onNachPositionen }: Props) {
     const [auswahl, setAuswahl] = useState<'projekt' | 'kostenstelle' | null>(null);
-    const { eintraege, modus, summe } = zuordnung;
+    const { eintraege, modus, summe, netto, gutschrift } = zuordnung;
     const gesperrtGrund = gesperrt ? 'Erst „Bearbeiten“ klicken.' : null;
 
     return (
@@ -33,6 +32,8 @@ export function ZuordnungAbschnitt({ zuordnung, netto, gesperrt, onNachPositione
                 <h3 id="zuordnung-titel" className="text-sm font-semibold text-slate-900">Zuordnung</h3>
                 <HintergrundInfo titel="Zuordnung" hintergrund={INFO_HINTERGRUND} wirkung={INFO_WIRKUNG} />
             </div>
+
+            {gutschrift && <p className="text-sm text-slate-600">Die Beträge werden von den Kosten abgezogen.</p>}
 
             {zuordnung.status === 'laden' && (
                 <div className="h-16 rounded-lg bg-slate-100 motion-safe:animate-pulse" aria-label="Zuordnung wird geladen" />
@@ -120,7 +121,7 @@ export function ZuordnungAbschnitt({ zuordnung, netto, gesperrt, onNachPositione
                             Kostenstelle
                         </Button>
                         {zuordnung.positionenMoeglich && onNachPositionen && (
-                            <Button variant="ghost" size="sm" onClick={onNachPositionen} disabled={gesperrt} title="Jede Position der Rechnung einem Projekt zuordnen">
+                            <Button variant="ghost" size="sm" onClick={onNachPositionen} disabled={gesperrt} title={`Jede Position der ${gutschrift ? 'Gutschrift' : 'Rechnung'} einem Projekt zuordnen`}>
                                 <ListChecks className="h-4 w-4" aria-hidden="true" />
                                 Nach Positionen …
                             </Button>

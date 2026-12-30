@@ -26,6 +26,10 @@ export interface KettenBeleg {
     /** Erkannte Artikel auf dem Beleg: 0 = keine, null oder fehlend = nicht bekannt. */
     positionenAnzahl?: number | null;
     bezahlt?: boolean;
+    /** Id der direkt neueren Fassung in derselben Bestellung (gleiche Nummer oder bestätigt). */
+    ersetztDurchId?: number | null;
+    /** Jemand hat „Ja, neue Version“ gewählt. Nur dann lässt es sich rückgängig machen. */
+    ersetzungBestaetigt?: boolean;
 }
 
 export interface RechnungsVorschlag {

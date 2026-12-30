@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../components/ui/toast';
 import { vergissDokumentPositionen } from './dokumentPositionen';
-import { VIELE_BELEGE } from './ketteBeispiele.testdaten';
+import { aktionenAttrappe as aktionen, VIELE_BELEGE } from './ketteBeispiele.testdaten';
 import type { DokumentenKette, KetteDokument } from './ketteTypen';
 import type { RechnungsVorschlag } from './rechnungsVorschlag';
 import { BestellungsAnsicht } from './BestellungsAnsicht';
@@ -31,12 +31,6 @@ const kette = (extra: Partial<DokumentenKette> = {}): DokumentenKette => ({
     rechnungsVorschlag: null, abschluesse: [], ...extra,
 });
 
-function aktionen() {
-    return {
-        oeffnePdf: vi.fn(), rechnungZuordnen: vi.fn(), rechnungSuchen: vi.fn(), dokumentHinzufuegen: vi.fn(), projektZuordnen: vi.fn(),
-        abhaengen: vi.fn(), ablegen: vi.fn(), zurueckholen: vi.fn(), hochgeladen: vi.fn(),
-    };
-}
 /** Seite im Kleinen: hält nur, welche Bestellungen offen sind. */
 function Huelle({ a, ansicht, beschaeftigt, mitFundort, eintraege }: { a: ReturnType<typeof aktionen>; ansicht: Ansicht; beschaeftigt: boolean; mitFundort?: boolean; eintraege: BestellungAmOrt[] }) {
     const [offen, setOffen] = useState<ReadonlySet<string>>(new Set());
@@ -244,7 +238,7 @@ describe.each<Ansicht>(['karten', 'liste'])('Bestellung als %s', ansicht => {
         const a = zeige();
         expect(screen.getByRole('button', { name: 'Rechnung suchen' })).toBeInTheDocument();
         const menue = await oeffneMenue();
-        expect(eintraege(menue)).toEqual(['Rechnung hochladen', 'Dokument hinzufügen', 'Beleg abhängen', 'Ablegen']);
+        expect(eintraege(menue)).toEqual(['Rechnung hochladen', 'Dokument hinzufügen', 'Neue Version festlegen', 'Beleg abhängen', 'Ablegen']);
         within(menue).getByRole('menuitem', { name: 'Beleg abhängen' }).focus();
         await userEvent.keyboard('{ArrowRight}');
         await userEvent.click(await screen.findByRole('menuitem', { name: 'Lieferschein LS-1 abhängen' }));
@@ -280,7 +274,7 @@ describe.each<Ansicht>(['karten', 'liste'])('Bestellung als %s', ansicht => {
         expect(screen.getByText('2 von 2 Rechnungen offen')).toBeInTheDocument();
         await userEvent.click(screen.getByRole('button', { name: 'Projekten zuordnen' }));
         expect(a.projektZuordnen).toHaveBeenCalledWith(k);
-        expect(eintraege(await oeffneMenue())).toEqual(['Dokument hinzufügen', 'Beleg abhängen', 'Ablegen']);
+        expect(eintraege(await oeffneMenue())).toEqual(['Dokument hinzufügen', 'Neue Version festlegen', 'Beleg abhängen', 'Ablegen']);
     });
 
     it('AB und Gutschrift, aber keine Rechnung: „Rechnung hochladen“ bleibt da', async () => {
@@ -301,7 +295,7 @@ describe.each<Ansicht>(['karten', 'liste'])('Bestellung als %s', ansicht => {
         zeige({ kette: kette({ dokumente: [AB, dok(5, 'RECHNUNG', 'RE-1', '2026-09-20')], verbindungen: [{ vonId: 5, zuId: 1 }], abschluesse: ['BEZAHLT', 'ZUGEORDNET'] }), ort: 'vergangene' });
         expect(screen.getByText('Bezahlt und zugeordnet')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Zurückholen' })).not.toBeInTheDocument();
-        expect(eintraege(await oeffneMenue())).toEqual(['Dokument hinzufügen', 'Beleg abhängen']);
+        expect(eintraege(await oeffneMenue())).toEqual(['Dokument hinzufügen', 'Neue Version festlegen', 'Beleg abhängen']);
     });
 
     it('Vergangene, abgelegt und zugeordnet: kein Zurückholen, die Karte bliebe ohnehin dort', async () => {

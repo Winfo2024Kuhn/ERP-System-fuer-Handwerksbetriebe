@@ -3,11 +3,13 @@ import { useConfirm } from '../../components/ui/confirm-dialog';
 import { useToast } from '../../components/ui/toast';
 import { fehlerText } from '../../lib/apiFehler';
 import { RUECKGAENGIG_MS } from '../../lib/rueckgaengig';
-import { TeilFehler, holeZurueck, legeAb, nochNichtAbgelegt } from './ablegenApi';
+import { holeZurueck, legeAb, nochNichtAbgelegt } from './ablegenApi';
 import { belegTitel } from './kettenLinieLogik';
 import type { DokumentenKette, KetteDokument } from './ketteTypen';
 import { dokumentAbhaengen, rechnungVerknuepfen, rueckfrage } from './rechnungsVorschlag';
+import { useKartenSperre } from './useKartenSperre';
 import type { Uebersicht } from './useUebersicht';
+import { useVorschlagsAktionen } from './vorschlag/useVorschlagsAktionen';
 
 /** Rückfrage und Meldung für „Alle ablegen“. */
 export interface SammelText { titel: string; frage: string; erfolg: string }
@@ -15,38 +17,15 @@ export interface SammelText { titel: string; frage: string; erfolg: string }
 const lieferantVon = (kette: DokumentenKette) => kette.lieferantName || 'unbekanntem Lieferanten';
 
 /**
- * Was sich an Bestellungen ändern lässt: ablegen, zurückholen, Rechnung zuordnen, Beleg abhängen.
+ * Was sich an Bestellungen ändern lässt: ablegen, zurückholen, Rechnung zuordnen, Beleg abhängen, Vorschläge beantworten.
  * `listen` verstecken Abgelegtes sofort; `neuLaden` holt danach überall den echten Stand.
  */
 export function useBestellungsAktionen(listen: Uebersicht[], neuLaden: () => void) {
     const toast = useToast();
     const confirm = useConfirm();
-    const [beschaeftigt, setBeschaeftigt] = useState<ReadonlySet<string>>(() => new Set());
+    const { beschaeftigt, fuerKarte } = useKartenSperre(neuLaden);
+    const vorschlaege = useVorschlagsAktionen(fuerKarte);
     const [sammelLaeuft, setSammelLaeuft] = useState(false);
-
-    const markiere = (id: string, laeuft: boolean) => setBeschaeftigt(vorher => {
-        const neu = new Set(vorher);
-        if (laeuft) neu.add(id);
-        else neu.delete(id);
-        return neu;
-    });
-
-    /** Führt etwas für eine Karte aus: sperrt sie so lange, meldet Fehler, lädt nach Erfolg neu. Liefert, ob es geklappt hat. */
-    const fuerKarte = async (id: string, tun: () => Promise<void>, erfolg: string, ersatzFehler: string) => {
-        markiere(id, true);
-        try {
-            await tun();
-            toast.success(erfolg);
-            neuLaden();
-            return true;
-        } catch (err) {
-            toast.error(fehlerText(err, ersatzFehler));
-            if (err instanceof TeilFehler) neuLaden();
-            return false;
-        } finally {
-            markiere(id, false);
-        }
-    };
 
     const ablegenRueckgaengig = async (kettenIds: string[], dokumentIds: number[]) => {
         try {
@@ -79,6 +58,7 @@ export function useBestellungsAktionen(listen: Uebersicht[], neuLaden: () => voi
     return {
         beschaeftigt,
         sammelLaeuft,
+        ...vorschlaege,
         ablegen: (kette: DokumentenKette) => void ablegenOhneFrage([kette], `Bestellung von ${lieferantVon(kette)} abgelegt.`),
         alleAblegen: async (ketten: DokumentenKette[], text: SammelText) => {
             if (!(await confirm({ title: text.titel, message: text.frage, confirmLabel: 'Ablegen', variant: 'warning' }))) return;

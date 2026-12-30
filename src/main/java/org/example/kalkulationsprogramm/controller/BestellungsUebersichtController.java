@@ -320,6 +320,7 @@ public class BestellungsUebersichtController {
 
         GeschaeftsdatenDto dto = new GeschaeftsdatenDto();
         dto.id = gd.getId();
+        dto.dokumentTyp = gd.getDokument().getTyp().name();
         dto.dokumentNummer = gd.getDokumentNummer();
         dto.dokumentDatum = gd.getDokumentDatum();
         dto.betragNetto = gd.getBetragNetto();
@@ -356,7 +357,8 @@ public class BestellungsUebersichtController {
     }
 
     /**
-     * Ordnet eine Rechnung anteilig Projekten zu.
+     * Ordnet eine Rechnung oder Gutschrift anteilig Projekten zu. Beträge kommen immer positiv an; bei einer
+     * Gutschrift speichert der Server sie als Minderung.
      * - Erstellt BestellungProjektZuordnung für die Bestellungsübersicht
      * - Erstellt LieferantDokumentProjektAnteil für Materialkosten/Nachkalkulation
      * - Kopiert das PDF auch als ProjektDokument in die Gruppe EINGANGSRECHNUNGEN
@@ -478,7 +480,7 @@ public class BestellungsUebersichtController {
             dto.kostenstelleId = a.getKostenstelle().getId();
             dto.kostenstelleName = a.getKostenstelle().getBezeichnung();
         }
-        dto.betrag = a.getBerechneterBetrag();
+        dto.betrag = a.getWirksamerBetrag();
         dto.prozentanteil = a.getProzent() != null ? BigDecimal.valueOf(a.getProzent()) : null;
         dto.beschreibung = a.getBeschreibung();
         dto.streckungJahre = a.getStreckungJahre();

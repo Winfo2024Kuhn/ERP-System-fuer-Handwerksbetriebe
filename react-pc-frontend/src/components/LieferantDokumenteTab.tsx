@@ -338,6 +338,7 @@ export default function LieferantDokumenteTab({ lieferantId, lieferantName, doku
             {zuordnungDokument && zuordnungDokument.geschaeftsdaten && (
                 <ZuordnungModal
                     geschaeftsdokumentId={zuordnungDokument.id}
+                    dokumentTyp={zuordnungDokument.typ}
                     dokumentNummer={zuordnungDokument.geschaeftsdaten.dokumentNummer}
                     lieferantName={lieferantName ?? null}
                     pdfUrl={zuordnungDokument.url ?? null}

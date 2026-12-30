@@ -175,7 +175,8 @@ await fetch('/api/email-ki/classify-and-assign/{emailId}',{method:'POST',headers
 ### Doppelte Dokumente löschen (nur Admin, endgültig)
 Ein Doppel ist ein Dokument mit gleichem Lieferanten, gleicher Dokumentart und gleicher Nummer.
 Lieferschein und Rechnung mit derselben Nummer sind keine Doppel, ebenso wenig Dokumente ohne
-Nummer oder mit der Profilkennung `urn:…` statt einer Nummer.
+Nummer oder mit der Profilkennung `urn:…` statt einer Nummer. Auch geänderte Fassungen eines Angebots
+oder einer Auftragsbestätigung (gleiche Nummer, anderer Inhalt) sind keine Doppel und bleiben stehen.
 
 **Welches Dokument bleibt?** Es gelten dieselben Regeln wie beim automatischen Aufräumen (unten):
 - Genau eins ist von Hand gepflegt: Dieses bleibt, auch wenn es das jüngere ist. Von Hand gepflegt

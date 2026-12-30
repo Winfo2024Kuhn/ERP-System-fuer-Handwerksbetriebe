@@ -6,7 +6,7 @@ import { neuesteZuerst } from './belegReihenfolge';
 import { alterText, istAlt, letzteBewegung } from './bestellungenListe';
 import { geltendeBelege } from './geltendeBelege';
 import { ABSCHLUSS_TEXT, istZurueckholbar, type DokumentenKette, type KartenOrt, type KetteDokument } from './ketteTypen';
-import { anzahlOffeneRechnungen } from './rechnungsLeisteLogik';
+import { istOffenerBeleg } from './belegLeisteLogik';
 import { uebereinstimmungen, type RechnungsVorschlag } from './rechnungsVorschlag';
 
 /** Der eine Hauptknopf einer Bestellung. */
@@ -58,14 +58,29 @@ export function neuestesAngebot(kette: DokumentenKette): KetteDokument | undefin
 }
 
 function zuordnen(kette: DokumentenKette): NaechsterSchritt {
-    const rechnungen = kette.dokumente.filter(d => d.typ === 'RECHNUNG');
-    const offen = anzahlOffeneRechnungen(kette.dokumente);
-    const basis = { art: 'zuordnen', ton: 'achtung', aktion: 'projekt-zuordnen' } as const;
-    if (rechnungen.length > 1) {
-        return { ...basis, text: `${offen} von ${rechnungen.length} Rechnungen offen` };
+    return { art: 'zuordnen', ton: 'achtung', text: offenText(kette.dokumente), aktion: 'projekt-zuordnen' };
+}
+
+/** „RE-1 ist noch offen“, „1 von 2 Rechnungen offen, 1 Gutschrift offen“ */
+function offenText(dokumente: readonly KetteDokument[]): string {
+    const rechnungen = dokumente.filter(d => d.typ === 'RECHNUNG');
+    const gutschriften = dokumente.filter(d => d.typ === 'GUTSCHRIFT');
+    const offeneRechnungen = rechnungen.filter(istOffenerBeleg);
+    const offeneGutschriften = gutschriften.filter(istOffenerBeleg);
+    const anzahl = (offen: number, alle: number, einzahl: string, mehrzahl: string) =>
+        (alle > 1 ? `${offen} von ${alle} ${mehrzahl} offen` : `${offen} ${offen === 1 ? einzahl : mehrzahl} offen`);
+
+    if (offeneGutschriften.length === 0) {
+        if (rechnungen.length > 1) return anzahl(offeneRechnungen.length, rechnungen.length, 'Rechnung', 'Rechnungen');
+        return rechnungen.length === 0 ? 'Ein Projekt fehlt noch' : `${rechnungen[0].dokumentNummer || 'Die Rechnung'} ist noch offen`;
     }
-    if (rechnungen.length === 0) return { ...basis, text: 'Ein Projekt fehlt noch' };
-    return { ...basis, text: `${rechnungen[0].dokumentNummer || 'Die Rechnung'} ist noch offen` };
+    if (offeneRechnungen.length === 0) {
+        if (offeneGutschriften.length > 1) return anzahl(offeneGutschriften.length, gutschriften.length, 'Gutschrift', 'Gutschriften');
+        const { dokumentNummer } = offeneGutschriften[0];
+        return dokumentNummer ? `Gutschrift ${dokumentNummer} ist noch offen` : 'Die Gutschrift ist noch offen';
+    }
+    // Beides offen: bei den Gutschriften reicht die Zahl der offenen, sonst wird die Zeile zu lang
+    return `${anzahl(offeneRechnungen.length, rechnungen.length, 'Rechnung', 'Rechnungen')}, ${anzahl(offeneGutschriften.length, 1, 'Gutschrift', 'Gutschriften')}`;
 }
 
 function abschluss(kette: DokumentenKette): NaechsterSchritt {

@@ -33,6 +33,21 @@ class KostenstellenFuerExportTest {
         assertThat(KostenstellenFuerExport.namen(beleg, aufteilung)).isEqualTo("Fuhrpark, Werkstatt");
     }
 
+    /** Anteile einer Gutschrift sind negativ; der Export rechnet mit dem Betrag ohne Vorzeichen, sonst bräche er ab. */
+    @Test
+    void anteileEinerGutschriftKommenOhneMinusAn() {
+        Beleg beleg = beleg();
+        beleg.setBetragNetto(new BigDecimal("-100.00"));
+        LieferantDokument dokument = new LieferantDokument();
+        dokument.setTyp(org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.GUTSCHRIFT);
+        dokument.getProjektAnteile().add(anteil(1L, "Fuhrpark", "-60.00"));
+        dokument.getProjektAnteile().add(anteil(2L, "Werkstatt", "-50.00"));
+
+        assertThat(KostenstellenFuerExport.aufteilung(List.of(beleg), List.of(), Map.of(5L, dokument)).get(5L))
+                .extracting(BelegKostenstellenAnteil::getBerechneterBetrag)
+                .containsExactly(new BigDecimal("60.00"), new BigDecimal("40.00"));
+    }
+
     @Test
     void zuordnungAmBelegGehtVor() {
         Beleg beleg = beleg();

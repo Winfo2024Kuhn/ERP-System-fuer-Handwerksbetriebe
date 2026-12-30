@@ -44,7 +44,7 @@ public class LieferantDokumentPositionController {
     private final BelegZugriff belegZugriff;
     private final LieferantDokumentZugriffService zugriffService;
 
-    /** Positionen mit ihrem aktuellen Ziel. */
+    /** Positionen mit ihrem aktuellen Ziel. Bei einer Gutschrift sind alle Beträge gedreht, sie ist insgesamt positiv. */
     @GetMapping("/{geschaeftsdokumentId}")
     public ResponseEntity<?> positionen(@PathVariable @Positive Long geschaeftsdokumentId,
             @RequestParam(value = "token", required = false) String token, Authentication auth) {

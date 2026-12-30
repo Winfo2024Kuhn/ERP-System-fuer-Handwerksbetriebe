@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { vergissDokumentPositionen } from '../../features/bestellungen/dokumentPositionen';
+import { leseFehlermeldung } from '../../lib/apiFehler';
 import {
     baueAufteilung,
     bezuegeAusPositionen,
@@ -16,15 +17,6 @@ import {
 
 const BASIS = '/api/bestellungen-uebersicht/positionen';
 const VORSCHAU_VERZOEGERUNG_MS = 300;
-
-/** Liest die Fehlermeldung `{ error }` des Backends, sonst den Ersatztext. */
-async function fehlertext(res: Response, ersatz: string): Promise<string> {
-    try {
-        const body = await res.json();
-        if (body && typeof body.error === 'string' && body.error.trim()) return body.error;
-    } catch { /* kein JSON */ }
-    return ersatz;
-}
 
 export interface PositionsAufteilung {
     /** Positionen des Dokuments; `null` solange nicht geladen oder bei Fehler. */
@@ -97,7 +89,7 @@ export function usePositionsAufteilung(geschaeftsdokumentId: number | null | und
             setUebersicht(null);
             return null;
         }
-        if (!res.ok) throw new Error(await fehlertext(res, 'Positionen konnten nicht geladen werden.'));
+        if (!res.ok) throw new Error(await leseFehlermeldung(res, 'Positionen konnten nicht geladen werden.'));
         return uebernehmen(await res.json());
     }, [geschaeftsdokumentId, uebernehmen]);
 
@@ -107,7 +99,7 @@ export function usePositionsAufteilung(geschaeftsdokumentId: number | null | und
         setAuslesenFehler(null);
         try {
             const res = await fetch(`${BASIS}/${geschaeftsdokumentId}/auslesen`, { method: 'POST' });
-            if (!res.ok) throw new Error(await fehlertext(res, 'Die Positionen konnten nicht ausgelesen werden.'));
+            if (!res.ok) throw new Error(await leseFehlermeldung(res, 'Die Positionen konnten nicht ausgelesen werden.'));
             // Aufgeklappte Positionslisten (Kette, Dokumentübersicht) neu laden
             vergissDokumentPositionen(geschaeftsdokumentId);
             return uebernehmen(await res.json(), vorbelegung);
@@ -179,7 +171,7 @@ export function usePositionsAufteilung(geschaeftsdokumentId: number | null | und
                     body: JSON.stringify({ positionen: JSON.parse(aufteilungsSchluessel) }),
                     signal: abbruch.signal,
                 });
-                if (!res.ok) throw new Error(await fehlertext(res, 'Die Aufteilung konnte nicht berechnet werden.'));
+                if (!res.ok) throw new Error(await leseFehlermeldung(res, 'Die Aufteilung konnte nicht berechnet werden.'));
                 const daten: PositionsVorschau = await res.json();
                 if (abbruch.signal.aborted) return;
                 setVorschau({ schluessel: aufteilungsSchluessel, daten: { ...daten, ziele: Array.isArray(daten.ziele) ? daten.ziele : [] } });
@@ -210,7 +202,7 @@ export function usePositionsAufteilung(geschaeftsdokumentId: number | null | und
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ positionen: aufteilung, ziele }),
         });
-        if (!res.ok) throw new Error(await fehlertext(res, 'Die Aufteilung konnte nicht gespeichert werden.'));
+        if (!res.ok) throw new Error(await leseFehlermeldung(res, 'Die Aufteilung konnte nicht gespeichert werden.'));
         vergissDokumentPositionen(geschaeftsdokumentId);
     }, [geschaeftsdokumentId, aufteilung]);
 

@@ -83,13 +83,14 @@ class EmailAttachmentERechnungTest {
 
     @BeforeEach
     void setUp() {
+        var belegDateien = new ERechnungBelegDateien(lesefassung, new LieferantDateiablage(tempDir.resolve("uploads").toString()),
+                        geschaeftsdokumentRepository, lieferantDokumentRepository,
+                        org.mockito.Mockito.mock(LieferantDokumentDateiService.class));
         service = new EmailAttachmentProcessingService(emailRepository, emailAttachmentRepository,
-                lieferantDokumentRepository, lieferantenRepository, geschaeftsdokumentRepository,
+                lieferantDokumentRepository, lieferantenRepository, EmailTestBausteine.doppel(geschaeftsdokumentRepository, belegDateien, lieferantDokumentRepository, belegZuordnungService),
                 dokumentAnalyseService, standardKostenstelleAutoAssigner, vorauskasseAutoAssigner,
                 belegZuordnungService, positionService,
-                new ERechnungBelegDateien(lesefassung, new LieferantDateiablage(tempDir.resolve("uploads").toString()),
-                        geschaeftsdokumentRepository, lieferantDokumentRepository,
-                        org.mockito.Mockito.mock(LieferantDokumentDateiService.class)),
+                belegDateien,
                 nachlauf, org.mockito.Mockito.mock(
                         org.example.kalkulationsprogramm.service.preisuebernahme.PreisUebernahmeNachBelegSpeichern.class),
                 org.mockito.Mockito.mock(org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern.class));
@@ -349,6 +350,33 @@ class EmailAttachmentERechnungTest {
         } else {
             verify(lieferantDokumentRepository, never()).saveAndFlush(any(LieferantDokument.class));
         }
+    }
+
+    @Test
+    void geaenderteAbMitGleicherNummerWirdNeuesDokument() throws Exception {
+        LieferantDokument alt = new LieferantDokument();
+        alt.setId(70L);
+        alt.setTyp(LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG);
+        LieferantGeschaeftsdokument alteDaten = daten("AB-1184", "AI");
+        alteDaten.setId(70L);
+        alteDaten.setBetragBrutto(betrag("1190.00"));
+        alteDaten.setDokument(alt);
+        EmailAttachment pdf = pdfAnhang("AB.pdf", "AB-1184");
+        LieferantGeschaeftsdokument neueDaten = daten("AB-1184", "AI");
+        neueDaten.setDetectedTyp(LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG);
+        neueDaten.setBetragBrutto(betrag("1166.20"));
+        when(dokumentAnalyseService.analyzeAndReturnData(any(Path.class), eq("AB.pdf"))).thenReturn(neueDaten);
+        when(geschaeftsdokumentRepository.existsByLieferantIdAndDokumentNummer(LIEFERANT_ID, "AB-1184")).thenReturn(true);
+        when(geschaeftsdokumentRepository.findByLieferantIdAndDokumentNummer(LIEFERANT_ID, "AB-1184"))
+                .thenReturn(List.of(alteDaten));
+
+        assertThat(service.processLieferantAttachments(email)).isEqualTo(1);
+
+        assertThat(gespeicherteDokumente()).singleElement().satisfies(d -> {
+            assertThat(d.getTyp()).isEqualTo(LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG);
+            assertThat(pdf.getLieferantDokument()).isSameAs(d);
+            verify(belegZuordnungService).ordneEin(d);
+        });
     }
 
     private static BigDecimal betrag(String wert) {

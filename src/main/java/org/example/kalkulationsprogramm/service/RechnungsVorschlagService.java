@@ -16,6 +16,7 @@ import java.util.stream.Stream;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentVerknuepfungSperre;
+import org.example.kalkulationsprogramm.repository.LieferantDokumentErsetzungRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfungSperreRepository;
 import org.springframework.stereotype.Service;
@@ -45,6 +46,7 @@ public class RechnungsVorschlagService {
     private final LieferantDokumentAbgleich abgleich;
     private final LieferantDokumentRepository dokumentRepository;
     private final LieferantDokumentVerknuepfungSperreRepository sperreRepository;
+    private final LieferantDokumentErsetzungRepository ersetzungRepository;
 
     /**
      * @param rechnung              die vorgeschlagene Rechnung
@@ -85,7 +87,8 @@ public class RechnungsVorschlagService {
     /**
      * Bewertet alle Rechnungen gegen die Dokumente einer Bestellung, beste zuerst
      * (bei gleicher Quote die zeitlich nächste). Je Rechnung zählt das
-     * Bestelldokument, zu dem sie am besten passt.
+     * Bestelldokument, zu dem sie am besten passt. Eine überholte AB zählt nur über ihre
+     * Nummer mit, und zwar für die geltende ({@link LieferantDokumentAbgleich.Merkmalspeicher#ueberholt}).
      *
      * @param umfeld Belege des Lieferanten, an denen sich zeigt, ob eine gemeinsame
      *               Nummer trennscharf ist (Kundennummer über Monate). Dieselbe
@@ -98,6 +101,7 @@ public class RechnungsVorschlagService {
         List<LieferantDokument> bestellungen = bestellDokumente.stream()
                 .filter(RechnungsVorschlagService::istBestellDokument)
                 .filter(d -> d.getGeschaeftsdaten() != null)
+                .filter(d -> !speicher.istUeberholt(d))
                 .toList();
         if (bestellungen.isEmpty()) {
             return List.of();
@@ -199,7 +203,7 @@ public class RechnungsVorschlagService {
     /**
      * Löst alle Verknüpfungen eines Dokuments (zu Vorgängern und Nachfolgern) und
      * sperrt jedes gelöste Paar, damit der automatische Abgleich es nicht wieder
-     * verknüpft.
+     * verknüpft. Eine bestätigte „neue Version“ des Paars ist damit auch weg.
      *
      * @param benutzerId wer abhängt – nur fürs Protokoll, darf fehlen
      * @return Anzahl gelöster Verknüpfungen
@@ -228,6 +232,7 @@ public class RechnungsVorschlagService {
         }
         dokumentRepository.save(dokument);
         sperreRepository.saveAll(sperren);
+        sperren.forEach(s -> ersetzungRepository.loescheBestaetigung(s.getDokumentId(), s.getVerknuepftId()));
         // Nur IDs (DSGVO)
         log.info("[Bestellübersicht] Dokument {} abgehängt: {} Verknüpfungen gelöst (Benutzer {})",
                 dokumentId, sperren.size(), benutzerId);

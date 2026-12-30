@@ -1,9 +1,16 @@
 /** Was Karte und Liste über die Belege einer Bestellung sagen. Reine Funktionen, beide lesen dasselbe. */
+import { formatEur } from '../../lib/dezimalZahl';
 import { neuesteZuerst } from './belegReihenfolge';
 import type { KettenDokumentTyp } from './bestellungenListe';
 import { alleFassungen, fassungen, geltendeBelege } from './geltendeBelege';
 import type { KetteDokument } from './ketteTypen';
 import { alsKettenTyp } from './kettenLinieLogik';
+
+/** „1.200,00 €“. Eine Gutschrift mindert immer, auch wenn sie noch positiv gespeichert ist. */
+export function belegBetrag({ typ, betragBrutto }: Pick<KetteDokument, 'typ' | 'betragBrutto'>): string | null {
+    if (betragBrutto == null || !Number.isFinite(betragBrutto)) return null;
+    return formatEur(typ === 'GUTSCHRIFT' ? -Math.abs(betragBrutto) : betragBrutto);
+}
 
 const SCHRITTE: { name: string; typ: KettenDokumentTyp }[] = [
     { name: 'Angebot', typ: 'ANGEBOT' },
@@ -93,10 +100,12 @@ export function hauptBeleg(dokumente: readonly KetteDokument[]): KetteDokument |
  * zählt die Art mit den meisten: Eine Teilrechnung nennt nur einen Teil. Angebote sind Alternativen.
  */
 function artikelAnzahl(dokumente: readonly KetteDokument[]): number {
-    return Math.max(...SCHRITTE.map(({ typ }) => {
+    const zaehle = (typ: KettenDokumentTyp) => {
         const belege = geltendeBelege(dokumente, typ);
         return (typ === 'ANGEBOT' ? belege.slice(0, 1) : belege).reduce((summe, d) => summe + (d.positionenAnzahl ?? 0), 0);
-    }));
+    };
+    // Eine Gutschrift nennt dieselben Artikel noch einmal, sie zählt nur, wenn sonst nichts da ist
+    return Math.max(...SCHRITTE.map(({ typ }) => zaehle(typ))) || zaehle('GUTSCHRIFT');
 }
 
 /** „2 Belege, 4 Artikel“ auf dem Aufklapp-Knopf. Gezählt sind alle Belege, auch alte Versionen. */

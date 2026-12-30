@@ -2,10 +2,8 @@ package org.example.kalkulationsprogramm.service;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -15,16 +13,18 @@ import java.util.stream.Stream;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.dto.Bestellung.BestellungsUebersichtDto;
-import org.example.kalkulationsprogramm.dto.Bestellung.DokumentRef;
 import org.example.kalkulationsprogramm.dto.Bestellung.DokumentenKette;
 import org.example.kalkulationsprogramm.dto.Bestellung.KettenVorschlagDto;
 import org.example.kalkulationsprogramm.dto.Bestellung.RechnungsVorschlagDto;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentProjektAnteilRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.service.bestelluebersicht.BestellungsKettenSuche;
+import org.example.kalkulationsprogramm.service.bestelluebersicht.Dokumentbestand;
 import org.example.kalkulationsprogramm.service.bestelluebersicht.KettenBau;
 import org.example.kalkulationsprogramm.service.bestelluebersicht.KettenBereich;
+import org.example.kalkulationsprogramm.service.bestelluebersicht.KettenHinweise;
 import org.example.kalkulationsprogramm.service.bestelluebersicht.PositionenZaehler;
+import org.example.kalkulationsprogramm.service.fassung.FassungsVorschlagService;
 import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
@@ -37,7 +37,7 @@ import lombok.RequiredArgsConstructor;
  * <ul>
  *   <li>Offene Anfragen (nur Anfrage, keine Folgedokumente)</li>
  *   <li>Laufende Bestellungen (AB oder Lieferschein vorhanden, keine Rechnung)</li>
- *   <li>Abgeschlossen (Rechnung vorhanden, noch nicht zugeordnet)</li>
+ *   <li>Abgeschlossen (Rechnung oder Gutschrift vorhanden, noch nicht zugeordnet)</li>
  * </ul>
  * Fertige und abgelegte Ketten ({@link KettenBereich#VERGANGEN}) liefert
  * {@link org.example.kalkulationsprogramm.service.bestelluebersicht.VergangeneBestellungenService}.
@@ -72,6 +72,7 @@ public class BestellungsUebersichtService {
     private final RechnungsVorschlagService rechnungsVorschlagService;
     private final KettenVorschlagService kettenVorschlagService;
     private final PositionenZaehler positionenZaehler;
+    private final KettenHinweise hinweise;
 
     /**
      * Alle Dokumenten-Ketten gruppiert nach Status, neueste zuerst. Jede laufende
@@ -109,23 +110,27 @@ public class BestellungsUebersichtService {
         var gesamt = new BestellungsUebersichtDto.Gesamt(offen.size(), anzahlAktuell(offen, heute),
                 laufend.size(), anzahlAktuell(laufend, heute), abgeschlossen.size());
 
+        List<DokumentenKette> abgeschlossenGekuerzt = gekuerzt(abgeschlossen, max);
+
+        // Gefragt wird unter allen offenen Bestellungen, auch unter denen, die gerade nicht gezeigt werden
+        List<DokumentenKette> alleOffenen = Stream.concat(alle.laufendeBestellungen().stream(),
+                alle.abgeschlossen().stream()).toList();
+        var antworten = hinweise.trageFassungenEin(Stream.concat(alleOffenen.stream(), offenGekuerzt.stream()).toList());
+        List<DokumentenKette> gezeigte = Stream.concat(laufendGekuerzt.stream(), abgeschlossenGekuerzt.stream()).toList();
         // Das Umfeld aller gezeigten Bestellungen auf einmal vormerken – sonst eine Abfrage je Lieferant
-        var speicher = rechnungsVorschlagService.neuerSpeicher(laufendGekuerzt.stream()
+        var speicher = rechnungsVorschlagService.neuerSpeicher(gezeigte.stream()
                 .map(DokumentenKette::lieferantId).filter(Objects::nonNull).distinct()
                 .flatMap(id -> bestand.dokumenteVon(id).stream()).toList());
-        List<DokumentenKette> laufendMitVorschlag = laufendGekuerzt.stream()
+        KettenHinweise.merkeUeberholte(gezeigte, bestand.nachId(), speicher);
+        var umfeld = new FassungsVorschlagService.Umfeld(alleOffenen, bestand.nachId(), antworten, speicher);
+        List<DokumentenKette> laufendFertig = hinweise.mitFassungsVorschlaegen(laufendGekuerzt.stream()
                 .map(kette -> kette.mitVorschlag(besterVorschlag(kette, bestand, speicher)))
-                .toList();
-        List<DokumentenKette> abgeschlossenGekuerzt = gekuerzt(abgeschlossen, max);
-        positionenZaehler.trageEin(Stream.of(offenGekuerzt, laufendMitVorschlag, abgeschlossenGekuerzt)
-                .flatMap(List::stream).flatMap(BestellungsUebersichtService::gezeigteBelege).toList());
-        return new BestellungsUebersichtDto(offenGekuerzt, laufendMitVorschlag, abgeschlossenGekuerzt, gesamt);
-    }
-
-    /** Die Belege der Kette und die vorgeschlagene Rechnung. */
-    private static Stream<DokumentRef> gezeigteBelege(DokumentenKette kette) {
-        return kette.rechnungsVorschlag() == null ? kette.dokumente().stream()
-                : Stream.concat(kette.dokumente().stream(), Stream.of(kette.rechnungsVorschlag().rechnung()));
+                .toList(), umfeld);
+        List<DokumentenKette> abgeschlossenFertig = hinweise.mitGutschriftVorschlaegen(
+                hinweise.mitFassungsVorschlaegen(abgeschlossenGekuerzt, umfeld), bestand, speicher);
+        positionenZaehler.trageEin(Stream.of(offenGekuerzt, laufendFertig, abgeschlossenFertig)
+                .flatMap(List::stream).flatMap(KettenHinweise::gezeigteBelege).toList());
+        return new BestellungsUebersichtDto(offenGekuerzt, laufendFertig, abgeschlossenFertig, gesamt);
     }
 
     private static int anzahlAktuell(List<DokumentenKette> ketten, LocalDate heute) {
@@ -207,8 +212,12 @@ public class BestellungsUebersichtService {
                 .filter(d -> passtZuEinerArt(d.getTyp(), kettenTypen))
                 .filter(d -> imSuchFenster(d, kettenDaten))
                 .toList();
+        var speicher = kettenVorschlagService.neuerSpeicher();
+        List<DokumentenKette> alsKette = KettenBau.buildKetten(kette);
+        hinweise.trageFassungenEin(alsKette);
+        KettenHinweise.merkeUeberholte(alsKette, bestand.nachId(), speicher);
         var vorschlaege = kettenVorschlagService.bewerte(kette, kandidaten,
-                lieferantId != null ? bestand.dokumenteVon(lieferantId) : null, kettenVorschlagService.neuerSpeicher());
+                lieferantId != null ? bestand.dokumenteVon(lieferantId) : null, speicher);
         int anzahl = Math.min(vorschlaege.size(), MAX_VORSCHLAEGE);
         List<KettenVorschlagDto> liste = new ArrayList<>(anzahl);
         for (int i = 0; i < anzahl; i++) {
@@ -319,42 +328,8 @@ public class BestellungsUebersichtService {
                 RechnungsVorschlagService.gehoertSchonZu(v.rechnung(), sichtbar));
     }
 
-    /**
-     * Alle Lieferanten-Dokumente, einmal geladen und für die Vorschläge sortiert.
-     *
-     * @param nachId              alle Dokumente nach ID (auch ausgeblendete)
-     * @param dokumenteJeLieferant alle Dokumente je Lieferant – das Umfeld, an dem
-     *                             sich Kundennummern von Auftragsnummern unterscheiden
-     * @param sichtbar             Dokumenttypen, die der Aufrufer sehen darf
-     */
-    private record Dokumentbestand(List<LieferantDokument> alle, Map<Long, LieferantDokument> nachId,
-            Map<Long, List<LieferantDokument>> dokumenteJeLieferant,
-            Set<LieferantDokumentTyp> sichtbar) {
-
-        List<LieferantDokument> dokumenteVon(Long lieferantId) {
-            return lieferantId == null ? List.of() : dokumenteJeLieferant.getOrDefault(lieferantId, List.of());
-        }
-
-        List<LieferantDokument> rechnungenVon(Long lieferantId) {
-            return dokumenteVon(lieferantId).stream()
-                    .filter(d -> d.getTyp() == LieferantDokumentTyp.RECHNUNG)
-                    .toList();
-        }
-    }
-
     private Dokumentbestand ladeDokumente(Set<LieferantDokumentTyp> sichtbareTypen) {
-        List<LieferantDokument> alle = dokumentRepository.findAll().stream()
-                .filter(d -> sichtbareTypen.contains(d.getTyp()))
-                .toList();
-        Map<Long, LieferantDokument> nachId = new HashMap<>();
-        Map<Long, List<LieferantDokument>> jeLieferant = new HashMap<>();
-        for (LieferantDokument d : alle) {
-            nachId.put(d.getId(), d);
-            if (d.getLieferant() != null && d.getLieferant().getId() != null) {
-                jeLieferant.computeIfAbsent(d.getLieferant().getId(), k -> new ArrayList<>()).add(d);
-            }
-        }
-        return new Dokumentbestand(alle, nachId, jeLieferant, sichtbareTypen);
+        return Dokumentbestand.von(dokumentRepository.findAll(), sichtbareTypen);
     }
 
     /** Die Ketten des Bestands, nach Status gruppiert und neueste zuerst – noch ohne Vorschläge. */

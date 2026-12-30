@@ -34,13 +34,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 class LieferungsPositionen {
 
     private final LieferungRepository lieferungen;
+    private final GeltendeBestellung geltendeBestellung;
     private final LieferantDokumentRepository dokumente;
     private final LieferantDokumentPositionRepository positionen;
     private final LieferantGeschaeftsdokumentRepository geschaeftsdaten;
     private final LieferantDokumentPositionNachtrag nachtrag;
     private final TransactionTemplate transaktion;
 
-    /** @param bestellung {@code null}, wenn nicht genau eine Auftragsbestätigung am Lieferschein hängt */
+    /** @param bestellung {@code null}, wenn nicht genau eine Bestellung am Lieferschein hängt */
     record Vergleich(Bestellung bestellung, List<Position> positionen) {
     }
 
@@ -106,21 +107,23 @@ class LieferungsPositionen {
         if (lieferschein == null) {
             return null;
         }
-        List<LieferantDokument> bestellungen =
-                lieferungen.findeVerknuepfte(lieferungId, LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG);
-        if (bestellungen.size() != 1) {
-            return new Kette(lieferschein, null, List.of());
-        }
-        LieferantDokument bestellung = bestellungen.getFirst();
-        return new Kette(lieferschein, bestellung, andere(lieferschein, bestellung));
+        return geltendeBestellung.zu(lieferungId)
+                .map(b -> new Kette(lieferschein, b.geltende(), andere(lieferschein, b.fassungen())))
+                .orElseGet(() -> new Kette(lieferschein, null, List.of()));
     }
 
-    /** Derselbe Lieferschein kommt manchmal doppelt an (Mail und Papier); jede Nummer zählt nur einmal. */
-    private List<LieferantDokument> andere(LieferantDokument lieferschein, LieferantDokument bestellung) {
+    /**
+     * Auch die Lieferscheine an überholten Fassungen gehören zur Bestellung. Derselbe Lieferschein kommt manchmal
+     * doppelt an (Mail und Papier); jede Nummer zählt nur einmal.
+     */
+    private List<LieferantDokument> andere(LieferantDokument lieferschein, List<LieferantDokument> fassungen) {
         Set<String> nummern = new HashSet<>();
         nummern.add(nummer(lieferschein));
-        return lieferungen.findeVerknuepfte(bestellung.getId(), LieferantDokumentTyp.LIEFERSCHEIN).stream()
-                .filter(d -> !d.getId().equals(lieferschein.getId()))
+        Set<Long> gesehen = new HashSet<>();
+        gesehen.add(lieferschein.getId());
+        return fassungen.stream()
+                .flatMap(f -> lieferungen.findeVerknuepfte(f.getId(), LieferantDokumentTyp.LIEFERSCHEIN).stream())
+                .filter(d -> gesehen.add(d.getId()))
                 .filter(d -> nummer(d) == null || nummern.add(nummer(d))).toList();
     }
 

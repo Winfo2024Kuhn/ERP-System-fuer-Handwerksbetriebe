@@ -48,8 +48,8 @@ const posts = () => vi.mocked(fetch).mock.calls
     .filter(([, options]) => (options as RequestInit | undefined)?.method === 'POST')
     .map(([url, options]) => ({ url: String(url), body: JSON.parse((options as RequestInit).body as string) }));
 
-const leiste = () => screen.getByRole('group', { name: 'Rechnungen dieser Bestellung' });
-const chip = (nummer: string) => within(leiste()).getByRole('button', { name: new RegExp(`^${nummer}`) });
+const leiste = () => screen.getByRole('group', { name: /^Rechnungen (und Gutschriften )?dieser Bestellung$/ });
+const chip = (nummer: string) => within(leiste()).getByRole('button', { name: new RegExp(`^(Gutschrift )?${nummer}`) });
 const speichern = () => screen.getByRole('button', { name: /Speichern/ });
 
 describe('KettenZuordnung – mehrere Rechnungen einer Bestellung', () => {
@@ -88,15 +88,17 @@ describe('KettenZuordnung – mehrere Rechnungen einer Bestellung', () => {
         />);
 
         expect(await screen.findByRole('heading', { name: 'Rechnung RE-4712' })).toBeInTheDocument();
-        // Gutschriften bleiben außen vor
-        expect(within(leiste()).getAllByRole('button')).toHaveLength(4);
+        // Gutschriften stehen nach den Rechnungen, der Betrag immer mit Minus
+        expect(within(leiste()).getAllByRole('button')).toHaveLength(5);
+        expect(within(leiste()).getAllByRole('button')[4]).toHaveTextContent('Gutschrift GS-1·30.03.2026·-1.200,00 €·offen');
+        expect(leiste()).toHaveAccessibleName('Rechnungen und Gutschriften dieser Bestellung');
         expect(chip('RE-4711')).toHaveTextContent('RE-4711·12.03.2026·1.200,00 €·zugeordnet');
         expect(chip('RE-4712')).toHaveAttribute('aria-pressed', 'true');
         expect(chip('RE-4712')).toHaveTextContent('offen');
         expect(chip('RE-4713')).toHaveTextContent('Lager');
         expect(chip('RE-4714')).toHaveTextContent('abgelegt');
-        expect(screen.getByText('noch 1 offen')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Mehr zu: Mehrere Rechnungen zu einer Bestellung' })).toBeInTheDocument();
+        expect(screen.getByText('noch 2 offen')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Mehr zu: Mehrere Rechnungen und Gutschriften' })).toBeInTheDocument();
 
         // Wechsel lädt die Daten der anderen Rechnung
         await userEvent.click(chip('RE-4711'));
@@ -122,7 +124,7 @@ describe('KettenZuordnung – mehrere Rechnungen einer Bestellung', () => {
         expect(await screen.findByRole('heading', { name: 'Rechnung RE-4712' })).toBeInTheDocument();
         expect(chip('RE-4711')).toHaveTextContent('zugeordnet');
         expect(chip('RE-4712')).toHaveAttribute('aria-pressed', 'true');
-        expect(toastSuccess).toHaveBeenCalledWith('Rechnung RE-4711 zugeordnet – weiter mit RE-4712.');
+        expect(toastSuccess).toHaveBeenCalledWith('Rechnung RE-4711 zugeordnet. Weiter mit Rechnung RE-4712.');
         expect(onSchliessen).not.toHaveBeenCalled();
 
         await waitFor(() => expect(speichern()).toBeEnabled());
@@ -140,6 +142,20 @@ describe('KettenZuordnung – mehrere Rechnungen einer Bestellung', () => {
         await screen.findByRole('heading', { name: 'Rechnung RE-4711' });
         await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
         expect(onSchliessen).toHaveBeenCalledWith(false);
+    });
+
+    it('öffnet mit der gewünschten Gutschrift, auch wenn vorher noch eine Rechnung offen ist', async () => {
+        const gutschrift: KettenZuordnungDokument = { ...rechnung(15, 'GS-2041', '2026-03-30'), typ: 'GUTSCHRIFT', betragBrutto: -119 };
+        render(<KettenZuordnung kette={{ lieferantName: 'Muster GmbH', dokumente: [rechnung(11, 'RE-4711', '2026-03-12'), gutschrift] }} startId={15} onSchliessen={vi.fn()} />);
+        await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalledWith('/api/bestellungen-uebersicht/geschaeftsdaten/15'));
+        expect(chip('GS-2041')).toHaveAttribute('aria-pressed', 'true');
+        expect(chip('GS-2041')).toHaveTextContent('-119,00 €');
+    });
+
+    it('nur eine Gutschrift: keine Leiste, der Dialog zeigt sie gleich', async () => {
+        render(<KettenZuordnung kette={{ lieferantName: 'Muster GmbH', dokumente: [{ ...rechnung(15, 'GS-2041', '2026-03-30'), typ: 'GUTSCHRIFT' }] }} onSchliessen={vi.fn()} />);
+        await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalledWith('/api/bestellungen-uebersicht/geschaeftsdaten/15'));
+        expect(screen.queryByRole('group', { name: /dieser Bestellung$/ })).toBeNull();
     });
 
     it('zeigt ohne Rechnung nichts', () => {

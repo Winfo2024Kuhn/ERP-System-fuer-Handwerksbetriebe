@@ -28,7 +28,8 @@ final class KostenstellenBuchungSql {
             SELECT 'LIEFERANT_DOKUMENT' AS quelle, a.id AS id, a.kostenstelle_id AS kostenstelle_id,
                    g.dokument_datum AS datum, l.id AS lieferant_id, l.lieferantenname AS lieferant_name,
                    COALESCE(NULLIF(g.dokument_nummer, ''), g.bestellnummer) AS nummer,
-                   a.beschreibung AS beschreibung, a.berechneter_betrag AS betrag, a.prozent AS prozent,
+                   a.beschreibung AS beschreibung, CASE WHEN d.typ = 'GUTSCHRIFT' THEN -ABS(a.berechneter_betrag)
+                        ELSE a.berechneter_betrag END AS betrag, a.prozent AS prozent,
                    a.streckung_jahre AS streckung_jahre, a.streckung_start_jahr AS streckung_start_jahr,
                    d.typ AS dokument_typ, d.id AS dokument_id, CAST(NULL AS BIGINT) AS beleg_id,
                    CASE WHEN d.attachment_id IS NOT NULL THEN att.original_filename ELSE d.original_dateiname END

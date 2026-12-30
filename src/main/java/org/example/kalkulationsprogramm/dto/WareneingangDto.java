@@ -31,7 +31,7 @@ public final class WareneingangDto {
     }
 
     /**
-     * @param bestellung {@code null}, wenn nicht genau eine Auftragsbestätigung am Lieferschein hängt
+     * @param bestellung {@code null}, wenn nicht genau eine Bestellung am Lieferschein hängt (mehrere Fassungen sind eine)
      * @param kontrolle  {@code null}, solange niemand kontrolliert hat
      * @param stand      Prüfwert über die Positionen, nie {@code null}; kommt als {@link Eingabe#stand} zurück
      * @param positionenWerdenGelesen die KI liest die Positionen gerade im Hintergrund nach

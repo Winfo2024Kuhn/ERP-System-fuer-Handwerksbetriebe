@@ -480,7 +480,7 @@ describe('ZuordnungModal – Aufteilung nach Positionen', () => {
         fireEvent.click(await screen.findByRole('button', { name: /Nach Positionen/ }));
 
         expect(await screen.findByRole('note')).toHaveTextContent(
-            'Die Positionen ergeben 380,00 €, die Rechnung 400,00 € netto – die Differenz wird anteilig verteilt.',
+            'Die Positionen ergeben 380,00 €, die Rechnung 400,00 € netto. Die Differenz wird anteilig verteilt.',
         );
     });
 

@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Archive, FilePlus2, FileSearch, MoreHorizontal, Unlink, Upload } from 'lucide-react';
+import { Archive, FilePlus2, Files, FileSearch, MoreHorizontal, Unlink, Upload } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuSeparator,
@@ -14,6 +14,8 @@ interface Props {
     onSuchen?: () => void;
     onHochladen?: () => void;
     onHinzufuegen?: () => void;
+    /** Nur mit einer Auftragsbestätigung in der Bestellung. */
+    onNeueVersion?: () => void;
     /** Belege, die wirklich verknüpft sind; nur die lassen sich abhängen. */
     abhaengbar: KetteDokument[];
     onAbhaengen: (dokument: KetteDokument) => void;
@@ -21,7 +23,7 @@ interface Props {
 }
 
 /** „⋯“ in der Fußzeile: alles, was man selten braucht. Ohne Einträge kein Knopf. */
-export function KartenMenue({ lieferant, gesperrt, onSuchen, onHochladen, onHinzufuegen, abhaengbar, onAbhaengen, onAblegen }: Props) {
+export function KartenMenue({ lieferant, gesperrt, onSuchen, onHochladen, onHinzufuegen, onNeueVersion, abhaengbar, onAbhaengen, onAblegen }: Props) {
     const danach = useRef<(() => void) | null>(null);
     /** Merkt die Aktion und führt sie erst aus, wenn das Menü zu ist: Sonst streiten Menü und Dialog um den Fokus. */
     const merke = (aktion: () => void) => { danach.current = aktion; };
@@ -30,7 +32,7 @@ export function KartenMenue({ lieferant, gesperrt, onSuchen, onHochladen, onHinz
         danach.current = null;
         aktion?.();
     };
-    if (!onSuchen && !onHochladen && !onHinzufuegen && abhaengbar.length === 0 && !onAblegen) return null;
+    if (!onSuchen && !onHochladen && !onHinzufuegen && !onNeueVersion && abhaengbar.length === 0 && !onAblegen) return null;
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -43,6 +45,7 @@ export function KartenMenue({ lieferant, gesperrt, onSuchen, onHochladen, onHinz
                 {onSuchen && <DropdownMenuItem onSelect={() => merke(onSuchen)}><FileSearch aria-hidden="true" />Rechnung suchen</DropdownMenuItem>}
                 {onHochladen && <DropdownMenuItem onSelect={() => merke(onHochladen)}><Upload aria-hidden="true" />Rechnung hochladen</DropdownMenuItem>}
                 {onHinzufuegen && <DropdownMenuItem onSelect={() => merke(onHinzufuegen)}><FilePlus2 aria-hidden="true" />Dokument hinzufügen</DropdownMenuItem>}
+                {onNeueVersion && <DropdownMenuItem onSelect={() => merke(onNeueVersion)}><Files aria-hidden="true" />Neue Version festlegen</DropdownMenuItem>}
                 {abhaengbar.length > 0 && (
                     <DropdownMenuSub>
                         <DropdownMenuSubTrigger><Unlink aria-hidden="true" />Beleg abhängen</DropdownMenuSubTrigger>
@@ -59,7 +62,7 @@ export function KartenMenue({ lieferant, gesperrt, onSuchen, onHochladen, onHinz
                 )}
                 {onAblegen && (
                     <>
-                        {(onSuchen || onHochladen || onHinzufuegen || abhaengbar.length > 0) && <DropdownMenuSeparator />}
+                        {(onSuchen || onHochladen || onHinzufuegen || onNeueVersion || abhaengbar.length > 0) && <DropdownMenuSeparator />}
                         <DropdownMenuItem onSelect={() => merke(onAblegen)}><Archive aria-hidden="true" />Ablegen</DropdownMenuItem>
                     </>
                 )}

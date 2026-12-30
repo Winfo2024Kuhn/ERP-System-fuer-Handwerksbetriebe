@@ -22,6 +22,7 @@ import { useAnsicht } from '../features/bestellungen/useAnsicht';
 import { useHeute } from '../features/bestellungen/useHeute';
 import { useUebersicht } from '../features/bestellungen/useUebersicht';
 import { KEIN_FILTER, useVergangene, type VergangeneFilter } from '../features/bestellungen/vergangeneLaden';
+import { NeueVersionDialog } from '../features/bestellungen/vorschlag/NeueVersionDialog';
 import { VergangeneListe } from '../features/bestellungen/VergangeneListe';
 
 const ID_PREFIX = 'bestellungen';
@@ -39,7 +40,8 @@ export default function BestellungenUebersicht() {
     const [belegeStand, setBelegeStand] = useState(0);
     const [vorschau, setVorschau] = useState<{ url: string; title: string } | null>(null);
     const [dokumentSuche, setDokumentSuche] = useState<{ kette: DokumentenKette; startTyp: VorschlagsTyp | null } | null>(null);
-    const [zuordnung, setZuordnung] = useState<DokumentenKette | null>(null);
+    const [zuordnung, setZuordnung] = useState<{ kette: DokumentenKette; startId?: number } | null>(null);
+    const [neueVersion, setNeueVersion] = useState<DokumentenKette | null>(null);
     const inhalt = useRef<HTMLDivElement>(null);
     const suchzeile = useRef<HTMLDivElement>(null);
 
@@ -69,6 +71,13 @@ export default function BestellungenUebersicht() {
     /** Wohin der Fokus geht, wenn keine Karte mehr da ist. */
     const fokusOhneKarten = () => (suche ? suchEingabe() : document.getElementById(`${ID_PREFIX}-reiter-${tab}`));
 
+    /** Mit der Antwort verschwindet der Vorschlag samt Knopf. Der Fokus bleibt an der Karte. */
+    const beantworte = async (kette: DokumentenKette, antwort: () => Promise<boolean>) => {
+        const weiter = merkeNaechsteKarte(inhalt.current, kette.id, fokusOhneKarten);
+        await antwort();
+        weiter(true);
+    };
+
     const umfeld: BestellungsUmfeld = {
         heute,
         beschaeftigt,
@@ -89,7 +98,14 @@ export default function BestellungenUebersicht() {
             oeffnePdf: dok => { if (dok.pdfUrl) setVorschau({ url: dok.pdfUrl, title: dok.dokumentNummer || dok.dateiname }); },
             rechnungSuchen: kette => setDokumentSuche({ kette, startTyp: 'RECHNUNG' }),
             dokumentHinzufuegen: kette => setDokumentSuche({ kette, startTyp: null }),
-            projektZuordnen: setZuordnung,
+            projektZuordnen: (kette, startId) => setZuordnung({ kette, startId }),
+            // Nur mit der Gutschrift: Gesucht wird, was zu ihr passt, nicht zur ganzen Bestellung
+            rechnungZurGutschriftSuchen: (kette, gutschrift) => setDokumentSuche({ kette: { ...kette, dokumente: [gutschrift] }, startTyp: 'RECHNUNG' }),
+            neueVersionFestlegen: setNeueVersion,
+            fassungEntscheiden: (kette, ...rest) => beantworte(kette, () => aendern.fassungEntscheiden(kette, ...rest)),
+            fassungRueckgaengig: (kette, ...rest) => beantworte(kette, () => aendern.fassungRueckgaengig(kette, ...rest)),
+            gutschriftZuordnen: (kette, ...rest) => beantworte(kette, () => aendern.gutschriftZuordnen(kette, ...rest)),
+            gutschriftAblehnen: (kette, ...rest) => beantworte(kette, () => aendern.gutschriftAblehnen(kette, ...rest)),
             hochgeladen: neuLaden,
         },
     };
@@ -158,8 +174,12 @@ export default function BestellungenUebersicht() {
                 <DokumentSuchenDialog kette={dokumentSuche.kette} startTyp={dokumentSuche.startTyp} onClose={() => setDokumentSuche(null)}
                     onVerknuepft={() => { setDokumentSuche(null); neuLaden(); }} />
             )}
+            {neueVersion && (
+                <NeueVersionDialog kette={neueVersion} onClose={() => setNeueVersion(null)}
+                    speichern={(neu, alt) => aendern.fassungEntscheiden(neueVersion, neu, alt, 'NEUE_VERSION')} />
+            )}
             {zuordnung && (
-                <KettenZuordnung kette={zuordnung} onSchliessen={gespeichert => { setZuordnung(null); if (gespeichert) neuLaden(); }} />
+                <KettenZuordnung kette={zuordnung.kette} startId={zuordnung.startId} onSchliessen={gespeichert => { setZuordnung(null); if (gespeichert) neuLaden(); }} />
             )}
         </div>
     );

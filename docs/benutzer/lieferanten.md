@@ -140,7 +140,7 @@ Lösen lässt sich eine falsche Verbindung unter **Projektmanagement → Bestell
 
 ## Lieferantenrechnung einem Projekt zuordnen
 
-Im Fenster „Dokument bearbeiten“ (Stift am Beleg) im Abschnitt „Zuordnung“, siehe oben. Auch unter **Projektmanagement → Bestellungen** lassen sich Rechnungen zuordnen; dort stehen Projekte ebenfalls mit Nummer und Kunde, auch beim Aufteilen nach Positionen. Rechnungen von Lieferanten mit „Standard-Kostenstelle“ ordnet das Programm selbst zu.
+Im Fenster „Dokument bearbeiten“ (Stift am Beleg) im Abschnitt „Zuordnung“, siehe oben. Bei einer Gutschrift stehen die Beträge ohne Minus, das Programm zieht sie von den Kosten ab. Auch unter **Projektmanagement → Bestellungen** lassen sich Rechnungen und Gutschriften zuordnen; dort stehen Projekte ebenfalls mit Nummer und Kunde, auch beim Aufteilen nach Positionen. Rechnungen von Lieferanten mit „Standard-Kostenstelle“ ordnet das Programm selbst zu.
 
 ## Reklamation an einen Lieferanten
 

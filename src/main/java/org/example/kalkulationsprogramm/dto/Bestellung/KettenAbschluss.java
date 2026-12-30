@@ -6,7 +6,7 @@ import java.util.List;
 public enum KettenAbschluss {
     /** Mindestens eine Rechnung, und alle Rechnungen der Kette sind als bezahlt markiert. */
     BEZAHLT,
-    /** Mindestens eine Rechnung, und jede ist einem Projekt oder einer Kostenstelle zugeordnet oder fürs Lager. */
+    /** Mindestens eine Rechnung oder Gutschrift, und jede davon ist einem Projekt oder einer Kostenstelle zugeordnet oder fürs Lager. */
     ZUGEORDNET,
     /** Weder noch: von Hand abgelegt, ohne dass die Kette fertig ist. */
     ABGELEGT;

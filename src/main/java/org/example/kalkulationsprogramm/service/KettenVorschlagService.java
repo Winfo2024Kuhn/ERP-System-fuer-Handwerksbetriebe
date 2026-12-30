@@ -100,7 +100,7 @@ public class KettenVorschlagService {
     public List<Vorschlag> bewerte(Collection<LieferantDokument> kette, Collection<LieferantDokument> kandidaten,
             Collection<LieferantDokument> umfeld, LieferantDokumentAbgleich.Merkmalspeicher speicher) {
         List<LieferantDokument> kettenDokumente = kette.stream()
-                .filter(d -> d != null && d.getGeschaeftsdaten() != null)
+                .filter(d -> d != null && d.getGeschaeftsdaten() != null && !speicher.istUeberholt(d))
                 .toList();
         if (kettenDokumente.isEmpty()) {
             return List.of();
