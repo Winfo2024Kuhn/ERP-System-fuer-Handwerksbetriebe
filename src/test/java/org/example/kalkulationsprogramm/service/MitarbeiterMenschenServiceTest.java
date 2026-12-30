@@ -27,6 +27,9 @@ class MitarbeiterMenschenServiceTest {
     @Mock org.example.kalkulationsprogramm.service.lohn.MitarbeiterMonatslohn mitarbeiterMonatslohn;
     @Mock
     private ApplicationEventPublisher ereignisse;
+    @org.mockito.Spy
+    private PositionUndAustritt positionUndAustritt = new PositionUndAustritt(mock(org.example.kalkulationsprogramm.repository.MitarbeiterPositionRepository.class),
+                java.time.Clock.systemDefaultZone());
     @InjectMocks MitarbeiterService service;
 
     @Test

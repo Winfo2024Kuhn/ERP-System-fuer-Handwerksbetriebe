@@ -20,7 +20,9 @@ class MitarbeiterServiceAktivTest {
     private final MitarbeiterService service = new MitarbeiterService(mock(MitarbeiterRepository.class),
             mock(MitarbeiterDokumentRepository.class), mock(MitarbeiterNotizRepository.class),
             mock(AbteilungRepository.class), mock(KrankenkasseRepository.class),
-            mock(MitarbeiterStundenlohnRepository.class), mock(MitarbeiterMonatslohn.class), mock(ApplicationEventPublisher.class));
+            mock(MitarbeiterStundenlohnRepository.class), mock(MitarbeiterMonatslohn.class), mock(ApplicationEventPublisher.class),
+                new PositionUndAustritt(mock(org.example.kalkulationsprogramm.repository.MitarbeiterPositionRepository.class),
+                java.time.Clock.systemDefaultZone()));
 
     @Test
     void leeresAktivZaehltAlsAktivAusgeschiedenBleibtNichtAktiv() {

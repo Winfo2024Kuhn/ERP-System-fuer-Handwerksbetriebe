@@ -105,6 +105,7 @@ class NotificationSichtbarkeitTest {
     @MockitoBean private org.example.kalkulationsprogramm.service.benachrichtigung.EhegattengehaltBenachrichtigungen ehegattengehaltBenachrichtigungen;
     @MockitoBean private org.example.kalkulationsprogramm.service.benachrichtigung.UrlaubsantraegeBenachrichtigungen urlaubsantraegeBenachrichtigungen;
     @MockitoBean private org.example.kalkulationsprogramm.service.benachrichtigung.LangeKrankheitBenachrichtigungen langeKrankheitBenachrichtigungen;
+    @MockitoBean private org.example.kalkulationsprogramm.service.benachrichtigung.OrganigrammBenachrichtigungen organigrammBenachrichtigungen;
     @MockitoBean private org.example.kalkulationsprogramm.service.benachrichtigung.MeinUrlaubBenachrichtigungen meinUrlaubBenachrichtigungen;
 
     @org.junit.jupiter.api.BeforeEach

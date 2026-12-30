@@ -55,6 +55,7 @@ Stand: 12.10.2026. Neue Doku-Dateien hier und im Index eintragen.
 | [KASSE_ANLEITUNG.md](KASSE_ANLEITUNG.md) | So funktioniert die Kasse |
 | [benutzer/monatsabschluss.md](benutzer/monatsabschluss.md) | Monatsstunden prüfen und abschließen |
 | [benutzer/datev-lodas-export.md](benutzer/datev-lodas-export.md) | Monatsstunden für DATEV LODAS exportieren |
+| [benutzer/organigramm.md](benutzer/organigramm.md) | Organigramm bauen, verbinden, drucken bis A1, Positionen pflegen |
 
 ### Unterordner
 

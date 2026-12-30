@@ -41,7 +41,9 @@ class MitarbeiterServiceLohnartTest {
         when(monatslohn.aktuell(any())).thenReturn(Optional.empty());
         service = new MitarbeiterService(repository, mock(MitarbeiterDokumentRepository.class),
                 mock(MitarbeiterNotizRepository.class), mock(AbteilungRepository.class),
-                mock(KrankenkasseRepository.class), mock(MitarbeiterStundenlohnRepository.class), monatslohn, mock(ApplicationEventPublisher.class));
+                mock(KrankenkasseRepository.class), mock(MitarbeiterStundenlohnRepository.class), monatslohn, mock(ApplicationEventPublisher.class),
+                new PositionUndAustritt(mock(org.example.kalkulationsprogramm.repository.MitarbeiterPositionRepository.class),
+                java.time.Clock.systemDefaultZone()));
         when(repository.save(any(Mitarbeiter.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 

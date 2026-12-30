@@ -1,5 +1,5 @@
-import { Plus } from 'lucide-react';
-import { Button } from '../../components/ui/button';
+import { Network, Plus } from 'lucide-react';
+import { Button, LinkKnopf } from '../../components/ui/button';
 import { SeitenLeiste } from '../../components/ui/seiten-leiste';
 import { cn } from '../../lib/utils';
 import { MitarbeiterFilter } from './MitarbeiterFilter';
@@ -42,6 +42,9 @@ export function MitarbeiterUebersicht({ liste, abteilungen, darfAendern, onNeu, 
                 <div className="flex flex-wrap items-end gap-2">
                     <MitarbeiterFilter suche={liste.suche} abteilungId={liste.abteilungId} status={liste.status} abteilungen={abteilungen}
                         onSuche={liste.setzeSuche} onFilter={liste.setzeFilter} />
+                    <LinkKnopf to="/organigramm-editor" target="_blank" rel="noopener" variant="outline">
+                        <Network aria-hidden className="w-4 h-4" /> Organigramm
+                    </LinkKnopf>
                     {darfAendern && (
                         <Button onClick={onNeu}>
                             <Plus aria-hidden className="w-4 h-4" /> Neuer Mitarbeiter

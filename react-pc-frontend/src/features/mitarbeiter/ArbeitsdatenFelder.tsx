@@ -1,14 +1,17 @@
-import { Building2, Calendar } from 'lucide-react';
+import { Building2 } from 'lucide-react';
+import { useState } from 'react';
 import { BeschaeftigungsWizard } from '../../components/mitarbeiter/BeschaeftigungsWizard';
-import { DatePicker } from '../../components/ui/datepicker';
-import { DecimalInput } from '../../components/ui/decimal-input';
 import { Label } from '../../components/ui/label';
 import { Select } from '../../components/ui/select-custom';
+import { heuteIso } from '../../lib/datum';
 import { ArbeitszeitStatus } from './ArbeitszeitStatus';
+import { setzeAktiv } from './austritt';
+import { BeschaeftigungFelder } from './BeschaeftigungFelder';
 import { GeschaeftsfuehrerKarte } from './GeschaeftsfuehrerKarte';
 import { LohnartKarte } from './LohnartKarte';
 import type { MitarbeiterEntwurf } from './mitarbeiterEntwurf';
 import type { Abteilung } from './mitarbeiterTypen';
+import { PositionFeld } from './PositionFeld';
 import { PRODUKTIVE_STUNDEN_FELD } from './produktiveStunden';
 import type { Zeitkonto } from './useZeitkonto';
 
@@ -34,6 +37,12 @@ interface Props {
 /** Rechte Spalte des Bearbeiten-Dialogs: Zuordnung, Beschäftigung, Lohn, Status und Arbeitszeit. Nur Admins öffnen den Dialog. */
 export function ArbeitsdatenFelder({ formular, onChange, abteilungen, zeitkonto, fokusFeld, onFokusGesetzt }: Props) {
     const gewaehlt = formular.abteilungIds || [];
+    const [datumHerausgenommen, setDatumHerausgenommen] = useState(false);
+    const schalteAktiv = (aktiv: boolean) => {
+        const teil = setzeAktiv(formular, aktiv, heuteIso());
+        setDatumHerausgenommen('austrittsdatum' in teil);
+        onChange(teil);
+    };
     return (
         <div className="space-y-6">
             {/* Abteilungen & Qualifikation */}
@@ -68,39 +77,17 @@ export function ArbeitsdatenFelder({ formular, onChange, abteilungen, zeitkonto,
                         )}
                     </div>
                 </div>
-                <div className="space-y-1">
-                    <Label htmlFor="qualifikation" className="text-xs">Qualifikation</Label>
-                    <Select id="qualifikation" aria-label="Qualifikation" value={formular.qualifikation || ''}
-                        onChange={value => onChange({ qualifikation: value })} options={QUALIFIKATIONEN} />
+                <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                        <Label htmlFor="qualifikation" className="text-xs">Qualifikation</Label>
+                        <Select id="qualifikation" aria-label="Qualifikation" value={formular.qualifikation || ''}
+                            onChange={value => onChange({ qualifikation: value })} options={QUALIFIKATIONEN} />
+                    </div>
+                    <PositionFeld formular={formular} onChange={onChange} />
                 </div>
             </div>
 
-            {/* Beschäftigung */}
-            <div className="space-y-3">
-                <h3 className={ueberschrift}>
-                    <Calendar className="w-4 h-4" /> Beschäftigung
-                </h3>
-                <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1">
-                        <Label htmlFor="eintrittsdatum" className="text-xs">Eintrittsdatum</Label>
-                        <DatePicker
-                            value={formular.eintrittsdatum || ''}
-                            onChange={value => onChange({ eintrittsdatum: value })}
-                            placeholder="Datum wählen"
-                        />
-                    </div>
-                    <div className="space-y-1">
-                        <Label htmlFor="jahresUrlaub" className="text-xs">Jahresurlaub (Tage)</Label>
-                        <DecimalInput
-                            id="jahresUrlaub"
-                            min={0}
-                            value={formular.jahresUrlaub ?? ''}
-                            onChange={value => onChange({ jahresUrlaub: value })} required integer
-                            placeholder="30"
-                        />
-                    </div>
-                </div>
-            </div>
+            <BeschaeftigungFelder formular={formular} onChange={onChange} datumHerausgenommen={datumHerausgenommen} />
 
             {/* Anstellungsart-Wizard (Beschäftigungsart, Krankenkasse, Kinder) */}
             <BeschaeftigungsWizard
@@ -132,7 +119,7 @@ export function ArbeitsdatenFelder({ formular, onChange, abteilungen, zeitkonto,
                     <input
                         type="checkbox"
                         checked={formular.aktiv ?? true}
-                        onChange={e => onChange({ aktiv: e.target.checked })}
+                        onChange={e => schalteAktiv(e.target.checked)}
                         className="h-5 w-5 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
                     />
                     <div>

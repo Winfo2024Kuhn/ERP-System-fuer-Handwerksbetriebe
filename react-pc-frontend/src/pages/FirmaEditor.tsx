@@ -10,6 +10,7 @@ import { firmaStand } from '../features/firma/firmaStand';
 import { FIRMA_REITER, FIRMA_THEMEN, schreibeFirmaAdresse, themaZuFeld, type FirmaThema } from '../features/firma/firmaThemen';
 import { LohnStammdatenReiter } from '../features/firma/lohn/LohnStammdatenReiter';
 import { useLohnStammdaten } from '../features/firma/lohn/useLohnStammdaten';
+import { OrganigrammReiter } from '../features/firma/organigramm/OrganigrammReiter';
 import { SteuerberaterDialog } from '../features/firma/SteuerberaterDialog';
 import { SteuerberaterReiter } from '../features/firma/SteuerberaterReiter';
 import { SteuerpruefungReiter } from '../features/firma/steuerpruefung/SteuerpruefungReiter';
@@ -58,6 +59,7 @@ export default function FirmaEditor() {
         if (ort.reiter === 'lohn-stammdaten') return <LohnStammdatenReiter thema={ort.thema} lohn={lohn} />;
         if (ort.reiter === 'steuerberater') return <SteuerberaterReiter thema={ort.thema} kontakte={kontakte} unterlagen={unterlagen} />;
         if (ort.reiter === 'steuerpruefung') return <SteuerpruefungReiter thema={ort.thema} />;
+        if (ort.reiter === 'organigramm') return <OrganigrammReiter thema={ort.thema} />;
         if (!firma) {
             return (
                 <div className="flex justify-center rounded-lg border border-slate-200 bg-white py-16">
@@ -74,7 +76,7 @@ export default function FirmaEditor() {
 
     const reiterName = FIRMA_REITER.find(r => r.id === reiter)!.label;
     return (
-        <PageLayout kompakt ribbonCategory="Vorlagen & Stammdaten" title="Firmeninformationen" subtitle="Stammdaten deines Betriebs, Steuerberater und Steuerprüfung">
+        <PageLayout kompakt ribbonCategory="Vorlagen & Stammdaten" title="Firmeninformationen" subtitle="Stammdaten deines Betriebs, Steuerberater, Steuerprüfung und Organigramm">
             <UngespeichertBereich wache={wache}>
                 <Reiter
                     reiter={FIRMA_REITER.map(r => (r.id === 'steuerberater' && !loading ? { ...r, anzahl: kontakte.steuerberater.length } : r))}

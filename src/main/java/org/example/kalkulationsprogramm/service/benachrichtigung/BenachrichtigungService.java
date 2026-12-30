@@ -68,7 +68,7 @@ import lombok.RequiredArgsConstructor;
  * {@link FinanzBenachrichtigungen}, {@link LieferantenBenachrichtigungen},
  * {@link FreigabeBenachrichtigungen}, {@link ZeitenBenachrichtigungen},
  * {@link EhegattengehaltBenachrichtigungen}, {@link MeinUrlaubBenachrichtigungen},
- * {@link LangeKrankheitBenachrichtigungen}.
+ * {@link LangeKrankheitBenachrichtigungen}, {@link OrganigrammBenachrichtigungen}.
  */
 @Service
 @RequiredArgsConstructor
@@ -85,13 +85,15 @@ public class BenachrichtigungService {
             UrlaubsantraegeBenachrichtigungen.TYP, LangeKrankheitBenachrichtigungen.TYP, "BAUTAGEBUCH", "EINGANG_FAELLIG",
             "AUSGANG_UEBERFAELLIG", "RECHNUNGEN", "TERMINE", "LIEFERSCHEINE", "REKLAMATIONEN",
             "FREIGABEN_ANGENOMMEN", "ZEITEN_AUTO_BEENDET", "ZEITEN_UEBERSCHNEIDUNG", "MONATSABSCHLUSS", "SPRACHNACHRICHTEN",
-            "VERPASSTE_ANRUFE", "SICHERUNG", "UPDATE", "EHEGATTENGEHALT_FEHLT", BankverbindungBenachrichtigungen.TYP, MeinUrlaubBenachrichtigungen.TYP);
+            "VERPASSTE_ANRUFE", "SICHERUNG", "UPDATE", "EHEGATTENGEHALT_FEHLT", BankverbindungBenachrichtigungen.TYP, MeinUrlaubBenachrichtigungen.TYP,
+            OrganigrammBenachrichtigungen.TYP);
 
     /** Art der Mail-Einträge; ihr Schlüssel ist {@code EMAIL:<id>}. */
     static final String EMAIL_ART = "EMAIL";
 
     private final UrlaubsantraegeBenachrichtigungen urlaubsantraegeBenachrichtigungen;
     private final LangeKrankheitBenachrichtigungen langeKrankheitBenachrichtigungen;
+    private final OrganigrammBenachrichtigungen organigrammBenachrichtigungen;
     private final ProjektNotizRepository projektNotizRepository;
     private final KalenderEintragRepository kalenderEintragRepository;
     private final AnfrageRepository anfrageRepository;
@@ -379,6 +381,7 @@ public class BenachrichtigungService {
         if (PostfachSichtbarkeitService.istAdmin(authentication)) {
             quellen.add(new QuellenAufruf(UrlaubsantraegeBenachrichtigungen.TYP, urlaubsantraegeBenachrichtigungen::urlaubsantraege));
             quellen.add(new QuellenAufruf(LangeKrankheitBenachrichtigungen.TYP, langeKrankheitBenachrichtigungen::langeKrankheiten));
+            quellen.add(new QuellenAufruf(OrganigrammBenachrichtigungen.TYP, organigrammBenachrichtigungen::organigramm));
         }
         // Automatisch beendete Zeiten gehören zur Zeiterfassung – nur mit deren Recht.
         boolean zeiterfassung = zeiterfassungSichtbarkeitService.darfZeiterfassungSehen(authentication);

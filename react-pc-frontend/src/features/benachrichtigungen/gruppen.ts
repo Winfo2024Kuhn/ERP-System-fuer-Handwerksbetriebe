@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 import {
     AlertTriangle, Bell, Briefcase, Building2, CalendarCheck, CalendarClock, CheckCircle2, Clock, FileText,
-    Globe, HardDrive, Inbox, Landmark, Mail, Package, Phone, PhoneMissed, Plane, RefreshCw, Stethoscope, Truck, Undo2, Users, Voicemail,
+    Globe, HardDrive, Inbox, Landmark, Mail, Network, Package, Phone, PhoneMissed, Plane, RefreshCw, Stethoscope, Truck, Undo2, Users, Voicemail,
     Wallet,
 } from 'lucide-react';
 import type { CategoryDto, NotificationSummary, RecentItemDto } from '../../components/layout/notification-helpers';
@@ -138,8 +138,8 @@ export const GRUPPEN: BenachrichtigungsGruppe[] = [
         icon: Users,
         accentText: 'text-emerald-600',
         accentBg: 'bg-emerald-50',
-        types: ['URLAUBSANTRAEGE', 'LANGE_KRANKHEIT'],
-        recentTypes: ['URLAUBSANTRAG', 'URLAUBSANTRAG_RUECKZUG', 'LK_VIER_WOCHEN', 'LK_LOHNFORTZAHLUNG_ENDET', 'LK_UMSTELLEN', 'LK_URLAUB', 'LK_GESPRAECH'],
+        types: ['URLAUBSANTRAEGE', 'LANGE_KRANKHEIT', 'ORGANIGRAMM'],
+        recentTypes: ['URLAUBSANTRAG', 'URLAUBSANTRAG_RUECKZUG', 'LK_VIER_WOCHEN', 'LK_LOHNFORTZAHLUNG_ENDET', 'LK_UMSTELLEN', 'LK_URLAUB', 'LK_GESPRAECH', 'ORGANIGRAMM'],
     },
     {
         id: 'lieferanten',
@@ -194,6 +194,7 @@ export const EINTRAG_FARBEN: Record<string, string> = {
     VERPASSTER_ANRUF: 'text-red-600',
     EHEGATTENGEHALT_FEHLT: 'text-amber-600',
     BANKVERBINDUNG_NEU: 'text-amber-600',
+    ORGANIGRAMM: 'text-amber-600',
 };
 
 export const EINTRAG_ICONS: Record<string, IconKomponente> = {
@@ -225,6 +226,7 @@ export const EINTRAG_ICONS: Record<string, IconKomponente> = {
     VERPASSTER_ANRUF: PhoneMissed,
     EHEGATTENGEHALT_FEHLT: Wallet,
     BANKVERBINDUNG_NEU: Landmark,
+    ORGANIGRAMM: Network,
 };
 
 /** Meldung, bei der es etwas Bestimmtes zu tun gibt: Der Knopf nennt es, statt nur „Öffnen“ zu heißen. */
@@ -242,6 +244,8 @@ export const EINTRAG_AKTIONEN: Partial<Record<string, EintragAktion>> = {
     LK_UMSTELLEN: { text: 'Umstellen', wegklicken: 'Ausblenden', bleibtBeimOeffnen: true },
     LK_URLAUB: { text: 'Urlaub prüfen', wegklicken: 'Ausblenden', bleibtBeimOeffnen: true },
     LK_GESPRAECH: { text: 'Gespräch vermerken', wegklicken: 'Ausblenden', bleibtBeimOeffnen: true },
+    // Verschwindet, sobald das Organigramm gespeichert ist.
+    ORGANIGRAMM: { text: 'Organigramm prüfen', wegklicken: 'Ausblenden', bleibtBeimOeffnen: true },
 };
 
 /** Eine Kategorie, von der der Server mehr meldet, als er Einträge mitschickt. */

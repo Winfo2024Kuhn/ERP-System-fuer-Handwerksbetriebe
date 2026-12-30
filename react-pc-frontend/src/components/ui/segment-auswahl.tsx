@@ -1,6 +1,6 @@
-import { useRef, type KeyboardEvent } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { useRadioGruppe } from './useRadioGruppe';
 
 export interface SegmentOption {
     wert: string;
@@ -32,24 +32,7 @@ interface SegmentAuswahlProps {
  * Segmente bleiben sichtbar und sagen per Tooltip, warum.</p>
  */
 export function SegmentAuswahl({ optionen, wert, onChange, beschriftung, className }: SegmentAuswahlProps) {
-    const refs = useRef<(HTMLButtonElement | null)[]>([]);
-    const gewaehlt = optionen.findIndex((o) => o.wert === wert);
-    const fokus = gewaehlt >= 0 ? gewaehlt : optionen.findIndex((o) => !o.gesperrt);
-
-    const taste = (index: number) => (event: KeyboardEvent<HTMLButtonElement>) => {
-        const schritt = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1
-            : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
-        if (!schritt) return;
-        event.preventDefault();
-        for (let i = 1; i <= optionen.length; i += 1) {
-            const ziel = (index + schritt * i + optionen.length * i) % optionen.length;
-            if (!optionen[ziel].gesperrt) {
-                refs.current[ziel]?.focus();
-                onChange(optionen[ziel].wert);
-                return;
-            }
-        }
-    };
+    const radio = useRadioGruppe(optionen, wert, onChange);
 
     return (
         <div role="radiogroup" aria-label={beschriftung} className={cn('inline-flex max-w-full flex-wrap gap-1 rounded-lg border border-slate-200 bg-white p-1', className)}>
@@ -58,15 +41,7 @@ export function SegmentAuswahl({ optionen, wert, onChange, beschriftung, classNa
                 return (
                     <button
                         key={o.wert}
-                        ref={(el) => { refs.current[index] = el; }}
-                        type="button"
-                        role="radio"
-                        aria-checked={aktiv}
-                        aria-disabled={o.gesperrt ? true : undefined}
-                        title={o.gesperrt ?? undefined}
-                        tabIndex={index === fokus ? 0 : -1}
-                        onClick={() => { if (!o.gesperrt) onChange(o.wert); }}
-                        onKeyDown={taste(index)}
+                        {...radio(index)}
                         className={cn(
                             'flex min-w-0 flex-col items-start rounded-md px-3 py-1.5 text-left text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500',
                             aktiv ? 'bg-rose-50 font-semibold text-rose-700 ring-1 ring-rose-200' : 'text-slate-700 hover:bg-slate-50',

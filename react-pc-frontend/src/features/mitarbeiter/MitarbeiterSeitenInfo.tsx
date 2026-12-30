@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Building2, Calendar, Euro, GraduationCap, Phone, Trash2, User, type LucideIcon } from 'lucide-react';
+import { Briefcase, Building2, Calendar, CalendarOff, Euro, GraduationCap, Phone, Trash2, User, type LucideIcon } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { ResturlaubUebertrag } from '../../components/mitarbeiter/ResturlaubUebertrag';
 import { lohnAnzeige } from './lohnartEntwurf';
@@ -60,6 +60,8 @@ export function MitarbeiterSeitenInfo({ mitarbeiter: m, darfLohnSehen, darfZeite
                     <InfoZeile symbol={User} beschriftung="Voller Name">{m.vorname} {m.nachname}</InfoZeile>
                     <InfoZeile symbol={Calendar} beschriftung="Geburtsdatum">{m.geburtstag ? datum(m.geburtstag) : '-'}</InfoZeile>
                     <InfoZeile symbol={Building2} beschriftung="Abteilung(en)">{m.abteilungNames || '-'}</InfoZeile>
+                    <InfoZeile symbol={Briefcase} beschriftung="Position">{m.positionName || '-'}</InfoZeile>
+                    {m.austrittsdatum && <InfoZeile symbol={CalendarOff} beschriftung="Austrittsdatum">{datum(m.austrittsdatum)}</InfoZeile>}
                 </div>
             </Abschnitt>
 

@@ -66,7 +66,8 @@ public final class ProgrammHilfeSeitenKarte {
             Map.entry("/feiertage", List.of("ZeiterfassungFeiertage")),
             Map.entry("/urlaubsantraege", List.of("Urlaubsantraege", "features/urlaub/")),
             Map.entry("/langzeitkrankmeldungen", List.of("Langzeitkrankmeldungen")),
-            Map.entry("/dokument-editor", List.of("DocumentEditorPage"))
+            Map.entry("/dokument-editor", List.of("DocumentEditorPage")),
+            Map.entry("/organigramm-editor", List.of("OrganigrammEditor"))
     );
 
     /** Laengere Routen gibt es im ERP nicht - die Route kommt ungeprueft aus dem Chat-Request. */

@@ -6,6 +6,20 @@ Der Lohn einer Person wird an genau einer Stelle eingestellt, und nur von einem 
 
 **Nach Abteilung und Status filtern:** Neben dem Suchfeld stehen zwei Auswahlfelder. „Abteilung“ zeigt nur die Mitarbeiter einer Abteilung (zum Beispiel Werkstatt), Standard ist „Alle Abteilungen“. „Status“ steht zuerst auf „Aktiv“, also ohne ausgeschiedene Mitarbeiter; „Nicht aktiv“ zeigt nur die ausgeschiedenen, „Alle“ beide. Suche und Filter lassen sich kombinieren, jeder Wechsel springt auf Seite 1, und die Zahl unten zählt nur die gefilterten. Nicht aktive Mitarbeiter tragen auf der Karte das Kennzeichen „Nicht aktiv“ und sind grau statt rot. Findet ein Filter niemanden, nennt die Seite, wonach gefiltert ist, und „Filter zurücksetzen“ stellt alles wieder auf Standard. Ob jemand aktiv ist, stellt man im Mitarbeiter unter „Bearbeiten“ im Bereich „Status“ ein; ausgeschiedene Mitarbeiter werden nicht gelöscht, ihre Zeiten, Lohnabrechnungen und Dokumente bleiben gespeichert.
 
+**Austritt eintragen:** Verlässt jemand den Betrieb, trägst du unter „Bearbeiten“ im Bereich „Beschäftigung“ das **Austrittsdatum** ein, also den letzten Arbeitstag. Bis dahin steht auf der Karte zum Beispiel „bis 31.01.2027“. Am Tag danach stellt das Programm den Mitarbeiter von selbst auf nicht aktiv. Dann gilt:
+- In der Handy-App kann er sich nicht mehr anmelden, und in den Auswahllisten fehlt er.
+- Seine Karte im [Organigramm](organigramm.md) zeigt „Position offen“, und bei Admins meldet sich die Glocke.
+- Zeiten, Lohnabrechnungen und Dokumente bleiben gespeichert.
+- **Offline gestempelt?** Die Handy-Anmeldung endet am Tag nach dem Austritt. Was dann noch nur auf dem Handy liegt, nimmt das Programm nicht mehr an. Lass die Person am letzten Arbeitstag die App mit Internet öffnen und prüfe, ob alle Zeiten da sind.
+- **Letzte Lohnabrechnung:** Kommt sie erst nach dem Austritt, ordnet das Programm sie nicht mehr von selbst zu. Nimm „Sammel-PDF zuordnen“ und wähle die Person in der Liste unter „Ausgeschieden“.
+- **Stundensatz-Rechner:** Er zählt nur aktive Mitarbeiter. Lohn und Stunden der Person fallen ganz heraus, auch für die Monate vor dem Austritt und für frühere Jahre. Der Stundensatz kann sich dadurch ändern.
+- Resturlaub und Stundenkonto rechnet das Programm wegen des Austritts nicht um. Prüfe sie vor dem letzten Arbeitstag.
+- **Einen Zugang am PC sperrst du selbst** unter „Benutzer verwalten“. Bis dahin kann sich die Person dort weiter anmelden.
+
+Ein Datum in der Vergangenheit wirkt sofort beim Speichern. Kommt jemand zurück, schaltest du „Aktiv“ wieder ein. Ein vergangenes Austrittsdatum nimmt das Programm dabei aus dem Formular, danach „Speichern“.
+
+**Position:** Neben der Qualifikation wählst du die Aufgabe im Betrieb, zum Beispiel Werkstattleiter. Sie steht auf der Seite des Mitarbeiters und im Organigramm. Welche Positionen es gibt, pflegst du unter **Firma → Organigramm → Positionen** (siehe [Organigramm und Positionen](organigramm.md)).
+
 Seite, Suche und Filter stehen in der Adresse, ein Lesezeichen oder der Zurück-Knopf führt also genau dorthin.
 
 **Wer sieht den Lohn?** Für alle Lohndaten gilt eine Regel: Admins, Geschäftsführer und Mitarbeiter einer Abteilung mit dem Häkchen „Löhne & Lohnabrechnungen sehen“ (Einstellungen → Abteilungen & Rechte, Standard aus). Sie sehen Lohnbeträge, den Stundenlohn-Verlauf und die Lohnabrechnungen eines Mitarbeiters und die Löhne in der Erfolgsanalyse. Andere Benutzer sehen die Mitarbeiter ohne Beträge. Die Handy-App zeigt nie Lohnbeträge.

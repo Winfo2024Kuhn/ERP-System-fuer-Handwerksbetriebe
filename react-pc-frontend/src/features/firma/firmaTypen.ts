@@ -84,5 +84,5 @@ export interface SteuerberaterKontakt {
 /** Steuerberater im Dialog: neu (ohne id) oder in Bearbeitung. */
 export type SteuerberaterEntwurf = Partial<SteuerberaterKontakt>;
 
-export type FirmaReiter = 'firma' | 'steuerberater' | 'steuerpruefung' | 'lohn-stammdaten' | 'unfallversicherung';
+export type FirmaReiter = 'firma' | 'steuerberater' | 'steuerpruefung' | 'lohn-stammdaten' | 'unfallversicherung' | 'organigramm';
 export type SteuerberaterUnterreiter = 'kontakte' | 'lohnabrechnungen' | 'bwa';

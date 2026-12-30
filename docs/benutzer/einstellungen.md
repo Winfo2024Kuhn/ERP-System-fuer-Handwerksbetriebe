@@ -199,7 +199,7 @@ Was im Hintergrund passiert: Das Passwort wird verschlüsselt gespeichert (mit d
 
 ## Firmendaten pflegen
 
-Unter **Vorlagen & Stammdaten → Firma** stehen oben fünf Reiter: „Firmendaten“, „Lohn-Stammdaten“, „Unfallversicherung“, „Steuerberater“ und „Steuerprüfung“. Links steht das Verzeichnis mit den Themen des Reiters, rechts immer genau das Thema, das du gerade bearbeitest. Unter vielen Themen steht klein, was gerade eingetragen ist. In einem schmalen Fenster wird das Verzeichnis zu einer Auswahlliste über dem Inhalt.
+Unter **Vorlagen & Stammdaten → Firma** stehen oben sechs Reiter: „Firmendaten“, „Lohn-Stammdaten“, „Unfallversicherung“, „Steuerberater“, „Steuerprüfung“ und „Organigramm“ (siehe [Organigramm und Positionen](organigramm.md)). Links steht das Verzeichnis mit den Themen des Reiters, rechts immer genau das Thema, das du gerade bearbeitest. Unter vielen Themen steht klein, was gerade eingetragen ist. In einem schmalen Fenster wird das Verzeichnis zu einer Auswahlliste über dem Inhalt.
 
 Der Reiter „Firmendaten“ hat sechs Themen:
 - **Name und Anschrift:** Firmenname, Geschäftsführer oder Inhaber, Adresse und das Bundesland, nach dem sich die Feiertage richten (siehe [Feiertage](arbeitszeit-urlaub-feiertage.md)).
