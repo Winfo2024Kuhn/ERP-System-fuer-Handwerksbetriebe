@@ -5,7 +5,6 @@ import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.domain.*;
 import org.example.kalkulationsprogramm.repository.*;
-import org.example.kalkulationsprogramm.service.beleg.DoppelSuche;
 import org.example.kalkulationsprogramm.service.erechnung.AnhangPaarung;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungNachlauf;
@@ -49,7 +48,7 @@ public class EmailAttachmentProcessingService {
     private final EmailAttachmentRepository emailAttachmentRepository;
     private final LieferantDokumentRepository lieferantDokumentRepository;
     private final LieferantenRepository lieferantenRepository;
-    private final LieferantGeschaeftsdokumentRepository lieferantGeschaeftsdokumentRepository;
+    private final EmailBelegDoppel belegDoppel;
     private final DokumentAnalyseService dokumentAnalyseService;
     private final LieferantStandardKostenstelleAutoAssigner standardKostenstelleAutoAssigner;
     private final LieferantVorauskasseAutoAssigner vorauskasseAutoAssigner;
@@ -109,7 +108,7 @@ public class EmailAttachmentProcessingService {
             }
         }
 
-        long xmlCount = toProcess.stream().filter(this::isXml).count();
+        long xmlCount = toProcess.stream().filter(EmailAttachmentProcessingService::isXml).count();
         Set<Long> consumed = new HashSet<>();
 
         // Durchgang 1: E-Rechnungs-XML mit passender PDF paaren.
@@ -197,12 +196,12 @@ public class EmailAttachmentProcessingService {
                 resolveAttachmentPath(attachment));
     }
 
-    private boolean isPdf(EmailAttachment attachment) {
+    static boolean isPdf(EmailAttachment attachment) {
         String name = attachment.getOriginalFilename();
         return name != null && name.toLowerCase().endsWith(".pdf");
     }
 
-    private boolean isXml(EmailAttachment attachment) {
+    static boolean isXml(EmailAttachment attachment) {
         String name = attachment.getOriginalFilename();
         return name != null && name.toLowerCase().endsWith(".xml");
     }
@@ -289,43 +288,12 @@ public class EmailAttachmentProcessingService {
             return false;
         }
 
-        // 2b. Duplikat-Check: Gibt es dieses Papier beim Lieferanten schon? Dieselbe Nummer auf einem Dokument
-        // anderer Art (oder auf einem gescannten Bon über einen anderen Betrag) zählt nicht.
-        if (geschaeftsdaten != null && geschaeftsdaten.getDokumentNummer() != null
-                && !geschaeftsdaten.getDokumentNummer().isBlank()) {
-            boolean duplikat = lieferantGeschaeftsdokumentRepository.existsByLieferantIdAndDokumentNummer(
-                    lieferantId, geschaeftsdaten.getDokumentNummer())
-                    && DoppelSuche.nummerVergeben(lieferantGeschaeftsdokumentRepository
-                            .findByLieferantIdAndDokumentNummer(lieferantId, geschaeftsdaten.getDokumentNummer()),
-                            erkannterTyp(geschaeftsdaten), geschaeftsdaten.getBetragBrutto());
-            if (duplikat) {
-                // PDF kommt später: Zeigt der vorhandene Beleg nur die Lesefassung der XML,
-                // wird dieses PDF seine Anzeige-Datei. Sonst ist es ein Duplikat.
-                LieferantDokument mitLesefassung = isPdf(effektiveAnzeige)
-                        ? belegDateien.ersetzeLesefassung(lieferantId, geschaeftsdaten.getDokumentNummer(),
-                                geschaeftsdaten.getDetectedTyp(), effektiveAnzeige.getStoredFilename(),
-                                anzeigeFilename).orElse(null)
-                        : null;
-                // XML kommt später: Hat der vorhandene Beleg noch keine Original-XML, wird sie
-                // dort vermerkt – Anzeige und Geschäftsdaten bleiben.
-                if (mitLesefassung == null && isXml(metaAttachment)) {
-                    mitLesefassung = belegDateien.vermerkeSpaetereXml(lieferantId,
-                            geschaeftsdaten.getDokumentNummer(), geschaeftsdaten.getDetectedTyp(),
-                            metaAttachment.getStoredFilename()).orElse(null);
-                }
-                if (mitLesefassung != null) {
-                    lieferantDokumentRepository.save(mitLesefassung);
-                    // Neu einordnen: PDF oder XML kam dazu, ein neues PDF nennt vielleicht die Auftragsnummer
-                    belegZuordnungService.ordneEin(mitLesefassung);
-                } else {
-                    log.info("Duplikat erkannt: Dokumentnummer existiert bereits bei Lieferant {}. Überspringe.",
-                            lieferantId);
-                }
-                // Beide Attachments als verarbeitet markieren, aber kein neues Dokument erstellen
-                markProcessed(effektiveAnzeige, mitLesefassung);
-                markProcessed(metaAttachment, mitLesefassung);
-                return false;
-            }
+        // 2b. Gibt es dieses Papier beim Lieferanten schon? Eine geänderte AB mit gleicher Nummer zählt nicht als Doppel.
+        var doppel = belegDoppel.finde(lieferantId, geschaeftsdaten, effektiveAnzeige, metaAttachment);
+        if (doppel.isPresent()) {
+            markProcessed(effektiveAnzeige, doppel.get().ergaenzt());
+            markProcessed(metaAttachment, doppel.get().ergaenzt());
+            return false;
         }
 
         // 3. Dokument erstellen (Atomic Save) – referenziert die Anzeige-Datei (PDF bei einem Paar)
@@ -345,7 +313,7 @@ public class EmailAttachmentProcessingService {
         }
         // 2. Priorität: Inferenz aus Nummer
         else if (geschaeftsdaten != null && geschaeftsdaten.getDokumentNummer() != null) {
-            LieferantDokumentTyp inferred = inferDokumentTyp(geschaeftsdaten.getDokumentNummer());
+            LieferantDokumentTyp inferred = EmailBelegDoppel.typAusNummer(geschaeftsdaten.getDokumentNummer());
             if (inferred != null)
                 typ = inferred;
         }
@@ -505,32 +473,6 @@ public class EmailAttachmentProcessingService {
             attachment.setLieferantDokument(dokument);
         }
         emailAttachmentRepository.save(attachment);
-    }
-
-    /** Art laut Analyse, sonst laut Nummer (z. B. „RE-…“); {@code null}, wenn beides nichts hergibt. */
-    private LieferantDokumentTyp erkannterTyp(LieferantGeschaeftsdokument daten) {
-        if (daten.getDetectedTyp() != null) {
-            return daten.getDetectedTyp();
-        }
-        LieferantDokumentTyp ausNummer = inferDokumentTyp(daten.getDokumentNummer());
-        return ausNummer == LieferantDokumentTyp.SONSTIG ? null : ausNummer;
-    }
-
-    private LieferantDokumentTyp inferDokumentTyp(String nummer) {
-        if (nummer == null)
-            return LieferantDokumentTyp.SONSTIG;
-        String upper = nummer.toUpperCase();
-        if (upper.startsWith("RE") || upper.contains("RECHNUNG"))
-            return LieferantDokumentTyp.RECHNUNG;
-        if (upper.startsWith("AB") || upper.contains("AUFTRAGS"))
-            return LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG;
-        if (upper.startsWith("LS") || upper.contains("LIEFER"))
-            return LieferantDokumentTyp.LIEFERSCHEIN;
-        if (upper.startsWith("AN") || upper.contains("ANGEBOT"))
-            return LieferantDokumentTyp.ANGEBOT;
-        if (upper.startsWith("GS") || upper.contains("GUTSCHRIFT"))
-            return LieferantDokumentTyp.GUTSCHRIFT;
-        return LieferantDokumentTyp.SONSTIG;
     }
 
     /** PDF oder XML, kein Inline-Bild – auch für die Vorauswahl in {@link LieferantMailRueckwirkung}. */

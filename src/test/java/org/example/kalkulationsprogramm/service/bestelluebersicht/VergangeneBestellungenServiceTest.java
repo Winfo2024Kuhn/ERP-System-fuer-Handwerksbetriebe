@@ -13,6 +13,7 @@ import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.dto.Seite;
 import org.example.kalkulationsprogramm.dto.Bestellung.DokumentenKette;
+import org.example.kalkulationsprogramm.repository.LieferantDokumentErsetzungRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentPositionRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentProjektAnteilRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
@@ -20,6 +21,7 @@ import org.example.kalkulationsprogramm.repository.VergangeneKettenRepositoryErw
 import org.example.kalkulationsprogramm.repository.VergangeneKettenRepositoryErweiterung.Mitglied;
 import org.example.kalkulationsprogramm.repository.VergangeneKettenRepositoryErweiterung.Verknuepfung;
 import org.example.kalkulationsprogramm.service.bestelluebersicht.VergangeneBestellungenService.Filter;
+import org.example.kalkulationsprogramm.service.fassung.FassungsKennzeichen;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,12 +44,14 @@ class VergangeneBestellungenServiceTest {
     @Mock LieferantDokumentRepository dokumentRepository;
     @Mock LieferantDokumentProjektAnteilRepository anteilRepository;
     @Mock LieferantDokumentPositionRepository positionRepository;
+    @Mock LieferantDokumentErsetzungRepository ersetzungRepository;
     private VergangeneBestellungenService service;
 
     @BeforeEach
     void setUp() {
         service = new VergangeneBestellungenService(dokumentRepository, anteilRepository,
-                new PositionenZaehler(positionRepository));
+                new PositionenZaehler(positionRepository),
+                new FassungsKennzeichen(ersetzungRepository));
         when(dokumentRepository.findeVergangeneKetten(any(), any())).thenReturn(
                 new PageImpl<>(List.of(new Kette(1L, true, true), new Kette(5L, false, true)), SEITE, 2));
     }

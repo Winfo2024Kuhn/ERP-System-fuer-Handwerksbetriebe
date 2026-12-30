@@ -17,9 +17,9 @@ public enum KettenBereich {
     ANFRAGE,
     /** Bestellt oder geliefert, die Rechnung fehlt noch. */
     LAUFEND,
-    /** Mindestens eine Rechnung wartet auf ein Projekt oder eine Kostenstelle. */
+    /** Mindestens eine Rechnung oder Gutschrift wartet auf ein Projekt oder eine Kostenstelle. */
     RECHNUNG_ZUORDNEN,
-    /** Nichts mehr zu tun: jede Rechnung ist zugeordnet, fürs Lager oder abgelegt – oder alles ist abgelegt. */
+    /** Nichts mehr zu tun: Rechnungen und Gutschriften sind zugeordnet, fürs Lager oder abgelegt. */
     VERGANGEN,
     /** Gehört nicht in die Übersicht, z. B. nur sonstige Dokumente. */
     KEINE;
@@ -27,23 +27,36 @@ public enum KettenBereich {
     /**
      * Die Regel, in dieser Reihenfolge ({@code zugeordnet} und {@code lagerbestellung} müssen gesetzt sein):
      * <ol>
-     *   <li>Eine nicht abgelegte Rechnung, die weder zugeordnet noch Lagerbestellung ist → „Rechnung zuordnen“.</li>
+     *   <li>Eine {@linkplain #istOffen offene} Rechnung oder Gutschrift → „Rechnung zuordnen“.</li>
      *   <li>Sonst irgendeine Rechnung, oder alles abgelegt → vergangen.</li>
-     *   <li>Auftragsbestätigung oder Lieferschein → laufend; nur Angebote → Anfrage.</li>
+     *   <li>Auftragsbestätigung oder Lieferschein → laufend, denn die Rechnung fehlt noch.</li>
+     *   <li>Sonst irgendeine Gutschrift → vergangen; nur Angebote → Anfrage.</li>
      * </ol>
      */
     public static KettenBereich von(List<DokumentRef> dokumente) {
-        List<DokumentRef> rechnungen = dokumente.stream().filter(d -> d.typ == LieferantDokumentTyp.RECHNUNG).toList();
-        if (rechnungen.stream().anyMatch(d -> !d.ausgeblendet && !d.zugeordnet && !d.lagerbestellung)) {
+        if (dokumente.stream().anyMatch(KettenBereich::istOffen)) {
             return RECHNUNG_ZUORDNEN;
         }
-        if (!rechnungen.isEmpty() || dokumente.stream().allMatch(d -> d.ausgeblendet)) {
+        if (enthaelt(dokumente, LieferantDokumentTyp.RECHNUNG) || dokumente.stream().allMatch(d -> d.ausgeblendet)) {
             return VERGANGEN;
         }
-        if (dokumente.stream().anyMatch(d -> d.typ == LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG
-                || d.typ == LieferantDokumentTyp.LIEFERSCHEIN)) {
+        if (enthaelt(dokumente, LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG)
+                || enthaelt(dokumente, LieferantDokumentTyp.LIEFERSCHEIN)) {
             return LAUFEND;
         }
+        if (enthaelt(dokumente, LieferantDokumentTyp.GUTSCHRIFT)) {
+            return VERGANGEN;
+        }
         return dokumente.stream().allMatch(d -> d.typ == LieferantDokumentTyp.ANGEBOT) ? ANFRAGE : KEINE;
+    }
+
+    /** Rechnung oder Gutschrift, nicht abgelegt und weder zugeordnet noch fürs Lager. */
+    public static boolean istOffen(DokumentRef d) {
+        return (d.typ == LieferantDokumentTyp.RECHNUNG || d.typ == LieferantDokumentTyp.GUTSCHRIFT)
+                && !d.ausgeblendet && !d.zugeordnet && !d.lagerbestellung;
+    }
+
+    private static boolean enthaelt(List<DokumentRef> dokumente, LieferantDokumentTyp typ) {
+        return dokumente.stream().anyMatch(d -> d.typ == typ);
     }
 }

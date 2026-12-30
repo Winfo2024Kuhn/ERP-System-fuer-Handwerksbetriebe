@@ -129,6 +129,7 @@ class FlywayMigrationenTest {
             Map.entry("V485__datei_staende.sql", 1930130396),
             Map.entry("V486__beleg_scan_vom_handy.sql", -2090391813),
             Map.entry("V487__wareneingang_kontrolle.sql", 149515030),
+            Map.entry("V488__auftragsbestaetigung_ersetzung.sql", 662206838),
             Map.entry("V489__organigramm_positionen_austritt.sql", 1459717123));
 
     private static final char BOM = 0xFEFF;

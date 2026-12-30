@@ -85,13 +85,14 @@ class EmailAttachmentPreisUebernahmeTest {
 
     @BeforeEach
     void setUp() throws IOException {
+        var belegDateien = new ERechnungBelegDateien(lesefassung, new LieferantDateiablage(tempDir.resolve("uploads").toString()),
+                        geschaeftsdokumentRepository, lieferantDokumentRepository,
+                        org.mockito.Mockito.mock(LieferantDokumentDateiService.class));
         service = new EmailAttachmentProcessingService(emailRepository, emailAttachmentRepository,
-                lieferantDokumentRepository, lieferantenRepository, geschaeftsdokumentRepository,
+                lieferantDokumentRepository, lieferantenRepository, EmailTestBausteine.doppel(geschaeftsdokumentRepository, belegDateien, lieferantDokumentRepository, belegZuordnungService),
                 dokumentAnalyseService, standardKostenstelleAutoAssigner, vorauskasseAutoAssigner,
                 belegZuordnungService, positionService,
-                new ERechnungBelegDateien(lesefassung, new LieferantDateiablage(tempDir.resolve("uploads").toString()),
-                        geschaeftsdokumentRepository, lieferantDokumentRepository,
-                        org.mockito.Mockito.mock(LieferantDokumentDateiService.class)),
+                belegDateien,
                 nachlauf, preisUebernahme, bankverbindung);
         ReflectionTestUtils.setField(service, "attachmentDir", tempDir.toString());
 

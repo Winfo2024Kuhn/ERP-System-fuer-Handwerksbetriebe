@@ -1,8 +1,8 @@
 import { useId, useState, type ReactNode } from 'react';
 import { StatusChip } from '../../../components/ui/status-chip';
 import { formatDatum } from '../../../lib/datum';
-import { formatEur } from '../../../lib/dezimalZahl';
 import { cn } from '../../../lib/utils';
+import { belegBetrag } from '../belegAngaben';
 import { BELEG_ICONS } from '../belegIcons';
 import { ArtikelKnopf, DokumentPositionenListe } from '../DokumentPositionenAufklappen';
 import type { KetteDokument } from '../ketteTypen';
@@ -11,16 +11,10 @@ import { alsKettenTyp, belegTitel } from '../kettenLinieLogik';
 /** Wie viele Artikel zuerst; der Rest steht hinter „Alle … anzeigen“. */
 const ARTIKEL_ZUERST = 5;
 
-/** Eine Gutschrift mindert immer, auch wenn sie noch positiv gespeichert ist. */
-function betragText({ typ, betragBrutto }: KetteDokument): string | null {
-    if (betragBrutto == null || !Number.isFinite(betragBrutto)) return null;
-    return formatEur(typ === 'GUTSCHRIFT' ? -Math.abs(betragBrutto) : betragBrutto);
-}
-
 interface Props {
     dokument: KetteDokument;
     onOeffnen: (dokument: KetteDokument) => void;
-    /** Gilt nicht mehr, weil es eine neuere Fassung mit derselben Nummer gibt. */
+    /** Gilt nicht mehr, weil es eine neuere Fassung gibt. */
     alteVersion?: boolean;
     /** „abgelegt“ nur, wenn andere Belege der Bestellung noch offen sind. */
     abgelegt?: boolean;
@@ -40,7 +34,7 @@ export function BelegEintrag({ dokument, onOeffnen, alteVersion = false, abgeleg
     const termin = formatDatum(dokument.liefertermin);
     const angaben = [
         formatDatum(dokument.dokumentDatum) || (eingang && `${eingang} Eingang`) || 'Ohne Datum',
-        betragText(dokument), gehoertZu, termin && `Liefertermin ${termin}`, abgelegt && 'abgelegt',
+        belegBetrag(dokument), gehoertZu, termin && `Liefertermin ${termin}`, abgelegt && 'abgelegt',
     ].filter(Boolean).join(' · ');
     return (
         <div className={cn('flex gap-3', alteVersion && 'ml-7')}>

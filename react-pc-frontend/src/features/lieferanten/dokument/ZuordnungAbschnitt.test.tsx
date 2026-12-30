@@ -12,10 +12,10 @@ const GARAGE = { projektId: 30, projektName: 'Garage Musterweg', prozentanteil: 
 /** Zugriff auf den Hook-Stand (geaendert, pruefe, speichern) wie der Dialog ihn nutzt. */
 const aktuell: { zuordnung: DokumentZuordnung | null } = { zuordnung: null };
 
-function Rahmen({ netto = 29.51, onNachPositionen }: { netto?: number; onNachPositionen?: () => void }) {
-    const zuordnung = useDokumentZuordnung({ dokumentId: 42, netto, aktiv: true, neuLadenSchluessel: 'a' });
+function Rahmen({ netto = 29.51, gutschrift = false, onNachPositionen }: { netto?: number; gutschrift?: boolean; onNachPositionen?: () => void }) {
+    const zuordnung = useDokumentZuordnung({ dokumentId: 42, netto, gutschrift, aktiv: true, neuLadenSchluessel: 'a' });
     useEffect(() => { aktuell.zuordnung = zuordnung; });
-    return <ZuordnungAbschnitt zuordnung={zuordnung} netto={netto} gesperrt={false} onNachPositionen={onNachPositionen} />;
+    return <ZuordnungAbschnitt zuordnung={zuordnung} gesperrt={false} onNachPositionen={onNachPositionen} />;
 }
 
 function stubFetch(zuordnungen: unknown[], positionen: Response | (() => Response) = () => new Response(null, { status: 404 })) {
@@ -78,6 +78,42 @@ describe('ZuordnungAbschnitt', () => {
             geschaeftsdokumentId: 42,
             projektAnteile: [{ projektId: 30, prozentanteil: 75, betrag: null }, { kostenstelleId: 3, prozentanteil: 25 }],
         });
+    });
+
+    it('Gutschrift: zeigt gespeicherte Minus-Beträge ohne Minus, rechnet und schickt sie positiv', async () => {
+        const user = userEvent.setup();
+        const fetchMock = stubFetch([{ ...GARAGE, prozentanteil: null, betrag: -60 }, { ...FUHRPARK, prozentanteil: null, betrag: -40 }]);
+        renderAbschnitt({ netto: -100, gutschrift: true });
+
+        const feld = await screen.findByRole('textbox', { name: /Garage Musterweg in Euro/ });
+        expect(feld).toHaveValue('60');
+        expect(screen.getByText(/von den Kosten abgezogen/)).toBeInTheDocument();
+        expect(aktuell.zuordnung?.geaendert).toBe(false);
+        await user.clear(feld);
+        await user.type(feld, '75');
+        expect(aktuell.zuordnung?.pruefe()).toBeNull();
+        await aktuell.zuordnung?.speichern();
+
+        const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST');
+        expect(JSON.parse(String(post?.[1]?.body)).projektAnteile).toMatchObject([{ projektId: 30, betrag: 75 }, { kostenstelleId: 3, betrag: 25 }]);
+    });
+
+    it('Gutschrift in Prozent: rechnet mit dem Betrag ohne Minus', async () => {
+        stubFetch([{ ...GARAGE, betrag: -60 }, { ...FUHRPARK, prozentanteil: 40, betrag: -40 }]);
+        renderAbschnitt({ netto: -100, gutschrift: true });
+        expect(await screen.findByText('40 % · 40,00 €')).toBeInTheDocument();
+        expect(aktuell.zuordnung?.geaendert).toBe(false);
+    });
+
+    it('zeigt beim Speichern die Meldung des Servers, auch wenn sie in message steht', async () => {
+        const user = userEvent.setup();
+        stubFetch([FUHRPARK]).mockImplementation(async (url, init) => {
+            if (init?.method === 'POST') return new Response(JSON.stringify({ message: 'Der Betrag muss größer als 0 sein.' }), { status: 400 });
+            return String(url).includes('/zuordnungen/42') ? new Response(JSON.stringify([FUHRPARK])) : new Response(null, { status: 404 });
+        });
+        renderAbschnitt();
+        await user.type(await screen.findByRole('textbox', { name: 'Notiz zu Fuhrpark' }), 'x');
+        await expect(aktuell.zuordnung?.speichern()).rejects.toThrow('Der Betrag muss größer als 0 sein.');
     });
 
     it('hebt die Zuordnung auf, wenn alle Einträge entfernt wurden', async () => {

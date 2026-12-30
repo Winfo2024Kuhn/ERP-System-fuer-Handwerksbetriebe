@@ -144,7 +144,8 @@ class LieferantDokumentAbgleichPositionenTest {
             positionen(id);
         });
         var rechnungen = alle.stream().filter(d -> d.getTyp() == LieferantDokumentTyp.RECHNUNG).toList();
-        var karten = new RechnungsVorschlagService(abgleich, dokumentRepository, sperreRepository);
+        var karten = new RechnungsVorschlagService(abgleich, dokumentRepository, sperreRepository,
+                org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.LieferantDokumentErsetzungRepository.class));
         var speicher = karten.neuerSpeicher(alle);
 
         alle.stream().filter(d -> d.getTyp() == LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG)

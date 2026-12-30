@@ -55,6 +55,7 @@ export function BestellungsKnoepfe({ kette, ort, aktionen, beschaeftigt, schritt
                 onSuchen={rechnungOffen && schritt.aktion !== 'rechnung-suchen' ? () => aktionen.rechnungSuchen(kette) : undefined}
                 onHochladen={rechnungOffen && zielDokument ? upload.oeffnen : undefined}
                 onHinzufuegen={ort !== 'angebote' && !zurueckholbar ? () => aktionen.dokumentHinzufuegen(kette) : undefined}
+                onNeueVersion={!zurueckholbar && kette.dokumente.some(d => d.typ === 'AUFTRAGSBESTAETIGUNG') ? () => aktionen.neueVersionFestlegen(kette) : undefined}
                 abhaengbar={kette.dokumente.filter(d => verbunden.has(d.id))}
                 onAbhaengen={dokument => aktionen.abhaengen(kette, dokument)}
                 onAblegen={ort !== 'vergangene' ? () => aktionen.ablegen(kette) : undefined}

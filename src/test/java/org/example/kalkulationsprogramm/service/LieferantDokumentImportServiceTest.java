@@ -16,6 +16,7 @@ import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -59,6 +60,8 @@ class LieferantDokumentImportServiceTest {
     BankverbindungNachBelegSpeichern bankverbindung;
     @Mock
     ZugferdExtractorService zugferd;
+    @Mock
+    org.example.kalkulationsprogramm.service.fassung.NummernPruefung nummernPruefung;
     @InjectMocks
     LieferantDokumentImportService service;
 
@@ -89,26 +92,20 @@ class LieferantDokumentImportServiceTest {
         verifyNoInteractions(analyse);
     }
 
+    /** Datum, Beträge und Liefertermin der Eingabe entscheiden, ob es eine neue Fassung ist. */
     @Test
-    void nummerVergebenNurMitText() {
-        when(geschaeftsdokumentRepository.existsByLieferantIdAndDokumentNummer(7L, "RE-1")).thenReturn(true);
-        assertThat(service.nummerVergeben(7L, "RE-1", LieferantDokumentTyp.RECHNUNG, null)).isTrue();
-        assertThat(service.nummerVergeben(7L, "  ", LieferantDokumentTyp.RECHNUNG, null)).isFalse();
-        assertThat(service.nummerVergeben(7L, null, LieferantDokumentTyp.RECHNUNG, null)).isFalse();
-    }
+    void nummerVergebenPrueftDieGanzeEingabe() {
+        var eingabe = new LieferantDokumentDto.ImportRequest();
+        eingabe.setDokumentNummer("1184");
+        eingabe.setDokumentDatum(LocalDate.of(2026, 10, 1));
+        eingabe.setBetragNetto(new BigDecimal("980.00"));
+        eingabe.setBetragBrutto(new BigDecimal("1166.20"));
+        eingabe.setLiefertermin(LocalDate.of(2026, 10, 22));
+        when(nummernPruefung.istVergeben(7L, "1184", new org.example.kalkulationsprogramm.service.fassung.FassungsVergleich.Stand(
+                LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG, LocalDate.of(2026, 10, 1), new BigDecimal("980.00"),
+                new BigDecimal("1166.20"), LocalDate.of(2026, 10, 22), null))).thenReturn(true);
 
-    /** Die Auftragsbestätigung „123“ sperrt nicht die Rechnung „123“. */
-    @Test
-    void nummerIstNurFuerDieselbeArtVergeben() {
-        var vorhanden = new LieferantDokument();
-        vorhanden.setTyp(LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG);
-        var daten = new LieferantGeschaeftsdokument();
-        daten.setDokument(vorhanden);
-        when(geschaeftsdokumentRepository.existsByLieferantIdAndDokumentNummer(7L, "123")).thenReturn(true);
-        when(geschaeftsdokumentRepository.findByLieferantIdAndDokumentNummer(7L, "123")).thenReturn(List.of(daten));
-
-        assertThat(service.nummerVergeben(7L, "123", LieferantDokumentTyp.RECHNUNG, null)).isFalse();
-        assertThat(service.nummerVergeben(7L, "123", LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG, null)).isTrue();
+        assertThat(service.nummerVergeben(7L, LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG, eingabe)).isTrue();
     }
 
     @Test

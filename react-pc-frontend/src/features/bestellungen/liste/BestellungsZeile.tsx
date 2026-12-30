@@ -11,6 +11,8 @@ import { LieferungZelle } from '../teile/Lieferung';
 import { SchrittBelege } from '../teile/SchrittBelege';
 import { SchrittStatus } from '../teile/SchrittStatus';
 import type { EineBestellung } from '../umfeld';
+import { BestellungsVorschlaege } from '../vorschlag/BestellungsVorschlaege';
+import { hatVorschlaege } from '../vorschlag/vorschlagTexte';
 
 /** So viele Schritte zeigt die Zeile; die übrigen stehen im aufgeklappten Teil. */
 const SCHRITTE_ZEIGEN = 2;
@@ -58,10 +60,15 @@ export function BestellungsZeile({ kette, ort, heute, aktionen, beschaeftigt, of
                     </div>
                 </td>
             </tr>
+            {hatVorschlaege(kette) && (
+                <tr>
+                    <td colSpan={spalten} className="px-6 pb-5 pt-1"><BestellungsVorschlaege kette={kette} aktionen={aktionen} gesperrt={beschaeftigt} /></td>
+                </tr>
+            )}
             {offen && (
                 <tr>
                     <td colSpan={spalten} className="border-t border-slate-100 bg-slate-50 px-6 pb-7 pt-5">
-                        <BestellungsDetails id={bereichId} kette={kette} schritt={schritt} onOeffnen={aktionen.oeffnePdf} zweispaltig />
+                        <BestellungsDetails id={bereichId} kette={kette} schritt={schritt} aktionen={aktionen} gesperrt={beschaeftigt} zweispaltig />
                     </td>
                 </tr>
             )}

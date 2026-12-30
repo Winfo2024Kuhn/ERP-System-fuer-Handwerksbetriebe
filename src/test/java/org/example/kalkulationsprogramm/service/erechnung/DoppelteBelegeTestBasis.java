@@ -17,6 +17,7 @@ import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
 import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
+import org.example.kalkulationsprogramm.repository.LieferantDokumentErsetzungRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentPositionRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfungSperreRepository;
@@ -26,6 +27,8 @@ import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.repository.LieferungRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.repository.WareneingangKontrolleRepository;
+import org.example.kalkulationsprogramm.service.fassung.ErsetzungUmzug;
+import org.example.kalkulationsprogramm.service.fassung.NummernPruefung;
 import org.example.kalkulationsprogramm.service.LieferantDateiablage;
 import org.example.kalkulationsprogramm.service.LieferantDokumentDateiService;
 import org.example.kalkulationsprogramm.service.lieferantduplikat.DoppelZusammenfuehrung;
@@ -68,6 +71,7 @@ abstract class DoppelteBelegeTestBasis {
     @Autowired LieferantReklamationRepository reklamationRepository;
     @Autowired LieferantDokumentVerknuepfungSperreRepository sperreRepository;
     @Autowired LieferantDokumentPositionRepository positionRepository;
+    @Autowired LieferantDokumentErsetzungRepository ersetzungen;
     @Autowired BelegRepository belegRepository;
     @Autowired WareneingangKontrolleRepository kontrollen;
     @Autowired LieferungRepository lieferungen;
@@ -106,6 +110,7 @@ abstract class DoppelteBelegeTestBasis {
         reklamationRepository.deleteAll();
         positionRepository.deleteAll();
         sperreRepository.deleteAll();
+        ersetzungen.deleteAll();
         transaktion.executeWithoutResult(status -> {
             anhangRepository.findAll().forEach(anhang -> anhang.setLieferantDokument(null));
             dokumentRepository.findAll().forEach(dokument -> dokument.getVerknuepfteDokumente().clear());
@@ -120,13 +125,15 @@ abstract class DoppelteBelegeTestBasis {
     DoppelZusammenfuehrung zusammenfuehrung() {
         return new DoppelZusammenfuehrung(dokumentRepository, anhangRepository, reklamationRepository,
                 sperreRepository, belegDateien,
-                new WareneingangSchutz(kontrollen, geschaeftsdokumentRepository, lieferungen), ereignisse);
+                new WareneingangSchutz(kontrollen, geschaeftsdokumentRepository, lieferungen),
+                new ErsetzungUmzug(ersetzungen), ereignisse);
     }
 
     /** Der Dienst hinter {@code /duplicates}, mit seinen echten {@code @Transactional}-Grenzen. */
     NummernDoppelBereinigung nummernDoppel(FreigegebeneRechnungSperre freigabeSperre) {
         var fabrik = new ProxyFactory(new NummernDoppelBereinigung(geschaeftsdokumentRepository,
-                dokumentRepository, zusammenfuehrung(), freigabeSperre));
+                dokumentRepository, zusammenfuehrung(), freigabeSperre,
+                new NummernPruefung(geschaeftsdokumentRepository, positionRepository)));
         fabrik.setProxyTargetClass(true);
         fabrik.addAdvice(new TransactionInterceptor(transactionManager, new AnnotationTransactionAttributeSource()));
         return (NummernDoppelBereinigung) fabrik.getProxy();

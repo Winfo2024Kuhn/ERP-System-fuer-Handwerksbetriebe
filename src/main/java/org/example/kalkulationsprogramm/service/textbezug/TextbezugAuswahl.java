@@ -2,8 +2,10 @@ package org.example.kalkulationsprogramm.service.textbezug;
 
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
@@ -11,6 +13,7 @@ import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentVerknuepfungSperre;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.service.LieferantDokumentAbgleich;
+import org.example.kalkulationsprogramm.service.fassung.Fassungen;
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
@@ -20,7 +23,8 @@ import lombok.RequiredArgsConstructor;
  * gehört. Jeder Beleg, dessen eigene Nummer der Text nennt, zählt – eine Rechnung über drei Lieferscheine
  * bekommt alle drei. Datumsfenster und Streuung (Kundennummer) sind die Regeln des
  * {@link LieferantDokumentAbgleich}. Trägt mehr als ein Beleg derselben Art die Nummer, ist sie nicht
- * eindeutig und zählt nicht.
+ * eindeutig und zählt nicht. Ausnahme: Es sind miteinander verknüpfte Fassungen einer Auftragsbestätigung, dann zählt
+ * die neueste.
  */
 @Component
 @RequiredArgsConstructor
@@ -65,17 +69,31 @@ public class TextbezugAuswahl {
         if (genannt.isEmpty()) {
             return List.of();
         }
-        Map<Schluessel, Long> anzahl = genannt.stream()
-                .collect(Collectors.groupingBy(TextbezugAuswahl::schluessel, Collectors.counting()));
+        Map<Schluessel, List<LieferantDokument>> jeNummer = genannt.stream()
+                .collect(Collectors.groupingBy(TextbezugAuswahl::schluessel, LinkedHashMap::new, Collectors.toList()));
         LieferantDokumentAbgleich.Merkmalspeicher speicher = abgleich.neuerSpeicher();
         sperren.forEach(s -> speicher.sperre(s.getDokumentId(), s.getVerknuepftId()));
         LieferantDokumentAbgleich.Streuung streuung = abgleich.streuung(dokumenteDesLieferanten, speicher);
-        return genannt.stream()
-                .filter(d -> anzahl.get(schluessel(d)) == 1)
+        return jeNummer.values().stream()
+                .flatMap(gleiche -> eindeutiger(gleiche).stream())
                 .filter(d -> !rechnung.getVerknuepfteDokumente().contains(d))
                 .filter(d -> !speicher.istGesperrt(rechnung.getId(), d.getId()))
                 .filter(d -> passtZeitlich(rechnung.getGeschaeftsdaten(), d.getGeschaeftsdaten(), streuung))
                 .toList();
+    }
+
+    /** Der einzige Beleg mit dieser Nummer oder die neueste von mehreren verknüpften Fassungen. */
+    private static Optional<LieferantDokument> eindeutiger(List<LieferantDokument> gleiche) {
+        if (gleiche.size() == 1) {
+            return Optional.of(gleiche.getFirst());
+        }
+        if (!Fassungen.moeglich(gleiche.getFirst().getTyp())) {
+            return Optional.empty();
+        }
+        Long neueste = Fassungen.vonAltNachNeu(gleiche.stream().map(Fassungen.Beleg::von).toList()).getLast().id();
+        boolean alleUeberholt = gleiche.stream().filter(d -> !d.getId().equals(neueste))
+                .allMatch(alt -> gleiche.stream().anyMatch(neu -> neu.getVerknuepfteDokumente().contains(alt)));
+        return alleUeberholt ? gleiche.stream().filter(d -> d.getId().equals(neueste)).findFirst() : Optional.empty();
     }
 
     private static boolean passtZeitlich(LieferantGeschaeftsdokument rechnung, LieferantGeschaeftsdokument vorgaenger,

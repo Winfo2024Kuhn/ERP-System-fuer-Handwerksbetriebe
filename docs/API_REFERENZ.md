@@ -832,7 +832,7 @@ Löschen (jedes DELETE) nur für Admins.
 
 **Basis-URL:** `/api/lieferant-dokumente/duplicates` *(nur Admin, sonst 403)*
 
-Doppelte Dokumente: gleicher Lieferant, gleiche Dokumentart, gleiche Nummer; ohne leere und `urn:`-Nummern. `GET` und `DELETE` treffen dieselbe Entscheidung. Ohne Seiten, weil ein Admin alle Doppel auf einmal prüft und löscht. Regeln, welches Dokument bleibt und was es übernimmt: [ADMIN_ENDPUNKTE.md](ADMIN_ENDPUNKTE.md), Abschnitt 4.
+Doppelte Dokumente: gleicher Lieferant, gleiche Dokumentart, gleiche Nummer; ohne leere und `urn:`-Nummern und ohne geänderte Fassungen von Angeboten und Auftragsbestätigungen. `GET` und `DELETE` treffen dieselbe Entscheidung. Ohne Seiten, weil ein Admin alle Doppel auf einmal prüft und löscht. Regeln, welches Dokument bleibt und was es übernimmt: [ADMIN_ENDPUNKTE.md](ADMIN_ENDPUNKTE.md), Abschnitt 4.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
@@ -853,6 +853,8 @@ Lieferanten-Rechnungen nach Positionen auf Projekte/Kostenstellen aufteilen.
 | `POST` | `/{geschaeftsdokumentId}/auslesen` | Positionen per KI (nach)lesen |
 | `POST` | `/{geschaeftsdokumentId}/vorschau` | Aufteilung durchrechnen, ohne zu speichern |
 | `POST` | `/{geschaeftsdokumentId}/zuordnen` | Aufteilung speichern |
+
+Bei Gutschriften sind in `GET` und `/vorschau` alle Beträge so gedreht, dass die Gutschrift insgesamt positiv ist; `/zuordnen` nimmt sie genauso entgegen und speichert die Anteile negativ.
 
 ### LieferantDokumentWartungController
 
@@ -912,16 +914,16 @@ Belegketten (Bestellung, AB, Lieferschein, Rechnung), Kostenstellen und Projektz
 | `POST` | `/rechnung-hochladen` | Papierrechnung zu einer Bestellung hochladen (wird im Hintergrund gelesen) |
 | `POST` | `/ausblenden` | Kette ablegen: alle genannten sichtbaren Dokumente bekommen `ausgeblendet = true` (höchstens 500 IDs) |
 | `POST` | `/einblenden` | Abgelegte Kette zurückholen (`ausgeblendet = false`); sie wird danach neu eingeordnet |
-| `GET` | `/geschaeftsdaten/{dokId}` | Geschäftsdaten eines Dokuments für das Zuordnungs-Fenster, bei einem Scan mit `vorschlagKostenstelle`, sonst `null` (ändern: `PUT /api/lieferant-dokumente/{dokumentId}`) |
+| `GET` | `/geschaeftsdaten/{dokId}` | Geschäftsdaten eines Dokuments für das Zuordnungs-Fenster, mit `dokumentTyp`, bei einem Scan mit `vorschlagKostenstelle`, sonst `null`; Beträge wie gespeichert, bei Gutschriften negativ (ändern: `PUT /api/lieferant-dokumente/{dokumentId}`) |
 | `GET` | `/kostenstellen` | Aktive Kostenstellen |
 | `GET` | `/belege-offen` | „Belegkosten zuordnen“: Belege mit Kosten, ohne Kostenstelle und ohne Lieferanten-Dokument, seitenweise (siehe unten) |
 | `GET` | `/belegdaten/{belegId}` | Daten eines Belegs für die Zuordnung, mit `vorschlagKostenstelle` |
 | `GET` | `/beleg-zuordnungen/{belegId}` | Kostenstellen-Zuordnungen eines Belegs |
 | `POST` | `/beleg-zuordnen` | Beleg Kostenstellen zuordnen |
-| `POST` | `/zuordnen` | Rechnung anteilig Projekten zuordnen |
+| `POST` | `/zuordnen` | Rechnung oder Gutschrift anteilig Projekten und Kostenstellen zuordnen. Beträge immer positiv, auch bei Gutschriften (gespeichert wird dort negativ); 0 oder negativ: 400. Die Summe darf den Betrag des Dokuments nicht übersteigen |
 | `POST` | `/lagerbestellung/{dokId}` | Rechnung als Lagerbestellung markieren (keine Projektzuordnung nötig) |
 | `DELETE` | `/zuordnung/{dokId}` | Projektzuordnungen einer Rechnung aufheben |
-| `GET` | `/zuordnungen/{dokId}` | Zuordnungen eines Dokuments (u. a. `streckungJahre`, `streckungStartJahr`; bei Projekten neben `projektName` (Bauvorhaben) auch `projektAuftragsnummer` und `projektKunde`, bei Kostenstellen und in `/beleg-zuordnungen` immer `null`) |
+| `GET` | `/zuordnungen/{dokId}` | Zuordnungen eines Dokuments, Beträge wie gespeichert (Gutschrift negativ; u. a. `streckungJahre`, `streckungStartJahr`; bei Projekten neben `projektName` (Bauvorhaben) auch `projektAuftragsnummer` und `projektKunde`, bei Kostenstellen und in `/beleg-zuordnungen` immer `null`) |
 
 Die Auswertung der Kostenstellen (`/kostenstellen/auswertung`) und die Buchungen einer Kostenstelle stehen im nächsten Abschnitt. Den früheren Endpunkt `GET /zuordnungen/kostenstelle/{kostenstelleId}` (alle Zuordnungen aller Jahre auf einmal) gibt es nicht mehr; ihn ersetzt `GET /api/kostenstellen-auswertung/{kostenstelleId}/buchungen`.
 
@@ -938,7 +940,28 @@ Die Auswertung der Kostenstellen (`/kostenstellen/auswertung`) und die Buchungen
 
 400 `{message}` bei zu langer Suche, ungültigem Datum, Von nach Bis, unbekanntem `abschluss` und `lieferantId` unter 1.
 
-**Kette:** `id` (kleinste ID der sichtbaren Dokumente als Text, bleibt zwischen Aufrufen gleich), `lieferantId`, `lieferantName`, `dokumente`, `verbindungen`, `rechnungsVorschlag` (nur laufende Bestellungen), `abschluesse` (nur `/vergangene`, sonst leer). Jedes Dokument nennt u. a. `positionenAnzahl` (ausgelesene Artikel, 0 = keine) und `bezahlt`. In anderen Antworten mit Dokumenten (`/ketten-vorschlaege`, `/rechnung-hochladen`) ist `positionenAnzahl` `null`.
+**Kette:** `id` (kleinste ID der sichtbaren Dokumente als Text, bleibt zwischen Aufrufen gleich), `lieferantId`, `lieferantName`, `dokumente`, `verbindungen`, `rechnungsVorschlag` (nur laufende Bestellungen), `fassungsVorschlaege` (laufende und „Rechnung zuordnen“), `gutschriftVorschlaege` (nur „Rechnung zuordnen“), `abschluesse` (nur `/vergangene`); leere Listen statt `null`. Jedes Dokument nennt u. a. `ersetztDurchId` (die direkt neuere Fassung in derselben Kette oder `null`), `ersetzungBestaetigt` (`true` = von Hand bestätigt, „Rückgängig“ geht), `positionenAnzahl` (ausgelesene Artikel, 0 = keine) und `bezahlt`. In anderen Antworten mit Dokumenten (`/ketten-vorschlaege`, `/rechnung-hochladen`) ist `positionenAnzahl` `null`.
+
+**Geänderte Auftragsbestätigungen (`FassungController`, gleiche Basis-URL):** Regeln in [BESTELLWESEN.md](BESTELLWESEN.md) 7.3.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `POST` | `/fassung` | `{neuDokumentId, altDokumentId, entscheidung}` mit `NEUE_VERSION` oder `BEIDE_GELTEN` → `{success}`. 400, wenn es nicht zwei verschiedene Auftragsbestätigungen desselben Lieferanten sind oder ein Kreis entstünde; 409, wenn die alte schon durch eine andere ersetzt ist |
+| `DELETE` | `/fassung/{altDokumentId}` | „Rückgängig“ → `{success}`; 404 ohne bestätigte Ersetzung |
+| `GET` | `/fassung-kandidaten/{dokumentId}` | `dokumentId` ist die neue Auftragsbestätigung. Liefert die älteren desselben Lieferanten, die sie ersetzen könnte (ohne schon überholte und ohne ihre eigenen Nachfolger), neueste zuerst: `{eintraege: [{dokument, unterschiede}], gesamt, seite, groesse}`. `unterschiede` sagt, was sich von `dokument` zu `dokumentId` geändert hat. `seite` ab 0, `groesse` Standard 20, höchstens 50, `suche` über die Nummer (höchstens 200 Zeichen); 400, wenn `dokumentId` keine Auftragsbestätigung ist |
+
+`fassungsVorschlaege`: höchstens 3 je Kette, `{neu, alt, unterschiede, gruende}`, an der Kette der neuen Auftragsbestätigung.
+
+**Gutschriften (`GutschriftController`, gleiche Basis-URL):** Regeln in [BESTELLWESEN.md](BESTELLWESEN.md) 7.4.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `POST` | `/gutschrift-bestaetigen` | `{gutschriftId, rechnungId, stand}` → verknüpft und ordnet zu, `{success, zuordnungen}`. 400 ohne mögliche Aufteilung oder bei verschiedenen Lieferanten; 409, wenn die Gutschrift schon zugeordnet oder `stand` veraltet ist |
+| `POST` | `/gutschrift-ablehnen` | `{gutschriftId, rechnungId}` → löst eine Verknüpfung und merkt sich das Nein, `{success}` |
+
+`gutschriftVorschlaege`: je offener Gutschrift einer, `{gutschriftId, gutschriftNummer, optionen}`, höchstens 5 Optionen, beste zuerst: `{rechnung, verbunden, sicher, gruende, art, aufteilung, hinweis, stand}`. `art` ist `POSITION`, `GESAMT` oder `UNKLAR`; bei leerer `aufteilung` nennt `hinweis` den Grund. Beträge in `aufteilung` sind positiv.
+
+Beide Controller: ohne Anmeldung 401, nicht sichtbares oder fehlendes Dokument 404, Fehler als `{message}`.
 
 **„Belegkosten zuordnen“ (`BelegkostenController`, gleiche Basis-URL):** Lesen mit dem Recht „Belege sehen“, `/beleg-zuordnen` mit dem Recht zum Erfassen; ohne Recht 403, ohne Anmeldung 401. `GET /belege-offen?seite=0&groesse=20&suche=` antwortet mit `Seite` (höchstens 100 je Seite, neueste zuerst; `suche` über Nummer, Beschreibung und Dateiname, höchstens 100 Zeichen, sonst 400). Es fehlen Verworfenes, Stornos, Privates und Umbuchungen, Belege mit Lieferanten-Dokument und Doppel (gibt es bei dem Lieferanten schon mit gleicher Nummer, Art und gleichem Bruttobetrag, beim Mischbon Firmenanteil oder voller Betrag; ohne Betrag zählt das gleiche Datum). `POST /beleg-zuordnen` antwortet mit 409 `{message}`, wenn der Beleg inzwischen storniert oder verworfen ist, unter Bestellungen steht (außer als Lieferschein) oder ein Doppel ist; die übrigen Eingabefehler bleiben 400 `{error}`. `vorschlagKostenstelle` ist `{id, bezeichnung, quelle, begruendung}` oder `null`, `quelle` ist `KI`, `LIEFERANT_STANDARD` oder `HISTORIE`; gespeichert wird der Vorschlag nie von selbst.
 
@@ -2827,6 +2850,8 @@ Alphabetisch, noch nicht alle Controller sind eingetragen. „Endpunkte“ zähl
 | 18 | `BestellungsUebersichtController` | `/api/bestellungen-uebersicht` | 16 | 7 |
 | 18a | `BelegkostenController` | `/api/bestellungen-uebersicht` | 4 | 7 |
 | 18b | `VergangeneBestellungenController` | `/api/bestellungen-uebersicht` | 1 | 7 |
+| 18c | `FassungController` | `/api/bestellungen-uebersicht` | 3 | 7 |
+| 18d | `GutschriftController` | `/api/bestellungen-uebersicht` | 2 | 7 |
 | 19 | `BwaController` | `/api/bwa` | 12 | 13 |
 | 20 | `DateiController` | `/api/dokumente`, `/api/images` (ohne Klassen-Mapping) | 4 | 19 |
 | 21 | `DatensatzLockController` | `/api/datensatz-locks` | 3 | 1 |

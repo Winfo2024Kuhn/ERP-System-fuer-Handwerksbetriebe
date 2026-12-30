@@ -83,18 +83,12 @@ final class ScanDokumentAbgleich {
         if (!artWeichtAb(dokument, vorher, jetzt)) {
             return;
         }
-        boolean warGutschrift = dokument.getTyp() == LieferantDokumentTyp.GUTSCHRIFT;
+        LieferantDokumentTyp vorherigeArt = dokument.getTyp();
         dokument.setTyp(jetzt.typ());
+        DokumentBetragsvorzeichen.nachArtwechsel(dokument, vorherigeArt);
         LieferantGeschaeftsdokument daten = dokument.getGeschaeftsdaten();
         if (daten == null) {
             return;
-        }
-        if (jetzt.typ() == LieferantDokumentTyp.GUTSCHRIFT) {
-            daten.setBetragNetto(DokumentBetragsvorzeichen.alsMinderung(daten.getBetragNetto()));
-            daten.setBetragBrutto(DokumentBetragsvorzeichen.alsMinderung(daten.getBetragBrutto()));
-        } else if (warGutschrift) {
-            daten.setBetragNetto(ohneMinus(daten.getBetragNetto()));
-            daten.setBetragBrutto(ohneMinus(daten.getBetragBrutto()));
         }
         if (!KettenStand.istZahlbar(jetzt.typ())) {
             daten.nimmBezahltZurueck();
@@ -173,10 +167,6 @@ final class ScanDokumentAbgleich {
     private static <W> W danach(Function<KettenStand, W> feld, KettenStand vorher, KettenStand jetzt, W dort,
                                 boolean gesperrt) {
         return !gesperrt && weichtAb(feld, vorher, jetzt, dort) ? feld.apply(jetzt) : dort;
-    }
-
-    private static BigDecimal ohneMinus(BigDecimal betrag) {
-        return betrag == null ? null : betrag.abs();
     }
 
     private static <W> void setze(Function<KettenStand, W> feld, KettenStand vorher, KettenStand jetzt,

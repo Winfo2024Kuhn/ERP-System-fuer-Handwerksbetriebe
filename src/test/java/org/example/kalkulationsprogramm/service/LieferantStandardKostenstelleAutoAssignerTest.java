@@ -84,6 +84,16 @@ class LieferantStandardKostenstelleAutoAssignerTest {
         verify(anteilRepository, never()).save(any());
     }
 
+    /** Eine Gutschrift bestätigt immer ein Mensch, auch wenn der Lieferant eine Standard-Kostenstelle hat. */
+    @Test
+    void gutschriftWirdNieAutomatischZugeordnet() {
+        dokument.setTyp(LieferantDokumentTyp.GUTSCHRIFT);
+
+        autoAssigner.applyIfApplicable(dokument);
+
+        verify(anteilRepository, never()).save(any());
+    }
+
     @Test
     void ueberspringtWennDokumentKeineRechnungIst() {
         dokument.setTyp(LieferantDokumentTyp.LIEFERSCHEIN);

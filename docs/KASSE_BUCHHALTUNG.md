@@ -52,7 +52,7 @@ Weitere Regeln aus `KassenbuchungService`:
 - Betrag positiv, höchstens zwei Nachkommastellen; MwSt nur 0, 7 oder 19 %. Bank-, Privat- und Ersatzbeleg-Buchungen haben immer 0 % MwSt.
 - „Von wem?“ / „An wen?“ (`gegenpartei`) höchstens 120 Zeichen.
 - Nur bei „Geld eingenommen“ lässt sich eine Kundenrechnung wählen („Zu welcher Rechnung?“); sie wird dann automatisch als bezahlt markiert.
-- Eine Baustelle oder Kostenstelle gibt man hier nicht an. Die Ausgabe steht danach unter Bestellungen: mit Lieferant in der Kette, ohne hinter „Belegkosten zuordnen“ ([BESTELLWESEN.md](BESTELLWESEN.md), Abschnitt 7.3).
+- Eine Baustelle oder Kostenstelle gibt man hier nicht an. Die Ausgabe steht danach unter Bestellungen: mit Lieferant in der Kette, ohne hinter „Belegkosten zuordnen“ ([BESTELLWESEN.md](BESTELLWESEN.md), Abschnitt 7.5).
 - Fehlt ein Standardkonto (z. B. 1200), antwortet das Backend „Konto … fehlt – bitte in den Stammdaten anlegen“.
 
 Die Spalte `quelle` (`beleg.quelle`) hält fest, wie der Beleg entstanden ist: `SCAN` = fotografiert oder hochgeladen, `QUITTUNG` = vom Programm erzeugte Kundenquittung, `EIGENBELEG` = vom Programm erzeugter Ersatzbeleg, `TRANSFER` = Bank↔Kasse oder privat, ohne Fremdbeleg. Jede Kachel legt sofort einen validierten Beleg mit Belegdatei an — auch eine Buchung ohne Fremdbeleg bekommt so ihre eigene Datei und einen Fingerabdruck (SHA-256, `dateiHash`).

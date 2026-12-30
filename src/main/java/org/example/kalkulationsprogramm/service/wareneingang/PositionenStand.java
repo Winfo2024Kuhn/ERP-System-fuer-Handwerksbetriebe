@@ -1,13 +1,10 @@
 package org.example.kalkulationsprogramm.service.wareneingang;
 
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Comparator;
-import java.util.HexFormat;
 import java.util.List;
 import org.example.kalkulationsprogramm.dto.WareneingangDto.Position;
+import org.example.kalkulationsprogramm.util.Pruefwert;
 
 /**
  * Prüfwert über die gezeigten Positionen. Das Handy schickt ihn mit der Kontrolle zurück: Hat sich seitdem etwas
@@ -34,7 +31,7 @@ final class PositionenStand {
             haengeAn(text, p.bestelltEinheit());
             haengeAn(text, zahl(p.lautLieferschein()));
         });
-        return HexFormat.of().formatHex(sha256().digest(text.toString().getBytes(StandardCharsets.UTF_8)));
+        return Pruefwert.von(text.toString());
     }
 
     /** Mit Länge davor, damit „Rohr“ + „12“ nicht dasselbe ergibt wie „Rohr1“ + „2“. */
@@ -48,13 +45,5 @@ final class PositionenStand {
 
     private static String zahl(BigDecimal menge) {
         return menge == null ? null : menge.stripTrailingZeros().toPlainString();
-    }
-
-    private static MessageDigest sha256() {
-        try {
-            return MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
     }
 }

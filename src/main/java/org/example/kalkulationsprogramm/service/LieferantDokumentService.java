@@ -1,7 +1,6 @@
 package org.example.kalkulationsprogramm.service;
 
 import java.io.IOException;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.HashSet;
@@ -12,19 +11,16 @@ import java.util.stream.Collectors;
 
 import org.example.kalkulationsprogramm.domain.Abteilung;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
-import org.example.kalkulationsprogramm.domain.LieferantDokumentProjektAnteil;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
-import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.AbteilungDokumentBerechtigungRepository;
 import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
-import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungLinks;
 import org.example.kalkulationsprogramm.service.wareneingang.WareneingangSchutz;
 import org.example.kalkulationsprogramm.util.NachCommit;
@@ -43,7 +39,6 @@ public class LieferantDokumentService {
 
         private final LieferantDokumentRepository dokumentRepository;
         private final AbteilungDokumentBerechtigungRepository berechtigungRepository;
-        private final ProjektRepository projektRepository;
         private final MitarbeiterRepository mitarbeiterRepository;
         private final LieferantGeschaeftsdokumentRepository geschaeftsdokumentRepository;
         private final EmailAttachmentRepository emailAttachmentRepository;
@@ -323,56 +318,6 @@ public class LieferantDokumentService {
         }
 
         /**
-         * Ordnet ein Dokument prozentual Projekten zu.
-         */
-        @Transactional
-        public LieferantDokumentDto.Response zuordnenProjekte(Long dokumentId,
-                        LieferantDokumentDto.ProjektZuordnungRequest request) {
-                LieferantDokument dokument = dokumentRepository.findById(dokumentId)
-                                .orElseThrow(() -> new RuntimeException("Dokument nicht gefunden"));
-
-                // Validierung: Summe der Prozente muss 100 sein
-                int summe = request.getAnteile().stream()
-                                .mapToInt(LieferantDokumentDto.ProjektAnteil::getProzent)
-                                .sum();
-                if (summe != 100) {
-                        throw new RuntimeException("Die Summe der Prozente muss 100 ergeben, ist aber " + summe);
-                }
-
-                // Bruttobetrag für Berechnung holen
-                BigDecimal betragBrutto = null;
-                if (dokument.getGeschaeftsdaten() != null) {
-                        betragBrutto = dokument.getGeschaeftsdaten().getBetragBrutto();
-                }
-
-                // Alte Zuordnungen entfernen
-                dokument.getProjektAnteile().clear();
-
-                // Neue Zuordnungen erstellen
-                for (LieferantDokumentDto.ProjektAnteil anteil : request.getAnteile()) {
-                        Projekt projekt = projektRepository.findById(anteil.getProjektId())
-                                        .orElseThrow(() -> new RuntimeException(
-                                                        "Projekt nicht gefunden: " + anteil.getProjektId()));
-
-                        LieferantDokumentProjektAnteil pa = new LieferantDokumentProjektAnteil();
-                        pa.setDokument(dokument);
-                        pa.setProjekt(projekt);
-                        pa.setProzent(anteil.getProzent());
-                        pa.setBeschreibung(anteil.getBeschreibung());
-
-                        // Betrag berechnen falls vorhanden
-                        if (betragBrutto != null) {
-                                pa.berechneAnteil(betragBrutto);
-                        }
-
-                        dokument.getProjektAnteile().add(pa);
-                }
-
-                dokument = dokumentRepository.save(dokument);
-                return toDto(dokument);
-        }
-
-        /**
          * Fügt Verknüpfungen zu einem Dokument hinzu.
          */
         @Transactional
@@ -427,7 +372,7 @@ public class LieferantDokumentService {
                                                                 LieferantDokumentDto.ProjektAnteilRef.builder()
                                                                         .id(pa.getId())
                                                                         .prozent(pa.getProzent())
-                                                                        .berechneterBetrag(pa.getBerechneterBetrag())
+                                                                        .berechneterBetrag(pa.getWirksamerBetrag())
                                                                         .beschreibung(pa.getBeschreibung())
                                                                         .zugeordnetAm(pa.getZugeordnetAm());
                                                         if (pa.getZugeordnetVon() != null) {

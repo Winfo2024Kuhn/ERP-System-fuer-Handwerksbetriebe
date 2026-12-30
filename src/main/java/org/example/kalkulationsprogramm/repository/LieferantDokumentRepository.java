@@ -2,7 +2,10 @@ package org.example.kalkulationsprogramm.repository;
 
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -204,4 +207,27 @@ public interface LieferantDokumentRepository extends JpaRepository<LieferantDoku
         @Query("SELECT COUNT(d) FROM LieferantDokument d WHERE d.id = :id " +
                         "AND (d.verknuepfteDokumente IS NOT EMPTY OR d.verknuepftVon IS NOT EMPTY)")
         long zaehleMitVerknuepfung(@Param("id") Long id);
+
+        /**
+         * Auftragsbestätigungen eines Lieferanten, die ein neuerer Beleg ersetzen könnte, neueste zuerst. Schon
+         * überholte fehlen ({@link UeberholteBelege}).
+         *
+         * @param ohne  der neuere Beleg selbst und alle, die ihn ihrerseits schon ersetzen (sonst entstünde ein
+         *              Kreis); nie leer
+         * @param suche Muster für die Nummer, {@code null} = alle
+         */
+        @NativeQuery(value = "SELECT d.id " + FASSUNG_KANDIDATEN
+                        + "ORDER BY gd.dokument_datum DESC NULLS LAST, d.id DESC",
+                        countQuery = "SELECT COUNT(*) " + FASSUNG_KANDIDATEN)
+        Page<Long> findeFassungKandidaten(@Param("lieferantId") Long lieferantId, @Param("ohne") Collection<Long> ohne,
+                        @Param("suche") String suche, Pageable seite);
+
+        /** Filter von {@link #findeFassungKandidaten}. */
+        String FASSUNG_KANDIDATEN = "FROM lieferant_dokument d "
+                        + "LEFT JOIN lieferant_geschaeftsdokument gd ON gd.id = d.id "
+                        + "WHERE d.lieferant_id = :lieferantId AND d.id NOT IN (:ohne) "
+                        + "AND d.typ = 'AUFTRAGSBESTAETIGUNG' "
+                        + "AND (CAST(:suche AS varchar) IS NULL "
+                        + "OR LOWER(gd.dokument_nummer) LIKE CAST(:suche AS varchar) ESCAPE '\\') "
+                        + "AND " + UeberholteBelege.GILT_NOCH_SQL;
 }

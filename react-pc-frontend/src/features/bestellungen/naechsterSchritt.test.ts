@@ -74,7 +74,7 @@ describe('naechsterSchritt – Bestellt', () => {
 describe('naechsterSchritt – übrige Orte', () => {
     it('„Angebot ansehen“ öffnet das neueste Angebot, das gilt', () => {
         const angebot = (id: number, dokumentNummer: string, datum: string, ausgeblendet = false) => dok(id, 'ANGEBOT', datum, { dokumentNummer, ausgeblendet });
-        expect(neuestesAngebot(kette([angebot(1, 'AN-1', '2026-08-01'), angebot(3, 'AN-1', '2026-08-20', true), angebot(2, 'AN-2', '2026-08-10')]))?.id).toBe(2);
+        expect(neuestesAngebot(kette([{ ...angebot(1, 'AN-1', '2026-08-01'), ersetztDurchId: 3 }, angebot(3, 'AN-1', '2026-08-20', true), angebot(2, 'AN-2', '2026-08-10')]))?.id).toBe(2);
     });
     it('Angebote: Angebot ansehen, ohne PDF kein Knopf', () => {
         const a = dok(1, 'ANGEBOT', '2026-09-20');
@@ -87,9 +87,23 @@ describe('naechsterSchritt – übrige Orte', () => {
         expect(naechsterSchritt(kette([r1]), 'zuordnen', HEUTE)).toMatchObject({ text: 'RE-1 ist noch offen', aktion: 'projekt-zuordnen' });
         expect(naechsterSchritt(kette([r1, r2]), 'zuordnen', HEUTE)).toMatchObject({ text: '2 von 2 Rechnungen offen' });
         expect(naechsterSchritt(kette([{ ...r1, zugeordnet: true }, r2]), 'zuordnen', HEUTE).text).toBe('1 von 2 Rechnungen offen');
-        expect(naechsterSchritt(kette([dok(7, 'GUTSCHRIFT', '2026-09-20')]), 'zuordnen', HEUTE).text).toBe('Ein Projekt fehlt noch');
         // Ohne Nummer kein roher Dateiname, der steht schon an der Belegzeile
         expect(naechsterSchritt(kette([{ ...r1, dokumentNummer: null }]), 'zuordnen', HEUTE).text).toBe('Die Rechnung ist noch offen');
+    });
+    it('Rechnung zuordnen: offene Gutschriften stehen dabei, erledigte nicht', () => {
+        const r1 = dok(5, 'RECHNUNG', '2026-09-20', { dokumentNummer: 'RE-1' });
+        const r2 = dok(6, 'RECHNUNG', '2026-09-21', { zugeordnet: true });
+        const g1 = dok(7, 'GUTSCHRIFT', '2026-09-22', { dokumentNummer: 'GS-2041' });
+        const g2 = dok(8, 'GUTSCHRIFT', '2026-09-23');
+        const text = (...belege: KetteDokument[]) => naechsterSchritt(kette(belege), 'zuordnen', HEUTE).text;
+        expect(text(g1)).toBe('Gutschrift GS-2041 ist noch offen');
+        expect(text(r2, g1)).toBe('Gutschrift GS-2041 ist noch offen');
+        expect(text({ ...g1, dokumentNummer: null })).toBe('Die Gutschrift ist noch offen');
+        expect(text(g1, g2)).toBe('2 von 2 Gutschriften offen');
+        expect(text(r1, r2, g1)).toBe('1 von 2 Rechnungen, 1 Gutschrift offen');
+        expect(text(r1, g1, g2)).toBe('1 Rechnung, 2 Gutschriften offen');
+        expect(text(r1, { ...g1, zugeordnet: true })).toBe('RE-1 ist noch offen');
+        expect(text(dok(9, 'LIEFERSCHEIN', '2026-09-20'))).toBe('Ein Projekt fehlt noch');
     });
     it('Vergangene: Zurückholen auch bei Bezahltem, aber nie, wenn alles zugeordnet ist', () => {
         const r = dok(3, 'RECHNUNG', '2026-09-20', { ausgeblendet: true });

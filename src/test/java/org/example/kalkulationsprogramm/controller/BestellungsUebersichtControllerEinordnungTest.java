@@ -65,7 +65,8 @@ class BestellungsUebersichtControllerEinordnungTest {
     void setUp() {
         RechnungsVorschlagService vorschlagService = new RechnungsVorschlagService(
                 new LieferantDokumentAbgleich(JsonMapper.builderWithJackson2Defaults().build(),
-                        mock(GespeichertePositionen.class)), dokumentRepository, sperreRepository);
+                        mock(GespeichertePositionen.class)), dokumentRepository, sperreRepository,
+                mock(org.example.kalkulationsprogramm.repository.LieferantDokumentErsetzungRepository.class));
         KettenVorschlagService kettenVorschlagService = new KettenVorschlagService(
                 new LieferantDokumentAbgleich(JsonMapper.builderWithJackson2Defaults().build(),
                         mock(GespeichertePositionen.class)), dokumentRepository, sperreRepository);
@@ -77,7 +78,8 @@ class BestellungsUebersichtControllerEinordnungTest {
                 lieferantDokumentService,
                 new BestellungsUebersichtService(dokumentRepository,
                         projektAnteilRepository, vorschlagService, kettenVorschlagService,
-                        mock(PositionenZaehler.class)),
+                        mock(PositionenZaehler.class),
+                        org.example.kalkulationsprogramm.service.bestelluebersicht.KettenHinweiseOhneVorschlag.hinweise()),
                 null,
                 zugriffService, null);
         lieferant = new Lieferanten();

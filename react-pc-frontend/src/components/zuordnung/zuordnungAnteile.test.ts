@@ -5,6 +5,7 @@ import {
     anteileFuerSpeichern,
     aufNettoAnpassen,
     mitRest,
+    ohneMinus,
     neuesZiel,
     zuordnungsSumme,
     zielAnzeige,
@@ -29,6 +30,17 @@ describe('anteileAusZuordnungen', () => {
         const { anteile, absolut } = anteileAusZuordnungen([{ projektId: 30, projektName: 'Garage', prozentanteil: null, betrag: 50 }], 200);
         expect(absolut).toBe(true);
         expect(anteile[0]).toMatchObject({ betrag: 50, prozentanteil: 25 });
+    });
+});
+
+describe('ohneMinus', () => {
+    it('dreht eine negativ gespeicherte Gutschrift um; ein einzelner Gegenposten behält sein Verhältnis', () => {
+        const betraege = (...werte: number[]) => ohneMinus(werte.map(betrag => ({ betrag }))).map(z => z.betrag);
+        expect(betraege(-120, -80)).toEqual([120, 80]);
+        expect(betraege(-120, 20)).toEqual([120, -20]);
+        expect(betraege(50, 30)).toEqual([50, 30]);
+        expect(betraege(-10, 0)).toEqual([10, 0]);
+        expect(ohneMinus([{ prozentanteil: 100 }])).toEqual([{ prozentanteil: 100 }]);
     });
 });
 

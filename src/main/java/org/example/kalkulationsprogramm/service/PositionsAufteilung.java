@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.example.kalkulationsprogramm.domain.LieferantDokumentProjektAnteil;
 import org.example.kalkulationsprogramm.domain.PositionsArt;
 
 /**
@@ -32,7 +33,7 @@ import org.example.kalkulationsprogramm.domain.PositionsArt;
  * <li>Rundungsreste gehen an das größte Ziel – die Summe geht immer exakt auf.</li>
  * </ul>
  */
-final class PositionsAufteilung {
+public final class PositionsAufteilung {
 
     private static final MathContext GENAU = MathContext.DECIMAL64;
 
@@ -40,8 +41,14 @@ final class PositionsAufteilung {
     }
 
     /** Projekt ODER Kostenstelle. */
-    record Ziel(Long projektId, Long kostenstelleId) {
-        boolean istKostenstelle() {
+    public record Ziel(Long projektId, Long kostenstelleId) {
+        /** Das Ziel, das ein gespeicherter Anteil hat. */
+        public static Ziel von(LieferantDokumentProjektAnteil anteil) {
+            return new Ziel(anteil.getProjekt() == null ? null : anteil.getProjekt().getId(),
+                    anteil.getKostenstelle() == null ? null : anteil.getKostenstelle().getId());
+        }
+
+        public boolean istKostenstelle() {
             return kostenstelleId != null;
         }
 
@@ -56,12 +63,12 @@ final class PositionsAufteilung {
      * @param bezug nur bei Nebenkosten/Rabatten: IDs der Warenpositionen, zu denen die Zeile
      *              gehört; leer = gilt für alle
      */
-    record Eingabe(Long id, PositionsArt art, BigDecimal gesamtpreisNetto, Ziel ziel, Set<Long> bezug) {
-        Eingabe {
+    public record Eingabe(Long id, PositionsArt art, BigDecimal gesamtpreisNetto, Ziel ziel, Set<Long> bezug) {
+        public Eingabe {
             bezug = bezug == null ? Set.of() : Set.copyOf(bezug);
         }
 
-        Eingabe(PositionsArt art, BigDecimal gesamtpreisNetto, Ziel ziel) {
+        public Eingabe(PositionsArt art, BigDecimal gesamtpreisNetto, Ziel ziel) {
             this(null, art, gesamtpreisNetto, ziel, Set.of());
         }
 
@@ -81,7 +88,7 @@ final class PositionsAufteilung {
      * @param betrag              der verbuchte Betrag: brutto für Projekte, netto für Kostenstellen
      * @param nebenkostenMitBezug Nebenkosten/Rabatte netto, die über ihren Bezug bei diesem Ziel landen
      */
-    record ZielBetrag(Ziel ziel, BigDecimal warenwert, BigDecimal anteil, BigDecimal betragNetto,
+    public record ZielBetrag(Ziel ziel, BigDecimal warenwert, BigDecimal anteil, BigDecimal betragNetto,
             BigDecimal betragBrutto, BigDecimal betrag, BigDecimal nebenkostenMitBezug) {
     }
 
@@ -91,11 +98,11 @@ final class PositionsAufteilung {
      * @param nebenkostenMitBezug davon die Zeilen, die nur bei den Zielen ihrer Positionen landen
      * @param abweichung          Belegnetto minus Summe aller Positionen ({@code null} ohne Belegnetto)
      */
-    record Ergebnis(List<ZielBetrag> ziele, int nichtZugeordnet, BigDecimal warenwert, BigDecimal nebenkosten,
+    public record Ergebnis(List<ZielBetrag> ziele, int nichtZugeordnet, BigDecimal warenwert, BigDecimal nebenkosten,
             BigDecimal nebenkostenMitBezug, BigDecimal abweichung) {
     }
 
-    static Ergebnis berechne(List<Eingabe> positionen, BigDecimal belegNetto, BigDecimal belegBrutto) {
+    public static Ergebnis berechne(List<Eingabe> positionen, BigDecimal belegNetto, BigDecimal belegBrutto) {
         Map<Ziel, BigDecimal> warenwerte = new LinkedHashMap<>();
         Map<Long, Eingabe> zugeordneteWare = new HashMap<>();
         List<Eingabe> nebenkostenZeilen = new ArrayList<>();
@@ -185,7 +192,7 @@ final class PositionsAufteilung {
     }
 
     /** Verteilt einen Betrag nach Anteilen auf Cent; der Rest geht an den größten Anteil. */
-    static List<BigDecimal> verteile(BigDecimal gesamt, List<BigDecimal> anteile) {
+    public static List<BigDecimal> verteile(BigDecimal gesamt, List<BigDecimal> anteile) {
         List<BigDecimal> betraege = new ArrayList<>();
         BigDecimal summe = BigDecimal.ZERO;
         int groesster = 0;

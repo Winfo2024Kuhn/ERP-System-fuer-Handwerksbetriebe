@@ -21,7 +21,7 @@ Frühere Kontrollen bleiben nach dem Umschalten erhalten.
 - **Genau eine Kontrolle je Lieferung.** Die Datenbank sichert das ab. Eine zweite ergibt 409.
 - **Die Kontrolle speichert eine Kopie der Positionen** (Bezeichnung, Artikelnummer, Werkstoff, Abmessung, Charge, Mengen, Einheit). `LieferantDokumentPosition` wird beim erneuten Auslesen gelöscht und neu angelegt, darauf darf nichts dauerhaft verweisen.
 - **Nur Ware wird kontrolliert** (`PositionsArt.WARE`), keine Fracht und keine Zuschläge.
-- **Vergleich mit der Bestellung:** Nur wenn in der Kette genau eine Auftragsbestätigung unmittelbar mit dem Lieferschein verknüpft ist. Sonst `bestellung = null` und nur der Lieferschein zählt.
+- **Vergleich mit der Bestellung:** Nur wenn genau eine Bestellung unmittelbar mit dem Lieferschein verknüpft ist. Mehrere Fassungen derselben Auftragsbestätigung sind eine Bestellung; verglichen wird mit der geltenden, und Lieferscheine an alten Fassungen zählen als frühere Lieferungen (`GeltendeBestellung`). Sonst `bestellung = null` und nur der Lieferschein zählt.
 - **Teillieferungen:** Mengen der anderen Lieferscheine zur selben Auftragsbestätigung werden zusammengezählt. Weniger als bestellt ist kein Fehler, sondern „noch offen“. Lieferscheine mit gleicher Nummer zählen dabei nur einmal, ausgeblendete gar nicht.
 - **Einheiten:** Verschiedene Einheiten werden nie verrechnet, Hinweis `EINHEIT_PRUEFEN`, auch wenn nur eine Seite eine Einheit nennt. Unsichere Paare werden als `UNSICHER` gezeigt, nicht geraten.
 - **Mängel ergeben genau eine Reklamation** zum Lieferschein, in derselben Transaktion, Status `OFFEN`, mit lesbarer Beschreibung je Position. Ohne Mangel entsteht keine. Verschickt wird nichts.

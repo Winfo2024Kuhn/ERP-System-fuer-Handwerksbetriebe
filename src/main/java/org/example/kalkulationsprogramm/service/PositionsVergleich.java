@@ -93,7 +93,7 @@ public final class PositionsVergleich {
     }
 
     /** Bereitet die Warenpositionen eines Dokuments vor; Nebenkosten/Rabatte fallen heraus. */
-    static List<Merkmal> merkmale(List<AusgelesenePosition> positionen) {
+    public static List<Merkmal> merkmale(List<AusgelesenePosition> positionen) {
         if (positionen == null || positionen.isEmpty()) {
             return List.of();
         }

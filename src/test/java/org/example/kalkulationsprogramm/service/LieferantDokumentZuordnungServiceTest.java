@@ -205,18 +205,6 @@ class LieferantDokumentZuordnungServiceTest {
         }
 
         @Test
-        void gutschriftMitNegativenBetraegenNichtSpeicherbar() {
-            gd.setBetragNetto(new BigDecimal("-100"));
-            gd.setBetragBrutto(new BigDecimal("-119"));
-            when(positionRepository.findByGeschaeftsdokumentId(10L))
-                    .thenReturn(List.of(position(1, PositionsArt.WARE, "100")));
-
-            assertThatThrownBy(() -> service.speichereNachPositionen(10L,
-                    request(new PositionsZiel(1L, 1L, null, null)), null))
-                    .hasMessageContaining("Gutschriften");
-        }
-
-        @Test
         void ohnePositionenNichtSpeicherbar() {
             when(positionRepository.findByGeschaeftsdokumentId(10L)).thenReturn(List.of());
 

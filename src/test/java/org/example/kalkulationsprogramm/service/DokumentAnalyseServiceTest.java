@@ -1676,6 +1676,31 @@ class DokumentAnalyseServiceTest {
         }
 
         @Test
+        @org.junit.jupiter.api.DisplayName("Neue Fassung einer AB überschreibt die alte nicht")
+        void geaenderteAbUeberschreibtDieAlteNicht() throws Exception {
+            LieferantDokument neu = musterDokument(609L);
+            neu.setTyp(LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG);
+            LieferantDokument alt = musterDokument(702L);
+            alt.setTyp(LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG);
+            LieferantGeschaeftsdokument alteDaten = new LieferantGeschaeftsdokument();
+            alteDaten.setId(702L);
+            alteDaten.setDokument(alt);
+            alteDaten.setDokumentNummer("AB-1184");
+            alteDaten.setBetragBrutto(new BigDecimal("1190.00"));
+            when(lieferantGeschaeftsdokumentRepository.findByLieferantIdAndDokumentNummer(1L, "AB-1184"))
+                    .thenReturn(List.of(alteDaten));
+            stelleKiAntwortBereit(neu, """
+                    {"dokumentTyp":"AUFTRAGSBESTAETIGUNG","dokumentNummer":"AB-1184","betragBrutto":1166.20,
+                     "confidence":0.9,"artikelPositionen":[]}""");
+
+            LieferantGeschaeftsdokument result = serviceMitEchtemMapper.analysiereDokument(neu);
+
+            assertThat(result).isNotSameAs(alteDaten);
+            assertThat(result.getBetragBrutto()).isEqualByComparingTo("1166.20");
+            assertThat(alteDaten.getBetragBrutto()).isEqualByComparingTo("1190.00");
+        }
+
+        @Test
         @org.junit.jupiter.api.DisplayName("Duplikat: Zeugnis mit Nummer eines Lieferscheins ueberschreibt dessen Daten nicht")
         void zeugnisMitNummerEinesLieferscheinsBleibtEigenstaendig() throws Exception {
             LieferantDokument zeugnis = musterDokument(608L);
@@ -2266,6 +2291,36 @@ class DokumentAnalyseServiceTest {
         } else {
             assertThat(dokument.getVerknuepfteDokumente()).isEmpty();
         }
+    }
+
+    /** AB 1184 kommt geändert noch einmal: neue hängt an alter, ohne Angebot, egal welche zuerst eingeordnet wird. */
+    @Test
+    void geaenderteAbMitGleicherNummerHaengtAnDerAlten() {
+        LieferantDokument alt = auftragsbestaetigung(20L, "AB 1184", LocalDate.of(2026, 10, 1));
+        LieferantDokument neu = auftragsbestaetigung(21L, "AB 1184", LocalDate.of(2026, 10, 5));
+
+        service.performRelink(neu, java.util.List.of(alt, neu));
+        assertThat(neu.getVerknuepfteDokumente()).containsExactly(alt);
+
+        neu.getVerknuepfteDokumente().clear();
+        service.performRelink(alt, java.util.List.of(alt, neu));
+        assertThat(neu.getVerknuepfteDokumente()).containsExactly(alt);
+        assertThat(alt.getVerknuepfteDokumente()).isEmpty();
+        verify(dokumentRepository).save(neu);
+    }
+
+    private static LieferantDokument auftragsbestaetigung(long id, String nummer, LocalDate datum) {
+        Lieferanten lieferant = new Lieferanten();
+        lieferant.setId(1L);
+        LieferantDokument ab = new LieferantDokument();
+        ab.setId(id);
+        ab.setLieferant(lieferant);
+        ab.setTyp(LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG);
+        LieferantGeschaeftsdokument daten = new LieferantGeschaeftsdokument();
+        daten.setDokumentNummer(nummer);
+        daten.setDokumentDatum(datum);
+        ab.setGeschaeftsdaten(daten);
+        return ab;
     }
 
     @Test

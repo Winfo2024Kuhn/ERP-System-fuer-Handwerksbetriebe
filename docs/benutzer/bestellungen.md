@@ -8,7 +8,7 @@ Unter **Projektmanagement → Bestellungen** steht vorne nur, was noch zu tun is
 | --- | --- |
 | **Angebote** | Angebote von Lieferanten, zu denen noch keine Bestellung kam. Ältere sind unten zugeklappt. |
 | **Bestellt** | Bestellt oder geliefert, die Rechnung fehlt noch. Was seit über 2 Monaten wartet, steht oben. |
-| **Rechnung zuordnen** | Die Rechnung ist da, gehört aber noch zu keinem Projekt und keiner Kostenstelle. |
+| **Rechnung zuordnen** | Die Rechnung oder Gutschrift ist da, gehört aber noch zu keinem Projekt und keiner Kostenstelle. |
 | **Vergangene** (rechts) | Alles Erledigte und alles, was du abgelegt hast. |
 
 ## Karten oder Liste
@@ -25,16 +25,20 @@ Rechts über den Bestellungen wählst du **„Karten“** oder **„Liste“**. 
 - Der Termin stammt aus der Auftragsbestätigung. Stimmt er nicht, änderst du ihn beim Lieferanten im Reiter „Dokumente“: Stift am Beleg, Feld „Liefertermin“.
 - Ein roter Balken heißt: Von dieser Art liegt ein Beleg vor. Darunter steht seine Nummer, ein Klick öffnet ihn. Bei mehr als zwei Belegen steht dort der neueste, ein Klick auf „+2“ zeigt alle. Eine Gutschrift steht beim Schritt „Rechnung“. Die Liste zeigt die Nummern der letzten zwei Schritte.
 - Neben oder über dem Knopf steht, was als Nächstes dran ist. Der Knopf erledigt es.
-- Alles Seltene steckt hinter den drei Punkten: Rechnung suchen oder hochladen, Dokument hinzufügen, Beleg abhängen, ablegen.
+- Alles Seltene steckt hinter den drei Punkten: Rechnung suchen oder hochladen, Dokument hinzufügen, neue Version festlegen, Beleg abhängen, ablegen.
 
 ## Mehrere Auftragsbestätigungen
 
-- **Gleiche Nummer:** Schickt der Lieferant eine geänderte Auftragsbestätigung mit derselben Nummer, bleibt vorerst die erste stehen, auch mit dem alten Betrag. Die neue kommt nicht von selbst dazu. Ändere den Liefertermin dann von Hand: beim Lieferanten im Reiter „Dokumente“, Stift am Beleg, Feld „Liefertermin“. Liegen beide im Programm, gilt die neueste. Die andere heißt „Alte Version“, zählt nicht mehr mit und steht aufgeklappt direkt darunter.
-- **Verschiedene Nummern:** Beide zählen, mit Betrag und Termin.
+- **Gleiche Nummer:** Schickt der Lieferant eine geänderte Auftragsbestätigung mit derselben Nummer, gilt von selbst die neueste. Die andere heißt „Alte Version“, zählt nicht mehr mit und steht aufgeklappt direkt darunter.
+- **Neue Nummer:** Sieht eine Auftragsbestätigung nach der neuen Version einer älteren aus, fragt das Programm an der Bestellung: „AB 1201 ist vermutlich die neue Version von AB 1184“. Ein Klick auf die Nummern öffnet beide. Mit **„Ja, neue Version“** zählen Betrag und Liefertermin nur noch aus der neuen. Mit **„Nein, beide gelten“** bleiben beide, und das Programm fragt nicht noch einmal. Solange du nicht antwortest, ändert sich nichts.
+- **Selbst festlegen:** Drei Punkte, „Neue Version festlegen“. Wähl die Auftragsbestätigung, die überholt ist, und speichere. Unter jeder steht, was sich in der neuen gegenüber dieser geändert hat, zum Beispiel „In AB 1201: 2 % günstiger“.
+- **Doch nicht:** Klapp die Bestellung auf und klick an der alten Version auf „Rückgängig“. Direkt nach dem „Ja“ geht das auch in der Meldung.
+- **Lieferscheine und Rechnungen** zur alten Version zählen auch für die neue.
+- **Sonst zählen alle nebeneinander**, mit Betrag und Termin.
 - **Gehört eine nicht dazu:** Nimm sie über die drei Punkte mit „Beleg abhängen“ weg.
 - **Abgelegt:** Einzeln abgelegte Angebote und Auftragsbestätigungen zählen nicht mit, abgelegte Rechnungen, Gutschriften und Lieferscheine schon.
 
-Bei Angeboten ist es genauso. Nur beim Betrag zählt von mehreren Angeboten das neueste, weil du meist nur eines annimmst.
+Auch bei Angeboten mit gleicher Nummer gilt das neueste, die Frage nach der neuen Version gibt es dort nicht. Beim Betrag zählt von mehreren Angeboten das neueste, weil du meist nur eines annimmst.
 
 ## Mehr sehen
 
@@ -54,7 +58,7 @@ Das Suchfeld oben durchsucht alle Bestellungen, auch die vergangenen. Ab zwei Ze
 
 ## Vergangene Bestellungen
 
-Hier landen Bestellungen von selbst, wenn alle Rechnungen einem Projekt, einer Kostenstelle oder dem Lager zugeordnet sind. Eine bezahlte Rechnung ohne Zuordnung bleibt vorne unter „Rechnung zuordnen“ stehen, bis du sie zuordnest oder ablegst. Du kannst nach Zeitraum, Lieferant und Abschluss filtern:
+Hier landen Bestellungen von selbst, wenn alle Rechnungen und Gutschriften einem Projekt, einer Kostenstelle oder dem Lager zugeordnet sind. Eine bezahlte Rechnung oder eine Gutschrift ohne Zuordnung bleibt vorne unter „Rechnung zuordnen“ stehen, bis du sie zuordnest oder ablegst. Du kannst nach Zeitraum, Lieferant und Abschluss filtern:
 
 - **Bezahlt:** Alle Rechnungen sind als bezahlt markiert.
 - **Zugeordnet:** Alle Rechnungen hängen an einem Projekt, einer Kostenstelle oder am Lager.
@@ -75,6 +79,19 @@ Kommt zu einer abgelegten Bestellung eine neue Rechnung dazu, steht sie von selb
 1. Reiter „Rechnung zuordnen“, an der Bestellung „Projekten zuordnen“ klicken.
 2. Rechts Projekt oder Kostenstelle hinzufügen und bei Bedarf aufteilen. Bei gescannten Belegen schlägt die KI manchmal eine Kostenstelle vor. „Kostenstelle übernehmen“ setzt sie ein.
 3. „Speichern“. Vorher ist nichts zugeordnet.
+
+## Gutschrift zuordnen
+
+Eine Gutschrift vom Lieferanten steht unter „Rechnung zuordnen“, bis ihr Betrag bei einem Projekt oder einer Kostenstelle abgezogen ist. Das Programm sucht die passende Rechnung und zeigt darunter, wo die Kosten sinken würden:
+
+- **„Zuordnen“** übernimmt den Vorschlag. Erst dann sinken die Kosten. Zahlungen ändern sich nicht.
+- **„Gehört nicht dazu“** verwirft diese Rechnung.
+- **„Selbst zuordnen“** öffnet das Fenster zum Aufteilen. Die Beträge trägst du ohne Minus ein, das Programm zieht sie ab.
+- **Mehrere Rechnungen passen:** Wähl erst die richtige aus.
+- **„Ordne zuerst die Rechnung zu“:** Die Rechnung gehört selbst noch zu keinem Projekt. Der Knopf führt dich dorthin, danach kommt der Vorschlag für die Gutschrift.
+- **„Keine passende Rechnung gefunden“:** Mit „Rechnung suchen“ wählst du sie selbst.
+
+Steht auf der Gutschrift eine einzelne Position, nimmt das Programm das Projekt dieser Position. Bei einem Nachlass auf die ganze Rechnung nimmt es dieselbe Aufteilung wie bei der Rechnung.
 
 ## Belege ohne Lieferant zuordnen
 

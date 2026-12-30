@@ -548,6 +548,18 @@ class ProjektControllerTest {
         }
 
         @Test
+        void eingangsrechnungen_gutschriftMindertAuchWennPositivGespeichert() throws Exception {
+                var gutschrift = anteilMitTyp(3L, org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.GUTSCHRIFT);
+                when(lieferantDokumentProjektAnteilRepository.findByProjektIdEager(99L)).thenReturn(List.of(gutschrift));
+                when(lieferantDokumentProjektAnteilRepository.findByDokumentIdEager(3L)).thenReturn(List.of(gutschrift));
+
+                mockMvc.perform(get("/api/projekte/99/eingangsrechnungen"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$[0].berechneterBetrag").value(-100.00))
+                                .andExpect(jsonPath("$[0].alleZuordnungen[0].berechneterBetrag").value(-100.00));
+        }
+
+        @Test
         void eingangsrechnungen_ohneAnmeldungGibt401UndLaedtNichts() throws Exception {
                 when(lieferantDokumentZugriffService.sichtbareTypen(org.mockito.ArgumentMatchers.any(),
                                 org.mockito.ArgumentMatchers.any())).thenReturn(java.util.Optional.empty());

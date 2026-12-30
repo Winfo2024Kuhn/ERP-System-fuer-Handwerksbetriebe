@@ -2,7 +2,6 @@ package org.example.kalkulationsprogramm.service;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -21,8 +20,9 @@ import org.example.kalkulationsprogramm.dto.BankkontoDto;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
-import org.example.kalkulationsprogramm.service.beleg.DoppelSuche;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
+import org.example.kalkulationsprogramm.service.fassung.FassungsVergleich;
+import org.example.kalkulationsprogramm.service.fassung.NummernPruefung;
 import org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern;
 import org.example.kalkulationsprogramm.util.MwstSatz;
 import org.slf4j.Logger;
@@ -30,7 +30,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -55,6 +54,7 @@ public class LieferantDokumentImportService {
     private final LieferantStandardKostenstelleAutoAssigner standardKostenstelleAutoAssigner;
     private final BankverbindungNachBelegSpeichern bankverbindung;
     private final ZugferdExtractorService zugferdExtractor;
+    private final NummernPruefung nummernPruefung;
 
     /**
      * Analysiert die Datei in einer temporären Kopie (wird danach gelöscht). Bei Sammel-PDFs
@@ -91,15 +91,15 @@ public class LieferantDokumentImportService {
     }
 
     /**
-     * Hat der Lieferant dieses Dokument schon ({@link DoppelSuche#nummerVergeben})? Leere Nummern zählen nie, dieselbe
-     * Nummer auf einem Dokument anderer Art stört nicht.
+     * Hat der Lieferant dieses Dokument schon ({@link NummernPruefung})? Dieselbe Nummer auf einem Dokument anderer Art
+     * stört nicht, ein geändertes Angebot und eine geänderte Auftragsbestätigung auch nicht. Artikel kennt die Eingabe
+     * nicht, es zählen Datum, Beträge und Liefertermin.
      */
-    public boolean nummerVergeben(Long lieferantId, String dokumentNummer, LieferantDokumentTyp typ,
-            BigDecimal betragBrutto) {
-        return StringUtils.hasText(dokumentNummer)
-                && geschaeftsdokumentRepository.existsByLieferantIdAndDokumentNummer(lieferantId, dokumentNummer)
-                && DoppelSuche.nummerVergeben(geschaeftsdokumentRepository.findByLieferantIdAndDokumentNummer(
-                        lieferantId, dokumentNummer), typ, betragBrutto);
+    public boolean nummerVergeben(Long lieferantId, LieferantDokumentTyp typ,
+            LieferantDokumentDto.ImportRequest request) {
+        return nummernPruefung.istVergeben(lieferantId, request.getDokumentNummer(), new FassungsVergleich.Stand(typ,
+                request.getDokumentDatum(), request.getBetragNetto(), request.getBetragBrutto(),
+                request.getLiefertermin(), null));
     }
 
     /**

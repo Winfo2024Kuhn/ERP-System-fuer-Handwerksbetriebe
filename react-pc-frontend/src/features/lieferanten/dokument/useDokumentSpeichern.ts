@@ -67,7 +67,9 @@ export function useDokumentSpeichern({ dokument, formular, sicht, zuordnung, set
             const ziele = zuordnung.gespeicherteZiele.map(z => `„${z}“`).join(', ');
             const ok = await bestaetigen({
                 title: 'Zuordnung entfernen?',
-                message: `Die Rechnung ist dann ${ziele} nicht mehr zugeordnet, die Kosten erscheinen dort nicht mehr.`,
+                message: zuordnung.gutschrift
+                    ? `Die Gutschrift ist dann ${ziele} nicht mehr zugeordnet und senkt dort keine Kosten mehr.`
+                    : `Die Rechnung ist dann ${ziele} nicht mehr zugeordnet, die Kosten erscheinen dort nicht mehr.`,
                 confirmLabel: 'Zuordnung entfernen',
                 variant: 'danger',
             });

@@ -6,22 +6,15 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.UUID;
 import java.util.stream.Stream;
 
-import org.example.kalkulationsprogramm.domain.Email;
-import org.example.kalkulationsprogramm.domain.EmailAttachment;
-import org.example.kalkulationsprogramm.domain.EmailDirection;
 import org.example.kalkulationsprogramm.domain.Kostenstelle;
-import org.example.kalkulationsprogramm.domain.KostenstellenTyp;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
-import org.example.kalkulationsprogramm.domain.LieferantDokumentPosition;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentProjektAnteil;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
@@ -31,27 +24,14 @@ import org.example.kalkulationsprogramm.dto.Bestellung.DokumentRef;
 import org.example.kalkulationsprogramm.dto.Bestellung.DokumentenKette;
 import org.example.kalkulationsprogramm.dto.Bestellung.KettenAbschluss;
 import org.example.kalkulationsprogramm.dto.Bestellung.Verbindung;
-import org.example.kalkulationsprogramm.service.BestellungsUebersichtService;
-import org.example.kalkulationsprogramm.service.KettenVorschlagService;
-import org.example.kalkulationsprogramm.service.RechnungsVorschlagService;
 import org.example.kalkulationsprogramm.service.bestelluebersicht.BestellungsKettenSuche;
 import org.example.kalkulationsprogramm.service.bestelluebersicht.KettenBau;
 import org.example.kalkulationsprogramm.service.bestelluebersicht.KettenBereich;
-import org.example.kalkulationsprogramm.service.bestelluebersicht.PositionenZaehler;
-import org.example.kalkulationsprogramm.service.bestelluebersicht.VergangeneBestellungenService;
 import org.example.kalkulationsprogramm.service.bestelluebersicht.VergangeneBestellungenService.Filter;
-import org.example.kalkulationsprogramm.util.SeitenAnfrage;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Import;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.transaction.annotation.Transactional;
-
-import jakarta.persistence.EntityManager;
 
 /**
  * Der Reiter „Vergangene“ ({@link VergangeneKettenRepositoryErweiterung}, {@link VergangeneBestellungenService}) gegen
@@ -61,36 +41,7 @@ import jakarta.persistence.EntityManager;
  * {@link #beideWegeOrdnenGleichEin()} schickt gewürfelte Ketten durch beide und prüft, dass jede in genau einem Bereich
  * landet. Alle Namen und Nummern sind erfunden.</p>
  */
-@Transactional
-@Import({ BestellungsUebersichtService.class, VergangeneBestellungenService.class, PositionenZaehler.class })
-abstract class VergangeneKettenTestfaelle {
-
-    private static final Set<LieferantDokumentTyp> ALLE = EnumSet.allOf(LieferantDokumentTyp.class);
-    private static final LieferantDokumentTyp ANGEBOT = LieferantDokumentTyp.ANGEBOT;
-    private static final LieferantDokumentTyp AB = LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG;
-    private static final LieferantDokumentTyp LIEFERSCHEIN = LieferantDokumentTyp.LIEFERSCHEIN;
-    private static final LieferantDokumentTyp RECHNUNG = LieferantDokumentTyp.RECHNUNG;
-
-    @Autowired EntityManager em;
-    @Autowired LieferantDokumentRepository dokumentRepository;
-    @Autowired BestellungsUebersichtService uebersicht;
-    @Autowired VergangeneBestellungenService vergangene;
-    @MockitoBean RechnungsVorschlagService rechnungsVorschlagService;
-    @MockitoBean KettenVorschlagService kettenVorschlagService;
-
-    private Lieferanten stahl;
-    private Lieferanten erika;
-    private Kostenstelle kostenstelle;
-
-    @BeforeEach
-    void grunddaten() {
-        stahl = lieferant("Muster Stahl GmbH");
-        erika = lieferant("Erika Müster KG");
-        kostenstelle = new Kostenstelle();
-        kostenstelle.setBezeichnung("Werkstatt " + UUID.randomUUID());
-        kostenstelle.setTyp(KostenstellenTyp.values()[0]);
-        em.persist(kostenstelle);
-    }
+abstract class VergangeneKettenTestfaelle extends VergangeneKettenTestBasis {
 
     // ---------- Einordnung ----------
 
@@ -227,6 +178,57 @@ abstract class VergangeneKettenTestfaelle {
                 .containsExactly(id(angebot));
     }
 
+    @Test
+    @DisplayName("Eine offene Gutschrift holt die fertige Bestellung zurück, bis sie zugeordnet ist")
+    void offeneGutschrift() {
+        LieferantDokument rechnung = dokument(RECHNUNG, "RE-1", LocalDate.of(2026, 3, 5));
+        zuordnen(rechnung);
+        rechnung.getGeschaeftsdaten().setBezahlt(true);
+        LieferantDokument gutschrift = dokument(GUTSCHRIFT, "GU-1", LocalDate.of(2026, 3, 9), rechnung);
+        fertig();
+
+        assertThat(alle(Filter.OHNE)).isEmpty();
+        assertThat(uebersicht.ladeUebersicht(ALLE).abgeschlossen()).extracting(DokumentenKette::id)
+                .containsExactly(id(rechnung));
+
+        zuordnen(em.find(LieferantDokument.class, gutschrift.getId()));
+        fertig();
+
+        // Bezahlt richtet sich nur nach der Rechnung
+        assertThat(alle(Filter.OHNE)).singleElement().satisfies(k -> assertThat(k.abschluesse())
+                .containsExactly(KettenAbschluss.BEZAHLT, KettenAbschluss.ZUGEORDNET));
+        assertThat(uebersicht.ladeUebersicht(ALLE).abgeschlossen()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Abgelegte Gutschrift: Kette bleibt vergangen, gilt aber nicht als zugeordnet")
+    void abgelegteGutschrift() {
+        LieferantDokument rechnung = dokument(RECHNUNG, "RE-1", LocalDate.of(2026, 3, 5));
+        zuordnen(rechnung);
+        dokument(GUTSCHRIFT, "GU-1", LocalDate.of(2026, 3, 9), rechnung).setAusgeblendet(true);
+        fertig();
+
+        assertThat(alle(Filter.OHNE)).singleElement().satisfies(k -> assertThat(k.abschluesse())
+                .containsExactly(KettenAbschluss.ABGELEGT));
+    }
+
+    @Test
+    @DisplayName("Gutschrift ohne Rechnung: offen unter „Rechnung zuordnen“, erledigt vergangen, mit AB wieder laufend")
+    void gutschriftOhneRechnung() {
+        LieferantDokument offen = dokument(GUTSCHRIFT, "GU-1", LocalDate.of(2026, 3, 1));
+        LieferantDokument lager = dokument(GUTSCHRIFT, "GU-2", LocalDate.of(2026, 3, 2));
+        lager.getGeschaeftsdaten().setLagerbestellung(true);
+        LieferantDokument ab = dokument(AB, "AB-1", LocalDate.of(2026, 3, 3));
+        zuordnen(dokument(GUTSCHRIFT, "GU-3", LocalDate.of(2026, 3, 4), ab));
+        fertig();
+
+        assertThat(alle(Filter.OHNE)).extracting(DokumentenKette::id).containsExactly(id(lager));
+        assertThat(alle(Filter.OHNE).getFirst().abschluesse()).containsExactly(KettenAbschluss.ZUGEORDNET);
+        var offene = uebersicht.ladeUebersicht(ALLE);
+        assertThat(offene.abgeschlossen()).extracting(DokumentenKette::id).containsExactly(id(offen));
+        assertThat(offene.laufendeBestellungen()).extracting(DokumentenKette::id).containsExactly(id(ab));
+    }
+
     // ---------- Ketten und Sichtbarkeit ----------
 
     @Test
@@ -284,7 +286,7 @@ abstract class VergangeneKettenTestfaelle {
             angelegt.add(r);
         }
         fertig();
-        List<String> erwartet = angelegt.reversed().stream().map(VergangeneKettenTestfaelle::id).toList();
+        List<String> erwartet = angelegt.reversed().stream().map(VergangeneKettenTestBasis::id).toList();
 
         Seite<DokumentenKette> erste = seite(ALLE, Filter.OHNE, 0, 25);
         Seite<DokumentenKette> zweite = seite(ALLE, Filter.OHNE, 1, 25);
@@ -579,7 +581,9 @@ abstract class VergangeneKettenTestfaelle {
         if (!rechnungen.isEmpty() && rechnungen.stream().allMatch(d -> d.bezahlt)) {
             ergebnis.add(KettenAbschluss.BEZAHLT);
         }
-        if (!rechnungen.isEmpty() && rechnungen.stream().allMatch(d -> d.zugeordnet || d.lagerbestellung)) {
+        List<DokumentRef> zuordenbar = kette.dokumente().stream()
+                .filter(d -> d.typ == RECHNUNG || d.typ == GUTSCHRIFT).toList();
+        if (!zuordenbar.isEmpty() && zuordenbar.stream().allMatch(d -> d.zugeordnet || d.lagerbestellung)) {
             ergebnis.add(KettenAbschluss.ZUGEORDNET);
         }
         return ergebnis.isEmpty() ? List.of(KettenAbschluss.ABGELEGT) : ergebnis;
@@ -587,107 +591,5 @@ abstract class VergangeneKettenTestfaelle {
 
     private static List<String> ids(List<DokumentenKette> ketten) {
         return ketten.stream().map(DokumentenKette::id).toList();
-    }
-
-    // ---------- Hilfen ----------
-
-    /** Alle Treffer über alle Seiten. */
-    private List<DokumentenKette> alle(Set<LieferantDokumentTyp> sicht, Filter filter) {
-        List<DokumentenKette> alle = new ArrayList<>();
-        Seite<DokumentenKette> seite;
-        int nummer = 0;
-        do {
-            seite = seite(sicht, filter, nummer++, 100);
-            alle.addAll(seite.eintraege());
-        } while (alle.size() < seite.gesamt());
-        return alle;
-    }
-
-    private List<DokumentenKette> alle(Filter filter) {
-        return alle(ALLE, filter);
-    }
-
-    private Seite<DokumentenKette> seite(Set<LieferantDokumentTyp> sicht, Filter filter, int seite, int groesse) {
-        return vergangene.lade(sicht, filter, SeitenAnfrage.von(seite, groesse, 100, null));
-    }
-
-    private static Filter suche(String text) {
-        return new Filter(text, null, null, null, null);
-    }
-
-    private static Filter zeitraum(LocalDate von, LocalDate bis) {
-        return new Filter(null, von, bis, null, null);
-    }
-
-    private static Filter nur(KettenAbschluss abschluss) {
-        return new Filter(null, null, null, null, abschluss);
-    }
-
-    private static String id(LieferantDokument dokument) {
-        return String.valueOf(dokument.getId());
-    }
-
-    private void fertig() {
-        em.flush();
-        em.clear();
-    }
-
-    private Lieferanten lieferant(String name) {
-        Lieferanten l = new Lieferanten();
-        l.setLieferantenname(name + " " + UUID.randomUUID());
-        em.persist(l);
-        return l;
-    }
-
-    /** @param vorgaenger Dokumente, auf die das neue verweist */
-    private LieferantDokument dokument(LieferantDokumentTyp typ, String nummer, LocalDate datum,
-            LieferantDokument... vorgaenger) {
-        LieferantDokument d = new LieferantDokument();
-        d.setLieferant(stahl);
-        d.setTyp(typ);
-        d.setOriginalDateiname("dokument.pdf");
-        d.setUploadDatum(LocalDateTime.of(2026, 1, 2, 8, 0));
-        d.getVerknuepfteDokumente().addAll(Arrays.asList(vorgaenger));
-        if (nummer != null) {
-            LieferantGeschaeftsdokument gd = new LieferantGeschaeftsdokument();
-            gd.setDokument(d);
-            gd.setDokumentNummer(nummer);
-            gd.setDokumentDatum(datum);
-            d.setGeschaeftsdaten(gd);
-        }
-        em.persist(d);
-        return d;
-    }
-
-    private void zuordnen(LieferantDokument dokument) {
-        LieferantDokumentProjektAnteil anteil = new LieferantDokumentProjektAnteil();
-        anteil.setDokument(dokument);
-        anteil.setKostenstelle(kostenstelle);
-        em.persist(anteil);
-    }
-
-    private void positionen(LieferantDokument dokument, int anzahl) {
-        if (dokument.getGeschaeftsdaten().getId() == null) {
-            em.flush();
-        }
-        for (int i = 1; i <= anzahl; i++) {
-            LieferantDokumentPosition p = new LieferantDokumentPosition();
-            p.setGeschaeftsdokument(dokument.getGeschaeftsdaten());
-            p.setPositionNr(i);
-            p.setBezeichnung("Flachstahl " + i);
-            em.persist(p);
-        }
-    }
-
-    private EmailAttachment anhang(String name) {
-        Email mail = new Email();
-        mail.setMessageId(UUID.randomUUID() + "@beispiel.invalid");
-        mail.setDirection(EmailDirection.IN);
-        em.persist(mail);
-        EmailAttachment a = new EmailAttachment();
-        a.setEmail(mail);
-        a.setOriginalFilename(name);
-        em.persist(a);
-        return a;
     }
 }

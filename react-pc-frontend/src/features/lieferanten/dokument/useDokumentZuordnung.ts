@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { leseFehlermeldung } from '../../../lib/apiFehler';
 import { formatDecimalInput, validateDecimalInput } from '../../../lib/numberInput';
 import { nachPositionenAufteilbar, type PositionsUebersicht } from '../../../components/zuordnung/positionen';
 import {
@@ -8,6 +9,7 @@ import {
     aufNettoAnpassen,
     mitRest,
     neuesZiel,
+    ohneMinus,
     zielAnzeige,
     zuordnungsSumme,
     type ProjektAnteil,
@@ -24,6 +26,9 @@ export interface ZuordnungsEintrag extends ProjektAnteil {
 
 export interface DokumentZuordnung {
     status: 'laden' | 'fertig' | 'fehler';
+    /** Betrag, der verteilt wird, bei einer Gutschrift ohne Minus. */
+    netto: number;
+    gutschrift: boolean;
     neuLaden: () => void;
     /** Einträge zur Anzeige: Beträge zum aktuellen Netto, der letzte mit dem Rest. */
     eintraege: ZuordnungsEintrag[];
@@ -51,8 +56,10 @@ export interface DokumentZuordnung {
 
 interface Optionen {
     dokumentId: number;
-    /** Netto aus dem Formular – Prozentanteile rechnen live damit. */
+    /** Netto aus dem Formular, bei einer Gutschrift mit oder ohne Minus. Prozentanteile rechnen live damit. */
     netto: number;
+    /** Gutschrift: Der Server speichert mit Minus, hier stehen alle Beträge ohne. */
+    gutschrift: boolean;
     aktiv: boolean;
     /** Ändert er sich (z. B. neue Zuordnung von außen), wird neu geladen. */
     neuLadenSchluessel: string;
@@ -61,13 +68,9 @@ interface Optionen {
 const alsEingabe = (a: ProjektAnteil, modus: VerteilModus) =>
     formatDecimalInput(modus === 'prozent' ? (a.prozentanteil ?? 0) : a.betrag);
 
-async function fehlerText(res: Response, ersatz: string): Promise<string> {
-    const body = await res.json().catch(() => null);
-    return body && typeof body.error === 'string' && body.error.trim() ? body.error : ersatz;
-}
-
-/** Zuordnung einer Lieferantenrechnung zu Projekten und Kostenstellen im Dialog „Dokument bearbeiten“. */
-export function useDokumentZuordnung({ dokumentId, netto, aktiv, neuLadenSchluessel }: Optionen): DokumentZuordnung {
+/** Zuordnung einer Lieferantenrechnung oder Gutschrift zu Projekten und Kostenstellen im Dialog „Dokument bearbeiten“. */
+export function useDokumentZuordnung({ dokumentId, netto: nettoFormular, gutschrift, aktiv, neuLadenSchluessel }: Optionen): DokumentZuordnung {
+    const netto = gutschrift ? Math.abs(nettoFormular) : nettoFormular;
     const [status, setStatus] = useState<'laden' | 'fertig' | 'fehler'>('laden');
     const [roh, setRoh] = useState<ZuordnungsEintrag[]>([]);
     const [modus, setModusRoh] = useState<VerteilModus>('prozent');
@@ -93,7 +96,8 @@ export function useDokumentZuordnung({ dokumentId, netto, aktiv, neuLadenSchlues
         Promise.all([fetch(`${BASIS}/zuordnungen/${dokumentId}`, { signal: controller.signal }), positionen])
             .then(async ([res, uebersicht]) => {
                 if (!res.ok) throw new Error('laden');
-                const geladen = anteileAusZuordnungen(await res.json(), netto);
+                const gespeichert = await res.json();
+                const geladen = anteileAusZuordnungen(gutschrift ? ohneMinus(gespeichert) : gespeichert, netto);
                 const neuerModus: VerteilModus = geladen.absolut ? 'absolut' : 'prozent';
                 if (controller.signal.aborted) return;
                 setModusRoh(neuerModus);
@@ -108,7 +112,7 @@ export function useDokumentZuordnung({ dokumentId, netto, aktiv, neuLadenSchlues
                 if (!controller.signal.aborted) setStatus('fehler');
             });
         return () => controller.abort();
-        // Netto nur beim Laden für Altdaten; danach rechnen die Einträge live.
+        // Netto und Belegart nur beim Laden für Altdaten; danach rechnen die Einträge live.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [aktiv, dokumentId, neuLadenSchluessel, ladeZaehler]);
 
@@ -164,7 +168,7 @@ export function useDokumentZuordnung({ dokumentId, netto, aktiv, neuLadenSchlues
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ geschaeftsdokumentId: dokumentId, projektAnteile: JSON.parse(zuSenden) }),
             });
-        if (!res.ok) throw new Error(await fehlerText(res, 'Die Zuordnung konnte nicht gespeichert werden.'));
+        if (!res.ok) throw new Error(await leseFehlermeldung(res, 'Die Zuordnung konnte nicht gespeichert werden.'));
         setAusgangsStand(zuSenden);
         setGespeicherteZiele(roh.map(zielAnzeige));
         return true;
@@ -172,6 +176,8 @@ export function useDokumentZuordnung({ dokumentId, netto, aktiv, neuLadenSchlues
 
     return {
         status,
+        netto,
+        gutschrift,
         neuLaden: () => setLadeZaehler(z => z + 1),
         eintraege,
         modus,

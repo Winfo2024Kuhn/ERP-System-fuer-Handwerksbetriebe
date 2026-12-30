@@ -79,8 +79,8 @@ public class LieferantDokumentImportController {
         }
 
         var typ = request.getDokumentTyp() != null ? request.getDokumentTyp() : LieferantDokumentTyp.RECHNUNG;
-        // Duplikat-Prüfung: je Lieferant und Dokumentart gibt es jede Nummer nur einmal
-        if (importService.nummerVergeben(id, request.getDokumentNummer(), typ, request.getBetragBrutto())) {
+        // Je Lieferant und Dokumentart gibt es jede Nummer nur einmal, außer bei geänderten Angeboten und ABs
+        if (importService.nummerVergeben(id, typ, request)) {
             var ergaenzt = importService.ergaenzeVorhandenenBeleg(id, request.getDokumentNummer(), typ, datei);
             if (ergaenzt.isPresent()) {
                 return ResponseEntity.ok(dokumentService.getDokumentById(ergaenzt.get().getId()));

@@ -62,6 +62,7 @@ class LieferantDokumentDuplikatServiceTest {
         var zusammenfuehrung = new DoppelZusammenfuehrung(dokumentRepository, attachmentRepository,
                 reklamationRepository, sperreRepository, belegDateien,
                 mock(org.example.kalkulationsprogramm.service.wareneingang.WareneingangSchutz.class),
+                mock(org.example.kalkulationsprogramm.service.fassung.ErsetzungUmzug.class),
                 mock(ApplicationEventPublisher.class));
         service = new LieferantDokumentDuplikatService(dokumentRepository, attachmentRepository, anhangService,
                 zusammenfuehrung, transactionManager);

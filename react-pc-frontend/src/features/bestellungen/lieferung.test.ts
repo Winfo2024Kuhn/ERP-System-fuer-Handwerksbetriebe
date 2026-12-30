@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { beleg, VIELE_BELEGE } from './ketteBeispiele.testdaten';
+import { beleg, ersetztDurch, VIELE_BELEGE } from './ketteBeispiele.testdaten';
 import type { KetteDokument } from './ketteTypen';
 import { lieferstand } from './lieferung';
 
@@ -26,9 +26,9 @@ describe('lieferstand', () => {
         expect(stand([ab('2026-10-22', 1), ab('2026-10-15', 2), ab('2026-10-29', 3)]).zusatz).toBe('2 weitere Termine');
         expect(stand([ab('2026-10-15', 1), ab('2026-10-15', 2)]).zusatz).toBe('in 5 Tagen');
     });
-    it('gleiche Nummer mit verschobenem Termin: nur die neue Fassung gilt, egal in welche Richtung', () => {
-        expect(satz([ab('2026-10-15', 1, 'AB 7', '2026-09-01'), ab('2026-10-22', 2, 'ab7', '2026-09-08')])).toEqual(['kommt', 'Kommt voraussichtlich', 'Do, 22.10.2026', 'in 12 Tagen', null]);
-        expect(stand([ab('2026-10-22', 1, 'AB 7', '2026-09-01'), ab('2026-10-15', 2, 'AB 7', '2026-09-08')]).wert).toBe('Do, 15.10.2026');
+    it('neue Fassung mit verschobenem Termin: nur die neue Fassung gilt, egal in welche Richtung', () => {
+        expect(satz([ersetztDurch(ab('2026-10-15', 1, 'AB 7', '2026-09-01'), 2), ab('2026-10-22', 2, 'AB 8', '2026-09-08')])).toEqual(['kommt', 'Kommt voraussichtlich', 'Do, 22.10.2026', 'in 12 Tagen', null]);
+        expect(stand([ersetztDurch(ab('2026-10-22', 1, 'AB 7', '2026-09-01'), 2), ab('2026-10-15', 2, 'AB 7', '2026-09-08')]).wert).toBe('Do, 15.10.2026');
     });
     it('eine AB geliefert, eine kommt noch: Was kommt, steht vorne', () => {
         const belege = [ab('2026-09-30', 1), ab('2026-10-22', 2), ls(3, '2026-09-30')];
@@ -36,7 +36,7 @@ describe('lieferstand', () => {
         expect(satz(belege, [[1, 3]])).toEqual(satz(belege, [[3, 1]]));
     });
     it('Lieferschein an der alten Version zählt für die neue mit', () => {
-        expect(satz([ab('2026-10-15', 1, 'AB 7', '2026-09-01'), ab('2026-10-22', 2, 'AB 7', '2026-09-08'), ls(3, '2026-09-30')], [[3, 1]]))
+        expect(satz([ersetztDurch(ab('2026-10-15', 1, 'AB 7', '2026-09-01'), 2), ab('2026-10-22', 2, 'AB 7', '2026-09-08'), ls(3, '2026-09-30')], [[3, 1]]))
             .toEqual(['geliefert', 'Geliefert am', '30.09.2026', null, null]);
     });
     it('überfällig: seit wann, bei mehreren die älteste', () => {
@@ -67,11 +67,11 @@ describe('lieferstand', () => {
         expect(lieferstand(VIELE_BELEGE, HEUTE)).toEqual({ art: 'geliefert', vorspann: 'Zuletzt geliefert am', wert: '30.09.2026', zusatz: '3 Lieferscheine', dazu: null, fehlt: null });
     });
     it('alte AB und Lieferschein abgelegt, neue Fassung offen: Der Lieferschein zählt für die neue mit', () => {
-        const alt = { ...ab('2026-10-01', 1, 'AB 7', '2026-09-01'), ausgeblendet: true };
+        const alt = { ...ersetztDurch(ab('2026-10-01', 1, 'AB 7', '2026-09-01'), 2), ausgeblendet: true };
         const lieferschein = ls(3, '2026-10-01', { ausgeblendet: true });
         expect(stand([alt, lieferschein, ab('2026-10-01', 2, 'AB 7', '2026-09-08')], [[3, 1]]).art).toBe('geliefert');
         const neuAbgelegt = { ...ab('2026-10-01', 2, 'AB 7', '2026-09-08'), ausgeblendet: true };
-        expect(stand([ab('2026-10-20', 1, 'AB 7', '2026-09-01'), lieferschein, neuAbgelegt], [[3, 2]]).art).toBe('geliefert');
+        expect(stand([ersetztDurch(ab('2026-10-20', 1, 'AB 7', '2026-09-01'), 2), lieferschein, neuAbgelegt], [[3, 2]]).art).toBe('geliefert');
     });
     describe('Montag kann eine Kalenderwoche sein', () => {
         const am = (tag: number, termin = '2026-10-12') => satz([ab(termin)], [], new Date(2026, 9, tag));
@@ -89,7 +89,7 @@ describe('lieferstand', () => {
         });
     });
     it('neue Fassung nach dem letzten Lieferschein mit späterem Termin: steht aus, ein Teil ist da', () => {
-        const kette = (datum: string, termin: string) => [ab('2026-09-30', 1, 'AB 7', '2026-09-01'), ab(termin, 2, 'AB 7', datum), ls(3, '2026-09-30')];
+        const kette = (datum: string, termin: string) => [ersetztDurch(ab('2026-09-30', 1, 'AB 7', '2026-09-01'), 2), ab(termin, 2, 'AB 7', datum), ls(3, '2026-09-30')];
         expect(satz(kette('2026-10-02', '2026-10-22'), [[3, 1]])).toEqual(['kommt', 'Kommt voraussichtlich', 'Do, 22.10.2026', 'in 12 Tagen', 'ein Teil kam am 30.09.2026']);
         expect(stand(kette('2026-10-02', '2026-10-08'), [[3, 1]]).art).toBe('ueberfaellig');
         // Vor oder am Tag der Lieferung geschrieben, oder der Termin lag schon davor: erledigt
@@ -101,7 +101,7 @@ describe('lieferstand', () => {
         for (const tag of [10, 14]) expect(satz(belege, [[2, 1]], new Date(2026, 9, tag))).toEqual(['geliefert', 'Geliefert am', '02.10.2026', null, null]);
     });
     it('hängt ein Lieferschein direkt an der neuen Fassung, ist sie geliefert', () => {
-        const belege = [ab('2026-09-30', 1, 'AB 7', '2026-09-01'), ab('2026-10-22', 2, 'AB 7', '2026-10-02'), ls(3, '2026-09-30')];
+        const belege = [ersetztDurch(ab('2026-09-30', 1, 'AB 7', '2026-09-01'), 2), ab('2026-10-22', 2, 'AB 7', '2026-10-02'), ls(3, '2026-09-30')];
         expect(stand(belege, [[3, 1], [3, 2]]).art).toBe('geliefert');
     });
     it('eine kommt, eine andere fehlt: Das Kommende bleibt vorne, das Fehlende steht dabei', () => {
@@ -117,7 +117,7 @@ describe('lieferstand', () => {
         expect(satz(belege, [[4, 1], [4, 3]])).toEqual(['geliefert', 'Geliefert am', '30.09.2026', null, null]);
         expect(stand([...belege, ab('2026-10-22', 2)], [[4, 1], [3, 4], [4, 2]]).wert).toBe('Di, 20.10.2026');
         // Zwei Fassungen derselben AB sind eine
-        expect(stand([...belege, ab('2026-10-22', 2, 'AB-1', '2026-09-25')], [[4, 1], [3, 4], [4, 2]]).art).toBe('geliefert');
+        expect(stand([ersetztDurch(belege[0], 2), ...belege.slice(1), ab('2026-10-22', 2, 'AB-1', '2026-09-25')], [[4, 1], [3, 4], [4, 2]]).art).toBe('geliefert');
     });
     it('nur Auftragsbestätigungen nennen einen Termin; keiner oder ein kaputter heißt unbekannt', () => {
         expect(satz([ab(null)])).toEqual(['unbekannt', 'Lieferung', 'Kein Termin bekannt', null, null]);

@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.example.kalkulationsprogramm.domain.AusgelesenePosition;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.dto.lieferantduplikat.NummernDoppelErgebnisDto;
@@ -16,6 +17,9 @@ import org.example.kalkulationsprogramm.dto.lieferantduplikat.NummernDoppelGrupp
 import org.example.kalkulationsprogramm.dto.lieferantduplikat.NummernDoppelVorschauDto;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
+import org.example.kalkulationsprogramm.service.fassung.Fassungen;
+import org.example.kalkulationsprogramm.service.fassung.FassungsVergleich;
+import org.example.kalkulationsprogramm.service.fassung.NummernPruefung;
 import org.example.kalkulationsprogramm.service.lieferantduplikat.DoppelZusammenfuehrung.Entscheidung;
 import org.example.kalkulationsprogramm.service.offeneposten.FreigegebeneRechnungSperre;
 import org.springframework.dao.PessimisticLockingFailureException;
@@ -35,7 +39,8 @@ import lombok.extern.slf4j.Slf4j;
  * Belegen nichts ändert.
  *
  * <p>Welcher Beleg bleibt und was er übernimmt, regelt {@link DoppelZusammenfuehrung}. Dazu kommt hier
- * die {@link FreigegebeneRechnungSperre}: Wer nicht genehmigen darf, löscht keinen freigegebenen Beleg.
+ * die {@link FreigegebeneRechnungSperre}: Wer nicht genehmigen darf, löscht keinen freigegebenen Beleg. Geänderte
+ * Angebote und Auftragsbestätigungen mit gleicher Nummer sind Fassungen und keine Doppel ({@link FassungsVergleich}).
  *
  * <p>Ohne Seiten: Ein Admin prüft alle Doppel auf einmal, und das Löschen braucht ohnehin alle.
  */
@@ -62,6 +67,7 @@ public class NummernDoppelBereinigung {
     private final LieferantDokumentRepository dokumentRepository;
     private final DoppelZusammenfuehrung zusammenfuehrung;
     private final FreigegebeneRechnungSperre freigabeSperre;
+    private final NummernPruefung nummernPruefung;
 
     private record Schluessel(Long lieferantId, String typ, String dokumentNummer) {
     }
@@ -161,18 +167,42 @@ public class NummernDoppelBereinigung {
                 zeilenJeGruppe.values().stream().flatMap(List::stream).map(NummernDoppelBereinigung::id).toList())
                 .stream().collect(Collectors.toMap(LieferantDokument::getId, Function.identity()));
 
+        Map<Long, List<AusgelesenePosition>> artikel = nummernPruefung.positionen(dokumente.values().stream()
+                .filter(d -> Fassungen.moeglich(d.getTyp())).map(LieferantDokument::getId).toList());
         List<Gruppe> gruppen = new ArrayList<>();
         zeilenJeGruppe.forEach((schluessel, zeilen) -> {
-            List<LieferantDokument> belege = zeilen.stream().map(zeile -> dokumente.get(id(zeile)))
+            List<LieferantDokument> gleicheNummer = zeilen.stream().map(zeile -> dokumente.get(id(zeile)))
                     .filter(Objects::nonNull).toList();
-            // Inzwischen anderswo gelöscht: kein Doppel mehr
-            if (belege.size() > 1) {
-                Entscheidung entscheidung = entscheide(belege, authentication);
-                gruppen.add(new Gruppe(dto(schluessel, (String) zeilen.get(0)[3], belege, entscheidung),
-                        entscheidung));
+            for (List<LieferantDokument> belege : jeFassung(gleicheNummer, artikel)) {
+                // Inzwischen anderswo gelöscht oder einzige Fassung: kein Doppel
+                if (belege.size() > 1) {
+                    Entscheidung entscheidung = entscheide(belege, authentication);
+                    gruppen.add(new Gruppe(dto(schluessel, (String) zeilen.get(0)[3], belege, entscheidung),
+                            entscheidung));
+                }
             }
         });
         return gruppen;
+    }
+
+    /**
+     * Teilt gleiche Nummern nach echten Fassungen: Ein geändertes Angebot und eine geänderte Auftragsbestätigung sind
+     * kein Doppel und werden nie gelöscht. Bei allen anderen Arten bleibt es bei einer Gruppe.
+     */
+    private static List<List<LieferantDokument>> jeFassung(List<LieferantDokument> gleicheNummer,
+            Map<Long, List<AusgelesenePosition>> artikel) {
+        List<List<LieferantDokument>> fassungen = new ArrayList<>();
+        for (LieferantDokument d : gleicheNummer) {
+            var stand = FassungsVergleich.Stand.von(d, artikel.get(d.getId()));
+            fassungen.stream()
+                    .filter(f -> f.stream().noneMatch(anderes -> FassungsVergleich.istAndereFassung(stand,
+                            FassungsVergleich.Stand.von(anderes, artikel.get(anderes.getId())))))
+                    .findFirst().orElseGet(() -> {
+                        fassungen.add(new ArrayList<>());
+                        return fassungen.getLast();
+                    }).add(d);
+        }
+        return fassungen;
     }
 
     private Entscheidung entscheide(List<LieferantDokument> belege, Authentication authentication) {

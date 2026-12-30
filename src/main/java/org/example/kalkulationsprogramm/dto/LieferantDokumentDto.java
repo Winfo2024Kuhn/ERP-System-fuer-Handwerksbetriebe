@@ -107,22 +107,6 @@ public class LieferantDokumentDto {
     }
 
     @Data
-    @NoArgsConstructor
-    @AllArgsConstructor
-    public static class ProjektZuordnungRequest {
-        private List<ProjektAnteil> anteile;
-    }
-
-    @Data
-    @NoArgsConstructor
-    @AllArgsConstructor
-    public static class ProjektAnteil {
-        private Long projektId;
-        private Integer prozent;
-        private String beschreibung;
-    }
-
-    @Data
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor

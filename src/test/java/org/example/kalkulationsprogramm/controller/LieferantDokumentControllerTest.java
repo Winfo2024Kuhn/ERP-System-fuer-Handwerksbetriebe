@@ -57,6 +57,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import java.math.BigDecimal;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.time.LocalDate;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -203,6 +204,29 @@ class LieferantDokumentControllerTest {
             response.setId(1L);
             given(dokumentService.getDokumentById(1L)).willReturn(response);
             return dokument;
+        }
+
+        /** Sonst stiegen die Projektkosten um die Gutschrift, statt zu sinken. */
+        @Test
+        @DisplayName("Rechnung wird zur Gutschrift: Beträge und Anteile bekommen ein Minus")
+        void rechnungWirdGutschrift() throws Exception {
+            LieferantDokument dok = new LieferantDokument();
+            dok.setId(1L);
+            dok.setTyp(LieferantDokumentTyp.RECHNUNG);
+            var anteil = new org.example.kalkulationsprogramm.domain.LieferantDokumentProjektAnteil();
+            anteil.setDokument(dok);
+            anteil.setAbsoluterBetrag(new java.math.BigDecimal("200.00"));
+            anteil.setBerechneterBetrag(new java.math.BigDecimal("200.00"));
+            dok.getProjektAnteile().add(anteil);
+            given(dokumentRepository.findById(1L)).willReturn(Optional.of(dok));
+
+            mockMvc.perform(put("/api/lieferant-dokumente/1").principal(testAuth())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"typ\":\"GUTSCHRIFT\",\"geschaeftsdaten\":{\"betragBrutto\":200.00}}"));
+
+            assertEquals(0, new java.math.BigDecimal("-200").compareTo(dok.getGeschaeftsdaten().getBetragBrutto()));
+            assertEquals(0, new java.math.BigDecimal("-200").compareTo(anteil.getAbsoluterBetrag()));
+            assertEquals(0, new java.math.BigDecimal("-200").compareTo(anteil.getBerechneterBetrag()));
         }
 
         @Test

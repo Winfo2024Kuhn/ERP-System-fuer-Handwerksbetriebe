@@ -73,6 +73,8 @@ final class VergangeneKettenSql {
                 FIRST_VALUE(d.lieferant_id) OVER (PARTITION BY g.wurzel ORDER BY d.id) AS lieferant_id,
                 COALESCE(gd.dokument_datum, CAST(d.upload_datum AS DATE)) AS datum,
                 CASE WHEN d.typ = 'RECHNUNG' THEN 1 ELSE 0 END AS rechnung,
+                CASE WHEN d.typ IN ('RECHNUNG', 'GUTSCHRIFT') THEN 1 ELSE 0 END AS zuordenbar,
+                CASE WHEN d.typ IN ('AUFTRAGSBESTAETIGUNG', 'LIEFERSCHEIN') THEN 1 ELSE 0 END AS bestellung,
                 CASE WHEN d.ausgeblendet THEN 1 ELSE 0 END AS abgelegt,
                 CASE WHEN COALESCE(gd.bezahlt, FALSE) THEN 1 ELSE 0 END AS bezahlt,
                 CASE WHEN COALESCE(gd.lagerbestellung, FALSE) OR EXISTS (
@@ -96,11 +98,15 @@ final class VergangeneKettenSql {
               LEFT JOIN email_attachment a ON a.id = d.attachment_id
             """;
 
-    /** Vergangen = keine offene Rechnung, und entweder gibt es eine Rechnung oder alles ist abgelegt. */
+    /**
+     * Vergangen = keine offene Rechnung oder Gutschrift, und dazu: Es gibt eine Rechnung, oder alles ist abgelegt, oder
+     * es gibt eine Gutschrift und weder Auftragsbestätigung noch Lieferschein, zu denen eine Rechnung fehlen könnte.
+     */
     private static final String VERGANGEN = """
               WHERE d.typ IN (:typen)) b GROUP BY b.wurzel
-              HAVING MAX(CASE WHEN b.rechnung = 1 AND b.abgelegt = 0 AND b.erledigt = 0 THEN 1 ELSE 0 END) = 0
-                AND (MAX(b.rechnung) = 1 OR MIN(b.abgelegt) = 1)) k
+              HAVING MAX(CASE WHEN b.zuordenbar = 1 AND b.abgelegt = 0 AND b.erledigt = 0 THEN 1 ELSE 0 END) = 0
+                AND (MAX(b.rechnung) = 1 OR MIN(b.abgelegt) = 1
+                  OR (MAX(b.zuordenbar) = 1 AND MAX(b.bestellung) = 0))) k
             """;
 
     private static final String MITGLIEDER = KANTEN + """
@@ -154,7 +160,7 @@ final class VergangeneKettenSql {
         StringBuilder sql = new StringBuilder("""
                 SELECT MIN(b.id) AS id, MAX(b.lieferant_id) AS lieferant_id, MAX(b.datum) AS datum,
                   MAX(b.rechnung) * MIN(CASE WHEN b.rechnung = 1 THEN b.bezahlt ELSE 1 END) AS bezahlt,
-                  MAX(b.rechnung) * MIN(CASE WHEN b.rechnung = 1 THEN b.erledigt ELSE 1 END) AS zugeordnet
+                  MAX(b.zuordenbar) * MIN(CASE WHEN b.zuordenbar = 1 THEN b.erledigt ELSE 1 END) AS zugeordnet
                 """);
         for (int i = 0; i < woerter.size(); i++) {
             Suchwort wort = woerter.get(i);

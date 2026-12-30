@@ -24,6 +24,7 @@ import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.PositionsSuchtext;
+import org.example.kalkulationsprogramm.service.fassung.Fassungen;
 import org.springframework.stereotype.Component;
 
 import tools.jackson.databind.JsonNode;
@@ -94,7 +95,7 @@ public class LieferantDokumentAbgleich {
     static final int PUNKTE_GLEICHE_BESTELLNUMMER = 80;
     static final int SCHWELLE_SICHER = 80;
 
-    static final int PUNKTE_KOMMISSION = 40;
+    public static final int PUNKTE_KOMMISSION = 40;
     static final int PUNKTE_BETRAG = 40;
     static final int PUNKTE_ARTIKEL = 40;
     static final int PUNKTE_EINZELARTIKEL = 20;
@@ -119,7 +120,7 @@ public class LieferantDokumentAbgleich {
      * voneinander – deshalb braucht eine Revision mindestens zwei Merkmale.
      */
     static final int SCHWELLE_REVISION = 80;
-    static final int PUNKTE_NUMMERNSTAMM = 40;
+    public static final int PUNKTE_NUMMERNSTAMM = 40;
 
     /** Werkstoffzeugnis: gleicher Werkstoff und gleiche Abmessung in einer Position. */
     static final int PUNKTE_WERKSTOFF_ABMESSUNG = 30;
@@ -148,7 +149,7 @@ public class LieferantDokumentAbgleich {
      * Teilen mehr Kandidaten dieselbe Bestellnummer, ist sie nicht trennscharf –
      * meist hat die KI dann die Kundennummer als Bestellnummer gelesen.
      */
-    static final int MAX_DOKUMENTE_JE_BESTELLNUMMER = 3;
+    public static final int MAX_DOKUMENTE_JE_BESTELLNUMMER = 3;
 
     /** Ziffernkern-Vergleich erst ab dieser Länge, sonst zu viele Zufallstreffer. */
     private static final int MIN_ZIFFERN_KERN = 5;
@@ -253,6 +254,9 @@ public class LieferantDokumentAbgleich {
         /** Gespeicherte Positionen der Belege ohne KI-Antwort, nach ID der Geschäftsdaten. */
         private final Map<Long, List<AusgelesenePosition>> positionen = new HashMap<>();
         private final Set<String> gesperrt = new HashSet<>();
+        /** Überholte Fassungen je geltendem Beleg; siehe {@link #ueberholt}. */
+        private final Map<Long, List<LieferantDokument>> ueberholte = new HashMap<>();
+        private final Map<Long, Long> geltende = new HashMap<>();
 
         /**
          * Merkt ein von Hand gelöstes Paar vor: Der Abgleich verknüpft es in diesem
@@ -263,6 +267,20 @@ public class LieferantDokumentAbgleich {
                 gesperrt.add(dokumentId + ":" + verknuepftId);
                 gesperrt.add(verknuepftId + ":" + dokumentId);
             }
+        }
+
+        /**
+         * Merkt vor, dass eine neuere Fassung gilt. Nennt ein Beleg noch die alte Nummer, zählt das für die
+         * geltende; Betrag und Artikel der alten zählen nicht mehr.
+         */
+        public void ueberholt(LieferantDokument alt, Long geltendeId) {
+            if (geltende.putIfAbsent(alt.getId(), geltendeId) == null) {
+                ueberholte.computeIfAbsent(geltendeId, id -> new ArrayList<>()).add(alt);
+            }
+        }
+
+        public boolean istUeberholt(LieferantDokument dokument) {
+            return geltende.containsKey(dokument.getId());
         }
 
         /** Wurde dieses Paar von Hand gelöst? */
@@ -343,6 +361,7 @@ public class LieferantDokumentAbgleich {
         ladePositionen(dokumente.stream(), speicher);
         Map<String, LocalDate[]> spannen = new HashMap<>();
         Map<String, Integer> bestellHaeufigkeit = new HashMap<>();
+        Set<String> gezaehlt = new HashSet<>();
         for (LieferantDokument d : dokumente) {
             if (d == null || d.getGeschaeftsdaten() == null) {
                 continue;
@@ -354,7 +373,10 @@ public class LieferantDokumentAbgleich {
                 continue;
             }
             if (istBestellDokument(m.typ())) {
-                m.tokens().keySet().forEach(n -> bestellHaeufigkeit.merge(n, 1, Integer::sum));
+                // Zwei Fassungen sind eine Bestellung; doppelt gezählt sähe ihre Nummer unspezifisch aus.
+                String bestellung = bestellung(d, m, speicher);
+                m.tokens().keySet().stream().filter(n -> gezaehlt.add(bestellung + "|" + n))
+                        .forEach(n -> bestellHaeufigkeit.merge(n, 1, Integer::sum));
             }
             if (m.datum() == null) {
                 continue;
@@ -374,6 +396,16 @@ public class LieferantDokumentAbgleich {
         Streuung streuung = new Streuung(spannen, bestellHaeufigkeit);
         speicher.streuungen.put(dokumente, streuung);
         return streuung;
+    }
+
+    /** Gleich für alle Fassungen einer Auftragsbestätigung, sonst je Beleg verschieden. */
+    private static String bestellung(LieferantDokument d, Merkmale m, Merkmalspeicher speicher) {
+        Long geltende = speicher.geltende.get(d.getId());
+        if (geltende != null || speicher.ueberholte.containsKey(d.getId())) {
+            return "#" + (geltende != null ? geltende : d.getId());
+        }
+        return Fassungen.moeglich(m.typ()) && m.nummer() != null ? m.typ() + m.nummer()
+                : "@" + System.identityHashCode(d);
     }
 
     public Merkmalspeicher neuerSpeicher() {
@@ -434,7 +466,8 @@ public class LieferantDokumentAbgleich {
         }
 
         long gleicheBestellnummer = ich.bestellnummer() == null ? 0
-                : bewertbar.stream().filter(k -> ich.bestellnummer().equals(k.merkmale().bestellnummer())).count();
+                : bewertbar.stream().filter(k -> ich.bestellnummer().equals(k.merkmale().bestellnummer()))
+                        .map(k -> bestellung(k.dokument(), k.merkmale(), speicher)).distinct().count();
         boolean bestellnummerTrennscharf = gleicheBestellnummer > 0
                 && gleicheBestellnummer <= MAX_DOKUMENTE_JE_BESTELLNUMMER;
         // Eine Rechnung hängt nur an sicheren Treffern: Eine falsch angehängte Rechnung
@@ -496,10 +529,10 @@ public class LieferantDokumentAbgleich {
                 .map(Bewertung::dokument)
                 .toList();
         if (gleichauf.size() > 1) {
-            // Mehrere Fassungen desselben Angebots sind kein Widerspruch: dann gilt die neueste.
+            // Mehrere Fassungen desselben Belegs sind kein Widerspruch: dann gilt die neueste.
             LieferantDokument neueste = neuesteFassung(gleichauf);
             if (neueste != null) {
-                log.debug("[Abgleich] Hinweis-Treffer: Dokument {} -> neueste Angebotsfassung {}",
+                log.debug("[Abgleich] Hinweis-Treffer: Dokument {} -> neueste Fassung {}",
                         dokument.getId(), neueste.getId());
                 return new Ergebnis(List.of(), neueste);
             }
@@ -577,8 +610,8 @@ public class LieferantDokumentAbgleich {
             gruende.add("Anderer Lieferant");
         }
 
-        Sicherheit sicherheit = sicherheit(ich, vor, bestellnummerTrennscharf,
-                streuung != null ? streuung : Streuung.LEER);
+        Sicherheit sicherheit = sicherheitMitAltenFassungen(ich, vorgaenger, bestellnummerTrennscharf,
+                streuung != null ? streuung : Streuung.LEER, speicher);
         int sicherePunkte = sicherheit.punkte();
         boolean gleicheBestellnummer = ich.bestellnummer() != null && ich.bestellnummer().equals(vor.bestellnummer());
         if (sicherePunkte >= SCHWELLE_SICHER) {
@@ -652,6 +685,59 @@ public class LieferantDokumentAbgleich {
         return new Einschaetzung(quote, sicher, List.copyOf(gruende));
     }
 
+    /** Nennt der Nachfolger noch die Nummer einer überholten Fassung, zählt das für die geltende. */
+    private Sicherheit sicherheitMitAltenFassungen(Merkmale ich, LieferantDokument vorgaenger,
+            boolean bestellnummerTrennscharf, Streuung streuung, Merkmalspeicher speicher) {
+        return Stream.concat(Stream.of(vorgaenger),
+                        speicher.ueberholte.getOrDefault(vorgaenger.getId(), List.of()).stream())
+                .filter(v -> v.getGeschaeftsdaten() != null)
+                .map(v -> sicherheit(ich, merkmale(v.getTyp(), v.getGeschaeftsdaten(), speicher),
+                        bestellnummerTrennscharf, streuung))
+                .reduce((a, b) -> b.punkte() > a.punkte() ? b : a).orElse(Sicherheit.KEINE);
+    }
+
+    /**
+     * Was eine Auftragsbestätigung mit einer älteren verbindet. Grundlage für die Frage „Neue Version?“
+     * ({@code service/fassung}); verknüpft wird danach nie von selbst.
+     *
+     * @param nenntErsetzt         die neue nennt die Nummer der alten als ersetzt
+     * @param nenntNummer          die neue nennt die Nummer der alten unter ihren Bezügen
+     * @param andereBestellnummer  beide tragen eine eigene Bestellnummer, aber verschiedene
+     * @param punkte               Hinweispunkte aus Kommission, Betrag, Artikeln, Mengen und Nähe
+     * @param gleicheArtikel       Warenpositionen, die auf beiden stehen
+     */
+    public record Fassungsbezug(boolean nenntErsetzt, boolean nenntNummer, boolean gleicherNummernstamm,
+            boolean gleicheBestellnummer, boolean andereBestellnummer, boolean gleicheReferenz,
+            boolean gleicheKommission, boolean andereKommission, int punkte, int gleicheArtikel, int artikelNeu,
+            int artikelAlt) {
+    }
+
+    public Fassungsbezug fassungsbezug(LieferantDokument neu, LieferantDokument alt, Merkmalspeicher speicher) {
+        Merkmale n = merkmale(neu.getTyp(), neu.getGeschaeftsdaten(), speicher);
+        Merkmale a = merkmale(alt.getTyp(), alt.getGeschaeftsdaten(), speicher);
+        // Artikel nur bei nahen Belegen vergleichen, das ist der teure Teil.
+        PositionsVergleich.Ergebnis positionen = datumPasst(n, a)
+                ? PositionsVergleich.vergleiche(n.positionen(), a.positionen()) : PositionsVergleich.Ergebnis.KEINS;
+        boolean kommission = kommissionPasst(n.kommission(), a.kommission());
+        return new Fassungsbezug(
+                n.ersetztNummer() != null && gleicheZiffern(n.ersetztNummer(), a.nummer()),
+                a.nummer() != null && n.referenzen().contains(a.nummer())
+                        || datumPasst(n, a) && nenntZiffernkern(n.referenzen(), a.nummer()),
+                gleicherNummernstamm(n, a),
+                n.bestellnummer() != null && n.bestellnummer().equals(a.bestellnummer()),
+                n.bestellnummer() != null && a.bestellnummer() != null && !n.bestellnummer().equals(a.bestellnummer()),
+                n.referenzen().stream().anyMatch(a.referenzen()::contains),
+                kommission, n.kommission() != null && a.kommission() != null && !kommission,
+                hinweisPunkte(n, a, positionen), positionen.gleich(), n.positionen().size(), a.positionen().size());
+    }
+
+    /** „1184“ meint „AB 1184“: Beim ausdrücklich ersetzten Beleg schreibt der Lieferant das Kürzel oft nicht mit. */
+    private static boolean gleicheZiffern(String genannt, String nummer) {
+        return nummer != null && (genannt.equals(nummer)
+                || genannt.replaceAll("[^0-9]", "").equals(nummer.replaceAll("[^0-9]", ""))
+                        && (genannt.chars().allMatch(Character::isDigit) || nummer.chars().allMatch(Character::isDigit)));
+    }
+
     /**
      * Liegt der Kandidat zeitlich vor dem Dokument? Maßgeblich ist das Belegdatum,
      * bei gleichem oder fehlendem Datum die Reihenfolge des Eingangs (ID).
@@ -667,13 +753,14 @@ public class LieferantDokumentAbgleich {
     }
 
     /**
-     * Sind alle gleichauf liegenden Kandidaten Fassungen desselben Angebots (über
+     * Sind alle gleichauf liegenden Kandidaten Fassungen desselben Angebots oder derselben AB (über
      * Revisions-Verknüpfungen zusammenhängend, egal in welcher Richtung), gilt die
      * neueste. Ungerichtet, weil Änderungen oft alle am Ursprung hängen (Stern:
      * v2 -> v1, v3 -> v1).
      */
     private static LieferantDokument neuesteFassung(List<LieferantDokument> gleichauf) {
-        if (gleichauf.stream().anyMatch(d -> d.getTyp() != LieferantDokumentTyp.ANGEBOT)) {
+        LieferantDokumentTyp typ = gleichauf.getFirst().getTyp();
+        if (!Fassungen.moeglich(typ) || gleichauf.stream().anyMatch(d -> d.getTyp() != typ)) {
             return null;
         }
         LieferantDokument neueste = gleichauf.stream()
@@ -692,25 +779,25 @@ public class LieferantDokumentAbgleich {
             if (!erreichbar.add(aktuell)) {
                 continue;
             }
-            angebotsNachbarn(aktuell, gleichauf).forEach(offen::add);
+            fassungsNachbarn(aktuell, gleichauf).forEach(offen::add);
         }
         return erreichbar.containsAll(gleichauf) ? neueste : null;
     }
 
     /**
-     * Angebote, die mit dem Dokument in irgendeiner Richtung verknüpft sind. Die
+     * Belege gleicher Art, die mit dem Dokument in irgendeiner Richtung verknüpft sind. Die
      * Rückrichtung kommt aus {@code verknuepftVon} und – weil das in einem
      * laufenden Stapel nicht im Speicher nachgezogen wird – zusätzlich aus den
      * Verknüpfungen der gleichauf liegenden Kandidaten.
      */
-    private static List<LieferantDokument> angebotsNachbarn(LieferantDokument dokument,
+    private static List<LieferantDokument> fassungsNachbarn(LieferantDokument dokument,
             List<LieferantDokument> gleichauf) {
         List<LieferantDokument> nachbarn = new ArrayList<>(dokument.getVerknuepfteDokumente());
         nachbarn.addAll(dokument.getVerknuepftVon());
         gleichauf.stream()
                 .filter(k -> k.getVerknuepfteDokumente().contains(dokument))
                 .forEach(nachbarn::add);
-        return nachbarn.stream().filter(n -> n.getTyp() == LieferantDokumentTyp.ANGEBOT).toList();
+        return nachbarn.stream().filter(n -> n.getTyp() == dokument.getTyp()).toList();
     }
 
     // ------------------------------------------------------------------ Punkte
@@ -1154,6 +1241,7 @@ public class LieferantDokumentAbgleich {
                 .anyMatch(t -> t.felder().contains(Feld.BESTELLNUMMER));
 
         String kommission = null;
+        String ersetztNummer = null;
         List<AusgelesenePosition> positionen = gespeichert;
         JsonNode json = leseKiAntwort(gd.getAiRawJson());
         if (json != null) {
@@ -1171,6 +1259,7 @@ public class LieferantDokumentAbgleich {
                 }
             }
             kommission = normalisiereKommission(text(json, "kommission"));
+            ersetztNummer = normalisiereNummer(text(json, "ersetztNummer"));
             positionen = LieferantDokumentPositionService.ausKiAntwort(json);
         }
         if (nummer != null) {
@@ -1189,7 +1278,8 @@ public class LieferantDokumentAbgleich {
                 referenzenOhneKuerzel, bestellnummer,
                 kommission, gd.getDokumentDatum(), gd.getBetragNetto(), gd.getBetragBrutto(),
                 PositionsVergleich.merkmale(positionen),
-                tokens, bestellnummerMitNummer, eingang, chargen(positionen), werkstoffMasse(positionen));
+                tokens, bestellnummerMitNummer, eingang, chargen(positionen), werkstoffMasse(positionen),
+                ersetztNummer);
     }
 
     private static LocalDate eingangsdatum(LieferantDokument dokument) {
@@ -1207,7 +1297,8 @@ public class LieferantDokumentAbgleich {
         return new Merkmale(m.typ(), m.nummer(), m.nummerOhneKuerzel(), m.nummernstamm(), m.referenzen(),
                 m.referenzenOhneKuerzel(), m.bestellnummer(),
                 m.kommission(), m.datum(), m.netto(), m.brutto(), m.positionen(), m.tokens(),
-                m.bestellnummerMitNummer(), eingangsdatum(dokument), m.chargen(), m.werkstoffMasse());
+                m.bestellnummerMitNummer(), eingangsdatum(dokument), m.chargen(), m.werkstoffMasse(),
+                m.ersetztNummer());
     }
 
     private static Set<String> chargen(List<AusgelesenePosition> positionen) {
@@ -1488,13 +1579,15 @@ public class LieferantDokumentAbgleich {
      * @param referenzenOhneKuerzel  genannte Nummern (Referenzen, Bestellnummer) ohne Kürzel – nur mit
      *                               Datumsprüfung verwenden
      * @param bestellnummerMitNummer die Bestellnummer enthält eine Nummer ab 5 Stellen
+     * @param ersetztNummer          Nummer des Belegs, den dieser laut eigenem Text ersetzt
      */
     private record Merkmale(LieferantDokumentTyp typ, String nummer, String nummerOhneKuerzel,
             Nummernstamm nummernstamm,
             Set<String> referenzen, Set<String> referenzenOhneKuerzel,
             String bestellnummer, String kommission, LocalDate datum, BigDecimal netto, BigDecimal brutto,
             List<PositionsVergleich.Merkmal> positionen, Map<String, NummernToken> tokens,
-            boolean bestellnummerMitNummer, LocalDate eingang, Set<String> chargen, Set<String> werkstoffMasse) {
+            boolean bestellnummerMitNummer, LocalDate eingang, Set<String> chargen, Set<String> werkstoffMasse,
+            String ersetztNummer) {
     }
 
     private record Kandidat(LieferantDokument dokument, Merkmale merkmale) {

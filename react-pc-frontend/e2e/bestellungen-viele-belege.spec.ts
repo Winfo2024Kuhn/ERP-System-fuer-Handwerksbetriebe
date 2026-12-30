@@ -28,7 +28,7 @@ const mehrere = (anzahl: number, bau: (i: number) => Dok) => Array.from({ length
 /** Angebote, ABs und Lieferscheine der Kette mit mehreren Belegen je Art, ohne Rechnungen. */
 const teilKette = (ab: number) => [
     dok(ab + 1, 'ANGEBOT', 'AN-7001', '2026-08-20', { betragBrutto: 1900 }), dok(ab + 2, 'ANGEBOT', 'AN-7002', '2026-08-24', { betragBrutto: 2000 }), dok(ab + 3, 'ANGEBOT', 'AN-7003', '2026-08-28', { betragBrutto: 2100 }),
-    dok(ab + 4, 'AUFTRAGSBESTAETIGUNG', 'AB-26-1184', '2026-09-01', { betragBrutto: 2100, liefertermin: '2026-09-15' }),
+    dok(ab + 4, 'AUFTRAGSBESTAETIGUNG', 'AB-26-1184', '2026-09-01', { betragBrutto: 2100, liefertermin: '2026-09-15', ersetztDurchId: ab + 5 }),
     dok(ab + 5, 'AUFTRAGSBESTAETIGUNG', 'AB-26-1184', '2026-09-04', { betragBrutto: 2058, liefertermin: '2026-09-22' }),
     dok(ab + 6, 'LIEFERSCHEIN', 'LS-88211', '2026-09-15'), dok(ab + 7, 'LIEFERSCHEIN', 'LS-88213', '2026-09-22'), dok(ab + 8, 'LIEFERSCHEIN', 'LS-88219', '2026-09-30'),
 ];

@@ -19,6 +19,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
@@ -113,6 +114,12 @@ public class LieferantDokumentPosition {
             joinColumns = @JoinColumn(name = "position_id"))
     @Column(name = "bezug_position_id", nullable = false)
     private Set<Long> bezugPositionIds = new LinkedHashSet<>();
+
+    /** Eine Ware und keine Nebenkosten- oder Rabattzeile; ohne Angabe gilt sie als Ware. */
+    @Transient
+    public boolean istWare() {
+        return positionsArt == null || positionsArt == PositionsArt.WARE;
+    }
 
     @PrePersist
     @PreUpdate

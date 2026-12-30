@@ -1,8 +1,11 @@
 /**
- * Aufteilung einer Lieferantenrechnung auf Projekte und Kostenstellen (prozentual
+ * Aufteilung einer Lieferantenrechnung oder Gutschrift auf Projekte und Kostenstellen (prozentual
  * oder mit festen Beträgen). Gemeinsame Regeln für `ZuordnungModal` und den
  * Abschnitt „Zuordnung“ im Dialog „Dokument bearbeiten“. Der letzte Eintrag
  * bekommt immer den Rest auf 100 % bzw. auf das Netto.
+ *
+ * Eine Gutschrift speichert der Server mit Minus. Hier läuft sie ohne: beim Laden
+ * einmal über `ohneMinus` und den Betrag des Nettos, das Minus setzt der Server beim Speichern.
  */
 
 import { rundeAufCent } from '../../lib/dezimalZahl';
@@ -49,6 +52,12 @@ export function zielAnzeige(ziel: ZuordnungsZiel): string {
 }
 
 const cent = rundeAufCent;
+
+/** Zuordnungen einer Gutschrift ohne Minus. Ältere sind schon positiv gespeichert und bleiben so. */
+export function ohneMinus(zuordnungen: GespeicherteZuordnung[]): GespeicherteZuordnung[] {
+    if (zuordnungen.reduce((summe, z) => summe + (z.betrag ?? 0), 0) >= 0) return zuordnungen;
+    return zuordnungen.map(z => (z.betrag ? { ...z, betrag: -z.betrag } : z));
+}
 
 /** Gespeicherte Zuordnungen als Einträge; prozentuale Altdaten werden aus dem Netto neu gerechnet. */
 export function anteileAusZuordnungen(zuordnungen: GespeicherteZuordnung[], netto: number): { anteile: ProjektAnteil[]; absolut: boolean } {
