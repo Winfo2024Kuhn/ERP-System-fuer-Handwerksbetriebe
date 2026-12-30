@@ -1,5 +1,7 @@
+import type { ReactNode } from 'react';
 import { AlertCircle, Archive, CheckCircle, Package } from 'lucide-react';
 import type { ReiterEintrag } from '../../components/ui/reiter';
+import { LieferterminInfo } from './bestellungenInfos';
 import type { GruppenGesamt, GruppenSchluessel } from './bestellungenNachladen';
 import type { KartenOrt } from './ketteTypen';
 
@@ -10,6 +12,8 @@ interface TabAngaben {
     label: string;
     icon: ReiterEintrag['icon'];
     erklaerung: string;
+    /** Info-Knopf hinter der Erklärung. */
+    info?: ReactNode;
 }
 interface OffenerTabAngaben extends TabAngaben {
     gruppe: GruppenSchluessel;
@@ -29,7 +33,7 @@ export const OFFENE_TABS: Record<OffenerTab, OffenerTabAngaben> = {
     },
     bestellt: {
         label: 'Bestellt', icon: <Package className="h-4 w-4" aria-hidden="true" />, gruppe: 'laufendeBestellungen', zaehler: 'laufendeBestellungen',
-        erklaerung: 'Bestellt oder geliefert, die Rechnung fehlt noch.', leer: 'Keine laufenden Bestellungen.',
+        erklaerung: 'Bestellt oder geliefert, die Rechnung fehlt noch.', info: <LieferterminInfo />, leer: 'Keine laufenden Bestellungen.',
     },
     zuordnen: {
         label: 'Rechnung zuordnen', icon: <CheckCircle className="h-4 w-4" aria-hidden="true" />, gruppe: 'abgeschlossen', zaehler: 'abgeschlossen',

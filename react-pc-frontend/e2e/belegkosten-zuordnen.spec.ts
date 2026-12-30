@@ -131,7 +131,7 @@ test('Belegkosten: „Lieferant eintragen“ öffnet das Prüf-Fenster über der
 test('Gescannter Beleg in der Kette öffnet sich als Bild', async ({ page }, info) => {
     await oeffne(page);
     await page.getByRole('tab', { name: /^Rechnung zuordnen/ }).click();
-    await page.getByRole('button', { name: /^Rechnung RE-71 \d/ }).click();
+    await page.getByRole('button', { name: 'Rechnung RE-71 öffnen' }).click();
     const vorschau = page.getByRole('dialog', { name: 'RE-71' });
     await expect(vorschau.getByRole('img', { name: 'Dokument' })).toBeVisible();
     await designPruefung(page, info, 'kette-scan-vorschau');

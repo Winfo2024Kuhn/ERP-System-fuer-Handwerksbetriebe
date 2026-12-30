@@ -12,6 +12,16 @@ export function RechnungGefundenInfo() {
     );
 }
 
+export function LieferterminInfo() {
+    return (
+        <HintergrundInfo
+            titel="Liefertermin"
+            hintergrund="Der Termin kommt aus der Auftragsbestätigung. Steht dort nur eine Kalenderwoche, zeigt das Programm den Montag dieser Woche. Ein Termin am Montag gilt deshalb erst ab Samstag als überfällig. Bei Angaben wie „ca. 8 Tage“ rechnet es ab dem Belegdatum."
+            wirkung="Schickt der Lieferant eine geänderte Auftragsbestätigung mit derselben Nummer, bleibt vorerst die erste stehen, auch mit dem alten Betrag. Ändere den Termin dann von Hand, beim Lieferanten im Reiter „Dokumente“: Stift am Beleg, Feld „Liefertermin“. Liegen beide vor, gilt die neueste, die andere heißt „Alte Version“. Mit verschiedenen Nummern zählen beide. Gehört eine nicht dazu, nimmst du sie über die drei Punkte mit „Beleg abhängen“ weg."
+        />
+    );
+}
+
 export function VergangeneInfo() {
     return (
         <HintergrundInfo

@@ -5,7 +5,10 @@ import { MehrLadenLeiste } from '../../components/ui/mehr-laden-leiste';
 import type { NachladeListe } from '../../hooks/useNachladeListe';
 import { ladeStand } from './bestellungenNachladen';
 import { OFFENE_TABS, OFFENE_TAB_FOLGE } from './bestellungenTabs';
-import { KartenFehler, KartenLaden, KartenLeer, KartenRaster, type KartenUmfeld } from './KartenRaster';
+import { AnsichtSchalter } from './AnsichtSchalter';
+import { BestellungenLaden, BestellungsAnsicht } from './BestellungsAnsicht';
+import { ListeLeer, ListenFehler } from './ListenHinweise';
+import type { BestellungsUmfeld } from './umfeld';
 import type { DokumentenKette } from './ketteTypen';
 import type { Uebersicht } from './useUebersicht';
 import { useScrollAnker } from './useScrollAnker';
@@ -24,7 +27,7 @@ interface Props {
     suche: string;
     laufend: Uebersicht;
     vergangene: NachladeListe<DokumentenKette>;
-    umfeld: KartenUmfeld;
+    umfeld: BestellungsUmfeld;
     onBeenden: () => void;
 }
 
@@ -42,21 +45,24 @@ export function SuchTreffer({ suche, laufend, vergangene, umfeld, onBeenden }: P
         <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="min-w-0 break-words text-sm text-slate-600">Treffer für „{suche}“ in allen Bestellungen</p>
-                <Button size="sm" variant="outline" onClick={onBeenden}>
-                    <X className="h-4 w-4" aria-hidden="true" />
-                    Suche beenden
-                </Button>
+                <div className="flex flex-wrap items-center gap-3">
+                    <Button size="sm" variant="outline" onClick={onBeenden}>
+                        <X className="h-4 w-4" aria-hidden="true" />
+                        Suche beenden
+                    </Button>
+                    <AnsichtSchalter umfeld={umfeld} />
+                </div>
             </div>
             {garNichts ? (
-                <KartenLeer titel={`Keine Bestellung passt zu „${suche}“.`} text="Du kannst nach Lieferant, Nummer, Betrag oder Datum suchen." />
+                <ListeLeer titel={`Keine Bestellung passt zu „${suche}“.`} text="Du kannst nach Lieferant, Nummer, Betrag oder Datum suchen." />
             ) : (
                 <>
                     <Abschnitt titel="Laufend" anzahl={daten ? gesamt : null}>
-                        {!daten ? (laufend.fehler ? <KartenFehler text={laufend.fehler} onNeuLaden={laufend.neuLaden} /> : <KartenLaden />)
+                        {!daten ? (laufend.fehler ? <ListenFehler text={laufend.fehler} onNeuLaden={laufend.neuLaden} /> : <BestellungenLaden ansicht={umfeld.ansicht} />)
                             : karten.length === 0 ? <p className="text-sm text-slate-500">Keine laufende Bestellung passt.</p>
                                 : (
                                     <div ref={listeRef} className="space-y-4 [overflow-anchor:none]">
-                                        <KartenRaster {...umfeld} karten={karten} mitFundort />
+                                        <BestellungsAnsicht {...umfeld} name="Laufende Treffer" eintraege={karten} mitFundort />
                                         <MehrLadenLeiste angezeigt={karten.length} gesamt={gesamt} laedtMehr={laufend.laedtMehr}
                                             hatMehr={laufend.kannMehr && staende.some(s => !s.vollstaendig)}
                                             onMehrLaden={() => { merke(); laufend.mehrLaden(); }} />
@@ -65,8 +71,8 @@ export function SuchTreffer({ suche, laufend, vergangene, umfeld, onBeenden }: P
                     </Abschnitt>
                     <Abschnitt titel="Vergangene" anzahl={vergangeneFertig || vergangene.eintraege.length > 0 ? vergangene.gesamt : null}>
                         {vergangene.eintraege.length > 0 ? <VergangeneKarten liste={vergangene} umfeld={umfeld} />
-                            : vergangene.laedt ? <KartenLaden />
-                                : vergangene.fehler ? <KartenFehler text={vergangene.fehler} onNeuLaden={vergangene.neuLaden} />
+                            : vergangene.laedt ? <BestellungenLaden ansicht={umfeld.ansicht} />
+                                : vergangene.fehler ? <ListenFehler text={vergangene.fehler} onNeuLaden={vergangene.neuLaden} />
                                     : <p className="text-sm text-slate-500">Keine vergangene Bestellung passt.</p>}
                     </Abschnitt>
                 </>

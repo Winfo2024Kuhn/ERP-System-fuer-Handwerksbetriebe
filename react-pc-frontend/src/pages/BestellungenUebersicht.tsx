@@ -9,7 +9,7 @@ import { BelegkostenKnopf } from '../features/bestellungen/belegkosten/Belegkost
 import { SUCHE_MAX_LAENGE, SUCHE_MIN_LAENGE, gesamtJeGruppe, wirksameSuche } from '../features/bestellungen/bestellungenNachladen';
 import { OFFENE_TABS, tabLeiste } from '../features/bestellungen/bestellungenTabs';
 import { DokumentSuchenDialog } from '../features/bestellungen/DokumentSuchenDialog';
-import type { KartenUmfeld } from '../features/bestellungen/KartenRaster';
+import { AnsichtSchalter } from '../features/bestellungen/AnsichtSchalter';
 import type { DokumentenKette, KartenOrt } from '../features/bestellungen/ketteTypen';
 import type { VorschlagsTyp } from '../features/bestellungen/kettenVorschlag';
 import { KettenZuordnung } from '../features/bestellungen/KettenZuordnung';
@@ -17,6 +17,9 @@ import { OffeneListe } from '../features/bestellungen/OffeneListe';
 import { SuchTreffer } from '../features/bestellungen/SuchTreffer';
 import { merkeNaechsteKarte } from '../features/bestellungen/naechsteKarte';
 import { useBestellungsAktionen, type SammelText } from '../features/bestellungen/useBestellungsAktionen';
+import type { BestellungsUmfeld } from '../features/bestellungen/umfeld';
+import { useAnsicht } from '../features/bestellungen/useAnsicht';
+import { useHeute } from '../features/bestellungen/useHeute';
 import { useUebersicht } from '../features/bestellungen/useUebersicht';
 import { KEIN_FILTER, useVergangene, type VergangeneFilter } from '../features/bestellungen/vergangeneLaden';
 import { VergangeneListe } from '../features/bestellungen/VergangeneListe';
@@ -26,8 +29,10 @@ const ID_PREFIX = 'bestellungen';
 /** Einkauf → Bestellungen: vorne die offene Arbeit in Tabs, rechts Vergangenes, darüber eine Suche über alles. */
 export default function BestellungenUebersicht() {
     const toast = useToast();
-    const [heute] = useState(() => new Date());
+    const { heute, erneuere } = useHeute();
     const [tab, setTab] = useState<KartenOrt>('bestellt');
+    const [ansicht, setAnsicht] = useAnsicht();
+    const [aufgeklappt, setAufgeklappt] = useState<ReadonlySet<string>>(new Set());
     const [suchtext, setSuchtext] = useState('');
     const [filter, setFilter] = useState<VergangeneFilter>(KEIN_FILTER);
     /** Zählt hoch, wenn der Knopf „Belegkosten zuordnen“ seine Zahl frisch holen soll. */
@@ -46,6 +51,7 @@ export default function BestellungenUebersicht() {
     const vergangeneTreffer = useVergangene(suche !== '', KEIN_FILTER, suche, toast.error);
 
     const ladeAlles = () => {
+        erneuere();
         offen.neuLaden();
         if (suche) {
             treffer.neuLaden();
@@ -63,9 +69,13 @@ export default function BestellungenUebersicht() {
     /** Wohin der Fokus geht, wenn keine Karte mehr da ist. */
     const fokusOhneKarten = () => (suche ? suchEingabe() : document.getElementById(`${ID_PREFIX}-reiter-${tab}`));
 
-    const umfeld: KartenUmfeld = {
+    const umfeld: BestellungsUmfeld = {
         heute,
         beschaeftigt,
+        ansicht,
+        onAnsicht: setAnsicht,
+        offen: aufgeklappt,
+        onAufklappen: id => setAufgeklappt(bisher => new Set(bisher.has(id) ? [...bisher].filter(x => x !== id) : [...bisher, id])),
         aktionen: {
             ...aendern,
             ablegen: kette => {
@@ -130,7 +140,13 @@ export default function BestellungenUebersicht() {
                         <VergangeneListe liste={vergangene} filter={filter} onFilter={setFilter} umfeld={umfeld} />
                     ) : (
                         <>
-                            <p className="text-sm text-slate-500">{OFFENE_TABS[tab].erklaerung}</p>
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <div className="flex items-center gap-1 text-sm text-slate-500">
+                                    <p>{OFFENE_TABS[tab].erklaerung}</p>
+                                    {OFFENE_TABS[tab].info}
+                                </div>
+                                <AnsichtSchalter umfeld={umfeld} />
+                            </div>
                             <OffeneListe key={tab} tab={tab} uebersicht={offen} umfeld={umfeld} sammelLaeuft={sammelLaeuft} onAlleAblegen={sammelAblegen} />
                         </>
                     )}

@@ -125,8 +125,66 @@ describe('BestellungenUebersicht – Tabs', () => {
 
     it('öffnet einen Beleg per Klick in der Vorschau', async () => {
         zeige();
-        await userEvent.click(await screen.findByRole('button', { name: /^Lieferschein LS-2 \d/ }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Lieferschein LS-2 öffnen' }));
         expect(await screen.findByTestId('pdf')).toHaveTextContent('/pdf/LS-2.pdf');
+    });
+
+    describe('Karten oder Liste', () => {
+        beforeEach(() => localStorage.clear());
+        const waehle = (name: string) => userEvent.click(screen.getByRole('radio', { name }));
+
+        it('startet mit Karten; die Liste gilt für alle Reiter und die Suche, ohne neu zu laden', async () => {
+            zeige();
+            await screen.findByRole('heading', { level: 3, name: 'Max Mustermann GmbH' });
+            expect(screen.getByRole('radio', { name: 'Karten' })).toHaveAttribute('aria-checked', 'true');
+            const vorher = vi.mocked(fetch).mock.calls.length;
+            await waehle('Liste');
+            expect(screen.getByRole('table')).toBeInTheDocument();
+            expect(screen.getByRole('radio', { name: 'Liste' })).toHaveAttribute('aria-checked', 'true');
+            expect(vi.mocked(fetch).mock.calls).toHaveLength(vorher);
+
+            await userEvent.click(tab(/Vergangene/));
+            expect(await screen.findByRole('table', { name: 'Vergangene Bestellungen' })).toBeInTheDocument();
+            expect(screen.getByRole('radio', { name: 'Liste' })).toHaveAttribute('aria-checked', 'true');
+            await userEvent.type(suchfeld(), 'Muster');
+            expect(await screen.findByRole('table', { name: 'Laufende Treffer' })).toBeInTheDocument();
+            await waehle('Karten');
+            expect(screen.queryByRole('table')).not.toBeInTheDocument();
+            expect(suchfeld()).toHaveValue('Muster');
+        });
+
+        it('offene Bestellungen bleiben beim Wechsel offen, auch mehrere', async () => {
+            liefere = () => antwort(laufendeKetten(3));
+            zeige();
+            const knoepfe = await screen.findAllByRole('button', { name: /^1 Beleg\s*zu/ });
+            await userEvent.click(knoepfe[0]);
+            await userEvent.click(knoepfe[2]);
+            await waehle('Liste');
+            expect(screen.getAllByRole('button', { name: /^1 Beleg\s*zu/ }).map(k => k.getAttribute('aria-expanded'))).toEqual(['true', 'false', 'true']);
+            expect(screen.getAllByRole('group', { name: 'Belege der Bestellung' })).toHaveLength(2);
+        });
+
+        it('merkt sich die Wahl im Browser', async () => {
+            const { unmount } = render(<ToastProvider><ConfirmProvider><BestellungenUebersicht /></ConfirmProvider></ToastProvider>);
+            await screen.findByRole('heading', { level: 3, name: 'Max Mustermann GmbH' });
+            await waehle('Liste');
+            unmount();
+            zeige();
+            expect(await screen.findByRole('table')).toBeInTheDocument();
+        });
+
+        it('gesperrter Speicher oder kaputter Wert: Karten, und der Wechsel klappt trotzdem', async () => {
+            const lesen = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('gesperrt'); });
+            const schreiben = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('gesperrt'); });
+            try {
+                zeige();
+                await screen.findByRole('heading', { level: 3, name: 'Max Mustermann GmbH' });
+                await waehle('Liste');
+                expect(screen.getByRole('table')).toBeInTheDocument();
+                await userEvent.click(tab(/Vergangene/));
+                expect(await screen.findByRole('table', { name: 'Vergangene Bestellungen' })).toBeInTheDocument();
+            } finally { lesen.mockRestore(); schreiben.mockRestore(); }
+        });
     });
 
     it('„Rechnung suchen“ öffnet die Suche nur für Rechnungen', async () => {
@@ -205,7 +263,7 @@ describe('BestellungenUebersicht – Tabs', () => {
         zeige();
         await screen.findByText('Max Mustermann GmbH');
         await userEvent.click(tab(/Rechnung zuordnen/));
-        await userEvent.click(await screen.findByRole('button', { name: 'Projekten zuordnen (2 offen)' }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Projekten zuordnen' }));
         expect(await screen.findByRole('heading', { name: 'Rechnung RE-4712' })).toBeInTheDocument();
         const leiste = screen.getByRole('group', { name: 'Rechnungen dieser Bestellung' });
         // nur Rechnungen, keine Gutschrift
@@ -510,6 +568,21 @@ describe('BestellungenUebersicht – nur 25 laden', () => {
     });
 });
 
+describe('BestellungenUebersicht – neuer Tag', () => {
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('„Neu laden“ rechnet Termine mit dem heutigen Tag', async () => {
+        vi.useFakeTimers({ now: new Date(2026, 9, 5, 22, 0), toFake: ['Date'] });
+        const ab = dok(1, 'AUFTRAGSBESTAETIGUNG', 'AB-1', '2026-10-01', { liefertermin: '2026-10-08' });
+        liefere = () => antwort([{ ...LAUFEND, dokumente: [ab], verbindungen: [] }]);
+        zeige();
+        expect(await screen.findByText(/in 3 Tagen/)).toBeInTheDocument();
+        vi.setSystemTime(new Date(2026, 9, 6, 7, 0));
+        await userEvent.click(screen.getByRole('button', { name: 'Neu laden' }));
+        expect(await screen.findByText(/in 2 Tagen/)).toBeInTheDocument();
+    });
+});
+
 describe('BestellungenUebersicht – Suche über alles', () => {
     it('zeigt Treffer getrennt nach „Laufend“ (mit Tab) und „Vergangene“; Leeren bringt den Tab zurück', async () => {
         liefere = url => (url.searchParams.has('suche')
@@ -556,7 +629,7 @@ describe('BestellungenUebersicht – Suche über alles', () => {
         await screen.findByRole('region', { name: 'Laufend' });
         await userEvent.click(tab(/Rechnung zuordnen/));
         expect(suchfeld()).toHaveValue('');
-        expect(screen.getByRole('button', { name: 'Projekten zuordnen (2 offen)' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Projekten zuordnen' })).toBeInTheDocument();
     });
 
     it('fragt erst ab 2 Zeichen und zeigt bis dahin einen Hinweis', async () => {

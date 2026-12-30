@@ -1,9 +1,6 @@
 import { parseIsoDatum } from './bestellungenListe';
 import { ablaufStufe, type LinienDokument } from './kettenLinieLogik';
 
-/** So viele Belege zeigt eine geschlossene Karte; der Rest steht hinter „N weitere Belege“. */
-export const SICHTBARE_BELEGE = 2;
-
 const datum = (dok: LinienDokument): number =>
     (parseIsoDatum(dok.dokumentDatum) ?? parseIsoDatum(dok.eingangsDatum))?.getTime() ?? Number.NEGATIVE_INFINITY;
 

@@ -122,9 +122,10 @@ function position(id: number, bezeichnung: string, extra: Record<string, unknown
     };
 }
 
-/** Artikelpositionen je Dokument-ID (Rechnung 8000777 und das Zeugnis 4107891). */
+/** Artikelpositionen je Dokument-ID (beide Rechnungen und das Zeugnis 4107891). */
 const POSITIONEN: Record<number, unknown[]> = {
     66: [position(1, 'Flachstahl 50x5 S235JR'), position(2, 'Rundrohr 33,7x2,6')],
+    67: [position(4, 'Winkelstahl 60x60x6')],
     68: [position(3, 'Flachstahl', { externeArtikelnummer: null, einzelpreis: null, gesamtpreisNetto: null, werkstoff: 'S235JR', charge: '123456', abmessung: '50 x 5' })],
 };
 
@@ -283,7 +284,7 @@ test.describe('Bestellungen – Übersicht', () => {
         await oeffne(page);
         await page.getByRole('tab', { name: /^Angebote/ }).click();
         await page.getByLabel('Bestellungen durchsuchen').fill('AN-ALT-2');
-        await expect(page.getByRole('region', { name: 'Laufend' }).getByRole('button', { name: /^Angebot AN-ALT-2/ })).toBeVisible();
+        await expect(page.getByRole('region', { name: 'Laufend' }).getByRole('button', { name: 'Angebot AN-ALT-2 öffnen' })).toBeVisible();
     });
 
     test('alte Bestellungen stehen oben mit Bernstein-Hinweis; gefundene Rechnung lässt sich zuordnen', async ({ page }, testInfo) => {
@@ -298,10 +299,12 @@ test.describe('Bestellungen – Übersicht', () => {
         const reihenfolge = await page.getByRole('heading', { level: 3 }).allTextContents();
         expect(reihenfolge[0]).toBe('Max Mustermann GmbH');
 
-        await expect(alt.getByText(/Eine andere Rechnung passt genauso gut/)).toBeVisible();
+        await expect(alt.getByText(/Eine andere Rechnung passt genauso gut/)).toHaveCount(0);
+        await alt.getByRole('button', { name: /Beleg|Mehr anzeigen/ }).first().click();
+        await expect(alt.getByRole('group', { name: 'Gefundene Rechnung' }).getByText(/Eine andere Rechnung passt genauso gut/)).toBeVisible();
         const aktuell = page.getByRole('region', { name: 'Aktuelle Bestellungen' });
-        await expect(aktuell.getByText('Passt sicher')).toBeVisible();
-        await expect(alt.getByText('Bitte prüfen')).toBeVisible();
+        await expect(aktuell.getByText('passt sicher')).toBeVisible();
+        await expect(alt.getByText('bitte prüfen')).toBeVisible();
         await expect(page.locator('[data-kette-id]').filter({ hasText: '%' })).toHaveCount(0);
         await designPruefung(page, testInfo, 'bestellungen-vorschlag', { ganzeSeite: true });
 
@@ -377,7 +380,7 @@ test.describe('Bestellungen – Übersicht', () => {
         await oeffne(page);
 
         await page.getByRole('region', { name: 'Aktuelle Bestellungen' })
-            .getByRole('button', { name: 'Rechnung RE-123 ansehen' }).click();
+            .getByRole('button', { name: 'Rechnung RE-123 öffnen' }).click();
         await expect(page.getByRole('heading', { level: 3, name: 'RE-123' })).toBeVisible();
     });
 
@@ -424,22 +427,22 @@ test.describe('Bestellungen – Übersicht', () => {
         expect(mitschrift.posts[0].body).toEqual({ kettenDokumentId: 11, dokumentId: 902 });
     });
 
-    test('Belege: neueste oben, Zeile öffnet das Dokument, Abhängen fragt nach', async ({ page }, testInfo) => {
+    test('Belege: nach Art im Ablauf, Zeile öffnet das Dokument, Abhängen fragt nach', async ({ page }, testInfo) => {
         const mitschrift = neu();
         await stubApi(page, mitschrift);
         await oeffne(page);
         await page.getByRole('tab', { name: /^Rechnung zuordnen/ }).click();
 
         const karte = karteVon(page, 'Beispiel AG');
-        const belege = karte.getByRole('list', { name: 'Belege der Bestellung' });
-        await expect(belege.getByRole('listitem')).toHaveCount(2);
-        await karte.getByRole('button', { name: '4 weitere Belege' }).click();
-        await expect(belege.getByRole('listitem')).toHaveCount(6);
-        await expect(belege.getByRole('listitem').first()).toContainText('RE-88');
-        await expect(belege.getByRole('listitem').last()).toContainText('Auftragsbestätigung');
+        const belege = karte.getByRole('group', { name: 'Belege der Bestellung' });
+        await expect(belege).toHaveCount(0);
+        await karte.getByRole('button', { name: /^6 Belege|^Mehr anzeigen/ }).click();
+        await expect(belege.locator('li[data-beleg-id]')).toHaveCount(6);
+        await expect(belege.locator('li[data-beleg-id]').first()).toContainText('Auftragsbestätigung');
+        await expect(belege.locator('li[data-beleg-id]').last()).toContainText('RE-88');
         await designPruefung(page, testInfo, 'bestellungen-alle-belege', { ganzeSeite: true });
 
-        await belege.getByRole('button', { name: /^Lieferschein LS-3 \d/ }).click();
+        await belege.getByRole('button', { name: 'Lieferschein LS-3', exact: true }).click();
         await expect(page.getByRole('heading', { level: 3, name: 'LS-3' })).toBeVisible();
         await page.keyboard.press('Escape');
         await expect(page.getByRole('heading', { level: 3, name: 'LS-3' })).toHaveCount(0);
@@ -572,28 +575,30 @@ test.describe('Bestellungen – Übersicht', () => {
         await page.getByRole('tab', { name: /^Vergangene/ }).click();
 
         const karte = karteVon(page, 'Muster Stahlhandel GmbH');
-        await karte.getByRole('button', { name: '7 weitere Belege' }).click();
-        const belege = karte.getByRole('list', { name: 'Belege der Bestellung' });
-        const zeilen = belege.locator(':scope > li');
+        expect(mitschrift.positionenAnfragen).toEqual([]);
+        await karte.getByRole('button', { name: /^9 Belege/ }).click();
+        const belege = karte.getByRole('group', { name: 'Belege der Bestellung' });
+        const zeilen = belege.locator('li[data-beleg-id]');
         await expect(zeilen).toHaveCount(9);
         const zeugnis = zeilen.filter({ hasText: '4107891' });
         // Zeugnis ohne Belegdatum: Eingangsdatum mit Hinweis
         await expect(zeugnis).toContainText('15.04.2026 Eingang');
 
-        expect(mitschrift.positionenAnfragen).toEqual([]);
+        // Die Artikel der neuesten Rechnung stehen gleich da, die übrigen laden erst auf Klick
+        await expect(belege.getByRole('list', { name: 'Artikelpositionen' })).toHaveCount(1);
         await belege.getByRole('button', { name: 'Artikel von Werkstoffzeugnis 4107891 anzeigen' }).click();
         await belege.getByRole('button', { name: '2 Artikel von Rechnung 8000777 anzeigen' }).click();
-        await expect(belege.getByRole('list', { name: 'Artikelpositionen' })).toHaveCount(2);
+        await expect(belege.getByRole('list', { name: 'Artikelpositionen' })).toHaveCount(3);
         await expect(zeugnis.getByText('Werkstoff S235JR · Charge 123456 · Abmessung 50 x 5')).toBeVisible();
         await expect(zeilen.filter({ hasText: '8000777' })).toContainText('Rundrohr 33,7x2,6');
         await designPruefung(page, testInfo, 'bestellungen-vergangene-artikel', { ganzeSeite: true });
 
         // Zu- und wieder aufklappen lädt nicht neu
         await belege.getByRole('button', { name: '2 Artikel von Rechnung 8000777 ausblenden' }).click();
-        await expect(belege.getByRole('list', { name: 'Artikelpositionen' })).toHaveCount(1);
-        await belege.getByRole('button', { name: '2 Artikel von Rechnung 8000777 anzeigen' }).click();
         await expect(belege.getByRole('list', { name: 'Artikelpositionen' })).toHaveCount(2);
-        expect([...mitschrift.positionenAnfragen].sort()).toEqual([66, 68]);
+        await belege.getByRole('button', { name: '2 Artikel von Rechnung 8000777 anzeigen' }).click();
+        await expect(belege.getByRole('list', { name: 'Artikelpositionen' })).toHaveCount(3);
+        expect([...mitschrift.positionenAnfragen].sort()).toEqual([66, 67, 68]);
     });
 });
 

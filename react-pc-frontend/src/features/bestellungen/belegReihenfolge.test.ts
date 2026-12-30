@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LinienDokument } from './kettenLinieLogik';
-import { SICHTBARE_BELEGE, neuesteZuerst } from './belegReihenfolge';
+import { neuesteZuerst } from './belegReihenfolge';
 
 const dok = (id: number, typ: LinienDokument['typ'], dokumentDatum: string | null, eingangsDatum: string | null = null): LinienDokument => ({ id, typ, dokumentDatum, eingangsDatum });
 
@@ -14,5 +14,4 @@ describe('neuesteZuerst', () => {
         expect(neuesteZuerst([dok(9, 'AUFTRAGSBESTAETIGUNG', '2026-09-01'), dok(2, 'RECHNUNG', '2026-09-01'), dok(3, 'RECHNUNG', '2026-09-01')]).map(d => d.id)).toEqual([3, 2, 9]);
         expect(neuesteZuerst([dok(1, 'SONSTIG', null), dok(2, 'SONSTIG', null)]).map(d => d.id)).toEqual([2, 1]);
     });
-    it('zwei Belege sind auf der geschlossenen Karte zu sehen', () => expect(SICHTBARE_BELEGE).toBe(2));
 });

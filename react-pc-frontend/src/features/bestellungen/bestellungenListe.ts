@@ -1,5 +1,5 @@
 /**
- * Reine Hilfsfunktionen für die Bestellübersicht: Suche, Alter und Fortschritt
+ * Reine Hilfsfunktionen für die Bestellübersicht: Suche und Alter
  * einer Dokumenten-Kette (Angebot → AB → Lieferschein → Rechnung).
  */
 
@@ -108,40 +108,6 @@ export function formatiereAlter(datum: Date | null, heute: Date): string {
     const tage = tageZwischen(datum, heute);
     if (tage <= 0) return 'heute';
     return tage === 1 ? 'gestern' : `vor ${alterText(datum, heute)}`;
-}
-
-const SCHRITTE: { name: string; typ: KettenDokumentTyp }[] = [
-    { name: 'Angebot', typ: 'ANGEBOT' },
-    { name: 'Bestellt', typ: 'AUFTRAGSBESTAETIGUNG' },
-    { name: 'Geliefert', typ: 'LIEFERSCHEIN' },
-    { name: 'Rechnung', typ: 'RECHNUNG' },
-];
-
-/**
- * Die vier Schritte einer Bestellung. Erreicht ist ein Schritt nur, wenn wirklich ein
- * Beleg dieser Art da ist: Ein Lieferschein ohne Auftragsbestätigung lässt „Bestellt“ offen.
- */
-export function fortschritt(kette: Kette): { name: string; erreicht: boolean }[] {
-    return SCHRITTE.map(({ name, typ }) => ({ name, erreicht: kette.dokumente.some(d => d.typ === typ) }));
-}
-
-const BETRAG_VORRANG: KettenDokumentTyp[] = ['RECHNUNG', 'AUFTRAGSBESTAETIGUNG', 'ANGEBOT', 'LIEFERSCHEIN', 'GUTSCHRIFT'];
-
-/**
- * Der aussagekräftigste Bruttobetrag der Kette: Rechnung vor AB vor Angebot.
- * Mehrere Rechnungen (Teilrechnungen) werden zusammengezählt; `anzahl` sagt, wie viele.
- */
-export function kettenBetrag(kette: Kette): { betrag: number; typ: KettenDokumentTyp; anzahl: number } | null {
-    for (const typ of BETRAG_VORRANG) {
-        const betraege = kette.dokumente
-            .filter(d => d.typ === typ && d.betragBrutto != null && Number.isFinite(d.betragBrutto))
-            .map(d => d.betragBrutto as number);
-        if (betraege.length === 0) continue;
-        if (typ !== 'RECHNUNG') return { betrag: betraege[0], typ, anzahl: 1 };
-        const summe = Math.round(betraege.reduce((a, b) => a + b, 0) * 100) / 100;
-        return { betrag: summe, typ, anzahl: betraege.length };
-    }
-    return null;
 }
 
 function formatEuroText(wert: number): string {

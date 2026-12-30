@@ -439,7 +439,7 @@ test.describe('Rechnung nach Positionen auf Projekte aufteilen', () => {
         await page.goto('/bestellungen');
         await expect(page.getByRole('heading', { name: 'BESTELLUNGEN' })).toBeVisible();
         await page.getByRole('tab', { name: /^Rechnung zuordnen/ }).click();
-        await page.getByRole('button', { name: 'Projekten zuordnen (2 offen)' }).click();
+        await page.getByRole('button', { name: 'Projekten zuordnen' }).click();
 
         const erste = page.getByRole('dialog', { name: 'Rechnung RE-2026-0815' });
         await expect(erste.getByText('Verteilungsmodus:')).toBeVisible();

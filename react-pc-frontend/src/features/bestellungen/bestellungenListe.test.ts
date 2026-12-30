@@ -3,9 +3,7 @@ import {
     ALTER_GRENZE_TAGE,
     TYP_LABELS,
     formatiereAlter,
-    fortschritt,
     istAlt,
-    kettenBetrag,
     letzteBewegung,
     parseIsoDatum,
     passtZurSuche,
@@ -95,52 +93,6 @@ describe('formatiereAlter', () => {
         expect(formatiereAlter(tage(126), HEUTE)).toBe('vor 4 Monaten');
         expect(formatiereAlter(tage(400), HEUTE)).toBe('vor über einem Jahr');
         expect(formatiereAlter(tage(800), HEUTE)).toBe('vor 2 Jahren');
-    });
-});
-
-describe('fortschritt', () => {
-    const erreicht = (...typen: KettenDokument['typ'][]) => fortschritt(kette(typen.map(typ => dok({ typ })))).filter(s => s.erreicht).map(s => s.name);
-    it('färbt nur Schritte, zu denen wirklich ein Beleg da ist', () => {
-        expect(fortschritt(kette([])).map(s => s.name)).toEqual(['Angebot', 'Bestellt', 'Geliefert', 'Rechnung']);
-        expect(erreicht()).toEqual([]);
-        // Lieferschein ohne Auftragsbestätigung: „Bestellt“ bleibt grau
-        expect(erreicht('LIEFERSCHEIN')).toEqual(['Geliefert']);
-        expect(erreicht('ANGEBOT', 'RECHNUNG')).toEqual(['Angebot', 'Rechnung']);
-        expect(erreicht('AUFTRAGSBESTAETIGUNG', 'LIEFERSCHEIN', 'LIEFERSCHEIN')).toEqual(['Bestellt', 'Geliefert']);
-    });
-    it('Zeugnis, Sonstiges und Gutschrift sind kein Schritt', () => {
-        expect(erreicht('WERKSTOFFZEUGNIS', 'SONSTIG', 'GUTSCHRIFT')).toEqual([]);
-    });
-});
-
-describe('kettenBetrag', () => {
-    it('bevorzugt Rechnung vor AB vor Angebot', () => {
-        const k = kette([
-            dok({ typ: 'ANGEBOT', betragBrutto: 100 }),
-            dok({ typ: 'AUFTRAGSBESTAETIGUNG', betragBrutto: 200 }),
-        ]);
-        expect(kettenBetrag(k)).toEqual({ betrag: 200, typ: 'AUFTRAGSBESTAETIGUNG', anzahl: 1 });
-        k.dokumente.push(dok({ typ: 'RECHNUNG', betragBrutto: 300 }));
-        expect(kettenBetrag(k)).toEqual({ betrag: 300, typ: 'RECHNUNG', anzahl: 1 });
-    });
-    it('zählt Teilrechnungen zusammen', () => {
-        const k = kette([
-            dok({ typ: 'AUFTRAGSBESTAETIGUNG', betragBrutto: 1600 }),
-            dok({ typ: 'RECHNUNG', betragBrutto: 1517.64 }),
-            dok({ typ: 'RECHNUNG', betragBrutto: 109.25 }),
-            dok({ typ: 'RECHNUNG', betragBrutto: null }),
-        ]);
-        expect(kettenBetrag(k)).toEqual({ betrag: 1626.89, typ: 'RECHNUNG', anzahl: 2 });
-    });
-    it('überspringt fehlende und ungültige Beträge', () => {
-        const k = kette([
-            dok({ typ: 'RECHNUNG', betragBrutto: null }),
-            dok({ typ: 'AUFTRAGSBESTAETIGUNG', betragBrutto: Number.NaN }),
-            dok({ typ: 'ANGEBOT', betragBrutto: 50 }),
-        ]);
-        expect(kettenBetrag(k)).toEqual({ betrag: 50, typ: 'ANGEBOT', anzahl: 1 });
-        expect(kettenBetrag(kette([dok({ typ: 'SONSTIG', betragBrutto: 5 })]))).toBeNull();
-        expect(kettenBetrag(kette([dok({ typ: 'WERKSTOFFZEUGNIS', betragBrutto: 5 })]))).toBeNull();
     });
 });
 

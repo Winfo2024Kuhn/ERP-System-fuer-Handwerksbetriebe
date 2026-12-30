@@ -102,6 +102,29 @@ test.describe('Bestellungen – Mehr laden und Suche über alle', () => {
         await expect(page.getByRole('heading', { level: 3, name: 'Musterbau 30 GmbH' })).toBeVisible();
     });
 
+    test('Liste: „Mehr laden“ lässt die Zeile unter dem Zeiger stehen; der Wechsel zu Karten lädt nicht neu', async ({ page }) => {
+        const anfragen: URL[] = [];
+        await stubApi(page, anfragen);
+        await stubbeOffeneBelege(page);
+        await page.goto('/bestellungen');
+        await page.getByRole('radio', { name: 'Liste' }).click();
+        const zeilen = page.locator('tbody[data-kette-id]');
+        await expect(zeilen).toHaveCount(50);
+
+        const mehr = page.getByRole('button', { name: 'Mehr laden', exact: true });
+        await mehr.scrollIntoViewIfNeeded();
+        const letzte = page.locator(`[data-kette-id="${await zeilen.last().getAttribute('data-kette-id')}"]`);
+        const vorher = (await letzte.boundingBox())!.y;
+        await mehr.click();
+        await expect(zeilen).toHaveCount(57);
+        await expect.poll(async () => Math.abs((await letzte.boundingBox())!.y - vorher)).toBeLessThanOrEqual(2);
+
+        const geladen = anfragen.length;
+        await page.getByRole('radio', { name: 'Karten' }).click();
+        await expect(page.locator('div[data-kette-id]')).toHaveCount(57);
+        expect(anfragen).toHaveLength(geladen);
+    });
+
     test('Suche fragt den Server und findet auch noch nicht geladene Bestellungen', async ({ page }, testInfo) => {
         const anfragen: URL[] = [];
         await stubApi(page, anfragen);

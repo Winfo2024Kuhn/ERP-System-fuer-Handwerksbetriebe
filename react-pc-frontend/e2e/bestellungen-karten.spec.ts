@@ -5,7 +5,7 @@ import { bestellungenAntwort, vergangeneAntwort } from './hilfen/bestellungen';
 import { designPruefung } from './hilfen/design';
 
 /**
- * Bestellungen, die Karte selbst: alle geschlossen gleich hoch, Artikel klappen unter ihrem Beleg auf,
+ * Bestellungen als Karten und als Liste: zugeklappt gleich hoch und nichts abgeschnitten, aufgeklappt alle Belege und Artikel,
  * Drei-Punkte-Menü mit Tastatur, „Vergangene“ mit Filtern, Suche, Ablegen und Zurückholen.
  * Daten absichtlich unbequem: langer Firmenname, 0 bis 8 Belege, große Beträge, 40 Artikel.
  */
@@ -52,6 +52,8 @@ const BESTELLT = [
     kette(120, 'Beispiel Schrauben AG', [dok(121, 'LIEFERSCHEIN', 'LS-9', '2026-09-25', { positionenAnzahl: 0 })]),
     kette(130, 'Erika Musterfrau KG', [dok(131, 'AUFTRAGSBESTAETIGUNG', 'AB-7', '2026-09-22', { betragBrutto: 89.9, positionenAnzahl: 1, liefertermin: '2026-10-12' })]),
     kette(140, 'Musterbau Werkzeuge GmbH', [dok(141, 'LIEFERSCHEIN', null, null, { pdfUrl: null, positionenAnzahl: null })]),
+    kette(160, 'Muster Edelstahl GmbH', [dok(161, 'AUFTRAGSBESTAETIGUNG', 'AB-160', '2026-09-15', { betragBrutto: 714, liefertermin: '2026-10-01' })],
+        { rechnungsVorschlag: vorschlag(dok(903, 'RECHNUNG', 'RE-160', '2026-10-02', { betragBrutto: 714 })) }),
     kette(150, 'Beispiel Gase GmbH', [dok(151, 'AUFTRAGSBESTAETIGUNG', 'AB-88', '2026-07-30', { betragBrutto: 240 })]),
 ];
 const ZUORDNEN = [
@@ -60,9 +62,9 @@ const ZUORDNEN = [
     ]),
     kette(210, LANG, [dok(211, 'RECHNUNG', 'RE-2026-000987654322', '2026-09-22', { betragBrutto: 1234567.89 })]),
 ];
-/** Rechnung ohne Nummer: Der Schritt nennt den Dateinamen, hier lang und ohne Trennstelle. */
-const LANGE_DATEI = `Scan_${'Eingangsrechnung_Muster_Stahl_'.repeat(4)}2026.pdf`;
-ZUORDNEN.push(kette(220, 'Beispiel Schrauben AG', [dok(221, 'RECHNUNG', null, '2026-09-21', { betragBrutto: 57.12, dateiname: LANGE_DATEI })]));
+/** Der Schritt nennt die Nummer, hier absichtlich lang und ohne Trennstelle. */
+const LANGE_NUMMER = `Scan_${'Eingangsrechnung_Muster_Stahl_'.repeat(4)}2026`;
+ZUORDNEN.push(kette(220, 'Beispiel Schrauben AG', [dok(221, 'RECHNUNG', LANGE_NUMMER, '2026-09-21', { betragBrutto: 57.12 })]));
 const VERGANGENE = [
     kette(300, 'Muster Stahl GmbH', [dok(301, 'AUFTRAGSBESTAETIGUNG', 'AB-300', '2026-07-01'), dok(302, 'RECHNUNG', 'RE-300', '2026-07-20', { betragBrutto: 300, zugeordnet: true, bezahlt: true })], { abschluesse: ['BEZAHLT', 'ZUGEORDNET'] }),
     kette(310, 'Erika Musterfrau KG', [dok(311, 'ANGEBOT', 'AN-310', '2026-03-01', { ausgeblendet: true })], { abschluesse: ['ABGELEGT'] }),
@@ -121,31 +123,60 @@ async function oeffne(page: Page): Promise<Mitschrift> {
 }
 
 const karte = (page: Page, id: number) => page.locator(`[data-kette-id="${id}"]`);
+/** So hoch darf eine geschlossene Karte höchstens werden (px). */
+const GRENZE = { bestellt: 335, zuordnen: 277, vergangene: 277 };
+const aufklapper = (page: Page, id: number) => karte(page, id).getByRole('button', { name: /Beleg|Mehr anzeigen|Weniger anzeigen/ }).first();
+const zurListe = async (page: Page) => {
+    await page.getByRole('radio', { name: 'Liste' }).click();
+    await expect(page.getByRole('table').first()).toBeVisible();
+};
 const hoehen = (karten: Locator) => karten.evaluateAll(alle => alle.map(k => Math.round(k.getBoundingClientRect().height)));
 
 test.describe('Bestellungen – Karten', () => {
-    test('alle geschlossenen Karten sind gleich hoch, in jedem Tab', async ({ page }, testInfo) => {
+    test('geschlossene Karten sind in jedem Tab gleich hoch und bleiben flach', async ({ page }, testInfo) => {
         await oeffne(page);
         const karten = page.locator('[data-kette-id]');
         await expect(karten).toHaveCount(BESTELLT.length);
         const bestellt = await hoehen(karten);
-        expect(new Set(bestellt).size, `Höhen: ${bestellt}`).toBe(1);
+        const pruefeHoehen = (h: number[], grenze: number) => {
+            expect(new Set(h).size, `Höhen: ${h}`).toBe(1);
+            expect(h[0]).toBeLessThanOrEqual(grenze);
+        };
+        pruefeHoehen(bestellt, GRENZE.bestellt);
+        // Nicht nur die Karte, auch ihr Inhalt passt: Nichts läuft unten heraus
+        expect(await karten.evaluateAll(alle => alle.every(k => k.scrollHeight <= k.clientHeight && k.scrollWidth <= k.clientWidth))).toBe(true);
         await designPruefung(page, testInfo, 'karten-bestellt', { ganzeSeite: true, primaerAktion: page.getByRole('button', { name: 'Rechnung suchen' }).first() });
 
         await page.getByRole('tab', { name: /^Rechnung zuordnen/ }).click();
         await expect(karten).toHaveCount(ZUORDNEN.length);
-        expect(new Set([...bestellt, ...await hoehen(karten)]).size).toBe(1);
-        // Langer Dateiname ohne Trennstelle bricht um, statt über den Rand zu laufen
-        const langerText = karte(page, 220).getByText(/ist noch offen\.$/);
-        expect(await langerText.evaluate(p => p.scrollWidth <= p.clientWidth && p.scrollHeight <= p.clientHeight && p.clientHeight === 60)).toBe(true);
-        await designPruefung(page, testInfo, 'karten-rechnung-zuordnen', { primaerAktion: page.getByRole('button', { name: 'Projekten zuordnen (2 offen)' }) });
+        pruefeHoehen(await hoehen(karten), GRENZE.zuordnen);
+        // Lange Nummer ohne Trennstelle wird gekürzt, der volle Text steht im Titel
+        const langerText = karte(page, 220).getByText(/ist noch offen$/);
+        expect(await langerText.evaluate(p => p.clientHeight)).toBe(20);
+        await expect(langerText).toHaveAttribute('title', `${LANGE_NUMMER} ist noch offen`);
+        await designPruefung(page, testInfo, 'karten-rechnung-zuordnen', { primaerAktion: page.getByRole('button', { name: 'Projekten zuordnen' }).first() });
 
         await page.getByRole('tab', { name: 'Vergangene' }).click();
         await expect(karten).toHaveCount(VERGANGENE.length);
-        expect(new Set([...bestellt, ...await hoehen(karten)]).size).toBe(1);
+        pruefeHoehen(await hoehen(karten), GRENZE.vergangene);
     });
 
-    test('Artikel klappen direkt unter dem Beleg auf; nur diese Karte wird höher', async ({ page }, testInfo) => {
+    for (const ansicht of ['Karten', 'Liste']) {
+        test(`${ansicht}: jede Bestellung sagt, wann die Ware kommt`, async ({ page }) => {
+            await oeffne(page);
+            if (ansicht === 'Liste') await zurListe(page);
+            const zeigt = async (id: number, ...texte: (string | RegExp)[]) => {
+                for (const text of texte) await expect(karte(page, id).getByText(text).first()).toBeVisible();
+            };
+            await zeigt(130, 'Mo, 12.10.2026', /in 7 Tagen/);
+            await zeigt(160, 'Do, 01.10.2026', /4 Tage überfällig/, 'passt sicher');
+            await zeigt(100, '28.09.2026');
+            await zeigt(110, 'Mi, 14.10.2026', /in 9 Tagen/, /ein Teil kam am 14\.09\.2026/);
+            await zeigt(150, 'Kein Termin bekannt');
+        });
+    }
+
+    test('Karte klappt auf: Belege mit Artikeln; nur diese Karte wird höher', async ({ page }, testInfo) => {
         await oeffne(page);
         const muster = karte(page, 100);
         const nachbar = karte(page, 110);
@@ -157,29 +188,77 @@ test.describe('Bestellungen – Karten', () => {
         };
         const nachbarVorher = await lage();
 
-        await muster.getByRole('button', { name: '4 Artikel von Lieferschein LS-2026-0977 anzeigen' }).click();
-        const zeile = muster.getByRole('list', { name: 'Belege der Bestellung' }).locator(':scope > li').first();
-        await expect(zeile.getByText('Rechteckrohr warmgefertigt EN 10210 100x60x5')).toBeVisible();
-        await expect(zeile.getByText('1.250,5 kg zu 1.234,56 € / 100 kg').first()).toBeVisible();
+        await aufklapper(page, 100).click();
+        const belege = muster.getByRole('list', { name: 'Lieferscheine (1)' }).locator(':scope > li');
+        await expect(muster.locator('li[data-beleg-id]')).toHaveCount(2);
+        await belege.first().getByRole('button', { name: '4 Artikel von Lieferschein LS-2026-0977 anzeigen' }).click();
+        await expect(belege.first().getByText('Rechteckrohr warmgefertigt EN 10210 100x60x5')).toBeVisible();
+        await expect(belege.first().getByText('1.250,5 kg zu 1.234,56 € / 100 kg').first()).toBeVisible();
+        await expect(muster.getByRole('group', { name: 'Gefundene Rechnung' })).toContainText('Gleicher Betrag');
         expect((await hoehen(muster))[0]).toBeGreaterThan(vorher);
         expect(await lage()).toEqual(nachbarVorher);
         await designPruefung(page, testInfo, 'karten-artikel-offen', { ganzeSeite: true });
 
-        await muster.getByRole('button', { name: '4 Artikel von Lieferschein LS-2026-0977 ausblenden' }).click();
+        await aufklapper(page, 100).click();
         expect((await hoehen(muster))[0]).toBe(vorher);
-        await expect(karte(page, 120).getByText('Keine Artikel erkannt')).toBeVisible();
     });
 
-    test('acht Belege, 40 Artikel: erst fünf, dann alle, nichts abgeschnitten', async ({ page }, testInfo) => {
+    test('acht Belege, 40 Artikel: erst fünf, dann alle; offen bleibt offen beim Wechsel zur Liste', async ({ page }, testInfo) => {
         await oeffne(page);
         const lang = karte(page, 110);
-        await lang.getByRole('button', { name: '6 weitere Belege' }).click();
-        await lang.getByRole('button', { name: /^40 Artikel von Auftragsbestätigung/ }).click();
+        await aufklapper(page, 110).click();
+        await expect(lang.locator('li[data-beleg-id]')).toHaveCount(8);
         const artikel = lang.getByRole('list', { name: 'Artikelpositionen' }).getByRole('listitem');
         await expect(artikel).toHaveCount(5);
         await designPruefung(page, testInfo, 'karten-acht-belege', { ganzeSeite: true });
+        await zurListe(page);
+        await expect(aufklapper(page, 110)).toHaveAttribute('aria-expanded', 'true');
+        await expect(artikel).toHaveCount(5);
+        await designPruefung(page, testInfo, 'liste-acht-belege', { ganzeSeite: true });
         await lang.getByRole('button', { name: 'Alle 40 anzeigen' }).click();
         await expect(artikel).toHaveCount(40);
+    });
+
+    test('Liste: in jedem Reiter lesbar, Zeilen luftig, nichts läuft heraus; die Wahl bleibt nach dem Neuladen', async ({ page }, testInfo) => {
+        await oeffne(page);
+        await zurListe(page);
+        const zeilen = page.locator('[data-kette-id]');
+        const pruefe = async (anzahl: number) => {
+            await expect(zeilen).toHaveCount(anzahl);
+            expect(Math.min(...await hoehen(zeilen))).toBeGreaterThanOrEqual(76);
+            expect(await page.locator('table').evaluateAll(alle => alle.every(t => t.parentElement!.scrollWidth <= t.parentElement!.clientWidth))).toBe(true);
+            // Keine Zelle ragt in die nächste
+            expect(await zeilen.locator('td > div, td > ul').evaluateAll(alle => alle.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent))).toEqual([]);
+        };
+        await pruefe(BESTELLT.length);
+        await designPruefung(page, testInfo, 'liste-bestellt', { ganzeSeite: true, primaerAktion: page.getByRole('button', { name: 'Rechnung suchen' }).first() });
+        await page.getByRole('tab', { name: /^Rechnung zuordnen/ }).click();
+        await expect(page.getByRole('columnheader', { name: 'Lieferung' })).toHaveCount(0);
+        await pruefe(ZUORDNEN.length);
+        await designPruefung(page, testInfo, 'liste-rechnung-zuordnen');
+        await page.getByRole('tab', { name: 'Vergangene' }).click();
+        await pruefe(VERGANGENE.length);
+        await designPruefung(page, testInfo, 'liste-vergangene');
+        await page.getByLabel('Bestellungen durchsuchen').fill('Muster');
+        await expect(page.locator('[data-fundort]').first()).toBeVisible();
+        await designPruefung(page, testInfo, 'liste-suche', { ganzeSeite: true });
+        await page.reload();
+        await expect(page.getByRole('radio', { name: 'Liste' })).toHaveAttribute('aria-checked', 'true');
+        await expect(page.getByRole('table').first()).toBeVisible();
+    });
+
+    test('Liste: Ablegen setzt den Fokus auf die nächste Zeile, Zurückholen klappt', async ({ page }) => {
+        await oeffne(page);
+        await zurListe(page);
+        await page.getByRole('button', { name: 'Weitere Aktionen für Muster Stahl GmbH' }).click();
+        await page.getByRole('menuitem', { name: 'Ablegen' }).click();
+        await expect(karte(page, 100)).toHaveCount(0);
+        await expect(page.getByRole('button', { name: `Weitere Aktionen für ${LANG}` })).toBeFocused();
+        await page.getByRole('tab', { name: 'Vergangene' }).click();
+        await karte(page, 100).getByRole('button', { name: 'Zurückholen' }).click();
+        await expect(karte(page, 100)).toHaveCount(0);
+        await page.getByRole('tab', { name: /^Bestellt\s*7$/ }).click();
+        await expect(karte(page, 100)).toBeVisible();
     });
 
     test('Menü mit der Tastatur: Pfeile, Escape gibt den Fokus zurück, Enter legt ab', async ({ page }, testInfo) => {
@@ -200,7 +279,7 @@ test.describe('Bestellungen – Karten', () => {
         await expect(page.getByRole('menuitem', { name: 'Ablegen' })).toBeFocused();
         await page.keyboard.press('Enter');
         await expect(karte(page, 100)).toHaveCount(0);
-        await expect(page.getByRole('tab', { name: /^Bestellt\s*5$/ })).toBeVisible();
+        await expect(page.getByRole('tab', { name: /^Bestellt\s*6$/ })).toBeVisible();
         await expect(page.getByRole('button', { name: `Weitere Aktionen für ${LANG}` })).toBeFocused();
         await designPruefung(page, testInfo, 'karten-abgelegt-meldung');
 
@@ -220,7 +299,7 @@ test.describe('Bestellungen – Karten', () => {
         await karte(page, 100).getByRole('button', { name: 'Zurückholen' }).click();
         await expect(page.getByText('Bestellung von Muster Stahl GmbH zurückgeholt.')).toBeVisible();
         await expect(karte(page, 100)).toHaveCount(0);
-        await page.getByRole('tab', { name: /^Bestellt\s*6$/ }).click();
+        await page.getByRole('tab', { name: /^Bestellt\s*7$/ }).click();
         await expect(karte(page, 100)).toBeVisible();
     });
 
@@ -247,7 +326,7 @@ test.describe('Bestellungen – Karten', () => {
 
     test('Info-Knöpfe am Rand bleiben im Bild', async ({ page }, testInfo) => {
         await oeffne(page);
-        // Karte ganz rechts in der ersten Reihe ist der Härtefall; „Rechnung gefunden“ steht hier in der zweiten
+        await aufklapper(page, 160).click();
         await page.getByRole('button', { name: 'Mehr zu: Rechnung gefunden' }).last().click();
         await expect(page.getByText(/vergleicht Nummern, Betrag, Artikel und Datum/)).toBeVisible();
         await designPruefung(page, testInfo, 'karten-info-rechnung-gefunden');
@@ -275,7 +354,10 @@ test.describe('Bestellungen – Karten', () => {
         await expect(karte(page, 200).locator('[data-fundort]')).toHaveText('Rechnung zuordnen');
         await expect(page.getByRole('region', { name: 'Vergangene' }).locator('[data-kette-id="300"]')).toBeVisible();
         const alle = await hoehen(page.locator('[data-kette-id]'));
-        expect(new Set(alle).size, `Höhen: ${alle}`).toBe(1);
+        // Gleich hoch je Abschnitt
+        const laufende = await hoehen(laufend.locator('[data-kette-id]'));
+        expect(new Set(laufende).size, `Höhen: ${laufende}`).toBe(1);
+        expect(Math.max(...alle)).toBeLessThanOrEqual(GRENZE.bestellt);
         await designPruefung(page, testInfo, 'karten-suche', { ganzeSeite: true });
     });
 });

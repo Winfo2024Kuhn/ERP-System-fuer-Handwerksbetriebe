@@ -35,7 +35,7 @@ export function KartenMenue({ lieferant, gesperrt, onSuchen, onHochladen, onHinz
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="sm" disabled={gesperrt} data-karten-menue=""
-                    aria-label={`Weitere Aktionen für ${lieferant}`} title="Weitere Aktionen" className="ml-auto h-8 w-8 p-0 text-slate-600 hover:text-rose-700">
+                    aria-label={`Weitere Aktionen für ${lieferant}`} title="Weitere Aktionen" className="h-9 w-9 shrink-0 p-0 text-slate-600 hover:text-rose-700">
                     <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
                 </Button>
             </DropdownMenuTrigger>

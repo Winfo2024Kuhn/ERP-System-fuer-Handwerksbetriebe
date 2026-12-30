@@ -5,7 +5,9 @@ import { teileNachAlter } from './bestellungenListe';
 import { ladeStand } from './bestellungenNachladen';
 import { MehrLadenInfo } from './bestellungenInfos';
 import { OFFENE_TABS, type OffenerTab } from './bestellungenTabs';
-import { KartenFehler, KartenLaden, KartenLeer, KartenRaster, type KartenUmfeld } from './KartenRaster';
+import { BestellungenLaden, BestellungsAnsicht } from './BestellungsAnsicht';
+import { ListeLeer, ListenFehler } from './ListenHinweise';
+import type { BestellungsUmfeld } from './umfeld';
 import type { DokumentenKette } from './ketteTypen';
 import { SammelAblegen } from './SammelAblegen';
 import type { SammelText } from './useBestellungsAktionen';
@@ -18,7 +20,7 @@ const anzahlText = (geladen: number, gesamt: number) => (geladen >= gesamt ? `${
 interface Props {
     tab: OffenerTab;
     uebersicht: Uebersicht;
-    umfeld: KartenUmfeld;
+    umfeld: BestellungsUmfeld;
     sammelLaeuft: boolean;
     onAlleAblegen: (ketten: DokumentenKette[], text: SammelText) => void;
 }
@@ -32,17 +34,17 @@ export function OffeneListe({ tab, uebersicht, umfeld, sammelLaeuft, onAlleAbleg
     const ketten = daten?.[angaben.gruppe];
     const teile = useMemo(() => (tab === 'zuordnen' ? { aktuell: ketten ?? [], aelter: [] } : teileNachAlter(ketten ?? [], umfeld.heute)), [ketten, tab, umfeld.heute]);
 
-    if (!daten || !ketten) return fehler ? <KartenFehler text={fehler} onNeuLaden={neuLaden} /> : <KartenLaden />;
+    if (!daten || !ketten) return fehler ? <ListenFehler text={fehler} onNeuLaden={neuLaden} /> : <BestellungenLaden ansicht={umfeld.ansicht} />;
 
     const stand = ladeStand(daten, angaben.gruppe, umfeld.heute);
     if (ketten.length === 0) {
-        if (stand.gesamt === 0) return <KartenLeer titel={angaben.leer} />;
+        if (stand.gesamt === 0) return <ListeLeer titel={angaben.leer} />;
         // Alles Geladene ist abgelegt, der Server hat aber noch mehr: Das Neuladen bringt den Rest
-        if (fehler) return <KartenFehler text={fehler} onNeuLaden={neuLaden} />;
-        if (laedt) return <KartenLaden />;
+        if (fehler) return <ListenFehler text={fehler} onNeuLaden={neuLaden} />;
+        if (laedt) return <BestellungenLaden ansicht={umfeld.ansicht} />;
     }
     const altGesamt = stand.alt?.gesamt ?? 0;
-    const raster = (liste: DokumentenKette[]) => <KartenRaster {...umfeld} karten={liste.map(kette => ({ kette, ort: tab }))} />;
+    const zeige = (liste: DokumentenKette[], name: string) => <BestellungsAnsicht {...umfeld} name={name} eintraege={liste.map(kette => ({ kette, ort: tab }))} />;
     const sammel = (art: 'angebote' | 'bestellungen') => (
         <SammelAblegen art={art} geladen={teile.aelter.length} gesamt={altGesamt} laeuft={sammelLaeuft} onAblegen={text => onAlleAblegen(teile.aelter, text)} />
     );
@@ -59,7 +61,7 @@ export function OffeneListe({ tab, uebersicht, umfeld, sammelLaeuft, onAlleAbleg
                         </h2>
                         {sammel('bestellungen')}
                     </div>
-                    {raster(teile.aelter)}
+                    {zeige(teile.aelter, 'Seit über 2 Monaten keine Rechnung')}
                 </section>
             )}
             {teile.aktuell.length > 0 ? (
@@ -67,7 +69,7 @@ export function OffeneListe({ tab, uebersicht, umfeld, sammelLaeuft, onAlleAbleg
                     {tab === 'bestellt' && teile.aelter.length > 0 && (
                         <h2 className="text-sm font-semibold text-slate-700">Aktuell ({anzahlText(teile.aktuell.length, stand.gesamt - altGesamt)})</h2>
                     )}
-                    {raster(teile.aktuell)}
+                    {zeige(teile.aktuell, angaben.label)}
                 </section>
             ) : tab === 'angebote' && <p className="text-sm text-slate-500">Keine neueren Angebote.</p>}
             {tab === 'angebote' && teile.aelter.length > 0 && (
@@ -85,7 +87,7 @@ export function OffeneListe({ tab, uebersicht, umfeld, sammelLaeuft, onAlleAbleg
                         </button>
                         {sammel('angebote')}
                     </div>
-                    {aeltereOffen && <div id="aeltere-angebote" className="border-t border-slate-100 p-4">{raster(teile.aelter)}</div>}
+                    {aeltereOffen && <div id="aeltere-angebote" className="border-t border-slate-100 p-4">{zeige(teile.aelter, 'Ältere Angebote')}</div>}
                 </section>
             )}
             {!stand.vollstaendig && (
