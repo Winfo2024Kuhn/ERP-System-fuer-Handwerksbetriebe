@@ -6,6 +6,8 @@ import org.example.kalkulationsprogramm.service.lieferantbankverbindung.Bankverb
 import org.example.kalkulationsprogramm.service.offeneposten.EingangsrechnungAnzeige;
 import org.example.kalkulationsprogramm.service.offeneposten.EingangsrechnungBezahlung;
 import org.example.kalkulationsprogramm.service.offeneposten.RechnungsGenehmigungRecht;
+import org.example.kalkulationsprogramm.service.wareneingang.RechnungsRueckstellung;
+import org.mockito.Mockito;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -24,5 +26,11 @@ public class OffenePostenBausteine {
     @Bean
     Clock clock() {
         return Clock.systemDefaultZone();
+    }
+
+    /** Nichts ist zurückgestellt; das Rechnen prüft {@code RechnungsRueckstellungTest}. */
+    @Bean
+    RechnungsRueckstellung rechnungsRueckstellung() {
+        return Mockito.mock(RechnungsRueckstellung.class);
     }
 }

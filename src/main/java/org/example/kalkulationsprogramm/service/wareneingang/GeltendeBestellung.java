@@ -1,17 +1,22 @@
 package org.example.kalkulationsprogramm.service.wareneingang;
 
 import java.util.ArrayDeque;
+import java.util.Collection;
 import java.util.Deque;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentErsetzungRepository;
 import org.example.kalkulationsprogramm.repository.LieferungRepository;
 import org.example.kalkulationsprogramm.service.fassung.Fassungen;
+import org.example.kalkulationsprogramm.service.fassung.Fassungen.Beleg;
 import org.example.kalkulationsprogramm.service.fassung.Fassungen.Nachfolger;
 import org.springframework.stereotype.Component;
 
@@ -36,15 +41,33 @@ class GeltendeBestellung {
     Optional<Bestellung> zu(Long lieferungId) {
         List<LieferantDokument> direkt = verknuepfteAbs(lieferungId);
         Map<Long, LieferantDokument> alle = mitVerknuepften(direkt);
-        Map<Long, Nachfolger> nachfolger =
-                Fassungen.nachfolgerVon(alle.values(), ersetzungen.bestaetigte(alle.keySet()));
-        List<Long> geltende = direkt.stream().map(d -> Fassungen.geltende(d.getId(), nachfolger)).distinct().toList();
+        return entscheide(direkt.stream().map(LieferantDokument::getId).toList(),
+                alle.values().stream().map(Beleg::von).toList(), ersetzungen.bestaetigte(alle.keySet()))
+                .map(auswahl -> new Bestellung(alle.get(auswahl.geltende()),
+                        auswahl.fassungen().stream().map(alle::get).toList()));
+    }
+
+    /** @param fassungen IDs aller Fassungen, auch der geltenden, in der Reihenfolge der Kette */
+    record Auswahl(Long geltende, Set<Long> fassungen) {
+    }
+
+    /**
+     * Die Regel ohne Datenbank, für einzelne Lieferungen und für ganze Listen dieselbe.
+     *
+     * @param direkt     die ABs unmittelbar am Dokument
+     * @param kette      diese und alle, die über andere ABs mit ihnen verbunden sind
+     * @param bestaetigt bestätigte Ersetzungen, alt → neu
+     */
+    static Optional<Auswahl> entscheide(Collection<Long> direkt, Collection<Beleg> kette, Map<Long, Long> bestaetigt) {
+        Map<Long, Nachfolger> nachfolger = Fassungen.nachfolger(kette, bestaetigt);
+        List<Long> geltende = direkt.stream().map(id -> Fassungen.geltende(id, nachfolger)).distinct().toList();
         if (geltende.size() != 1) {
             return Optional.empty();
         }
         Long id = geltende.getFirst();
-        return Optional.of(new Bestellung(alle.get(id), alle.values().stream()
-                .filter(d -> id.equals(Fassungen.geltende(d.getId(), nachfolger))).toList()));
+        return Optional.of(new Auswahl(id, kette.stream().map(Beleg::id)
+                .filter(b -> id.equals(Fassungen.geltende(b, nachfolger)))
+                .collect(Collectors.toCollection(LinkedHashSet::new))));
     }
 
     /** Die ABs selbst und alle, die über andere ABs mit ihnen verbunden sind. */

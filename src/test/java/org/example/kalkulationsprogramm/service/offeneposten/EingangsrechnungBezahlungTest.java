@@ -19,6 +19,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.example.kalkulationsprogramm.dto.offeneposten.ZurueckgestelltDto;
+import org.example.kalkulationsprogramm.service.wareneingang.RechnungsRueckstellung;
 import org.example.kalkulationsprogramm.domain.Abteilung;
 import org.example.kalkulationsprogramm.domain.BankverbindungQuelle;
 import org.example.kalkulationsprogramm.domain.LieferantBankverbindung;
@@ -50,6 +52,7 @@ class EingangsrechnungBezahlungTest {
     private AnmeldeCodes anmeldeCodes;
     private LieferantDokumentZugriffService zugriff;
     private EingangsrechnungBezahlung bezahlung;
+    private RechnungsRueckstellung rueckstellung;
     private LieferantGeschaeftsdokument gd;
     private final Map<Long, LieferantGeschaeftsdokument> bestand = new HashMap<>();
     private LieferantBankverbindung konto;
@@ -62,8 +65,9 @@ class EingangsrechnungBezahlungTest {
         var recht = new RechnungsGenehmigungRecht(anmeldeCodes, mock(FrontendUserProfileService.class));
         Clock clock = Clock.fixed(HEUTE.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
         BankverbindungenJeLieferant verbindungen = mock(BankverbindungenJeLieferant.class);
+        rueckstellung = mock(RechnungsRueckstellung.class);
         bezahlung = new EingangsrechnungBezahlung(repository, zugriff, recht, mock(EingangsrechnungAnzeige.class),
-                verbindungen, clock);
+                verbindungen, rueckstellung, clock);
         rechte(true, true);
         konto = new LieferantBankverbindung();
         konto.setId(9L);
@@ -209,6 +213,26 @@ class EingangsrechnungBezahlungTest {
         assertThat(ergebnis.anzahl()).isZero();
         assertThat(ergebnis.uebersprungen()).isEqualTo(1);
         assertThat(gd.getBezahlt()).isFalse();
+    }
+
+    /** Gesammelt nie, einzeln schon: Sonst verfiele womöglich der Skonto. */
+    @Test
+    void zurueckgestellteWerdenGesammeltUebersprungenEinzelnAberBezahlt() {
+        rechnung(2);
+        when(rueckstellung.fuer(any())).thenReturn(Map.of(2L, new ZurueckgestelltDto(
+                ZurueckgestelltDto.Grund.WARE_FEHLT, "2 Stk Rohr 60,3 fehlen (Lieferschein 4711).", 5L)));
+
+        SammelBezahltErgebnis ergebnis = bezahlung.bezahltSammel(new SammelBezahltAnfrage(HEUTE, List.of(
+                new SammelBezahltAnfrage.Posten(1L, BigDecimal.TEN),
+                new SammelBezahltAnfrage.Posten(2L, BigDecimal.TEN))), "t", null);
+
+        assertThat(ergebnis.anzahl()).isEqualTo(1);
+        assertThat(ergebnis.uebersprungen()).isEqualTo(1);
+        assertThat(bestand.get(2L).getBezahlt()).isNotEqualTo(Boolean.TRUE);
+
+        when(repository.findById(2L)).thenReturn(Optional.of(bestand.get(2L)));
+        bezahlung.setzeBezahlt(2L, new BezahltAnfrage(true, null), "t", null);
+        assertThat(bestand.get(2L).getBezahlt()).isTrue();
     }
 
     private LieferantGeschaeftsdokument rechnung(long id) {

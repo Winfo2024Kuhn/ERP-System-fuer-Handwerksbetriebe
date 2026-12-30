@@ -14,7 +14,7 @@ import { BAUVORHABEN, DUMMY_AUSGANGSDOKUMENT, DUMMY_EINGANGSRECHNUNG, DUMMY_NACH
  * Vier messbare Zielwerte (Kontext-Log, Auftrag an Task 3 nach dem
  * Design-Review von Abschnitt 2):
  *   1. main.scrollWidth - main.clientWidth === 0 bei pc-14zoll (heute 43px,
- *      verursacht vom Knopfblock der Kopfzeile) -- auf allen sieben Reitern.
+ *      verursacht vom Knopfblock der Kopfzeile) -- auf allen acht Reitern.
  *   2. "mit Anfrage zusammenfuehren" (und "Bearbeiten") liegen vollstaendig
  *      innerhalb der Kopf-Karte, bei 1440 und 1920.
  *   3. Reiterleiste: kein horizontaler Ueberlauf (scrollWidth <= clientWidth)
@@ -50,7 +50,7 @@ import { BAUVORHABEN, DUMMY_AUSGANGSDOKUMENT, DUMMY_EINGANGSRECHNUNG, DUMMY_NACH
  * damit der Hinweistext -- Zeile 1624 -- ueberhaupt erscheint).
  */
 
-/** Die sieben Reiter-Knoepfe -- gefunden ueber den unveraenderten Anker "Zeiten". */
+/** Die acht Reiter-Knoepfe -- gefunden ueber den unveraenderten Anker "Zeiten". */
 function reiterContainer(page: Page) {
     return page.getByRole('button', { name: /^Zeiten/ }).locator('xpath=..');
 }
@@ -88,16 +88,16 @@ test.describe('Projekt-Detailseite im schlimmsten Fall: Kopfzeile und Reiterleis
         // (a) Reiterleiste: kein horizontaler Ueberlauf (scrollWidth <=
         // clientWidth -- Auftrag Task 3, Punkt 3), kein Reiter verschwindet,
         // und -- verschaerft in der Nacharbeit Abschnitt 4, Punkt 2 -- alle
-        // sieben Reiter stehen bei 1440 auf DERSELBEN y-Position. Bis
+        // acht Reiter stehen bei 1440 auf DERSELBEN y-Position. Bis
         // Abschnitt 3 durfte "Tagebuch" allein in eine zweite Zeile rutschen
         // (Design-Review Abschnitt 3: 916px verfuegbar, 978px Bedarf, 62px
         // fehlten); die Trennlinie lag dadurch unter beiden Zeilen und der
         // rose Unterstrich des aktiven Reiters schwebte mitten in der Karte.
-        // gap-2 -> gap-1 und px-3 -> px-2 (siehe ProjektEditor.tsx) senken den
-        // Bedarf auf 899px -- damit reicht eine Zeile.
+        // Enge Abstaende und unter 1800px keine Symbole (siehe
+        // ProjektEditor.tsx) -- damit reicht eine Zeile auch fuer acht Reiter.
         const container = reiterContainer(page);
         const tabButtons = container.getByRole('button');
-        await expect(tabButtons, 'Erwartet genau sieben Reiter-Knoepfe').toHaveCount(7);
+        await expect(tabButtons, 'Erwartet genau acht Reiter-Knoepfe').toHaveCount(8);
         for (const button of await tabButtons.all()) {
             await expect(button).toBeVisible();
         }
@@ -119,7 +119,7 @@ test.describe('Projekt-Detailseite im schlimmsten Fall: Kopfzeile und Reiterleis
             ).toBeLessThanOrEqual(containerBox.x + containerBox.width + 2);
         }
         // Verschaerfte Zusicherung (Nacharbeit Abschnitt 4, Punkt 2): alle
-        // sieben y-Werte muessen (bis auf Sub-Pixel-Rundung) gleich sein --
+        // acht y-Werte muessen (bis auf Sub-Pixel-Rundung) gleich sein --
         // vorher war "nichts verschwindet" die Abnahme, jetzt "eine Zeile".
         const yWerte = tabBoxen.map((b) => b!.y);
         const yAbweichung = Math.max(...yWerte) - Math.min(...yWerte);
@@ -128,7 +128,7 @@ test.describe('Projekt-Detailseite im schlimmsten Fall: Kopfzeile und Reiterleis
         );
         expect(
             yAbweichung,
-            `Reiterleiste ist nicht einzeilig -- y-Werte der sieben Reiter: ${yWerte.map((y) => y.toFixed(1)).join(', ')}`,
+            `Reiterleiste ist nicht einzeilig -- y-Werte der acht Reiter: ${yWerte.map((y) => y.toFixed(1)).join(', ')}`,
         ).toBeLessThanOrEqual(2);
 
         // Reiterleiste darf kein verstecktes Scrollen zurueckbekommen
@@ -199,10 +199,10 @@ test.describe('Projekt-Detailseite im schlimmsten Fall: Kopfzeile und Reiterleis
             primaerAktion: bearbeitenButton,
         });
 
-        // Spec-Abnahme Punkt 1: main hat auf JEDEM der sieben Reiter keinen
-        // Ueberstand -- "auf allen sieben Reitern gleich, mit und ohne Daten"
+        // Spec-Abnahme Punkt 1: main hat auf JEDEM der acht Reiter keinen
+        // Ueberstand -- "auf allen acht Reitern gleich, mit und ohne Daten"
         // (Spec-Befund 1). Jeden Reiter einmal anklicken und main messen.
-        const reiterNamen = [/^Zeiten/, /^Material/, /^E-Mails/, /^Geschäftsdokumente/, /^Dateien/, /^Beschreibung/, /^Tagebuch/];
+        const reiterNamen = [/^Zeiten/, /^Material/, /^Wareneingang$/, /^E-Mails/, /^Geschäftsdokumente/, /^Dateien/, /^Beschreibung/, /^Tagebuch/];
         for (const name of reiterNamen) {
             await container.getByRole('button', { name }).click();
             const ueberstand = await page.locator('main').evaluate((el) => el.scrollWidth - el.clientWidth);
@@ -318,7 +318,7 @@ test.describe('Projekt-Reiterleiste: Messung mit zweistelligen Zaehlern (kein Fi
 
         // Kein Fix -- nur die Nicht-Regressions-Garantien bleiben Pflicht:
         // kein Reiter verschwindet, kein seitliches Verstecken.
-        await expect(tabButtons, 'Erwartet weiterhin genau sieben Reiter-Knoepfe').toHaveCount(7);
+        await expect(tabButtons, 'Erwartet weiterhin genau acht Reiter-Knoepfe').toHaveCount(8);
         for (const button of await tabButtons.all()) {
             await expect(button).toBeVisible();
         }

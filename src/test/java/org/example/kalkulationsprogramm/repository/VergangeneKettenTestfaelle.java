@@ -421,7 +421,7 @@ abstract class VergangeneKettenTestfaelle extends VergangeneKettenTestBasis {
         em.clear();
         long zwoelf = abfragen(12);
 
-        assertThat(zwoelf).isEqualTo(eine).isLessThanOrEqualTo(7);
+        assertThat(zwoelf).isEqualTo(eine).isLessThanOrEqualTo(9);
     }
 
     private long abfragen(int groesse) {

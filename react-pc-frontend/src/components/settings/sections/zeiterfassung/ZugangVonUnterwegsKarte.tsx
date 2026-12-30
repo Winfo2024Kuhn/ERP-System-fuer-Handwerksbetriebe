@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { AlertTriangle, Globe } from 'lucide-react';
 import { KartenFuss } from '../../../themen/KartenFuss';
-import { AuswahlKarten } from '../../AuswahlKarten';
+import { AuswahlKarten } from '../../../ui/auswahl-karten';
 import { EinstellungsKarte } from '../../EinstellungsKarte';
 import type { Einstellung } from '../../useEinstellung';
 import { useEntwurf } from '../../useEntwurf';

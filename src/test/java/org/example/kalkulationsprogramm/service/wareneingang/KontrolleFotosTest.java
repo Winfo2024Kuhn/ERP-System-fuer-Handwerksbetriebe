@@ -8,10 +8,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 import java.util.stream.Stream;
-import org.example.kalkulationsprogramm.domain.LieferantBild;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantReklamation;
-import org.example.kalkulationsprogramm.domain.WareneingangFoto;
 import org.example.kalkulationsprogramm.dto.WareneingangDto.KontrolleErgebnis;
 import org.example.kalkulationsprogramm.dto.WareneingangDto.PositionEingabe;
 import org.junit.jupiter.api.AfterEach;
@@ -93,23 +91,6 @@ class KontrolleFotosTest extends WareneingangTestBasis {
         }
         erwarte(HttpStatus.BAD_REQUEST, "20", () -> fotos.speichere(max, id, UUID.randomUUID(), null, foto()));
         assertThat(dateien()).isEqualTo(20);
-    }
-
-    /** Löscht das Büro die Reklamation, bleiben Kontrolle und Foto-Eintrag ohne Verweis stehen. */
-    @Test
-    void geloeschteReklamationLaesstDieKontrolleStehen() throws Exception {
-        KontrolleErgebnis k = mitMangelUndKorrektur();
-        fotos.speichere(max, k.kontrolle().id(), UUID.randomUUID(), k.positionen().getFirst().id(), foto());
-        tx.executeWithoutResult(s -> em.remove(em.find(LieferantReklamation.class, k.kontrolle().reklamationId())));
-
-        LieferantBild amFoto = tx.execute(s -> em.createQuery("FROM WareneingangFoto", WareneingangFoto.class)
-                .getSingleResult().getBild());
-        assertThat(amFoto).isNull();
-        assertThat(zaehle("WareneingangKontrolle")).isEqualTo(1);
-        fotos.speichere(max, k.kontrolle().id(), UUID.randomUUID(), k.positionen().getFirst().id(), foto());
-        LieferantReklamation amBild = tx.execute(s -> em.createQuery("FROM LieferantBild", LieferantBild.class)
-                .getSingleResult().getReklamation());
-        assertThat(amBild).isNull();
     }
 
     private KontrolleErgebnis mitMangelUndKorrektur() {

@@ -33,6 +33,26 @@ public interface LieferantDokumentProjektAnteilRepository extends JpaRepository<
     @Query("SELECT DISTINCT pa.dokument.id FROM LieferantDokumentProjektAnteil pa WHERE pa.dokument.id IN :dokumentIds")
     List<Long> findZugeordneteDokumentIds(@Param("dokumentIds") Collection<Long> dokumentIds);
 
+    /** Projekte vieler Dokumente, nur mit dem Namen. Kostenstellen fehlen. */
+    @Query("SELECT d.id AS dokumentId, p.id AS projektId, p.bauvorhaben AS bauvorhaben "
+            + "FROM LieferantDokumentProjektAnteil pa JOIN pa.dokument d JOIN pa.projekt p "
+            + "WHERE d.id IN :dokumentIds ORDER BY pa.id")
+    List<DokumentProjekt> findeProjekte(@Param("dokumentIds") Collection<Long> dokumentIds);
+
+    interface DokumentProjekt {
+        Long getDokumentId();
+
+        Long getProjektId();
+
+        String getBauvorhaben();
+    }
+
+    /** Nicht ausgeblendete Rechnungen, die ganz oder teilweise auf dieses Projekt gehen. */
+    @Query("SELECT DISTINCT d.id FROM LieferantDokumentProjektAnteil pa JOIN pa.dokument d "
+            + "WHERE pa.projekt.id = :projektId AND d.ausgeblendet = false "
+            + "AND d.typ = org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.RECHNUNG")
+    List<Long> findeRechnungIds(@Param("projektId") Long projektId);
+
     /**
      * Findet alle Projekt-Anteile für ein bestimmtes Dokument.
      */

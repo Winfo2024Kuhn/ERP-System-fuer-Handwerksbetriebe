@@ -13,6 +13,7 @@ import java.util.stream.Stream;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.dto.Bestellung.BestellungsUebersichtDto;
+import org.example.kalkulationsprogramm.dto.Bestellung.DokumentRef;
 import org.example.kalkulationsprogramm.dto.Bestellung.DokumentenKette;
 import org.example.kalkulationsprogramm.dto.Bestellung.KettenVorschlagDto;
 import org.example.kalkulationsprogramm.dto.Bestellung.RechnungsVorschlagDto;
@@ -25,6 +26,7 @@ import org.example.kalkulationsprogramm.service.bestelluebersicht.KettenBereich;
 import org.example.kalkulationsprogramm.service.bestelluebersicht.KettenHinweise;
 import org.example.kalkulationsprogramm.service.bestelluebersicht.PositionenZaehler;
 import org.example.kalkulationsprogramm.service.fassung.FassungsVorschlagService;
+import org.example.kalkulationsprogramm.service.wareneingang.LieferungsstandKennzeichen;
 import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
@@ -72,6 +74,7 @@ public class BestellungsUebersichtService {
     private final RechnungsVorschlagService rechnungsVorschlagService;
     private final KettenVorschlagService kettenVorschlagService;
     private final PositionenZaehler positionenZaehler;
+    private final LieferungsstandKennzeichen lieferungsstand;
     private final KettenHinweise hinweise;
 
     /**
@@ -128,8 +131,10 @@ public class BestellungsUebersichtService {
                 .toList(), umfeld);
         List<DokumentenKette> abgeschlossenFertig = hinweise.mitGutschriftVorschlaegen(
                 hinweise.mitFassungsVorschlaegen(abgeschlossenGekuerzt, umfeld), bestand, speicher);
-        positionenZaehler.trageEin(Stream.of(offenGekuerzt, laufendFertig, abgeschlossenFertig)
-                .flatMap(List::stream).flatMap(KettenHinweise::gezeigteBelege).toList());
+        List<DokumentRef> gezeigteBelege = Stream.of(offenGekuerzt, laufendFertig, abgeschlossenFertig)
+                .flatMap(List::stream).flatMap(KettenHinweise::gezeigteBelege).toList();
+        positionenZaehler.trageEin(gezeigteBelege);
+        lieferungsstand.trageEin(gezeigteBelege);
         return new BestellungsUebersichtDto(offenGekuerzt, laufendFertig, abgeschlossenFertig, gesamt);
     }
 

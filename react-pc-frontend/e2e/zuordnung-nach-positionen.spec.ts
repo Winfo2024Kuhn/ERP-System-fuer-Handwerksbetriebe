@@ -1,6 +1,7 @@
 import type { Locator, Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { stubbeOffeneBelege } from './hilfen/api';
+import { stubbeWareneingang } from './hilfen/wareneingang';
 import { designPruefung, keinHorizontalerUeberlauf } from './hilfen/design';
 
 /**
@@ -179,6 +180,7 @@ async function stubApi(page: Page, optionen: Optionen, mitschrift: { pfad: strin
 
 async function oeffneZuordnung(page: Page) {
     await stubbeOffeneBelege(page);
+    await stubbeWareneingang(page);
     await page.goto('/bestellungen');
     await expect(page.getByRole('heading', { name: 'BESTELLUNGEN' })).toBeVisible();
     await page.getByRole('tab', { name: /^Rechnung zuordnen/ }).click();
@@ -436,6 +438,7 @@ test.describe('Rechnung nach Positionen auf Projekte aufteilen', () => {
             ],
         }, mitschrift);
         await stubbeOffeneBelege(page);
+        await stubbeWareneingang(page);
         await page.goto('/bestellungen');
         await expect(page.getByRole('heading', { name: 'BESTELLUNGEN' })).toBeVisible();
         await page.getByRole('tab', { name: /^Rechnung zuordnen/ }).click();

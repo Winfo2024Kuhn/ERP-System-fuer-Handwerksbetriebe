@@ -11,6 +11,7 @@
 --   demo-laufend.sql            laufende Projekte mit Dokumentkette, Tagebuch, Dateien, E-Mails
 --   demo-anfragen.sql           drei Anfragen mit Angebot, Notizen, Datei, E-Mails
 --   demo-einkauf.sql            Lieferantenrechnungen, Lieferanten-Mails, Ansprechpartner
+--   demo-wareneingang.sql       Lieferungen mit Kontrolle, Reklamation, Fotos und Verlauf
 --   demo-kostenstellen.sql      Rechnungen auf Kostenstellen (Werkstatt, Werkzeug, Maschinen, Lager)
 --   demo-termine.sql            Termine im Kalender (PC und Handy-App)
 --   demo-zeiten-auffuellen.sql  Arbeitstage der Zeitkonten bis gestern

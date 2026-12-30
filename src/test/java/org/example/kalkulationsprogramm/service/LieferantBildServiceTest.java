@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -16,15 +17,18 @@ import org.example.kalkulationsprogramm.domain.LieferantReklamation;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.repository.LieferantBildRepository;
+import org.example.kalkulationsprogramm.repository.WareneingangFotoRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.server.ResponseStatusException;
 
 @ExtendWith(MockitoExtension.class)
 class LieferantBildServiceTest {
@@ -33,6 +37,8 @@ class LieferantBildServiceTest {
     LieferantBildRepository repository;
     @Mock
     LieferantDateiablage dateiablage;
+    @Mock
+    WareneingangFotoRepository wareneingangFotos;
     @InjectMocks
     LieferantBildService service;
 
@@ -109,6 +115,19 @@ class LieferantBildServiceTest {
         assertThat(service.loesche(7L, 5L)).isTrue();
         verify(dateiablage).loescheBild(bild);
         verify(repository).delete(bild);
+    }
+
+    @Test
+    void bildEinerWareneingangskontrolleBleibt() {
+        when(repository.findById(5L)).thenReturn(Optional.of(bild(5L, lieferant(7L), "a.jpg")));
+        when(wareneingangFotos.existsByBild_Id(5L)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.loesche(7L, 5L)).isInstanceOfSatisfying(ResponseStatusException.class,
+                e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+
+        verify(dateiablage, never()).loescheBild(any());
+        verify(repository, never()).delete(any());
+        assertThat(service.loesche(8L, 5L)).as("fremder Lieferant erfährt nichts").isFalse();
     }
 
     private static Lieferanten lieferant(Long id) {

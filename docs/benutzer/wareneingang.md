@@ -29,7 +29,7 @@ Beispiel: Vier Rohre sind geliefert, eines ist verbogen.
 3. Kurz dazuschreiben, was los ist, zum Beispiel „1 Rohr verbogen“, und „Foto aufnehmen“.
 4. „Übernehmen“, danach unten „Ware annehmen (1 Mangel)“.
 
-Das Büro findet die Reklamation beim Lieferanten im Reiter „Reklamationen“. An den Lieferanten geht nichts von selbst raus, das verschickt das Büro (siehe [Lieferanten](lieferanten.md#reklamation-an-einen-lieferanten)).
+Das Büro sieht die Lieferung sofort unter **Bestellungen**, Reiter „Wareneingang“, und die Rechnung dazu wird zurückgestellt. An den Lieferanten geht nichts von selbst raus, das verschickt das Büro (siehe [Lieferanten](lieferanten.md#reklamation-an-einen-lieferanten)).
 
 Fotos zur ganzen Lieferung, etwa von der Palette, kannst du unter der Liste hinzufügen. Mehr als 20 Fotos je Lieferung gehen nicht.
 
@@ -53,9 +53,35 @@ Gelbe Hinweise stehen oben unter „Bitte genau ansehen“:
 
 ## Schon kontrolliert
 
-Jede Lieferung wird einmal kontrolliert. War jemand schneller, siehst du, wer es war, wann und mit welchem Ergebnis. Gab es einen Mangel, führt „Reklamation ansehen“ dorthin. Eine gespeicherte Kontrolle lässt sich am Handy nicht mehr ändern. Ist dir etwas durchgegangen, sag im Büro Bescheid.
+Jede Lieferung wird einmal kontrolliert. War jemand schneller, siehst du, wer es war, wann und mit welchem Ergebnis. Gab es einen Mangel, führt „Reklamation ansehen“ dorthin. Eine gespeicherte Kontrolle lässt sich am Handy nicht mehr ändern. Ist dir etwas durchgegangen, sag im Büro Bescheid. Dort lässt sie sich berichtigen.
 
 Hat das Büro den Lieferschein inzwischen berichtigt, sagt die App das und ordnet deine Eingaben neu zu. Prüf sie dann noch einmal. Findet sie die Position zu einem Foto nicht mehr, gehört das Foto zur ganzen Lieferung, und die App weist darauf hin.
+
+## Im Büro: ansehen und klären
+
+Unter **Projektmanagement → Bestellungen**, Reiter „Wareneingang“, steht jede Lieferung mit Prüfer und Ergebnis. Offene Reklamationen und ungeprüfte Ware stehen oben. Ungeprüfte Lieferungen, die älter als 60 Tage sind, findest du über die Suche.
+
+Beispiel: 10 Rohre bestellt, 8 gekommen. Ein Klick auf die Zeile zeigt „2 von 10 Stk Rohr 60,3 fehlen. Reklamation offen.“ und darunter „Die Rechnung RE-4711 ist zurückgestellt.“ Was gepasst hat, ist zusammengefasst und klappt auf Klick auf. Lieferschein, Auftragsbestätigung und Rechnung öffnest du gleich daneben.
+
+**Mangel klären:** Der Knopf steht neben dem Ergebnis. Wähl aus, wie es ausgegangen ist:
+
+- **„Nachgeliefert“:** Die fehlende oder richtige Ware ist inzwischen da.
+- **„Gutschrift“:** Es kommt nichts mehr, der Lieferant schreibt den Betrag gut. Die Rechnung wird in voller Höhe frei. Zieh die Gutschrift beim Bezahlen selbst ab.
+- **„So behalten“:** Ihr nehmt die Ware, wie sie ist.
+
+Vor dem Speichern steht da, was mit der Rechnung passiert. Danach ist die Reklamation abgeschlossen, und die Rechnung ist wieder frei, wenn sonst nichts offen ist.
+
+**Kontrolle berichtigen:** Hat sich die Werkstatt vertan, änderst du Menge, Mangel oder Bemerkung und schreibst dazu, warum. Der alte Wert bleibt mit Name und Zeitpunkt im „Verlauf“ stehen. Meldest du so einen neuen Mangel, entsteht eine Reklamation. Nimmst du den letzten offenen Mangel weg, wird sie storniert. Änderst du nach dem Klären Menge oder Art eines Mangels, entsteht eine neue Reklamation; eine andere Bemerkung ändert daran nichts. Ist schon eine Reklamation offen, kommt der Mangel dort hinein. Geklärte Mängel tragen in der Tabelle den Zusatz „geklärt“. Hat jemand anders inzwischen dieselbe Kontrolle geändert, bleiben seine Werte stehen. Habt ihr dasselbe Feld geändert, zeigt das Programm beide Werte, bevor du speicherst.
+
+**Rechnung zurückgestellt, aber keine Reklamation offen:** Das Ergebnis ist dann gelb, und der genaue Grund steht dabei. Hängt es an einer anderen Lieferung, führt „Andere Lieferung ansehen“ dorthin. Fehlt bei dieser Lieferung noch Ware: Kommt der Rest noch, wird die Rechnung danach von selbst frei. Kommt nichts mehr, trag über „Kontrolle berichtigen“ den Mangel ein und klär ihn.
+
+Klären und berichtigen kann, wer Lieferscheine sehen darf und einem Mitarbeiter zugeordnet ist. So steht bei jeder Änderung ein Name. Im Verlauf siehst du außerdem, wann Fotos dazukamen und ob die Kontrolle an einen anderen Lieferschein umgezogen ist.
+
+## Nachweis für den Prüfer (EN 1090)
+
+Du brauchst dafür kein Papier. Im Projekt zeigt der Reiter „Wareneingang“ alle Lieferungen für dieses Projekt. Ein Klick darauf zeigt, wer wann geprüft hat, was bestellt war und was angekommen ist, mit Werkstoff, Charge, Fotos und Verlauf. Ist die Rechnung nach Positionen auf mehrere Projekte aufgeteilt, stehen dort nur die Positionen dieses Projekts. Bei einer Aufteilung nach Prozent oder Betrag, oder wenn sich die Positionen nicht sicher zuordnen lassen, siehst du die ganze Lieferung.
+
+Eine Lieferung erscheint im Projekt, sobald ihre Rechnung dem Projekt zugeordnet ist. Vorher weiß das Programm nicht, für welches Projekt die Ware ist. Du findest die Lieferung solange unter „Bestellungen“ im Reiter „Wareneingang“.
 
 ## Ohne Netz
 

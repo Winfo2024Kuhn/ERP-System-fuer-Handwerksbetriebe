@@ -4,5 +4,10 @@ public enum ReklamationStatus {
     OFFEN,
     IN_BEARBEITUNG,
     ABGESCHLOSSEN,
-    STORNIERT
+    STORNIERT;
+
+    /** Der Lieferant ist noch am Zug. */
+    public boolean istOffen() {
+        return this == OFFEN || this == IN_BEARBEITUNG;
+    }
 }

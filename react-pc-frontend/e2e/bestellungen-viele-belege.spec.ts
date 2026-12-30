@@ -1,6 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { stubbeOffeneBelege } from './hilfen/api';
+import { stubbeWareneingang } from './hilfen/wareneingang';
 import { bestellungenAntwort } from './hilfen/bestellungen';
 import { designPruefung } from './hilfen/design';
 
@@ -82,6 +83,7 @@ async function oeffne(page: Page) {
         return json(route, []);
     });
     await stubbeOffeneBelege(page);
+    await stubbeWareneingang(page);
     await page.goto('/bestellungen');
     await expect(page.locator('[data-kette-id="100"]')).toBeVisible();
 }

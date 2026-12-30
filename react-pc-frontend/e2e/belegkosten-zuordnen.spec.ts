@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { stubbeFinanzenSichtbarkeit, stubbeOffeneBelege } from './hilfen/api';
+import { stubbeWareneingang } from './hilfen/wareneingang';
 import { belegBild } from './hilfen/belegBild';
 import { bestellungenAntwort } from './hilfen/bestellungen';
 import { designPruefung } from './hilfen/design';
@@ -64,6 +65,7 @@ async function oeffne(page: Page) {
         return json(route, []);
     });
     await stubbeOffeneBelege(page, () => stand.belege);
+    await stubbeWareneingang(page);
     await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/bestellungen');
     await expect(page.getByRole('button', { name: 'Belegkosten zuordnen (45)' })).toBeVisible();

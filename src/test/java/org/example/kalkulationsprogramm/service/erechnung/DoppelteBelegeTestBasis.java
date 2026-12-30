@@ -27,6 +27,7 @@ import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.repository.LieferungRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.repository.WareneingangKontrolleRepository;
+import org.example.kalkulationsprogramm.repository.WareneingangVerlaufRepository;
 import org.example.kalkulationsprogramm.service.fassung.ErsetzungUmzug;
 import org.example.kalkulationsprogramm.service.fassung.NummernPruefung;
 import org.example.kalkulationsprogramm.service.LieferantDateiablage;
@@ -35,6 +36,8 @@ import org.example.kalkulationsprogramm.service.lieferantduplikat.DoppelZusammen
 import org.example.kalkulationsprogramm.service.lieferantduplikat.NummernDoppelBereinigung;
 import org.example.kalkulationsprogramm.service.offeneposten.FreigegebeneRechnungSperre;
 import org.example.kalkulationsprogramm.service.wareneingang.WareneingangSchutz;
+import org.example.kalkulationsprogramm.service.wareneingang.WareneingangVerlaufBuch;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.io.TempDir;
@@ -74,9 +77,11 @@ abstract class DoppelteBelegeTestBasis {
     @Autowired LieferantDokumentErsetzungRepository ersetzungen;
     @Autowired BelegRepository belegRepository;
     @Autowired WareneingangKontrolleRepository kontrollen;
+    @Autowired WareneingangVerlaufRepository verlauf;
     @Autowired LieferungRepository lieferungen;
     @Autowired MitarbeiterRepository mitarbeiterRepository;
     @Autowired PlatformTransactionManager transactionManager;
+    @Autowired EntityManager em;
 
     @TempDir
     Path temp;
@@ -105,6 +110,7 @@ abstract class DoppelteBelegeTestBasis {
 
     @AfterEach
     void aufraeumen() {
+        transaktion.executeWithoutResult(s -> em.createQuery("DELETE FROM WareneingangVerlauf").executeUpdate());
         kontrollen.deleteAll();
         mitarbeiterRepository.deleteAll();
         reklamationRepository.deleteAll();
@@ -125,7 +131,8 @@ abstract class DoppelteBelegeTestBasis {
     DoppelZusammenfuehrung zusammenfuehrung() {
         return new DoppelZusammenfuehrung(dokumentRepository, anhangRepository, reklamationRepository,
                 sperreRepository, belegDateien,
-                new WareneingangSchutz(kontrollen, geschaeftsdokumentRepository, lieferungen),
+                new WareneingangSchutz(kontrollen, geschaeftsdokumentRepository, lieferungen,
+                        new WareneingangVerlaufBuch(verlauf)),
                 new ErsetzungUmzug(ersetzungen), ereignisse);
     }
 

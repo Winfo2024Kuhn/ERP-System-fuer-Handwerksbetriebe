@@ -504,7 +504,7 @@ Die Endpunkte der Bestellübersicht (`/api/bestellungen-uebersicht/...`) stehen 
 | `BelegZuordnungService`, `LieferantDokumentAbgleich` | Neues Dokument in die Kette einordnen |
 | `service/textbezug/*` | Auftrags- und Lieferscheinnummern im PDF-Text von E-Rechnungen finden und verknüpfen (Abschnitt 8.3) |
 | `service/pdf/PdfText` | Sichtbaren Text einer PDF lesen, ohne KI |
-| `service/wareneingang/*` | Wareneingangskontrolle am Handy ([WARENEINGANG.md](WARENEINGANG.md)) |
+| `service/wareneingang/*` | Wareneingangskontrolle am Handy ([WARENEINGANG.md](WARENEINGANG.md)) und im Büro samt „Zurückgestellt“ ([WARENEINGANG_BUERO.md](WARENEINGANG_BUERO.md)) |
 | `service/beleg/BelegKette` | Gescannte Belege mit Lieferant als Dokument führen (Abschnitt 3.6) |
 | `RechnungsVorschlagService`, `KettenVorschlagService` | Vorschläge in der Bestellübersicht |
 | `service/fassung/*` | Geänderte Angebote und Auftragsbestätigungen erkennen, nachfragen, bestätigen |

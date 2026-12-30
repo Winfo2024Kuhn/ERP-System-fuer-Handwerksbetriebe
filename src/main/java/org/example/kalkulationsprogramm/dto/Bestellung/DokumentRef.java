@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.dto.Bestellung;
 import java.time.LocalDate;
 
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
+import org.example.kalkulationsprogramm.domain.LieferungStand;
 
 /**
  * Ein Lieferanten-Dokument in einer Kette der Bestellübersicht.
@@ -27,6 +28,8 @@ public class DokumentRef {
     public boolean bezahlt;
     /** Anzahl ausgelesener Positionen (0 = keine erkannt); {@code null} = in dieser Antwort nicht geladen. */
     public Integer positionenAnzahl;
+    /** Nur bei Lieferscheinen; {@code null}, wenn niemand kontrolliert hat und der Betrieb das auch nicht will. */
+    public LieferungStand lieferungStand;
     /** Die direkt neuere Fassung in derselben Kette ({@code service/fassung/Fassungen}); {@code null} = dieser gilt. */
     public Long ersetztDurchId;
     /** Jemand hat die Ersetzung bestätigt. {@code false} bei gleicher Nummer: Da gibt es nichts rückgängig zu machen. */

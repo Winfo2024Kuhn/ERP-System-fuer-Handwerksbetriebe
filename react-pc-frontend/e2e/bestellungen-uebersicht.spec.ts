@@ -1,6 +1,7 @@
 import type { Locator, Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { stubbeOffeneBelege } from './hilfen/api';
+import { stubbeWareneingang } from './hilfen/wareneingang';
 import { designPruefung, keinHorizontalerUeberlauf } from './hilfen/design';
 import { bestellungenAntwort, vergangeneAntwort } from './hilfen/bestellungen';
 
@@ -199,6 +200,7 @@ function neu(): Mitschrift { return { posts: [], vorschlagAnfragen: [], hochgela
 
 async function oeffne(page: Page) {
     await stubbeOffeneBelege(page);
+    await stubbeWareneingang(page);
     await page.goto('/bestellungen');
     await expect(page.getByRole('heading', { name: 'BESTELLUNGEN' })).toBeVisible();
 }

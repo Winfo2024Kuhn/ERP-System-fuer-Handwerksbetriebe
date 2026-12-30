@@ -73,6 +73,10 @@ public class WareneingangPosition {
     @Column(name = "laut_lieferschein", precision = 15, scale = 3)
     private BigDecimal lautLieferschein;
 
+    /** Summe der anderen Lieferscheine damals; {@code null} = keine, oder eine Kontrolle von vor V490. */
+    @Column(name = "schon_geliefert", precision = 15, scale = 3)
+    private BigDecimal schonGeliefert;
+
     @Column(precision = 15, scale = 3)
     private BigDecimal angekommen;
 
@@ -85,6 +89,11 @@ public class WareneingangPosition {
     @Enumerated(EnumType.STRING)
     @Column(length = 40)
     private WareneingangMangel mangel;
+
+    /** Die den Mangel meldet. Ist sie geschlossen, ist der Mangel geklärt. {@code null} ohne Mangel. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reklamation_id")
+    private LieferantReklamation reklamation;
 
     @Column(length = 500)
     private String bemerkung;

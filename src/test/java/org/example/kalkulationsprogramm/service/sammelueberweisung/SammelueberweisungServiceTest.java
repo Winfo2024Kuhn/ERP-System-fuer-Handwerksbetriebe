@@ -20,6 +20,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+import org.example.kalkulationsprogramm.dto.offeneposten.ZurueckgestelltDto;
+import org.example.kalkulationsprogramm.service.wareneingang.RechnungsRueckstellung;
 import org.example.kalkulationsprogramm.domain.Abteilung;
 import org.example.kalkulationsprogramm.domain.BankverbindungQuelle;
 import org.example.kalkulationsprogramm.domain.Firmeninformation;
@@ -55,6 +57,7 @@ class SammelueberweisungServiceTest {
     private AnmeldeCodes anmeldeCodes;
     private BankverbindungenJeLieferant verbindungen;
     private FirmeninformationRepository firma;
+    private RechnungsRueckstellung rueckstellung;
     private SammelueberweisungService service;
     private Firmeninformation eigene;
     private Lieferanten lieferant;
@@ -71,7 +74,8 @@ class SammelueberweisungServiceTest {
         firma = mock(FirmeninformationRepository.class);
         Clock clock = Clock.fixed(HEUTE.atTime(10, 15).atZone(ZoneId.systemDefault()).toInstant(),
                 ZoneId.systemDefault());
-        service = new SammelueberweisungService(repository, zugriff, recht, verbindungen, firma,
+        rueckstellung = mock(RechnungsRueckstellung.class);
+        service = new SammelueberweisungService(repository, zugriff, recht, verbindungen, rueckstellung, firma,
                 new SepaSchemaPruefung(), clock);
 
         eigene = new Firmeninformation();
@@ -168,6 +172,21 @@ class SammelueberweisungServiceTest {
         assertThat(vorschau.posten().get(0).betrag()).isEqualByComparingTo("1190.00");
         assertThat(vorschau.posten().get(0).mitSkonto()).isFalse();
         assertThat(vorschau.posten().get(0).skontoBetrag()).isEqualByComparingTo("1166.20");
+    }
+
+    @Test
+    void zurueckgestellteKommenNichtInDieDatei() {
+        gibt(rechnung(1, "100.00"), rechnung(2, "50.00"));
+        when(rueckstellung.fuer(any())).thenReturn(Map.of(2L, new ZurueckgestelltDto(
+                ZurueckgestelltDto.Grund.REKLAMATION_OFFEN, "Reklamation offen (Lieferschein 4711).", 5L)));
+
+        var vorschau = service.vorschau(new SammelueberweisungVorschauAnfrage(List.of(1L, 2L), HEUTE), "t", null);
+
+        assertThat(vorschau.anzahl()).isEqualTo(1);
+        assertThat(vorschau.summe()).isEqualByComparingTo("100.00");
+        assertThat(vorschau.posten().get(1).sperrgrund()).isEqualTo("Zurückgestellt – Ware noch klären");
+        assertThatThrownBy(() -> service.datei(dateiAnfrage(2L), "t", null))
+                .hasMessageContaining(SammelueberweisungService.NICHTS_UEBERWEISBAR);
     }
 
     @Test

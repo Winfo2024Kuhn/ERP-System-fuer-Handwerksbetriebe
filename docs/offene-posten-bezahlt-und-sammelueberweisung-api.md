@@ -150,6 +150,7 @@ Recht für alle drei Endpunkte: „Genehmigte Rechnungen sehen“ oder „Rechnu
   bei Gutschriften `null`.
 - `betragMitSkonto` (number|null): Bruttobetrag minus Skonto, unabhängig von der Frist; ohne Skonto und bei Gutschriften `null`.
 - `ueberweisungSperrgrund` (string|null): `null` = kann in die Sammelüberweisung, sonst einer der festen Sätze unten (Stand heute).
+- `zurueckgestellt` (`{grund, text, lieferungId}`|null): Ware fehlt oder ist reklamiert, siehe [WARENEINGANG_BUERO.md](WARENEINGANG_BUERO.md). Steht auch da, wenn `ueberweisungSperrgrund` einen früheren Grund nennt.
 
 Feste Sperrgründe (in dieser Reihenfolge geprüft):
 1. „Schon bezahlt“
@@ -158,10 +159,11 @@ Feste Sperrgründe (in dieser Reihenfolge geprüft):
 4. „Noch nicht genehmigt“
 5. „Wird per Lastschrift, Vorauskasse oder Karte bezahlt“ (`zahlungsart` gesetzt und nicht `UEBERWEISUNG`)
 6. „Betrag fehlt“
-7. „Mehrere Bankverbindungen – bitte eine als Standard festlegen“ (mehrere bestätigte, keine Standard-Verbindung, keine an der Rechnung)
-8. „Keine Bankverbindung beim Lieferanten“
-9. „Rechnung nennt eine deaktivierte Bankverbindung“
-10. „Bankverbindung noch nicht bestätigt“
+7. „Zurückgestellt – Ware noch klären“ (gilt auch für „bezahlt-sammel“; einzeln als bezahlt markieren geht weiter)
+8. „Mehrere Bankverbindungen – bitte eine als Standard festlegen“ (mehrere bestätigte, keine Standard-Verbindung, keine an der Rechnung)
+9. „Keine Bankverbindung beim Lieferanten“
+10. „Rechnung nennt eine deaktivierte Bankverbindung“
+11. „Bankverbindung noch nicht bestätigt“
 
 ### `POST /api/offene-posten/eingang/sammelueberweisung/vorschau` → 200
 Body: `{ "ids": number[] (1–200), "ausfuehrungsdatum": "yyyy-MM-dd" }` (heute bis heute + 90 Tage, sonst 400

@@ -7,7 +7,7 @@ import { useToast } from './ui/toast';
 import LieferantDokumentModal from './LieferantDokumentModal';
 import type { LieferantDokument } from '../types';
 import { useHakenSpeichern } from '../hooks/useHakenSpeichern';
-import { type Eingangsrechnung, istGutschrift, zuPruefenAnzahl } from '../features/offenePosten/eingangsrechnung';
+import { type Eingangsrechnung, istGutschrift, zuPruefenAnzahl, zurueckstellungVon } from '../features/offenePosten/eingangsrechnung';
 import { EingangsrechnungZeile } from '../features/offenePosten/EingangsrechnungZeile';
 import { EingangsrechnungenTabelle } from '../features/offenePosten/EingangsrechnungenTabelle';
 import { EingangsKennzahlen } from '../features/offenePosten/EingangsKennzahlen';
@@ -17,6 +17,8 @@ import { useBezahltDialog } from '../features/offenePosten/bezahlt/useBezahltDia
 import { KopfAuswahlHaken } from '../features/offenePosten/sammelueberweisung/AuswahlHaken';
 import { SammelLeiste } from '../features/offenePosten/sammelueberweisung/SammelLeiste';
 import { SammelueberweisungDialog } from '../features/offenePosten/sammelueberweisung/SammelueberweisungDialog';
+import { TrotzdemBezahlenDialog } from '../features/offenePosten/zurueckgestellt/TrotzdemBezahlenDialog';
+import { ZurueckgestelltHinweis } from '../features/offenePosten/zurueckgestellt/Zurueckgestellt';
 import { useUeberweisungsAuswahl } from '../features/offenePosten/sammelueberweisung/useUeberweisungsAuswahl';
 
 /** Die PC-Anmeldung (Sitzung) reicht; der Anmelde-Code der Handy-App geht hier nie mit. */
@@ -79,6 +81,8 @@ export default function EingangsrechnungenTab({ onOpenPdf }: EingangsrechnungenT
     // Neu geladen wird ohne Ladekarte, damit die Tabelle nicht springt.
     const { inArbeit, speichern } = useHakenSpeichern(ladeListe);
     const bezahltDialog = useBezahltDialog(ladeListe);
+    /** Zurückgestellte Rechnung, bei der jemand „Bezahlt“ angeklickt hat. */
+    const [rueckfrage, setRueckfrage] = useState<Eingangsrechnung | null>(null);
     const auswahl = useUeberweisungsAuswahl(items);
     const [sammelIds, setSammelIds] = useState<readonly number[] | null>(null);
 
@@ -88,7 +92,8 @@ export default function EingangsrechnungenTab({ onOpenPdf }: EingangsrechnungenT
         const rechnung = items.find(item => item.id === id);
         const gutschrift = rechnung !== undefined && istGutschrift(rechnung);
         if (!currentValue && !gutschrift) {
-            if (rechnung) bezahltDialog.oeffnen(rechnung, 'bezahlt');
+            if (rechnung && zurueckstellungVon(rechnung)) setRueckfrage(rechnung);
+            else if (rechnung) bezahltDialog.oeffnen(rechnung, 'bezahlt');
             return;
         }
         return speichern({
@@ -206,7 +211,8 @@ export default function EingangsrechnungenTab({ onOpenPdf }: EingangsrechnungenT
 
             {/* Controls */}
             <div className="flex items-center justify-end gap-4">
-                <div className="mr-auto">
+                <div className="mr-auto flex flex-wrap items-center gap-x-6 gap-y-1">
+                    <ZurueckgestelltHinweis anzahl={items.filter(zurueckstellungVon).length} />
                     <ZuPruefenHinweis anzahl={zuPruefenCount} />
                 </div>
                 <label className="flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
@@ -250,6 +256,18 @@ export default function EingangsrechnungenTab({ onOpenPdf }: EingangsrechnungenT
                     canApprove={canApprove}
                     onSchliessen={() => setSammelIds(null)}
                     onBezahltMarkiert={() => { auswahl.aufheben(); void ladeListe(); }}
+                />
+            )}
+
+            {rueckfrage && (
+                <TrotzdemBezahlenDialog
+                    rechnung={rueckfrage}
+                    onSchliessen={() => setRueckfrage(null)}
+                    onTrotzdem={() => {
+                        setRueckfrage(null);
+                        // Erst danach: Der Fokus geht zuerst zum Haken zurück, damit ihn der nächste Dialog wiederfindet
+                        setTimeout(() => bezahltDialog.oeffnen(rueckfrage, 'bezahlt'));
+                    }}
                 />
             )}
 

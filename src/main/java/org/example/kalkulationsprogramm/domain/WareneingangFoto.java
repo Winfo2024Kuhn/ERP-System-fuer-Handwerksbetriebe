@@ -42,7 +42,7 @@ public class WareneingangFoto {
     @Column(name = "foto_id", nullable = false, length = 36)
     private String fotoId;
 
-    /** {@code null}, wenn das Büro das Bild oder die Reklamation gelöscht hat. */
+    /** {@code null}, wenn es vor V490 gelöscht wurde; seitdem lässt das Programm das nicht mehr zu. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "bild_id")
     @OnDelete(action = OnDeleteAction.SET_NULL)

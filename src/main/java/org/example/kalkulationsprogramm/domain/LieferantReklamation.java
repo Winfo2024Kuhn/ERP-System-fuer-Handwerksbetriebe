@@ -36,6 +36,14 @@ public class LieferantReklamation {
     @JoinColumn(name = "erstellt_von_id")
     private Mitarbeiter erstelltVon;
 
+    /**
+     * Aus welcher Wareneingangskontrolle sie stammt; {@code null} = von Hand angelegt. Bleibt für immer, auch wenn an
+     * der Kontrolle inzwischen eine neuere hängt: Text und Fotos gehören zum Nachweis.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "wareneingang_kontrolle_id")
+    private WareneingangKontrolle kontrolle;
+
     @Column(nullable = false)
     private LocalDateTime erstelltAm;
 
@@ -54,5 +62,10 @@ public class LieferantReklamation {
         if (erstelltAm == null) {
             erstelltAm = LocalDateTime.now();
         }
+    }
+
+    /** Gehört zum Nachweis und lässt sich deshalb nicht löschen. */
+    public boolean stammtAusKontrolle() {
+        return kontrolle != null;
     }
 }

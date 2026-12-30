@@ -136,6 +136,8 @@ class LieferantenControllerTest {
   @MockitoBean
   private LieferantDateiablage dateiablage;
   @MockitoBean
+  private org.example.kalkulationsprogramm.repository.WareneingangFotoRepository wareneingangFotos;
+  @MockitoBean
   private org.example.kalkulationsprogramm.service.erechnung.ERechnungLesefassung lesefassung;
   @MockitoBean
   private org.example.kalkulationsprogramm.service.mail.SmtpVersandFabrik smtpVersandFabrik;

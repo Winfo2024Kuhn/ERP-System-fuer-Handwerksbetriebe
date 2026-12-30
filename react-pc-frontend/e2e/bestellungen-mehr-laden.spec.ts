@@ -1,6 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { stubbeOffeneBelege } from './hilfen/api';
+import { stubbeWareneingang } from './hilfen/wareneingang';
 import { designPruefung } from './hilfen/design';
 import { bestellungenAntwort, vergangeneAntwort } from './hilfen/bestellungen';
 
@@ -73,6 +74,7 @@ test.describe('Bestellungen – Mehr laden und Suche über alle', () => {
         const anfragen: URL[] = [];
         await stubApi(page, anfragen);
         await stubbeOffeneBelege(page);
+        await stubbeWareneingang(page);
         await page.goto('/bestellungen');
 
         await expect(page.getByText('50 von 57 angezeigt')).toBeVisible();
@@ -106,6 +108,7 @@ test.describe('Bestellungen – Mehr laden und Suche über alle', () => {
         const anfragen: URL[] = [];
         await stubApi(page, anfragen);
         await stubbeOffeneBelege(page);
+        await stubbeWareneingang(page);
         await page.goto('/bestellungen');
         await page.getByRole('radio', { name: 'Liste' }).click();
         const zeilen = page.locator('tbody[data-kette-id]');
@@ -129,6 +132,7 @@ test.describe('Bestellungen – Mehr laden und Suche über alle', () => {
         const anfragen: URL[] = [];
         await stubApi(page, anfragen);
         await stubbeOffeneBelege(page);
+        await stubbeWareneingang(page);
         await page.goto('/bestellungen');
         await expect(karten(page)).toHaveCount(25);
         await expect(page.getByRole('heading', { level: 3, name: 'Musterbau 28 GmbH' })).toHaveCount(0);

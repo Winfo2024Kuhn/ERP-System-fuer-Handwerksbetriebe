@@ -60,6 +60,9 @@ export function useGeladeneDaten<T>(
         setVersion((v) => v + 1);
     }, []);
 
+    /** Neuen Stand aus einer Antwort einsetzen (z. B. nach dem Speichern), ohne neu zu laden. */
+    const ersetze = useCallback((daten: T) => setStand((s) => ({ ...s, daten, datenFuer: s.schluessel, fehler: null })), []);
+
     return {
         daten: stand.daten,
         laedt: stand.laedt,
@@ -67,5 +70,6 @@ export function useGeladeneDaten<T>(
         veraltet: stand.daten !== null && stand.datenFuer !== schluessel,
         fehler: stand.fehler,
         neuLaden,
+        ersetze,
     };
 }

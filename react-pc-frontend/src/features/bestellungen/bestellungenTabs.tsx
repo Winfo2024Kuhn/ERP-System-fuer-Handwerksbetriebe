@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { AlertCircle, Archive, CheckCircle, Package } from 'lucide-react';
+import { AlertCircle, Archive, CheckCircle, Package, Truck } from 'lucide-react';
 import type { ReiterEintrag } from '../../components/ui/reiter';
 import { LieferterminInfo } from './bestellungenInfos';
 import type { GruppenGesamt, GruppenSchluessel } from './bestellungenNachladen';
@@ -7,6 +7,9 @@ import type { KartenOrt } from './ketteTypen';
 
 /** Tabs mit offener Arbeit. „Vergangene“ lädt anders und steht deshalb nicht hier. */
 export type OffenerTab = Exclude<KartenOrt, 'vergangene'>;
+
+/** Alle Reiter der Seite. „Wareneingang“ zeigt Lieferungen statt Bestellungen und ist deshalb kein Ort einer Karte. */
+export type BestellTab = KartenOrt | 'wareneingang';
 
 interface TabAngaben {
     label: string;
@@ -23,8 +26,8 @@ interface OffenerTabAngaben extends TabAngaben {
 }
 
 /**
- * Die offene Arbeit in der Reihenfolge des Ablaufs. Ein weiterer Schritt kommt als eigener Eintrag
- * an seine Stelle; Leiste, Suche und Karten lesen alles von hier.
+ * Die offene Arbeit in der Reihenfolge des Ablaufs. Suche und Karten lesen alles
+ * von hier. Der Reiter „Wareneingang“ lädt Lieferungen und steht nur in der Leiste (`tabLeiste`).
  */
 export const OFFENE_TABS: Record<OffenerTab, OffenerTabAngaben> = {
     angebote: {
@@ -49,10 +52,16 @@ export const TAB_NAME: Record<KartenOrt, string> = {
     vergangene: 'Vergangene',
 };
 
-/** Einträge der Tab-Leiste: links die Arbeit mit Zahl, rechts abgesetzt „Vergangene“ ohne Zahl. */
-export function tabLeiste(gesamt: GruppenGesamt | null): ReiterEintrag<KartenOrt>[] {
+export const istBestellTab = (wert: string | null): wert is BestellTab => wert !== null && (wert === 'wareneingang' || Object.hasOwn(TAB_NAME, wert));
+
+/** Einträge der Tab-Leiste: links die Arbeit mit Zahl, rechts abgesetzt „Vergangene“ ohne Zahl. `lieferungen` zählt, was im Wareneingang zu tun ist. */
+export function tabLeiste(gesamt: GruppenGesamt | null, lieferungen: number | undefined): ReiterEintrag<BestellTab>[] {
+    const offen = (id: OffenerTab): ReiterEintrag<BestellTab> => ({ id, label: OFFENE_TABS[id].label, icon: OFFENE_TABS[id].icon, anzahl: gesamt?.[OFFENE_TABS[id].zaehler] });
     return [
-        ...OFFENE_TAB_FOLGE.map(id => ({ id, label: OFFENE_TABS[id].label, icon: OFFENE_TABS[id].icon, anzahl: gesamt?.[OFFENE_TABS[id].zaehler] })),
+        offen('angebote'),
+        offen('bestellt'),
+        { id: 'wareneingang', label: 'Wareneingang', icon: <Truck className="h-4 w-4" aria-hidden="true" />, anzahl: lieferungen },
+        offen('zuordnen'),
         { id: 'vergangene', label: TAB_NAME.vergangene, icon: <Archive className="h-4 w-4" aria-hidden="true" />, rechts: true },
     ];
 }

@@ -1,7 +1,7 @@
 import { Info } from 'lucide-react';
 import { STUNDENART_TEXT } from '../../../../../features/monatsabschluss/datevRegeln';
 import { Select } from '../../../../ui/select-custom';
-import { AuswahlKarten } from '../../../AuswahlKarten';
+import { AuswahlKarten } from '../../../../ui/auswahl-karten';
 import { StundenartInfo } from '../ZeiterfassungInfos';
 import { DatevAbschnitt, NummerFeld, type DatevTeilProps } from './DatevFelder';
 

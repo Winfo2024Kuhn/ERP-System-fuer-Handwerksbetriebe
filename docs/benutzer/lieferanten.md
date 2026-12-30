@@ -144,7 +144,7 @@ Im Fenster „Dokument bearbeiten“ (Stift am Beleg) im Abschnitt „Zuordnung�
 
 ## Reklamation an einen Lieferanten
 
-In der Lieferantenansicht, Reiter „Reklamationen“ → „Neue Reklamation“: Grund beschreiben, bei Bedarf den Lieferschein suchen und Fotos hinzufügen, dann „Reklamation speichern“. Meldet jemand am Handy beim [Wareneingang](wareneingang.md) einen Mangel, steht die Reklamation mit Lieferschein und Fotos schon hier. Mit „Per E-Mail melden“ gehen Beschreibung, Fotos und Lieferschein an den Lieferanten. Ist die Sache erledigt, „Abschließen“.
+In der Lieferantenansicht, Reiter „Reklamationen“ → „Neue Reklamation“: Grund beschreiben, bei Bedarf den Lieferschein suchen und Fotos hinzufügen, dann „Reklamation speichern“. Meldet jemand am Handy beim [Wareneingang](wareneingang.md) einen Mangel, steht die Reklamation mit Lieferschein und Fotos schon hier. Mit „Per E-Mail melden“ gehen Beschreibung, Fotos und Lieferschein an den Lieferanten. Ist die Sache erledigt, „Abschließen“. Kam die Reklamation aus dem Wareneingang, klärst du sie besser dort mit „Mangel klären“ (siehe [Ware angekommen](wareneingang.md#im-büro-ansehen-und-klären)): Dann steht auch dabei, wie es ausgegangen ist. Löschen lässt sich so eine Reklamation nicht, sie bleibt als Nachweis stehen. Ist die Sache erledigt, schließt du sie ab. Eine Rechnung, die nur deshalb zurückgestellt war, wird auf beiden Wegen wieder frei.
 
 ## Beleg löschen
 

@@ -44,7 +44,8 @@ class LieferantReklamationErstellerTest {
     @BeforeEach
     void aufbauen() {
         controller = new LieferantReklamationController(reklamationRepository, lieferantenRepository, dokumentRepository,
-                anmeldeCodes, new ReklamationErfassung(reklamationRepository, bildRepository, dateiablage), angemeldeterMitarbeiter);
+                anmeldeCodes, new ReklamationErfassung(reklamationRepository, bildRepository, dateiablage), angemeldeterMitarbeiter,
+                null);
     }
 
     private final Authentication anmeldung = new UsernamePasswordAuthenticationToken("max", null);

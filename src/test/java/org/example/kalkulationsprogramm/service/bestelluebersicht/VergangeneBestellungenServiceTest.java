@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.service.bestelluebersicht;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.EnumSet;
@@ -22,6 +23,7 @@ import org.example.kalkulationsprogramm.repository.VergangeneKettenRepositoryErw
 import org.example.kalkulationsprogramm.repository.VergangeneKettenRepositoryErweiterung.Verknuepfung;
 import org.example.kalkulationsprogramm.service.bestelluebersicht.VergangeneBestellungenService.Filter;
 import org.example.kalkulationsprogramm.service.fassung.FassungsKennzeichen;
+import org.example.kalkulationsprogramm.service.wareneingang.LieferungsstandKennzeichen;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -50,7 +52,7 @@ class VergangeneBestellungenServiceTest {
     @BeforeEach
     void setUp() {
         service = new VergangeneBestellungenService(dokumentRepository, anteilRepository,
-                new PositionenZaehler(positionRepository),
+                new PositionenZaehler(positionRepository), mock(LieferungsstandKennzeichen.class),
                 new FassungsKennzeichen(ersetzungRepository));
         when(dokumentRepository.findeVergangeneKetten(any(), any())).thenReturn(
                 new PageImpl<>(List.of(new Kette(1L, true, true), new Kette(5L, false, true)), SEITE, 2));

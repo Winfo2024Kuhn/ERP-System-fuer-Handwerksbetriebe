@@ -30,6 +30,15 @@ Ein schwarzes Fenster zeigt, was passiert. Beim ersten Mal dauert es einige Minu
 
 Verschickte E-Mails gehen nicht wirklich hinaus. Sie landen in einem Test-Postfach unter **http://localhost:8025**, dort können Sie sie ansehen.
 
+## Zum Ausprobieren: der Wareneingang
+
+Ware kommt an, in der Werkstatt wird am Handy geprüft, das Büro klärt den Rest. So sehen Sie den ganzen Weg:
+
+1. **Prüfen:** Handy-App öffnen (Adresse unter „Gut zu wissen“) und auf **Ware angekommen** tippen. Bei Lieferschein **SB-LS-77930** passt alles. Bei **SM-LS-795** kamen nur 150 von 200 Schrauben.
+2. **Mangel sehen:** Am PC **Einkauf → Bestellungen**, Reiter **Wareneingang**, Lieferschein **SB-LS-77901**. Zwei von zehn Rohren fehlen, mit Foto. Die Rechnung **SB-24630** steht deshalb unter **Offene Posten** auf „Zurückgestellt“.
+3. **Klären:** „Mangel klären“ anklicken, „Nachgeliefert“ wählen und **Speichern**. Danach ist die Rechnung wieder frei.
+4. **Nachweisen:** Projekt **Neubau Wohnanlage Hafen, Haus B**, Reiter **Wareneingang**. Hier steht für den Prüfer, was wann von wem kontrolliert wurde, mit Werkstoff und Charge.
+
 ## Beenden und auf Anfang setzen
 
 - **Demo beenden** – hält die Demo an. Ihre Eingaben bleiben, „Demo starten“ macht dort weiter. Wer Docker Desktop schließt, beendet die Demo ebenfalls.

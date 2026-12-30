@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../components/ui/toast';
 import { vergissDokumentPositionen } from './dokumentPositionen';
@@ -89,6 +90,21 @@ describe.each<Ansicht>(['karten', 'liste'])('Bestellung als %s', ansicht => {
         zeige({ kette: kette({ dokumente: [{ ...AB, dokumentDatum: '2026-07-01', liefertermin: '2026-07-10' }] }) });
         expect(screen.getByText(/87 Tage überfällig/)).toBeInTheDocument();
         expect(screen.getByText(/^Fehlt seit \d+ Wochen$|^Fehlt seit \d+ Monaten$/)).toBeInTheDocument();
+    });
+
+    it('geliefert mit offener Reklamation: steht zugeklappt da, aufgeklappt führt ein Link zur Lieferung', async () => {
+        render(<MemoryRouter>{rendern({ kette: kette({ dokumente: [AB, { ...LS, lieferungStand: 'REKLAMATION_OFFEN' }] }) }, aktionen())}</MemoryRouter>);
+        expect(screen.getByText('Reklamation offen')).toBeInTheDocument();
+        await klappeAuf();
+        const eintrag = eintraegeIn('Lieferscheine (1)')[0];
+        expect(within(eintrag).getByText('Reklamation offen')).toBeInTheDocument();
+        expect(within(eintrag).getByRole('link', { name: 'Lieferung ansehen (Lieferschein LS-1)' })).toHaveAttribute('href', `/bestellungen?tab=wareneingang&lieferung=${LS.id}`);
+    });
+
+    it('Lieferschein ohne Stand: kein Schild und kein Link', async () => {
+        zeige({ kette: kette({ dokumente: [AB, LS] }) });
+        await klappeAuf();
+        expect(screen.queryByRole('link', { name: /Lieferung ansehen/ })).not.toBeInTheDocument();
     });
 
     it('Lieferung nur bei „Bestellt“ und in der Suche', () => {

@@ -31,6 +31,7 @@ import {
     Upload,
     User,
     X,
+    Truck,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
@@ -58,6 +59,7 @@ import { useConfirm } from '../components/ui/confirm-dialog';
 import type { DocBlock } from '../components/document-editor/types';
 import { TeilrechnungPositionRow, getAllServiceBlocks, zeroOutUnselectedBlocks } from '../components/TeilrechnungPositionRow';
 import { AbschlagEingabe } from '../features/projekt/AbschlagEingabe';
+import { ProjektWareneingang } from '../features/projekt/wareneingang/ProjektWareneingang';
 import { nettoZusatz } from '../lib/umsatzsteuer';
 import { abschlagNetto, type AbschlagModus } from '../features/projekt/abschlagRechnung';
 import { DokumentBetrag } from '../components/dokument/DokumentBetrag';
@@ -185,9 +187,9 @@ const istMahnDokument = (dok: AusgangsGeschaeftsDokument): boolean =>
 
 // ==================== DETAIL VIEW ====================
 
-type ProjektDetailTab = 'zeiten' | 'materialkosten' | 'emails' | 'geschaeftsdokumente' | 'dokumente' | 'beschreibung' | 'notizen';
+type ProjektDetailTab = 'zeiten' | 'materialkosten' | 'wareneingang' | 'emails' | 'geschaeftsdokumente' | 'dokumente' | 'beschreibung' | 'notizen';
 const ALLOWED_PROJEKT_TABS: ReadonlyArray<ProjektDetailTab> =
-    ['zeiten', 'materialkosten', 'emails', 'geschaeftsdokumente', 'dokumente', 'beschreibung', 'notizen'];
+    ['zeiten', 'materialkosten', 'wareneingang', 'emails', 'geschaeftsdokumente', 'dokumente', 'beschreibung', 'notizen'];
 function parseProjektTab(raw: string | null): ProjektDetailTab | undefined {
     return raw && (ALLOWED_PROJEKT_TABS as readonly string[]).includes(raw)
         ? raw as ProjektDetailTab
@@ -1122,96 +1124,103 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
                 docs/superpowers/plans/2026-09-05-layout-14-zoll.md, Task 3).
                 min-w-0 verhindert, dass diese Zeile die Mindestbreite der
                 linken DetailLayout-Spalte wieder hochzieht. */}
-            {/* Nacharbeit Abschnitt 4 (Design-Review Abschnitt 3): gap-2 -> gap-1
-                und px-3 -> px-2 an den Knoepfen (unten) senken den Platzbedarf
-                aller sieben Reiter von 978px auf 899px bei 916px verfuegbarem
-                Platz (1440px) -- damit passen alle sieben in eine Zeile, statt
-                dass "Tagebuch" allein zweizeilig umbricht und die Trennlinie
-                mitten in der Karte schwebt (gemessener Vorschlag des
-                Design-Reviewers). */}
-            <div className="flex flex-wrap min-w-0 gap-0.5 2xl:gap-1 mb-6 border-b border-slate-200 pb-2">
+            {/* Alle acht Reiter stehen in einer Zeile, sonst rutscht „Tagebuch“ allein in die zweite.
+                Unter 1800px Fensterbreite reicht der Platz dafür nur ohne Symbole. */}
+            <div className="flex flex-wrap min-w-0 gap-0.5 mb-6 border-b border-slate-200 pb-2">
                 <button
                     onClick={() => setActiveTab('zeiten')}
                     className={cn(
-                        "px-1.5 2xl:px-2 py-2 text-sm font-medium rounded-t-lg transition whitespace-nowrap",
+                        "px-1.5 py-2 text-sm font-medium rounded-t-lg transition whitespace-nowrap",
                         activeTab === 'zeiten'
                             ? "bg-rose-50 text-rose-700 border-b-2 border-rose-600"
                             : "text-slate-500 hover:text-slate-700 hover:bg-slate-50"
                     )}
                 >
-                    <Clock className="w-4 h-4 inline-block mr-1 2xl:mr-2" />
+                    <Clock className="hidden w-4 h-4 mr-1 min-[1800px]:inline-block" />
                     Zeiten ({projekt.zeiten?.length || 0})
                 </button>
                 <button
                     onClick={() => setActiveTab('materialkosten')}
                     className={cn(
-                        "px-1.5 2xl:px-2 py-2 text-sm font-medium rounded-t-lg transition whitespace-nowrap",
+                        "px-1.5 py-2 text-sm font-medium rounded-t-lg transition whitespace-nowrap",
                         activeTab === 'materialkosten'
                             ? "bg-rose-50 text-rose-700 border-b-2 border-rose-600"
                             : "text-slate-500 hover:text-slate-700 hover:bg-slate-50"
                     )}
                 >
-                    <Euro className="w-4 h-4 inline-block mr-1 2xl:mr-2" />
+                    <Euro className="hidden w-4 h-4 mr-1 min-[1800px]:inline-block" />
                     Material ({projekt.materialkosten?.length || 0})
+                </button>
+                <button
+                    onClick={() => setActiveTab('wareneingang')}
+                    className={cn(
+                        "px-1.5 py-2 text-sm font-medium rounded-t-lg transition whitespace-nowrap",
+                        activeTab === 'wareneingang'
+                            ? "bg-rose-50 text-rose-700 border-b-2 border-rose-600"
+                            : "text-slate-500 hover:text-slate-700 hover:bg-slate-50"
+                    )}
+                >
+                    <Truck className="hidden w-4 h-4 mr-1 min-[1800px]:inline-block" />
+                    Wareneingang
                 </button>
                 <button
                     onClick={() => setActiveTab('emails')}
                     className={cn(
-                        "px-1.5 2xl:px-2 py-2 text-sm font-medium rounded-t-lg transition whitespace-nowrap",
+                        "px-1.5 py-2 text-sm font-medium rounded-t-lg transition whitespace-nowrap",
                         activeTab === 'emails'
                             ? "bg-rose-50 text-rose-700 border-b-2 border-rose-600"
                             : "text-slate-500 hover:text-slate-700 hover:bg-slate-50"
                     )}
                 >
-                    <Mail className="w-4 h-4 inline-block mr-1 2xl:mr-2" />
+                    <Mail className="hidden w-4 h-4 mr-1 min-[1800px]:inline-block" />
                     E-Mails ({projekt.emailAnzahl ?? 0})
                 </button>
                 <button
                     onClick={() => setActiveTab('geschaeftsdokumente')}
                     className={cn(
-                        "px-1.5 2xl:px-2 py-2 text-sm font-medium rounded-t-lg transition whitespace-nowrap",
+                        "px-1.5 py-2 text-sm font-medium rounded-t-lg transition whitespace-nowrap",
                         activeTab === 'geschaeftsdokumente'
                             ? "bg-rose-50 text-rose-700 border-b-2 border-rose-600"
                             : "text-slate-500 hover:text-slate-700 hover:bg-slate-50"
                     )}
                 >
-                    <FileText className="w-4 h-4 inline-block mr-1 2xl:mr-2" />
+                    <FileText className="hidden w-4 h-4 mr-1 min-[1800px]:inline-block" />
                     Geschäftsdokumente ({ausgangsDokumente.length + eingangsrechnungen.length})
                 </button>
                 <button
                     onClick={() => setActiveTab('dokumente')}
                     className={cn(
-                        "px-1.5 2xl:px-2 py-2 text-sm font-medium rounded-t-lg transition whitespace-nowrap",
+                        "px-1.5 py-2 text-sm font-medium rounded-t-lg transition whitespace-nowrap",
                         activeTab === 'dokumente'
                             ? "bg-rose-50 text-rose-700 border-b-2 border-rose-600"
                             : "text-slate-500 hover:text-slate-700 hover:bg-slate-50"
                     )}
                 >
-                    <FolderOpen className="w-4 h-4 inline-block mr-1 2xl:mr-2" />
+                    <FolderOpen className="hidden w-4 h-4 mr-1 min-[1800px]:inline-block" />
                     Dateien ({dokumenteCount})
                 </button>
                 <button
                     onClick={() => setActiveTab('beschreibung')}
                     className={cn(
-                        "px-1.5 2xl:px-2 py-2 text-sm font-medium rounded-t-lg transition whitespace-nowrap",
+                        "px-1.5 py-2 text-sm font-medium rounded-t-lg transition whitespace-nowrap",
                         activeTab === 'beschreibung'
                             ? "bg-rose-50 text-rose-700 border-b-2 border-rose-600"
                             : "text-slate-500 hover:text-slate-700 hover:bg-slate-50"
                     )}
                 >
-                    <FileText className="w-4 h-4 inline-block mr-1 2xl:mr-2" />
+                    <FileText className="hidden w-4 h-4 mr-1 min-[1800px]:inline-block" />
                     Beschreibung
                 </button>
                 <button
                     onClick={() => setActiveTab('notizen')}
                     className={cn(
-                        "px-1.5 2xl:px-2 py-2 text-sm font-medium rounded-t-lg transition whitespace-nowrap",
+                        "px-1.5 py-2 text-sm font-medium rounded-t-lg transition whitespace-nowrap",
                         activeTab === 'notizen'
                             ? "bg-rose-50 text-rose-700 border-b-2 border-rose-600"
                             : "text-slate-500 hover:text-slate-700 hover:bg-slate-50"
                     )}
                 >
-                    <StickyNote className="w-4 h-4 inline-block mr-1 2xl:mr-2" />
+                    <StickyNote className="hidden w-4 h-4 mr-1 min-[1800px]:inline-block" />
                     Tagebuch ({notizen.length})
                 </button>
             </div>
@@ -2814,6 +2823,8 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
                 dokument={verlaufDokument}
                 onWiederhergestellt={() => void loadAusgangsDokumente()}
             />
+
+            {activeTab === 'wareneingang' && <ProjektWareneingang projektId={projekt.id} />}
 
             {activeTab === 'dokumente' && (
                 <div className="space-y-6">

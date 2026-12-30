@@ -95,6 +95,7 @@ abstract class ScanAblaufTestBasis extends BelegKettenTestBasis {
     @AfterEach
     void mitarbeiterEntfernen() {
         tx.executeWithoutResult(s -> {
+            em.createQuery("DELETE FROM WareneingangVerlauf").executeUpdate();
             em.createQuery("DELETE FROM WareneingangKontrolle").executeUpdate();
             em.createQuery("DELETE FROM LieferantDokumentPosition").executeUpdate();
             belegRepository.deleteAll(belegRepository.findAll().stream().filter(b -> b.getUploadedBy() != null)

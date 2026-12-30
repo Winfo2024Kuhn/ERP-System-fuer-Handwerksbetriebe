@@ -39,6 +39,7 @@ import org.example.kalkulationsprogramm.repository.KalenderEintragRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantReklamationRepository;
+import org.example.kalkulationsprogramm.repository.WareneingangKontrolleRepository;
 import org.example.kalkulationsprogramm.repository.MonatsSaldoRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektNotizRepository;
@@ -83,6 +84,7 @@ class BenachrichtigungQuellenTest {
     @Mock private KalenderEintragRepository kalenderEintragRepository;
     @Mock private LieferantDokumentRepository lieferantDokumentRepository;
     @Mock private LieferantReklamationRepository lieferantReklamationRepository;
+    @Mock private WareneingangKontrolleRepository kontrollen;
     @Mock private DokumentFreigabeRepository dokumentFreigabeRepository;
     @Mock private AusgangsGeschaeftsDokumentRepository ausgangsGeschaeftsDokumentRepository;
     @Mock private AnfrageDokumentRepository anfrageDokumentRepository;
@@ -126,7 +128,8 @@ class BenachrichtigungQuellenTest {
                 zeiterfassungEinstellungService,
                 new MailBenachrichtigungen(emailRepository, postfachSichtbarkeitService, emailGelesenService),
                 new FinanzBenachrichtigungen(lieferantGeschaeftsdokumentRepository, projektDokumentRepository),
-                new LieferantenBenachrichtigungen(lieferantDokumentRepository, lieferantReklamationRepository),
+                new LieferantenBenachrichtigungen(lieferantDokumentRepository, lieferantReklamationRepository,
+                        kontrollen),
                 org.mockito.Mockito.mock(BankverbindungBenachrichtigungen.class),
                 new FreigabeBenachrichtigungen(dokumentFreigabeRepository, ausgangsGeschaeftsDokumentRepository,
                         anfrageDokumentRepository, anfrageRepository),
@@ -287,6 +290,29 @@ class BenachrichtigungQuellenTest {
                         "x".repeat(60) + "…", "2026-11-28T14:00", "/lieferanten?lieferantId=9&tab=reklamationen"),
                 new BenachrichtigungEintragDto("REKLAMATION:42", "REKLAMATION", "Reklamation: ", "Keine Beschreibung",
                         "", "/lieferanten"));
+    }
+
+    @Test
+    @DisplayName("Reklamation aus einer Kontrolle: Der Link öffnet die Lieferung, eine Abfrage für alle")
+    void reklamationAusKontrolle() {
+        LieferantReklamation ausKontrolle = new LieferantReklamation();
+        ausKontrolle.setId(41L);
+        ausKontrolle.setLieferant(lieferant());
+        LieferantReklamation vonHand = new LieferantReklamation();
+        vonHand.setId(42L);
+        vonHand.setLieferant(lieferant());
+        given(lieferantReklamationRepository.findByStatusOrderByErstelltAmDesc(any()))
+                .willReturn(List.of(ausKontrolle, vonHand));
+        var treffer = org.mockito.Mockito.mock(WareneingangKontrolleRepository.ReklamationLieferung.class);
+        given(treffer.getReklamationId()).willReturn(41L);
+        given(treffer.getLieferungId()).willReturn(7L);
+        given(kontrollen.findeLieferungen(List.of(41L, 42L))).willReturn(List.of(treffer));
+
+        BenachrichtigungZusammenfassungDto summary = service.zusammenfassung(null, null, true);
+
+        assertThat(eintraege(summary, "REKLAMATION")).extracting(BenachrichtigungEintragDto::link)
+                .containsExactlyInAnyOrder("/bestellungen?tab=wareneingang&lieferung=7",
+                        "/lieferanten?lieferantId=9&tab=reklamationen");
     }
 
     // ── Freigaben ─────────────────────────────────────────────────────────

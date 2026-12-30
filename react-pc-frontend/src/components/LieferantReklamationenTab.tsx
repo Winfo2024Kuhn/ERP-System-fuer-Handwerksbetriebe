@@ -14,6 +14,7 @@ import { useConfirm } from './ui/confirm-dialog';
 import type { LieferantReklamation } from '../types';
 import { prependUniqueById } from '../lib/optimisticUploads';
 import { komprimiereBilderFuerEmail } from '../lib/bildKomprimierung';
+import { leseFehlermeldung } from '../lib/apiFehler';
 import { dateitypFuer } from '../lib/dateiTyp';
 
 /**
@@ -264,7 +265,7 @@ export function LieferantReklamationenTab({ lieferantId, lieferantName, lieferan
             if (res.ok) {
                 loadData(); // Reload to update status and order
             } else {
-                toast.error("Status konnte nicht gespeichert werden.");
+                toast.error(await leseFehlermeldung(res, "Status konnte nicht gespeichert werden."));
             }
         } catch (err) {
             console.error(err);
@@ -283,7 +284,7 @@ export function LieferantReklamationenTab({ lieferantId, lieferantName, lieferan
             if (res.ok) {
                 loadData();
             } else {
-                toast.error("Reklamation konnte nicht gelöscht werden.");
+                toast.error(await leseFehlermeldung(res, "Reklamation konnte nicht gelöscht werden."));
             }
         } catch (err) {
             console.error(err);
@@ -323,18 +324,19 @@ export function LieferantReklamationenTab({ lieferantId, lieferantName, lieferan
                         {/* Status Stripe */}
                         <div className={`absolute left-0 top-0 bottom-0 w-1 ${rek.status === 'ABGESCHLOSSEN' ? 'bg-slate-300' : 'bg-rose-500'}`} />
 
-                        {/* Delete Button - Top Right */}
-                        <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                className="text-slate-400 hover:text-red-600 hover:bg-red-50 h-8 w-8 p-0 rounded-full"
-                                onClick={() => handleDelete(rek.id)}
-                                title="Reklamation löschen"
-                            >
-                                <Trash className="w-4 h-4" />
-                            </Button>
-                        </div>
+                        {!rek.ausWareneingang && (
+                            <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="text-slate-400 hover:text-red-600 hover:bg-red-50 h-8 w-8 p-0 rounded-full"
+                                    onClick={() => handleDelete(rek.id)}
+                                    title="Reklamation löschen"
+                                >
+                                    <Trash className="w-4 h-4" />
+                                </Button>
+                            </div>
+                        )}
 
                         <div className="flex flex-col md:flex-row gap-6">
                             {/* Left: Info */}
@@ -392,6 +394,12 @@ export function LieferantReklamationenTab({ lieferantId, lieferantName, lieferan
                                 <p className="text-slate-700 whitespace-pre-wrap bg-slate-50 p-3 rounded-lg border border-slate-100">
                                     {rek.beschreibung}
                                 </p>
+
+                                {rek.ausWareneingang && (
+                                    <p className="text-sm text-slate-600">
+                                        Gehört zum Wareneingang und bleibt als Nachweis stehen.{['OFFEN', 'IN_BEARBEITUNG'].includes(rek.status) && ' Ist die Sache erledigt, schließ sie ab.'}
+                                    </p>
+                                )}
 
                                 <div className="flex flex-wrap gap-4 text-sm text-slate-600">
                                     <div className="flex items-center gap-1.5">

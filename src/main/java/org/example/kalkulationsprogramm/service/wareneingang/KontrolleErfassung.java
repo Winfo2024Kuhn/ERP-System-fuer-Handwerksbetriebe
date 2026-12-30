@@ -86,9 +86,11 @@ public class KontrolleErfassung {
         // Ohne Bruchteile: Die Antwort ist beim Wiederholen genau dieselbe.
         kontrolle.setKontrolliertAm(LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS));
         zeilen.forEach(kontrolle::nimmAuf);
-        reklamation.legeAn(kontrolle).ifPresent(kontrolle::setReklamation);
-        kontrolle.setErgebnis(kontrolle.getReklamation() == null ? WareneingangErgebnis.PASST
-                : WareneingangErgebnis.MANGEL);
+        List<WareneingangPosition> maengel = zeilen.stream().filter(p -> p.getMangel() != null).toList();
+        kontrolle.setErgebnis(maengel.isEmpty() ? WareneingangErgebnis.PASST : WareneingangErgebnis.MANGEL);
+        if (!maengel.isEmpty()) {
+            reklamation.legeAn(kontrolle, maengel, kontrolle.getMitarbeiter());
+        }
         kontrollen.saveAndFlush(kontrolle);
         log.info("Lieferung {} kontrolliert: Kontrolle {}, Reklamation {}", lieferungId, kontrolle.getId(),
                 kontrolle.getReklamation() == null ? null : kontrolle.getReklamation().getId());

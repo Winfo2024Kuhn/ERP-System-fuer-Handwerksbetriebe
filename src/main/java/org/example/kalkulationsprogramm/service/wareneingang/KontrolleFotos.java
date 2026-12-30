@@ -7,6 +7,7 @@ import org.example.kalkulationsprogramm.domain.LieferantReklamation;
 import org.example.kalkulationsprogramm.domain.WareneingangFoto;
 import org.example.kalkulationsprogramm.domain.WareneingangKontrolle;
 import org.example.kalkulationsprogramm.domain.WareneingangPosition;
+import org.example.kalkulationsprogramm.domain.WareneingangVerlaufArt;
 import org.example.kalkulationsprogramm.dto.WareneingangDto;
 import org.example.kalkulationsprogramm.repository.WareneingangFotoRepository;
 import org.example.kalkulationsprogramm.repository.WareneingangKontrolleRepository;
@@ -32,6 +33,7 @@ public class KontrolleFotos {
     private final WareneingangKontrolleRepository kontrollen;
     private final WareneingangFotoRepository fotos;
     private final ReklamationErfassung reklamationen;
+    private final WareneingangVerlaufBuch verlauf;
 
     /** @param positionId {@code null} = Foto der ganzen Lieferung; es hängt dann nicht an der Reklamation */
     @Transactional(rollbackFor = IOException.class)
@@ -54,8 +56,7 @@ public class KontrolleFotos {
             throw WareneingangZugriff.ungueltig("Mehr als " + MAX_FOTOS + " Fotos je Kontrolle gehen nicht.");
         }
         WareneingangPosition position = positionId == null ? null : position(kontrolle, positionId);
-        LieferantReklamation reklamation = position == null || position.getMangel() == null ? null
-                : kontrolle.getReklamation();
+        LieferantReklamation reklamation = position == null ? null : position.getReklamation();
 
         WareneingangFoto foto = new WareneingangFoto();
         foto.setKontrolle(kontrolle);
@@ -63,6 +64,9 @@ public class KontrolleFotos {
         foto.setFotoId(fotoId.toString());
         foto.setBild(reklamationen.speichereFoto(kontrolle.getLieferschein().getLieferant(), reklamation,
                 kontrolle.getMitarbeiter(), datei));
+        verlauf.schreibe(kontrolle, kontrolle.getMitarbeiter(), WareneingangVerlaufArt.FOTO, "Foto zu "
+                + (position == null ? "der ganzen Lieferung" : MengenText.gekuerzt(position.getBezeichnung()))
+                + " hinzugefügt.");
         return new WareneingangDto.Foto(fotos.save(foto).getId());
     }
 

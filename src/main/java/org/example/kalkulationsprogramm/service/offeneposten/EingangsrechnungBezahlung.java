@@ -21,6 +21,7 @@ import org.example.kalkulationsprogramm.dto.offeneposten.SammelBezahltErgebnis;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
 import org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungenJeLieferant;
+import org.example.kalkulationsprogramm.service.wareneingang.RechnungsRueckstellung;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -51,6 +52,7 @@ public class EingangsrechnungBezahlung {
     private final RechnungsGenehmigungRecht recht;
     private final EingangsrechnungAnzeige anzeige;
     private final BankverbindungenJeLieferant bankverbindungen;
+    private final RechnungsRueckstellung rueckstellung;
     private final Clock clock;
 
     /**
@@ -116,8 +118,10 @@ public class EingangsrechnungBezahlung {
                 .stream().filter(gd -> sicht.zeigt(gd) && istSichtbar(gd, sichtbar))
                 .collect(Collectors.toMap(LieferantGeschaeftsdokument::getId, Function.identity(), (a, b) -> a));
         Map<Long, List<LieferantBankverbindung>> jeLieferant = bankverbindungen.fuer(geladen.values());
+        Set<Long> zurueckgestellt = rueckstellung.fuer(geladen.values()).keySet();
         geladen.values().removeIf(gd -> UeberweisungsPruefung.pruefe(gd,
-                BankverbindungenJeLieferant.aktiveFuer(jeLieferant, gd)).sperrgrund() != null);
+                BankverbindungenJeLieferant.aktiveFuer(jeLieferant, gd), zurueckgestellt.contains(gd.getId()))
+                .sperrgrund() != null);
         for (SammelBezahltAnfrage.Posten posten : anfrage.posten()) {
             if (geladen.containsKey(posten.id())) {
                 GezahltBetrag.pruefeHoechstensRechnung(posten.gezahltBrutto(), geladen.get(posten.id()), sicht);

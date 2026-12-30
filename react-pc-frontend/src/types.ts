@@ -266,6 +266,8 @@ export interface LieferantReklamation {
   erstelltAm: string;
   beschreibung: string;
   status: string;
+  /** Gehört zu einer Wareneingangskontrolle: bleibt als Nachweis, lässt sich nicht löschen. */
+  ausWareneingang?: boolean;
   bilder: LieferantReklamationBild[];
 }
 

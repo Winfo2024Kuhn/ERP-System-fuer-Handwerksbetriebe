@@ -2,6 +2,8 @@ package org.example.kalkulationsprogramm.service.benachrichtigung;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantReklamation;
@@ -9,6 +11,8 @@ import org.example.kalkulationsprogramm.domain.ReklamationStatus;
 import org.example.kalkulationsprogramm.dto.Benachrichtigung.BenachrichtigungEintragDto;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantReklamationRepository;
+import org.example.kalkulationsprogramm.repository.WareneingangKontrolleRepository;
+import org.example.kalkulationsprogramm.repository.WareneingangKontrolleRepository.ReklamationLieferung;
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
@@ -16,8 +20,8 @@ import lombok.RequiredArgsConstructor;
 /**
  * Die Lieferanten-Quellen der Glocke: neue Lieferscheine und offene Reklamationen, beide meist
  * von Mitarbeitern per Handy-App erfasst. Jeder Eintrag führt zum Lieferanten (Reiter Dokumente
- * bzw. Reklamationen). Läuft in der Transaktion, die {@link BenachrichtigungService} je Quelle
- * öffnet.
+ * bzw. Reklamationen), eine Reklamation aus einer Wareneingangskontrolle direkt zur Lieferung.
+ * Läuft in der Transaktion, die {@link BenachrichtigungService} je Quelle öffnet.
  */
 @Component
 @RequiredArgsConstructor
@@ -28,6 +32,7 @@ public class LieferantenBenachrichtigungen {
 
     private final LieferantDokumentRepository lieferantDokumentRepository;
     private final LieferantReklamationRepository lieferantReklamationRepository;
+    private final WareneingangKontrolleRepository kontrollen;
 
     /** Neue Lieferscheine (letzte 48 Stunden – von Mitarbeitern per Mobil-App hochgeladen). */
     BenachrichtigungService.Quelle<?> lieferscheine() {
@@ -42,9 +47,20 @@ public class LieferantenBenachrichtigungen {
     BenachrichtigungService.Quelle<?> reklamationen() {
         List<LieferantReklamation> offen = lieferantReklamationRepository
                 .findByStatusOrderByErstelltAmDesc(ReklamationStatus.OFFEN);
+        Map<Long, Long> lieferungen = lieferungen(offen);
         return BenachrichtigungService.Quelle.von("REKLAMATIONEN", "Offene Reklamationen", "AlertTriangle",
                 "/lieferanten", offen, r -> "REKLAMATION:" + r.getId(),
-                LieferantenBenachrichtigungen::reklamationEintrag, ANZEIGE_LIMIT);
+                r -> reklamationEintrag(r, lieferungen.get(r.getId())), ANZEIGE_LIMIT);
+    }
+
+    /** Eine Abfrage für alle: Reklamation → Lieferung, an der sie bei der Kontrolle entstand. */
+    private Map<Long, Long> lieferungen(List<LieferantReklamation> reklamationen) {
+        if (reklamationen.isEmpty()) {
+            return Map.of();
+        }
+        return kontrollen.findeLieferungen(reklamationen.stream().map(LieferantReklamation::getId).toList()).stream()
+                .collect(Collectors.toMap(ReklamationLieferung::getReklamationId, ReklamationLieferung::getLieferungId,
+                        (a, b) -> a));
     }
 
     private static BenachrichtigungEintragDto lieferscheinEintrag(LieferantDokument d) {
@@ -74,7 +90,7 @@ public class LieferantenBenachrichtigungen {
                 lieferantId != null ? "/lieferanten?lieferantId=" + lieferantId + "&tab=dokumente" : "/lieferanten");
     }
 
-    private static BenachrichtigungEintragDto reklamationEintrag(LieferantReklamation r) {
+    private static BenachrichtigungEintragDto reklamationEintrag(LieferantReklamation r, Long lieferungId) {
         String lieferantName = "";
         Long lieferantId = null;
         try {
@@ -93,7 +109,13 @@ public class LieferantenBenachrichtigungen {
         return new BenachrichtigungEintragDto("REKLAMATION:" + r.getId(), "REKLAMATION",
                 "Reklamation: " + lieferantName, beschreibung,
                 r.getErstelltAm() != null ? r.getErstelltAm().toString() : "",
-                lieferantId != null ? "/lieferanten?lieferantId=" + lieferantId + "&tab=reklamationen"
-                        : "/lieferanten");
+                reklamationLink(lieferantId, lieferungId));
+    }
+
+    private static String reklamationLink(Long lieferantId, Long lieferungId) {
+        if (lieferungId != null) {
+            return "/bestellungen?tab=wareneingang&lieferung=" + lieferungId;
+        }
+        return lieferantId != null ? "/lieferanten?lieferantId=" + lieferantId + "&tab=reklamationen" : "/lieferanten";
     }
 }

@@ -81,6 +81,7 @@ jobs:
           -c "ALTER DATABASE kompat OWNER TO kompat"
           -c "ALTER SCHEMA public OWNER TO kompat"
           -c "CREATE DATABASE kompat_leer OWNER kompat"
+          -c "CREATE DATABASE kompat_demo OWNER kompat"
 
       # Alle DatenbankKompatibilitaet*Test-Klassen (Abfragen + Fehler aus dem Betrieb)
       # sowie service-Tests, die diese Datenbank mitnutzen (KundeDatenschutzPostgresTest, KundeAnsprechpartnerPostgresTest, ProduktkategorieLoeschenPostgresTest, ZeitbuchungUeberschneidungPostgresTest, FirmendokumentPostgresTest, AnmeldeCodeUmstellungPostgresTest, WartendeZugangMailsPostgresTest, DateiStaendePostgresTest)
@@ -98,6 +99,16 @@ jobs:
           && ./mvnw -B test "-Dtest=MonatsabschlussPostgresTest,MonatsabschlussSammelPostgresTest,DatevExportPostgresTest"
           "-Dzeitkonto.pg.url=jdbc:postgresql://127.0.0.1:5432/kompat_leer"
           "-Ddatev.pg.url=jdbc:postgresql://127.0.0.1:5432/kompat_leer"
+          -Dkompat.db.user=kompat -Dkompat.db.pass=kompat
+
+      # Demo-Daten (scripts/demo) komplett laden und den Wareneingang pruefen - eigene leere
+      # Datenbank, in eine gefuellte laden die Demo-Daten nicht
+      - name: Demo-Daten gegen PostgreSQL
+        run: >-
+          docker exec ${{ job.services.postgres.id }} psql -v ON_ERROR_STOP=1 -U postgres -d kompat_demo
+          -c "ALTER SCHEMA public OWNER TO kompat"
+          && ./mvnw -B test "-Dtest=DemoWareneingangPostgresTest"
+          "-Ddemo.pg.url=jdbc:postgresql://127.0.0.1:5432/kompat_demo"
           -Dkompat.db.user=kompat -Dkompat.db.pass=kompat
 
       # Die Tests sind an System-Properties gebunden. Kommt eine nicht an, waeren

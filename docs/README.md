@@ -34,6 +34,7 @@ Stand: Oktober 2026. Den vollständigen Bestand samt Lücken führt [DOKUMENTATI
 | [LIEFERANTEN_DOKUMENTEN.md](LIEFERANTEN_DOKUMENTEN.md) | Eingangsrechnungen, KI-Erkennung, Freigabe |
 | [DOKUMENTE_SCANNEN.md](DOKUMENTE_SCANNEN.md) | Scannen mit der Handy-App: Rechte, Erkennung, nicht angenommene Scans |
 | [WARENEINGANG.md](WARENEINGANG.md) | Angekommene Ware am Handy kontrollieren: Vergleich mit der Bestellung, Mängel, Reklamation |
+| [WARENEINGANG_BUERO.md](WARENEINGANG_BUERO.md) | Wareneingang am PC: Mängel klären, berichtigen, Verlauf und Nachweis, Rechnung „Zurückgestellt“ |
 | [BESTELLWESEN.md](BESTELLWESEN.md) | Einkauf: Bedarf, Bestellungen, Bestell-PDF |
 | [email-system-refactoring.md](email-system-refactoring.md) | E-Mail-System: Postfächer, Import, Zuordnung, Versand, Signaturen |
 | [ZEITERFASSUNG_WORKFLOWS.md](ZEITERFASSUNG_WORKFLOWS.md) | Zeiterfassung in der Handy-App, online und offline |

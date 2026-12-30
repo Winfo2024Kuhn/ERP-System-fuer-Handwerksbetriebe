@@ -6,7 +6,8 @@
 --   Angebote, Auftragsbestätigungen, Rechnungen   ausgangs_geschaeftsdokument.pdf_dateiname
 --   dieselben als E-Mail-Anhang                    attachments/demo-mail-…
 --   Werkpläne und Aufmaßblätter                    projekt_dokument / anfrage_dokument "demo-plan-…"
---   Lieferantendokumente (Rechnung, Angebot, AB, Lieferschein)  lieferant_dokument "demo-lf-…"
+--   Lieferantendokumente (Rechnung, Angebot, AB, Lieferschein)  lieferant_dokument "demo-lf-…",
+--                                                  mit Positionen, wenn der Beleg welche hat
 -- Nur in einer Demo-Datenbank (Kennzeichen demo.instanz), sonst gibt es keine Zeile aus.
 --
 -- Die PDFs sind bewusst schlicht: eine Seite, Standardschrift Helvetica, Text zeilenweise.
@@ -122,6 +123,28 @@ CREATE OR REPLACE FUNCTION pg_temp.demo_zeilen_plan(p_titel text, p_bauvorhaben 
     FROM kunde k WHERE k.id = p_kunde;
 $f$ LANGUAGE sql;
 
+-- Ware auf einem Lieferantenbeleg mit ausgelesenen Positionen (demo-wareneingang.sql), Lieferscheine ohne Preise.
+-- NULL, wenn der Beleg keine Positionen hat.
+CREATE OR REPLACE FUNCTION pg_temp.demo_zeilen_ware(p_id bigint, p_typ text) RETURNS text[] AS $f$
+    SELECT CASE WHEN p_typ = 'LIEFERSCHEIN' THEN
+               ARRAY[E'!Pos\tBezeichnung\tMenge\tWerkstoff\tCharge'] || array_agg(concat_ws(E'\t', p.position_nr, w.text, w.menge,
+                         coalesce(p.werkstoff, '-'), coalesce(p.charge, '-')) ORDER BY p.position_nr)
+               || ARRAY['', '', 'Ware vollständig und ohne Mängel erhalten: ______________________']
+           ELSE
+               ARRAY[E'!Pos\tBezeichnung\tMenge\tEinzelpreis\tGesamt'] || array_agg(concat_ws(E'\t', p.position_nr, w.text, w.menge,
+                         pg_temp.demo_euro(p.einzelpreis), pg_temp.demo_euro(p.gesamtpreis_netto)) ORDER BY p.position_nr)
+               || (SELECT ARRAY['', E'\t\t\tNetto\t' || pg_temp.demo_euro(g.betrag_netto),
+                                E'\t\t\tMwSt 19 %\t' || pg_temp.demo_euro(g.betrag_brutto - g.betrag_netto),
+                                E'!\t\t\tGesamt\t' || pg_temp.demo_euro(g.betrag_brutto)]
+                   FROM lieferant_geschaeftsdokument g WHERE g.id = p_id)
+           END
+    FROM lieferant_dokument_position p
+    CROSS JOIN LATERAL (SELECT left(concat_ws(', ', p.bezeichnung, p.abmessung), 48) AS text,
+                               pg_temp.demo_menge(p.menge) || ' ' || p.mengeneinheit AS menge) w
+    WHERE p.geschaeftsdokument_id = p_id
+    HAVING count(*) > 0;
+$f$ LANGUAGE sql;
+
 CREATE TEMP TABLE demo_pdf_datei (name text PRIMARY KEY, inhalt bytea NOT NULL) ON COMMIT PRESERVE ROWS;
 
 INSERT INTO demo_pdf_datei
@@ -168,7 +191,8 @@ SELECT ld.gespeicherter_dateiname,
                                   WHEN 'LIEFERSCHEIN' THEN 'Geliefert am: ' || to_char(g.dokument_datum, 'DD.MM.YYYY')
                                   ELSE 'Zahlbar bis: ' || to_char(g.zahlungsziel, 'DD.MM.YYYY') END,
                               'Kommission: ' || coalesce(p.bauvorhaben, g.bestellnummer, an.kostenstelle, '-'), '']
-                        || CASE WHEN ld.typ = 'LIEFERSCHEIN' THEN
+                        || CASE WHEN ware.zeilen IS NOT NULL THEN ware.zeilen
+                           WHEN ld.typ = 'LIEFERSCHEIN' THEN
                                ARRAY[E'!Bezeichnung\t\tMenge', coalesce(an.beschreibung, w.ware) || E'\t\tlaut Bestellung', '', '',
                                      'Ware vollständig und ohne Mängel erhalten: ______________________']
                            ELSE
@@ -196,6 +220,7 @@ LEFT JOIN LATERAL (SELECT string_agg(a.beschreibung, ' sowie ' ORDER BY a.projek
                    LEFT JOIN firma_kostenstelle k ON k.id = a.kostenstelle_id
                    WHERE a.dokument_id = ld.id) an ON true
 LEFT JOIN projekt p ON p.id = an.projekt_id
+CROSS JOIN LATERAL (SELECT pg_temp.demo_zeilen_ware(ld.id, ld.typ) AS zeilen) ware
 WHERE ld.gespeicherter_dateiname LIKE 'demo-lf-%'
 ON CONFLICT (name) DO NOTHING;
 

@@ -1,5 +1,12 @@
 import type { ERechnungAngaben } from '../lieferanten/dokumente/erechnungRegeln';
 
+/** Warum eine Rechnung wartet und bei welcher Lieferung es hängt. */
+export interface Zurueckstellung {
+    grund: 'REKLAMATION_OFFEN' | 'WARE_FEHLT';
+    text: string;
+    lieferungId: number;
+}
+
 /** Eine Zeile aus `GET /api/offene-posten/eingang` bzw. `/eingang/alle`. */
 export interface Eingangsrechnung extends ERechnungAngaben {
     id: number;
@@ -41,6 +48,8 @@ export interface Eingangsrechnung extends ERechnungAngaben {
     vorschlagGezahltBrutto?: number | null;
     /** `null` = kann in die Sammelüberweisung; sonst ein fertiger Satz vom Server („Noch nicht genehmigt“ …). */
     ueberweisungSperrgrund?: string | null;
+    /** Wartet wegen des Wareneingangs. `text` ist ein fertiger Satz vom Server. Ältere Antworten haben das Feld nicht. */
+    zurueckgestellt?: Zurueckstellung | null;
     /** Automatisch bezahlt, obwohl Skonto möglich war: Der gezahlte Betrag soll bestätigt werden. */
     gezahltBestaetigen?: boolean;
     /** Betrag mit Skonto, vom Server auf den Cent gerechnet; `null` = kein Skonto. */
@@ -61,6 +70,11 @@ type PruefAngaben = Pick<Eingangsrechnung, 'bezahlt' | 'fehlendeAngaben'>;
 export function fehlendeAngabenVon(item: PruefAngaben): string[] {
     if (item.bezahlt) return [];
     return Array.isArray(item.fehlendeAngaben) ? item.fehlendeAngaben : [];
+}
+
+/** Zurückgestellt sind nur unbezahlte Rechnungen. */
+export function zurueckstellungVon(item: Pick<Eingangsrechnung, 'bezahlt' | 'zurueckgestellt'>): Zurueckstellung | null {
+    return item.bezahlt ? null : item.zurueckgestellt ?? null;
 }
 
 /** Wie viele Rechnungen gelb markiert sind. */

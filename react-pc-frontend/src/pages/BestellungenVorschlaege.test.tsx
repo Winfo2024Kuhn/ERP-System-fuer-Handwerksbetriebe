@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmProvider } from '../components/ui/confirm-dialog';
 import { ToastProvider } from '../components/ui/toast';
@@ -42,7 +43,7 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-const zeige = () => render(<ToastProvider><ConfirmProvider><BestellungenUebersicht /></ConfirmProvider></ToastProvider>);
+const zeige = () => render(<MemoryRouter><ToastProvider><ConfirmProvider><BestellungenUebersicht /></ConfirmProvider></ToastProvider></MemoryRouter>);
 const klick = async (name: string) => userEvent.click(await screen.findByRole('button', { name }));
 
 describe('Neue Version einer Auftragsbestätigung', () => {

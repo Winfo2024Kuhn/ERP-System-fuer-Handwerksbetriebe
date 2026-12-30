@@ -6,8 +6,9 @@ import { BittePruefenSchild, PruefGruende } from './BittePruefen';
 import { BankWegHinweis } from './BankWegHinweis';
 import { ZeilenSchild } from './ZeilenSchild';
 import { GezahltAnzeige } from './bezahlt/GezahltAnzeige';
+import { ZurueckgestelltGrund, ZurueckgestelltSchild } from './zurueckgestellt/Zurueckgestellt';
 import { AuswahlHaken } from './sammelueberweisung/AuswahlHaken';
-import { fehlendeAngabenVon, formatDate, formatEuro, zeilenHintergrund, type Eingangsrechnung } from './eingangsrechnung';
+import { fehlendeAngabenVon, formatDate, formatEuro, zeilenHintergrund, zurueckstellungVon, type Eingangsrechnung } from './eingangsrechnung';
 
 export interface EingangsrechnungZeileProps {
     item: Eingangsrechnung;
@@ -79,8 +80,10 @@ export function EingangsrechnungZeile({
                     {item.ueberfaellig && !item.bezahlt && (
                         <ZeilenSchild ton="rot" icon={AlertTriangle}>Überfällig</ZeilenSchild>
                     )}
+                    {zurueckstellungVon(item) && <ZurueckgestelltSchild />}
                     {gruende.length > 0 && <BittePruefenSchild />}
                 </div>
+                <ZurueckgestelltGrund item={item} />
                 <PruefGruende gruende={gruende} />
                 <BankWegHinweis item={item} />
                 <ERechnungHinweis
