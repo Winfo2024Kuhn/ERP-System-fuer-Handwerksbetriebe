@@ -217,7 +217,7 @@ Unten in der Karte steht „Alles gespeichert“ oder „Ungespeicherte Änderun
 - Storno und Gutschrift behalten die Umsatzsteuer der Rechnung, zu der sie gehören.
 - Gibt es im Auftrag schon eine Rechnung mit Umsatzsteuer, bekommt die nächste sie auch. Eine „Neue Rechnung aus Storno“ übernimmt sie zuerst, lässt sich aber umstellen.
 - Nimmt ein Kunde ein altes Angebot mit 19 % online an, geht die Auftragsbestätigung mit 19 % raus.
-- In der Erfolgsanalyse zählen Eingangsrechnungen mit Umsatzsteuer, weil du sie nicht vom Finanzamt zurückbekommst. Das gilt dort für alle Jahre.
+- In der Erfolgsanalyse zählen Eingangsrechnungen, Kassenbons und Barausgaben mit Umsatzsteuer, weil du sie nicht vom Finanzamt zurückbekommst. Das gilt dort für alle Jahre.
 
 Schalt das nur ein, wenn du beim Finanzamt als Kleinunternehmer geführt wirst.
 

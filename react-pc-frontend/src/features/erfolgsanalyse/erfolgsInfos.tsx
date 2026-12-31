@@ -1,6 +1,6 @@
 import { HintergrundInfo } from '../../components/ui/info-button';
 
-/** Info-Knöpfe der Erfolgsanalyse: Umsatz-Verlauf, feste Kosten, offene Rechnungen, Vergleich mit dem Steuerberater. */
+/** Info-Knöpfe der Erfolgsanalyse: Umsatz-Verlauf, Kassenbons & Barausgaben, feste Kosten, offene Rechnungen, Vergleich mit dem Steuerberater. */
 
 export function UmsatzVerlaufInfo() {
     return (
@@ -12,12 +12,22 @@ export function UmsatzVerlaufInfo() {
     );
 }
 
+export function KassenbonsInfo() {
+    return (
+        <HintergrundInfo
+            titel="Kassenbons & Barausgaben"
+            hintergrund="Hier zählen geprüfte Kassenbons und Barausgaben, zu denen es keine Lieferantenrechnung im Programm gibt, z. B. Tanken oder Baumarkt. Jeder Beleg zählt mit seinem Nettobetrag im Monat des Belegdatums, bei gemischten Bons nur der Anteil für die Firma. Als Kleinunternehmer zählt der Betrag mit Umsatzsteuer."
+            wirkung="Diese Ausgaben senken „Bleibt übrig“. Belege, die noch nicht geprüft oder noch nicht bezahlt sind, fehlen hier. Steht die Rechnung schon beim Lieferanten, zählt sie unter „Einkauf“, sobald sie bezahlt ist. Löhne, Privatentnahmen und Geld zwischen Kasse und Bank zählen hier nicht. Doppelt zählt eine Ausgabe, wenn am Bon der Lieferant fehlt oder die Rechnung später mit anderer Nummer kommt, und wenn du sie zusätzlich als feste Kosten einträgst."
+        />
+    );
+}
+
 export function FesteKostenInfo() {
     return (
         <HintergrundInfo
             titel="Feste Kosten"
-            hintergrund="Feste Kosten sind Beträge, die regelmäßig vom Konto gehen, ohne dass eine Rechnung ins Programm kommt, z. B. Miete, Versicherungen oder Kfz-Steuer. Jährliche Beträge verteilt das Programm gleichmäßig auf 12 Monate, vierteljährliche auf 3 Monate."
-            wirkung="Die festen Kosten zählen jeden Monat zu den Ausgaben und senken „Bleibt übrig“. Der Stundensatz-Rechner nutzt sie auch, wenn für eine Kostengruppe keine Auswertung vom Steuerberater da ist. Bereits eingetragene Rechnungen ändern sich nicht."
+            hintergrund="Feste Kosten sind Beträge, die regelmäßig vom Konto gehen, ohne dass eine Rechnung oder ein Kassenbon ins Programm kommt, z. B. Miete, Versicherungen oder Kfz-Steuer. Jährliche Beträge verteilt das Programm gleichmäßig auf 12 Monate, vierteljährliche auf 3 Monate."
+            wirkung="Die festen Kosten zählen jeden Monat zu den Ausgaben und senken „Bleibt übrig“. Der Stundensatz-Rechner nutzt sie auch, wenn für eine Kostengruppe keine Auswertung vom Steuerberater da ist. Trag nichts ein, wofür schon eine Rechnung oder ein Kassenbon im Programm ist, sonst zählt es doppelt."
         />
     );
 }
@@ -37,7 +47,7 @@ export function SteuerberaterVergleichInfo() {
         <HintergrundInfo
             titel="Zum Vergleich: dein Steuerberater"
             hintergrund="Das Programm liest aus der neuesten Auswertung deines Steuerberaters das Ergebnis vor Steuern seit Jahresbeginn."
-            wirkung="Kleine Unterschiede sind normal: Das Programm zählt Rechnungen nach Rechnungsdatum, der Steuerberater nach Buchung. Abschreibungen für große Anschaffungen bucht er oft erst zum Jahresende, dann sinkt sein Ergebnis noch. Verglichen werden dieselben Monate. Ist der Unterschied groß, fehlen meist feste Kosten."
+            wirkung="Kleine Unterschiede sind normal: Das Programm zählt Rechnungen nach Rechnungsdatum, der Steuerberater nach Buchung. Abschreibungen für große Anschaffungen bucht er oft erst zum Jahresende, dann sinkt sein Ergebnis noch. Verglichen werden dieselben Monate. Ist der Unterschied groß, fehlen meist feste Kosten oder Belege sind noch nicht geprüft."
         />
     );
 }

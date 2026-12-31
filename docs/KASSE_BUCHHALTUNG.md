@@ -49,6 +49,10 @@ Vor dem Prüfen wartet ein barer Beleg auf der Seite „Kasse“, jeder andere u
 
 Nur Belege im Status `VALIDIERT` zählen mit (Status: `NEU` = frisch gescannt oder hochgeladen, `VALIDIERT` = geprüft, `VERWORFEN` = ausgeblendet, z. B. doppelt gescannt). Die zentrale Berechnung liegt in `KasseSaldoService.berechneAktuellenSaldo()` bzw. `berechneSaldoBis(stichtag)` – andere Services dürfen die Saldo-Mathematik **nicht** selbst nachbauen, sondern müssen den Service aufrufen.
 
+### Belege in der Erfolgsanalyse
+
+Geprüfte Kassenbons und Barausgaben zählen dort als eigener Posten „Kassenbons & Barausgaben“, netto und im Monat des Belegdatums. Nicht dabei sind Privates, Umbuchungen, Bareinnahmen, Stornos, Löhne und Belege, die auf „noch nicht bezahlt“ stehen. Steht dieselbe Ausgabe als Lieferantenrechnung im Programm, zählt sie nur unter „Einkauf“, sobald sie bezahlt ist. Alle Regeln: [erfolgsanalyse-finanzen-api.md](erfolgsanalyse-finanzen-api.md), Abschnitt „Kassenbons & Barausgaben“.
+
 ### Saldo-Validierung
 
 Vor jeder Buchung, die den Saldo senkt, rechnet `KasseSaldoService.projiziereSaldo(...)` den neuen Bestand vorab aus. Liegt er unter dem **Mindestbestand** (`KasseEinstellung.mindestbestand`, Standard 0 €, einstellbar unter „Mindestbestand der Kasse“), wirft `assertSaldoMindestensMindestbestand` eine `KasseUnterdeckungException` – das Frontend zeigt eine Meldung, der Beleg wird nicht gespeichert. Belege im Status `NEU` werden nicht geprüft, weil sie noch nicht zählen.

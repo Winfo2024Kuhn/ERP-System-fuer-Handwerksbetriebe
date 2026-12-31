@@ -4,7 +4,7 @@ import type { MonatsumsatzDto } from '../erfolgsanalyseTypen';
 
 function monatMit(monat: number, werte: Partial<MonatsumsatzDto> = {}): MonatsumsatzDto {
     return {
-        monat, letztesJahr: 0, diesesJahr: 0, lieferantenkosten: 0, lieferantenkostenVorjahr: 0,
+        monat, letztesJahr: 0, diesesJahr: 0, lieferantenkosten: 0, lieferantenkostenVorjahr: 0, belegausgaben: 0, belegausgabenVorjahr: 0,
         lohnkosten: 0, lohnkostenVorjahr: 0, festeKosten: 0, festeKostenVorjahr: 0, ...werte,
     };
 }

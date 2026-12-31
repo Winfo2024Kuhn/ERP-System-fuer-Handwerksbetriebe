@@ -18,6 +18,12 @@ export interface MonatsumsatzDto {
     lieferantenkosten: number;
     lieferantenkostenVorjahr: number;
     /**
+     * Kassenbons & Barausgaben: geprüfte Belege ohne Lieferantenrechnung, netto nach Belegdatum
+     * (Kleinunternehmer: mit Umsatzsteuer). `0` ohne Belege.
+     */
+    belegausgaben: number;
+    belegausgabenVorjahr: number;
+    /**
      * Gezahlte Löhne laut Lohnabrechnung (Brutto + Arbeitgeberanteil + BG; BG für Jahre mit Bescheid genau laut Bescheid, nach Löhnen verteilt).
      * `0` ohne Abrechnung, `null`, wenn der Nutzer keine Löhne sehen darf (weder Admin noch Geschäftsführer).
      */

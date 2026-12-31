@@ -25,6 +25,9 @@ import lombok.RequiredArgsConstructor;
  *       Projekt zugeordnet ist. Mit Skonto zählt der gezahlte Betrag, auf netto zurückgerechnet.
  *       Kleinunternehmer bekommen keine Vorsteuer zurück: Bei ihnen zählt der volle Betrag mit
  *       Umsatzsteuer. Maßgeblich ist die heutige Firmeneinstellung, auch für frühere Jahre.</li>
+ *   <li>Kassenbons und Barausgaben ({@link ErfolgsanalyseBelegausgaben}): geprüfte Belege nach Belegdatum,
+ *       die nicht als Lieferantenrechnung im Programm stehen, netto, beim Kleinunternehmer brutto. Steht
+ *       eine Ausgabe als Lieferantenrechnung da, zählt sie nur dort, und erst wenn sie bezahlt ist.</li>
  *   <li>Lohnkosten: tatsächlich gezahlte Löhne aus den Lohnabrechnungen ({@link LohnkostenJahr}),
  *       nur für Admins und Geschäftsführung.</li>
  *   <li>Fehlende Lohnabrechnungen je Mitarbeiter und Monat ({@link FehlendeLohnabrechnungen}),
@@ -40,6 +43,7 @@ public class ErfolgsanalyseMonate {
     private final LieferantGeschaeftsdokumentRepository lieferantGeschaeftsdokumentRepository;
     private final ErfolgsanalyseLohnkosten erfolgsanalyseLohnkosten;
     private final FehlendeLohnabrechnungenLader fehlendeLohnabrechnungen;
+    private final ErfolgsanalyseBelegausgaben erfolgsanalyseBelegausgaben;
     private final SteuerartErmittlung steuerartErmittlung;
 
     /**
@@ -71,10 +75,12 @@ public class ErfolgsanalyseMonate {
         boolean mitLohn = luecken != null;
         double[] umsatz = umsatzJeMonat(rechnungen);
         double[] umsatzVorjahr = umsatzJeMonat(rechnungenVorjahr);
-        // Ohne Vorsteuerabzug kostet eine Eingangsrechnung den vollen Betrag
+        // Ohne Vorsteuerabzug kosten Eingangsrechnungen und Belege den vollen Betrag
         boolean brutto = !steuerartErmittlung.aktuell().weistSteuerAus();
         double[] eingang = eingangsrechnungenJeMonat(jahr, brutto);
         double[] eingangVorjahr = eingangsrechnungenJeMonat(jahr - 1, brutto);
+        double[] belege = erfolgsanalyseBelegausgaben.jeMonat(jahr, brutto);
+        double[] belegeVorjahr = erfolgsanalyseBelegausgaben.jeMonat(jahr - 1, brutto);
         LohnkostenJahr lohn = mitLohn ? erfolgsanalyseLohnkosten.fuerJahr(jahr) : null;
         LohnkostenJahr lohnVorjahr = mitLohn ? erfolgsanalyseLohnkosten.fuerJahr(jahr - 1) : null;
 
@@ -87,6 +93,8 @@ public class ErfolgsanalyseMonate {
             dto.setLetztesJahr(aufCent(umsatzVorjahr[m]));
             dto.setLieferantenkosten(eingang[m]);
             dto.setLieferantenkostenVorjahr(eingangVorjahr[m]);
+            dto.setBelegausgaben(belege[m]);
+            dto.setBelegausgabenVorjahr(belegeVorjahr[m]);
             if (lohn != null) {
                 dto.setLohnkosten(lohn.betrag(m));
                 dto.setLohnkostenVorjahr(lohnVorjahr.betrag(m));

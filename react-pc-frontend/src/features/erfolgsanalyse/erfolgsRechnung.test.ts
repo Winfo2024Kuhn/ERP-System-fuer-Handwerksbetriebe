@@ -9,6 +9,8 @@ function monatMit(monat: number, werte: Partial<MonatsumsatzDto> = {}): Monatsum
         diesesJahr: 0,
         lieferantenkosten: 0,
         lieferantenkostenVorjahr: 0,
+        belegausgaben: 0,
+        belegausgabenVorjahr: 0,
         lohnkosten: 0,
         lohnkostenVorjahr: 0,
         festeKosten: 0,
@@ -78,7 +80,7 @@ describe('berechneErfolg', () => {
     it('liefert ohne Monate lauter Nullen', () => {
         const erfolg = berechneErfolg([], null);
         expect(erfolg).toEqual({
-            netto: 0, einkauf: 0, loehne: 0, festeKosten: 0, ausgaben: 0, bleibtUebrig: 0,
+            netto: 0, einkauf: 0, belegausgaben: 0, loehne: 0, festeKosten: 0, ausgaben: 0, bleibtUebrig: 0,
         });
     });
 });
@@ -119,6 +121,33 @@ describe('berechneErfolg mit festen Kosten', () => {
     });
 });
 
+describe('berechneErfolg mit Kassenbons & Barausgaben', () => {
+    it('zählt sie als eigenen Posten zu den Ausgaben und zieht sie von „Bleibt übrig“ ab', () => {
+        const erfolg = berechneErfolg([
+            monatMit(3, { diesesJahr: 20_000, lieferantenkosten: 6_000, belegausgaben: 500, lohnkosten: 4_000, festeKosten: 1_000 }),
+        ], null);
+
+        expect(erfolg.einkauf).toBeCloseTo(6_000);
+        expect(erfolg.belegausgaben).toBeCloseTo(500);
+        expect(erfolg.ausgaben).toBeCloseTo(11_500);
+        expect(erfolg.bleibtUebrig).toBeCloseTo(8_500);
+    });
+
+    it('zählt 0, wenn der Server das Feld nicht liefert', () => {
+        const ohneFeld = { ...monatMit(3, { diesesJahr: 1_000 }), belegausgaben: undefined } as unknown as MonatsumsatzDto;
+
+        expect(berechneErfolg([ohneFeld], null)).toMatchObject({ belegausgaben: 0, bleibtUebrig: 1_000 });
+        expect(bleibtUebrigJeMonat([ohneFeld])).toEqual([1_000]);
+    });
+
+    it('bleibt auch ohne Lohnzahlen sichtbar', () => {
+        const erfolg = berechneErfolg([monatMit(3, { belegausgaben: 80, lohnkosten: null })], null);
+
+        expect(erfolg.belegausgaben).toBeCloseTo(80);
+        expect(erfolg.ausgaben).toBeNull();
+    });
+});
+
 describe('letzterGezaehlterMonat', () => {
     const heute = new Date(2026, 11, 8);
 
@@ -131,6 +160,12 @@ describe('letzterGezaehlterMonat', () => {
 });
 
 describe('bleibtUebrigJeMonat', () => {
+    it('zieht je Monat Kassenbons und Barausgaben ab', () => {
+        expect(bleibtUebrigJeMonat([
+            monatMit(1, { diesesJahr: 10_000, lieferantenkosten: 1_000, belegausgaben: 80, lohnkosten: 2_000 }),
+        ])).toEqual([expect.closeTo(6_920)]);
+    });
+
     it('zieht je Monat die festen Kosten ab und lässt Monate nach dem letzten gezählten leer', () => {
         expect(bleibtUebrigJeMonat([
             monatMit(1, { diesesJahr: 10_000, lieferantenkosten: 1_000, lohnkosten: 2_000, festeKosten: 500 }),

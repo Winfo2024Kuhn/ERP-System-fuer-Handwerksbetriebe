@@ -32,7 +32,7 @@ Danach kommt der nächste Beleg, oben steht zum Beispiel „2 von 5 erledigt“.
 
 ## Kassenbons
 
-Hier liegen die geprüften Bons, die mit Karte oder von der Bank bezahlt sind, zum Beispiel vom Tanken. Die Suche geht über alle. Ein Klick öffnet den Bon.
+Hier liegen die geprüften Bons, die mit Karte oder von der Bank bezahlt sind, zum Beispiel vom Tanken. Die Suche geht über alle. Ein Klick öffnet den Bon. In der [Erfolgsanalyse](erfolgsanalyse.md#kennzahlen) zählen sie unter „Kassenbons & Barausgaben“.
 
 ## Projekt und Kostenstelle
 

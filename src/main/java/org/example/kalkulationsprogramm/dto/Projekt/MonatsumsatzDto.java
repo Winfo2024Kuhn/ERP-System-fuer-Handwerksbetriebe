@@ -5,7 +5,7 @@ import lombok.Setter;
 
 /**
  * Ein Monat der Erfolgsanalyse: nur echtes Geld. „Bleibt übrig“ = Umsatz netto − {@link #lieferantenkosten}
- * − {@link #lohnkosten} − {@link #festeKosten} (rechnet das Frontend). Arbeitsstunden × Stundensatz zählen hier nicht – die
+ * − {@link #belegausgaben} − {@link #lohnkosten} − {@link #festeKosten} (rechnet das Frontend). Arbeitsstunden × Stundensatz zählen hier nicht – die
  * stehen in der Nachkalkulation je Projekt.
  */
 @Getter
@@ -19,6 +19,13 @@ public class MonatsumsatzDto {
     /** Bezahlte Eingangsrechnungen und Gutschriften netto, mit Skonto der gezahlte Betrag. */
     private double lieferantenkosten;
     private double lieferantenkostenVorjahr;
+    /**
+     * „Kassenbons & Barausgaben“: geprüfte Ausgaben, die nicht als Lieferantenrechnung im Programm stehen
+     * ({@code repository.BelegausgabenRepository}), netto, 2 Stellen. Beim Kleinunternehmer mit Umsatzsteuer.
+     */
+    private double belegausgaben;
+    /** Wie {@link #belegausgaben}, für denselben Monat im Vorjahr. */
+    private double belegausgabenVorjahr;
     /**
      * Tatsächlich gezahlte Löhne: Brutto aller Lohnabrechnungen des Monats plus Arbeitgeberanteil
      * Sozialversicherung plus BG-Beitrag. Ohne Abrechnung 0. {@code null} für alle, die kein Admin sind.

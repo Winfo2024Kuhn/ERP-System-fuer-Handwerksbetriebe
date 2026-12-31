@@ -18,6 +18,8 @@ import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.Projekt.FehlendeLohnabrechnungDto;
 import org.example.kalkulationsprogramm.dto.Projekt.MonatsumsatzDto;
 import org.example.kalkulationsprogramm.dto.Projekt.UmsatzStatistikDto;
+import org.example.kalkulationsprogramm.repository.BelegausgabenJeMonat;
+import org.example.kalkulationsprogramm.repository.BelegausgabenRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.repository.LohnsummeJeMonat;
 import org.example.kalkulationsprogramm.dto.bgbescheid.BgSatzHerkunft;
@@ -27,12 +29,13 @@ import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Monatswerte der Erfolgsanalyse: Umsatz, Eingangsrechnungen und tatsächlich gezahlte Löhne. */
+/** Monatswerte der Erfolgsanalyse: Umsatz, Eingangsrechnungen, Kassenbons und tatsächlich gezahlte Löhne. */
 class ErfolgsanalyseMonateTest {
 
     private LieferantGeschaeftsdokumentRepository eingangsrechnungen;
     private ErfolgsanalyseLohnkosten lohnkosten;
     private FehlendeLohnabrechnungenLader luecken;
+    private BelegausgabenRepository belege;
     private ErfolgsanalyseMonate erfolgsanalyse;
 
     @BeforeEach
@@ -40,11 +43,26 @@ class ErfolgsanalyseMonateTest {
         eingangsrechnungen = mock(LieferantGeschaeftsdokumentRepository.class);
         lohnkosten = mock(ErfolgsanalyseLohnkosten.class);
         luecken = mock(FehlendeLohnabrechnungenLader.class);
-        erfolgsanalyse = new ErfolgsanalyseMonate(eingangsrechnungen, lohnkosten, luecken, TestSteuer.ermittlung(Steuerart.REGEL));
+        belege = mock(BelegausgabenRepository.class);
+        erfolgsanalyse = erfolgsanalyse(Steuerart.REGEL);
         when(luecken.fuer(anyInt(), org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new FehlendeLohnabrechnungen.Ergebnis(List.of(), false));
         when(lohnkosten.fuerJahr(anyInt())).thenAnswer(inv -> LohnkostenJahr.aus(inv.getArgument(0), List.of(),
                 ohneNebenkosten(), null));
+    }
+
+    private ErfolgsanalyseMonate erfolgsanalyse(Steuerart steuerart) {
+        return new ErfolgsanalyseMonate(eingangsrechnungen, lohnkosten, luecken,
+                new ErfolgsanalyseBelegausgaben(belege), TestSteuer.ermittlung(steuerart));
+    }
+
+    private void belegeImJahr(int jahr, BelegausgabenJeMonat... zeilen) {
+        when(belege.summeJeMonat(LocalDate.of(jahr, 1, 1), LocalDate.of(jahr, 12, 31))).thenReturn(List.of(zeilen));
+    }
+
+    private static BelegausgabenJeMonat belegsumme(int monat, String netto, String brutto) {
+        return new BelegausgabenJeMonat(monat, netto == null ? null : new BigDecimal(netto),
+                brutto == null ? null : new BigDecimal(brutto));
     }
 
     private UmsatzStatistikDto fuelle(int jahr, Integer monat, List<UmsatzRechnung> rechnungen,
@@ -140,8 +158,7 @@ class ErfolgsanalyseMonateTest {
 
     @Test
     void kleinunternehmerZaehltEingangsrechnungenMitUmsatzsteuer() {
-        erfolgsanalyse = new ErfolgsanalyseMonate(eingangsrechnungen, lohnkosten, luecken,
-                TestSteuer.ermittlung(Steuerart.KLEINUNTERNEHMER));
+        erfolgsanalyse = erfolgsanalyse(Steuerart.KLEINUNTERNEHMER);
         LieferantGeschaeftsdokument gezahlt = eingangsrechnung(2026, 3, "1000.00", true);
         gezahlt.setBetragBrutto(new BigDecimal("1190.00"));
         gezahlt.setTatsaechlichGezahlt(new BigDecimal("1166.20"));
@@ -158,6 +175,41 @@ class ErfolgsanalyseMonateTest {
         // 1166,20 gezahlt + 107 brutto + 200 × 1,19 − 59,50; das Vorjahr nach heutiger Einstellung
         assertThat(maerz.getLieferantenkosten()).isEqualTo(1451.70, offset(0.001));
         assertThat(maerz.getLieferantenkostenVorjahr()).isEqualTo(119.00, offset(0.001));
+    }
+
+    @Test
+    void belegausgabenStehenNettoInEinemEigenenPosten() {
+        belegeImJahr(2026, belegsumme(3, "80.00", "95.20"), belegsumme(12, "10.00", "11.90"));
+        belegeImJahr(2025, belegsumme(3, "50.00", "59.50"));
+
+        List<MonatsumsatzDto> ergebnis = monate(2026, null, List.of(), List.of(), false);
+
+        MonatsumsatzDto maerz = ergebnis.get(2);
+        assertThat(maerz.getBelegausgaben()).isEqualTo(80.00);
+        assertThat(maerz.getBelegausgabenVorjahr()).isEqualTo(50.00);
+        assertThat(maerz.getLieferantenkosten()).isZero();
+        assertThat(ergebnis.get(11).getBelegausgaben()).isEqualTo(10.00);
+        assertThat(ergebnis.get(0).getBelegausgaben()).isZero();
+        assertThat(ergebnis.get(0).getBelegausgabenVorjahr()).isZero();
+    }
+
+    @Test
+    void kleinunternehmerZaehltBelegausgabenMitUmsatzsteuerInBeidenJahren() {
+        erfolgsanalyse = erfolgsanalyse(Steuerart.KLEINUNTERNEHMER);
+        belegeImJahr(2026, belegsumme(3, "80.00", "95.20"));
+        belegeImJahr(2025, belegsumme(3, "50.00", "59.50"));
+
+        MonatsumsatzDto maerz = monate(2026, 3, List.of(), List.of(), false).get(2);
+
+        assertThat(maerz.getBelegausgaben()).isEqualTo(95.20);
+        assertThat(maerz.getBelegausgabenVorjahr()).isEqualTo(59.50);
+    }
+
+    @Test
+    void belegeEinesMonatsGanzOhneBetragZaehlenNull() {
+        belegeImJahr(2026, belegsumme(3, null, null));
+
+        assertThat(monate(2026, 3, List.of(), List.of(), false).get(2).getBelegausgaben()).isZero();
     }
 
     @Test

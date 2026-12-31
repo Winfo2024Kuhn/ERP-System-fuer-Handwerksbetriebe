@@ -83,7 +83,7 @@ describe('FesteKostenDialog', () => {
         const { dialog } = zeichne();
 
         expect(await within(dialog()).findByText(/Noch keine festen Kosten eingetragen/)).toBeVisible();
-        expect(dialog()).toHaveTextContent('Trag hier ein, was regelmäßig vom Konto abgeht, ohne dass eine Rechnung ins Programm kommt. Strom, Tanken oder Telefon nicht eintragen, wenn die Rechnung schon im Programm ist.');
+        expect(dialog()).toHaveTextContent('Trag hier ein, was regelmäßig vom Konto abgeht, ohne dass eine Rechnung oder ein Kassenbon ins Programm kommt. Strom, Tanken oder Telefon nicht eintragen, wenn die Rechnung oder der Kassenbon schon im Programm ist.');
         expect(within(dialog()).queryByText(/Vorschläge von deinem Steuerberater/)).toBeNull();
     });
 
@@ -128,7 +128,7 @@ describe('FesteKostenDialog', () => {
 
         const bereich = await within(dialog()).findByRole('region', { name: /Vorschläge von deinem Steuerberater/ });
         const strom = within(bereich).getByRole('listitem', { name: 'Strom, Gas & Wasser' });
-        expect(strom).toHaveTextContent('Kommt meist als Rechnung. Nur speichern, wenn keine Rechnung im Programm ist.');
+        expect(strom).toHaveTextContent('Kommt meist als Rechnung oder Kassenbon. Nur speichern, wenn beides nicht im Programm ist.');
         const versicherung = within(bereich).getByRole('listitem', { name: 'Versicherungen' });
         expect(versicherung).toHaveTextContent(/bis November: 5\.500,00\s€ → ca\. 500,00\s€ im Monat/);
         expect(versicherung).not.toHaveTextContent('Kommt meist als Rechnung');

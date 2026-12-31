@@ -27,6 +27,7 @@ interface Zeile {
 const ZEILEN: Zeile[] = [
     { titel: 'Umsatz', unterzeile: 'gestellte Rechnungen, netto', wert: s => s.netto },
     { titel: '– Material & Einkauf', wert: s => s.einkauf },
+    { titel: '– Kassenbons & Barausgaben', wert: s => s.belegausgaben },
     { titel: '– Löhne', wert: s => s.loehne },
     { titel: '– Feste Kosten', unterzeile: 'Miete, Versicherung …', wert: s => s.festeKosten },
     { titel: '= Bleibt übrig', unterzeile: 'vor Steuern', wert: s => s.bleibtUebrig, ergebnis: true },

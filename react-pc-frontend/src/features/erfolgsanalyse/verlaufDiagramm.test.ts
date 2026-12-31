@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { baueVerlaufDaten } from './verlaufDiagramm';
 import type { MonatsumsatzDto } from './erfolgsanalyseTypen';
 
-const monat = (m: number, lohnkosten: number | null, diesesJahr = 10_000, festeKosten = 0): MonatsumsatzDto => ({
+const monat = (m: number, lohnkosten: number | null, diesesJahr = 10_000, festeKosten = 0, belegausgaben = 0): MonatsumsatzDto => ({
     monat: m, letztesJahr: 5_000, diesesJahr, lieferantenkosten: 1_000, lieferantenkostenVorjahr: 0,
+    belegausgaben, belegausgabenVorjahr: 0,
     lohnkosten, lohnkostenVorjahr: lohnkosten, festeKosten, festeKostenVorjahr: 0,
 });
 
@@ -27,6 +28,13 @@ describe('baueVerlaufDaten', () => {
 
         expect(daten.datasets.map(d => d.label)).toEqual(['Umsatz netto dieses Jahr', 'Umsatz netto letztes Jahr', 'Einkauf']);
         expect(daten.mitBleibtUebrig).toBe(false);
+    });
+
+    it('zieht Kassenbons und Barausgaben ab, ohne eigene Linie', () => {
+        const daten = baueVerlaufDaten([monat(1, 2_000, 10_000, 0, 80)])!;
+
+        expect(daten.datasets).toHaveLength(4);
+        expect(daten.datasets.find(d => d.label === 'Bleibt übrig')!.data).toEqual([expect.closeTo(6_920)]);
     });
 
     it('zieht feste Kosten ab und lässt künftige Monate leer', () => {

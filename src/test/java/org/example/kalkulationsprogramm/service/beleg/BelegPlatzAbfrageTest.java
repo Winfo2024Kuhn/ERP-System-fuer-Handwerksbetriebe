@@ -17,13 +17,14 @@ import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.domain.Sachkonto;
 import org.example.kalkulationsprogramm.domain.SachkontoTyp;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
+import org.example.kalkulationsprogramm.repository.BelegausgabenRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 
 /**
- * Drei Regeln stehen zweimal, einmal in Java und einmal als Abfrage: bar, Kassenbon und kostenrelevant. Hier laufen
+ * Einige Regeln stehen zweimal, einmal in Java und einmal als Abfrage (bar, Kassenbon, kostenrelevant …). Hier laufen
  * beide Fassungen über alle Kombinationen und müssen dasselbe sagen.
  */
 @DataJpaTest
@@ -83,6 +84,28 @@ class BelegPlatzAbfrageTest {
                 .noneMatch(BelegPlatz::istKassenbon);
     }
 
+    /** „Nicht offen“ der Erfolgsanalyse: ausdrücklich unbezahlt, außer Bares und Kassenbons. */
+    @Test
+    void nichtOffen_javaUndAbfrageSindSichEinig() {
+        for (Boolean bezahlt : new Boolean[] {null, true, false}) {
+            for (BelegKategorie kategorie : BelegKategorie.values()) {
+                for (Lieferanten von : new Lieferanten[] {null, lieferant}) {
+                    for (LieferantDokumentTyp art : mitLeer()) {
+                        speichere(b -> {
+                            b.setBezahlt(bezahlt);
+                            b.setBelegKategorie(kategorie);
+                            b.setLieferant(von);
+                            b.setDokumentTyp(art);
+                        });
+                    }
+                }
+            }
+        }
+
+        assertThat(gefunden(BelegausgabenRepository.NICHT_OFFEN)).containsExactlyElementsOf(
+                laut(b -> !Boolean.FALSE.equals(b.getBezahlt()) || BelegZahlstand.istImmerBezahlt(b)));
+    }
+
     private static List<LieferantDokumentTyp> mitLeer() {
         List<LieferantDokumentTyp> arten = new ArrayList<>(List.of(LieferantDokumentTyp.values()));
         arten.add(null);
@@ -101,8 +124,9 @@ class BelegPlatzAbfrageTest {
     void kostenrelevant_javaUndAbfrageSindSichEinig() {
         Sachkonto lohn = konto("4120", "Löhne und Gehälter");
         Sachkonto werkzeug = konto("4980", "Werkzeug");
+        Sachkonto ohneNummer = konto(null, "Selbst angelegt");
         for (BelegKategorie kategorie : BelegKategorie.values()) {
-            for (Sachkonto konto : new Sachkonto[] {null, lohn, werkzeug}) {
+            for (Sachkonto konto : new Sachkonto[] {null, lohn, werkzeug, ohneNummer}) {
                 for (Boolean umbuchung : new Boolean[] {false, true}) {
                     speichere(b -> {
                         b.setBelegKategorie(kategorie);

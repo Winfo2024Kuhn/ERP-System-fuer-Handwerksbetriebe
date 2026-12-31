@@ -92,7 +92,10 @@ public interface BelegRepository extends JpaRepository<Beleg, Long> {
                     + BELEGKOSTEN_FILTER)
     Page<Beleg> findeOhneKostenzuordnung(@Param("muster") String muster, Pageable seite);
 
-    /** Dieselbe Regel wie {@link Beleg#istKostenrelevant()}, ohne Verworfenes und Stornos. */
+    /**
+     * Dieselbe Regel wie {@link Beleg#istKostenrelevant()}, ohne Verworfenes und Stornos. {@code sk.nummer IS NULL}
+     * trifft Belege ohne Konto und selbst angelegte Konten ohne Nummer.
+     */
     String KOSTENRELEVANT = "b.status <> org.example.kalkulationsprogramm.domain.BelegStatus.VERWORFEN "
             + "AND b.storniertDurchBelegId IS NULL AND b.stornoFuerBelegId IS NULL "
             + "AND (b.istUmbuchung = false OR b.istUmbuchung IS NULL) "
@@ -100,7 +103,7 @@ public interface BelegRepository extends JpaRepository<Beleg, Long> {
             + "  org.example.kalkulationsprogramm.domain.BelegKategorie.PRIVATEINLAGE, "
             + "  org.example.kalkulationsprogramm.domain.BelegKategorie.PRIVATENTNAHME) "
             + "AND (b.belegKategorie <> org.example.kalkulationsprogramm.domain.BelegKategorie.KASSE_AUSGABE "
-            + "  OR sk.id IS NULL OR sk.nummer <> '4120') ";
+            + "  OR sk.nummer IS NULL OR sk.nummer <> '4120') ";
 
     /** Bewegt Bargeld, wie {@code BelegPlatz.istBar}; {@code BelegPlatzAbfrageTest} prüft beide mit denselben Fällen. */
     String BAR = "(b.belegKategorie IN (org.example.kalkulationsprogramm.domain.BelegKategorie.KASSE_EINNAHME, "

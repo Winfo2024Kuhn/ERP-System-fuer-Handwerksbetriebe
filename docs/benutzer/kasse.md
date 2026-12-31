@@ -20,7 +20,7 @@ Reicht das Bargeld nicht, sagt das Fenster, wie viel fehlt. Trag dann zuerst ein
 
 ## Bar-Bons vom Handy prüfen
 
-Gescannte Bar-Bons zählen erst nach der Prüfung. Oben auf der Seite steht dann „… warten auf Prüfung“ mit dem Knopf „Bons prüfen“. Sie öffnen sich nacheinander, siehe [Belege prüfen](belege.md#der-reihe-nach-prüfen). War ein Bon doch nicht bar bezahlt, stell ihn um: Er verlässt die Kasse und wartet unter „Belege“ noch einmal auf die Prüfung.
+Gescannte Bar-Bons zählen erst nach der Prüfung, in der Kasse und in der [Erfolgsanalyse](erfolgsanalyse.md#kennzahlen). Oben auf der Seite steht dann „… warten auf Prüfung“ mit dem Knopf „Bons prüfen“. Sie öffnen sich nacheinander, siehe [Belege prüfen](belege.md#der-reihe-nach-prüfen). War ein Bon doch nicht bar bezahlt, stell ihn um: Er verlässt die Kasse und wartet unter „Belege“ noch einmal auf die Prüfung.
 
 ## Kassenbuch
 
