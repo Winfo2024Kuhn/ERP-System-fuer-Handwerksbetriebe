@@ -159,6 +159,8 @@ test.describe('Bestellungen – Karten', () => {
         await designPruefung(page, testInfo, 'karten-rechnung-zuordnen', { primaerAktion: page.getByRole('button', { name: 'Projekten zuordnen' }).first() });
 
         await page.getByRole('tab', { name: 'Vergangene' }).click();
+        // Beide Reiter können gleich viele Karten haben: erst auf eine Karte warten, die es nur hier gibt
+        await expect(karte(page, 300)).toBeVisible();
         await expect(karten).toHaveCount(VERGANGENE.length);
         pruefeHoehen(await hoehen(karten), GRENZE.vergangene);
     });

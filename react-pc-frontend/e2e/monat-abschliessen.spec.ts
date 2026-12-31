@@ -66,6 +66,9 @@ test('Handy: Schritt 1 zeigt, was fehlt, auch wenn es nicht bar ist', async ({ p
     await expect(dialog.getByText('Das Gehalt hält den Abschluss nicht auf.')).toBeVisible();
     await designPruefung(page, info, 'abschluss-handy');
     await tippflaechenGrossGenug(dialog);
+    // Schmale Handys und breitere Schriften: Der Knopf bleibt unter dem Text und liegt nicht auf dem InfoButton.
+    await page.setViewportSize({ width: 360, height: 844 });
+    await tippflaechenGrossGenug(dialog);
 });
 
 test('Belege ohne Datum: aus dem Abschluss der Reihe nach nachtragen und zurück', async ({ page }, info) => {

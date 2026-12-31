@@ -11,6 +11,10 @@ interface Props {
     onGehalt: () => void;
 }
 
+/** Handy: Der Knopf steht unter dem Text, daneben würde er auf schmalen Geräten den Text und den InfoButton überdecken. */
+const ZEILEN_TEXT = 'min-w-0 flex-1 max-sm:basis-[calc(100%-2.5rem)]';
+const ZEILEN_KNOPF = 'max-sm:min-h-11 max-sm:w-full';
+
 /** Schritt 1: was den Abschluss aufhält, je Zeile mit einem Knopf direkt zur Stelle. */
 export function OffenesKlaeren({ vorschau, gehalt, onPruefen, onGehalt }: Props) {
     const punkte = offenePunkte(vorschau);
@@ -30,8 +34,8 @@ export function OffenesKlaeren({ vorschau, gehalt, onPruefen, onGehalt }: Props)
                 return (
                     <li key={text} className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
                         <AlertCircle className="h-5 w-5 shrink-0 text-amber-700" aria-hidden="true" />
-                        <span className="min-w-0 flex-1 font-medium text-amber-950">{text}</span>
-                        {weg && <Button type="button" variant="outline" size="sm" className="max-sm:min-h-11" onClick={() => onPruefen(weg.stapel)}>{weg.knopf}</Button>}
+                        <span className={`${ZEILEN_TEXT} font-medium text-amber-950`}>{text}</span>
+                        {weg && <Button type="button" variant="outline" size="sm" className={ZEILEN_KNOPF} onClick={() => onPruefen(weg.stapel)}>{weg.knopf}</Button>}
                     </li>
                 );
             })}
@@ -43,11 +47,11 @@ export function OffenesKlaeren({ vorschau, gehalt, onPruefen, onGehalt }: Props)
             {gehalt && (
                 <li className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 p-3 text-sm">
                     <CalendarClock className="h-5 w-5 shrink-0 text-slate-500" aria-hidden="true" />
-                    <div className="min-w-0 flex-1">
+                    <div className={ZEILEN_TEXT}>
                         <p className="flex items-center gap-1 font-medium text-slate-900">Ehegattengehalt ist noch nicht {gehalt.zahlweg === 'BAR' ? 'übergeben' : 'überwiesen'}<EhegattengehaltInfo /></p>
                         <p className="text-slate-600">Das Gehalt hält den Abschluss nicht auf.</p>
                     </div>
-                    <Button type="button" variant="outline" size="sm" className="max-sm:min-h-11" onClick={onGehalt}>{gehalt.zahlweg === 'BAR' ? 'Geld übergeben' : 'Überweisung eintragen'}</Button>
+                    <Button type="button" variant="outline" size="sm" className={ZEILEN_KNOPF} onClick={onGehalt}>{gehalt.zahlweg === 'BAR' ? 'Geld übergeben' : 'Überweisung eintragen'}</Button>
                 </li>
             )}
         </ul>
