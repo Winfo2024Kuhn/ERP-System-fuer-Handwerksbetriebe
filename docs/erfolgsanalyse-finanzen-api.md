@@ -5,8 +5,8 @@ Stand: 08.12.2026 (Migration V462). Ergänzt `docs/stundensatz-rechner-api.md` (
 
 ## Warum
 
-Die Erfolgsanalyse rechnet „Bleibt übrig“ = gestellte Ausgangsrechnungen netto − bezahlte Eingangsrechnungen − Löhne
-− feste Kosten (Umsatz seit Issue #503 netto aus allen gestellten Rechnungen, siehe unten). Bis V462 fehlten die Kosten, die ohne Eingangsrechnung vom Konto gehen (Miete, Versicherungen,
+Die Erfolgsanalyse rechnet „Bleibt übrig“ = gestellte Ausgangsrechnungen netto − bezahlte Eingangsrechnungen
+− Kassenbons & Barausgaben − Löhne − feste Kosten (Umsatz seit Issue #503 netto aus allen gestellten Rechnungen, siehe unten). Bis V462 fehlten die Kosten, die ohne Eingangsrechnung vom Konto gehen (Miete, Versicherungen,
 Kfz-Steuer, Grundsteuer, Bankgebühren …) – der Betrag lag deutlich über dem „Ergebnis vor Steuern“ der BWA. Diese Kosten trägt
 der Inhaber jetzt einmal als **feste Kosten** ein. „Gewinn“ heißt es bewusst nicht: Die Zahl ist vor Steuern und ersetzt die BWA nicht. BWA-Kosten werden **nie pauschal addiert**: Strom, Tanken,
 Telefon, Software kommen meist schon als Eingangsrechnung ins Programm (Doppelzählung).
@@ -120,13 +120,36 @@ Gerechnet wird in `service/erfolgsanalyse/` (früher `DateiSpeicherService.holeU
 | --- | --- |
 | `ErfolgsanalyseStatistik` | Einstieg, lesende Transaktion, Monatsfilter |
 | `ErfolgsanalyseRechnungen` → `UmsatzRechnung` | gestellte Rechnungen eines Jahres laden (Datum, netto, Projekt, Kunde) |
-| `ErfolgsanalyseMonate` | `monatsUmsaetze[]` (`diesesJahr`/`letztesJahr` netto, Einkauf, Löhne) |
+| `ErfolgsanalyseMonate` | `monatsUmsaetze[]` (`diesesJahr`/`letztesJahr` netto, Einkauf, Kassenbons & Barausgaben, Löhne) |
+| `ErfolgsanalyseBelegausgaben` → `BelegausgabenRepository` | `belegausgaben`/`belegausgabenVorjahr`: eine Summen-Abfrage je Jahr, wählt netto oder brutto |
 | `TopKundenRechnung` | `topKunden[]`: `umsatzNetto` = Nettosumme je Kunde (Kunde des Dokuments, sonst des Projekts), sortiert danach, höchstens 10; Rechnungen laufender Projekte zählen nicht, Rechnungen ohne Projekt schon. `ergebnisNachkalkulation` = Summe der Projektergebnisse aus `ProjektNachkalkulationService` (siehe unten), zwei Nachkommastellen |
 | `OrtHeatmapRechnung` | `ortHeatmap[].umsatz` netto je Ort des Projektkunden, nur Rechnungen mit Projekt |
 | `KategorieAnzahlRechnung` | `kategorien[]`: Projekte der Rechnungen je Oberkategorie |
 | `KonversionRechnung` | `konversion` (unverändert) |
 
 Mit `monat`: Monatswerte Januar bis zu diesem Monat, Kategorien, Orte und Top-Kunden nur dieser Monat.
+
+### Kassenbons & Barausgaben
+
+`monatsUmsaetze[].belegausgaben` / `belegausgabenVorjahr` (Zahl mit 2 Stellen, nie `null`, 0 ohne Belege) zählen
+Ausgaben, die es nur als Beleg gibt. Beispiel: Tankbon 95,20 € brutto, 80,00 € netto, geprüft, März → 80,00 im März.
+Was zählt, steht nur in `repository/BelegausgabenRepository`. Es muss alles zutreffen:
+
+1. Geprüft (`VALIDIERT`), Belegdatum im Jahr. Es zählt der Monat des Belegdatums, auch bei Belegen, die über
+   mehrere Jahre verteilt sind. Ausdrücklich „noch nicht bezahlt“ (`beleg.bezahlt = false`) zählt nicht, wie beim
+   „Einkauf“. Ohne Angabe (alle Belege vor V492) gilt der Beleg als bezahlt, Bares und Kassenbons immer.
+2. Ausgabe der Firma (`BelegRepository.KOSTENRELEVANT`): nicht storniert und kein Storno, keine Umbuchung, keine
+   Bareinnahme, keine Privateinlage oder Privatentnahme.
+3. Kein Lohnkonto (4120, 4130, 4140, 4150), egal wie bezahlt wurde: Das gehört zu „Löhne“. Dort zählen nur
+   Lohnabrechnungen, ein bar gezahlter Lohn ohne Abrechnung fehlt deshalb in beiden Posten.
+4. Kein Konto oder eines vom Typ `AUFWAND`.
+5. Keine Lieferantenrechnung oder Gutschrift im Programm, weder am Beleg noch als gleiches Papier (gleicher Lieferant,
+   gleiche Nummer, gleicher Betrag). Das gilt auch, solange die Rechnung offen ist: Sie zählt unter „Einkauf“,
+   sobald sie bezahlt ist. Dokumente vom Typ `SONSTIG` oder `BELEG` schließen nicht aus, denn „Einkauf“ zählt sie nicht.
+6. Angebot, Auftragsbestätigung und Werkstoffzeugnis zählen nie, ein Lieferschein nur bar bezahlt (`KASSE_AUSGABE`).
+
+Betrag: wie `Beleg.getBuchungsbetragNetto()`, beim gemischten Bon also nur der Firmenanteil und ohne Nettobetrag der
+Bruttobetrag. Kleinunternehmer: brutto, für alle Jahre nach der heutigen Einstellung. Gutschriften ziehen ab.
 
 ### Projektergebnis: eine Rechnung für alle Seiten
 
@@ -159,7 +182,7 @@ Kundenakte (`statistik.gesamtErgebnis`, Summe über alle Projekte des Kunden):
 - `bwaAbgleich {jahr, bisMonat, ergebnisVorSteuern} | null`: neueste BWA-Auswertung des Jahres mit gelesenem
   Ergebnis (höchster Monat, Jahreswerte = 12).
 
-„Bleibt übrig“ rechnet das Frontend: netto − Einkauf − Löhne − feste Kosten. Nichts wird gespeichert.
+„Bleibt übrig“ rechnet das Frontend: netto − Einkauf − Kassenbons & Barausgaben − Löhne − feste Kosten. Nichts wird gespeichert.
 
 ## BWA-Ergebnis
 

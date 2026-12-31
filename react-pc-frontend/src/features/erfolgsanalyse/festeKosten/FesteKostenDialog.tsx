@@ -54,8 +54,8 @@ export function FesteKostenDialog({ offen, onOffenChange, onGeaendert }: Props) 
                 <DialogHeader>
                     <DialogTitle id={titelId}>{TITEL}</DialogTitle>
                     <p className="text-sm text-slate-600">
-                        Trag hier ein, was regelmäßig vom Konto abgeht, ohne dass eine Rechnung ins Programm kommt.
-                        Strom, Tanken oder Telefon nicht eintragen, wenn die Rechnung schon im Programm ist.
+                        Trag hier ein, was regelmäßig vom Konto abgeht, ohne dass eine Rechnung oder ein Kassenbon ins Programm kommt.
+                        Strom, Tanken oder Telefon nicht eintragen, wenn die Rechnung oder der Kassenbon schon im Programm ist.
                     </p>
                 </DialogHeader>
 

@@ -6,23 +6,23 @@ import { inhalt } from './hilfen/seite';
 
 /**
  * Erfolgsanalyse rechnet nur mit echtem Geld: Umsatz netto (vom Server, gestellte Rechnungen) − Eingangsrechnungen
- * − gezahlte Löhne − feste Kosten.
+ * − Kassenbons & Barausgaben − gezahlte Löhne − feste Kosten.
  * Die Uhr steht auf November 2026, damit die Monate bis heute fest sind.
  * Kein Backend, alle /api-Aufrufe gestubbt, nur Dummy-Daten.
  */
 
 interface Monat {
-    monat: number; diesesJahr: number; lieferantenkosten: number; lohnkosten: number | null;
+    monat: number; diesesJahr: number; lieferantenkosten: number; belegausgaben: number; lohnkosten: number | null;
 }
 
 interface Fehlend { mitarbeiterId: number; mitarbeiterName: string; jahr: number; monat: number }
 
 const ADMIN_MONATE: Monat[] = [
-    { monat: 1, diesesJahr: 10_000, lieferantenkosten: 2_000, lohnkosten: 3_000 },
-    { monat: 2, diesesJahr: 10_000, lieferantenkosten: 1_000, lohnkosten: 3_000 },
-    { monat: 3, diesesJahr: 20_000, lieferantenkosten: 6_000, lohnkosten: 4_000 },
-    { monat: 4, diesesJahr: 5_000, lieferantenkosten: 1_000, lohnkosten: 0 },
-    { monat: 5, diesesJahr: 0, lieferantenkosten: 0, lohnkosten: 0 },
+    { monat: 1, diesesJahr: 10_000, lieferantenkosten: 2_000, belegausgaben: 80, lohnkosten: 3_000 },
+    { monat: 2, diesesJahr: 10_000, lieferantenkosten: 1_000, belegausgaben: 0, lohnkosten: 3_000 },
+    { monat: 3, diesesJahr: 20_000, lieferantenkosten: 6_000, belegausgaben: 420, lohnkosten: 4_000 },
+    { monat: 4, diesesJahr: 5_000, lieferantenkosten: 1_000, belegausgaben: 0, lohnkosten: 0 },
+    { monat: 5, diesesJahr: 0, lieferantenkosten: 0, belegausgaben: 0, lohnkosten: 0 },
 ];
 
 const FEHLEND: Fehlend[] = [
@@ -88,7 +88,7 @@ async function stubbeErfolgsanalyse(page: Page, start: Stand) {
             body = {
                 kategorien: [],
                 monatsUmsaetze: stand.monate.map(m => ({
-                    ...m, letztesJahr: 8_000, lieferantenkostenVorjahr: 500, lohnkostenVorjahr: m.lohnkosten,
+                    ...m, letztesJahr: 8_000, lieferantenkostenVorjahr: 500, belegausgabenVorjahr: 0, lohnkostenVorjahr: m.lohnkosten,
                     festeKosten: 0, festeKostenVorjahr: 0,
                 })),
                 konversion: { jahr: 2026, anfragenGesamt: 0, anfragenZuProjekt: 0, conversionRate: 0 },
@@ -111,6 +111,21 @@ async function stubbeErfolgsanalyse(page: Page, start: Stand) {
 }
 
 const karte = (page: Page, name: string) => inhalt(page).getByRole('group', { name, exact: true });
+/** Oben die drei Summen, darunter die vier Einzelposten, je eine Reihe gleich hoher Kacheln; Titel und Unterzeile einzeilig. */
+async function erwarteKachelReihen(page: Page) {
+    for (const namen of [['Bleibt übrig', 'Umsatz (netto)', 'Ausgaben'], ['Einkauf', 'Kassenbons & Barausgaben', 'Löhne', 'Feste Kosten']]) {
+        const rahmen = await Promise.all(namen.map(async n => (await karte(page, n).boundingBox())!));
+        for (const r of rahmen) {
+            expect(Math.abs(r.y - rahmen[0].y)).toBeLessThan(1);
+            expect(Math.abs(r.height - rahmen[0].height)).toBeLessThan(1);
+        }
+        for (const n of namen) {
+            const hoehen = await karte(page, n).locator('p.text-xs').evaluateAll(ps => ps.map(p => p.getBoundingClientRect().height));
+            for (const h of hoehen) expect(h, `Text in „${n}“ bricht um`).toBeLessThan(20);
+        }
+    }
+}
+
 const lohnHinweis = (page: Page) => inhalt(page).getByRole('region', { name: /Lohnabrechnung/ });
 
 test('Erfolgsanalyse als Admin: „Bleibt übrig“ aus echtem Geld, Hinweis auf fehlende Lohnabrechnung, Nachkalkulation getrennt', async ({ page }, info) => {
@@ -118,17 +133,20 @@ test('Erfolgsanalyse als Admin: „Bleibt übrig“ aus echtem Geld, Hinweis auf
     await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/analyse');
 
-    await expect(karte(page, 'Bleibt übrig')).toHaveText(/25\.000,00\s€.*Umsatz minus Ausgaben, vor Steuern/);
+    await expect(karte(page, 'Bleibt übrig')).toHaveText(/24\.500,00\s€.*Umsatz minus Ausgaben, vor Steuern/);
     // Der Server liefert netto: kein Zurückrechnen, keine Brutto- oder MwSt-Kachel mehr.
     await expect(karte(page, 'Umsatz (netto)')).toHaveText(/45\.000,00\s€.*Gestellte Kundenrechnungen/);
     await expect(karte(page, 'Brutto')).toHaveCount(0);
     await expect(karte(page, 'MwSt')).toHaveCount(0);
     await expect(karte(page, 'Einkauf')).toHaveText(/10\.000,00\s€.*Bezahlte Eingangsrechnungen/);
+    await expect(karte(page, 'Kassenbons & Barausgaben')).toHaveText(/500,00\s€.*Geprüft, ohne Lieferantenrechnung/);
+    await erwarteKachelReihen(page);
     await expect(karte(page, 'Löhne')).toHaveText(/10\.000,00\s€/);
-    await expect(karte(page, 'Ausgaben')).toHaveText(/20\.000,00\s€/);
+    await expect(karte(page, 'Ausgaben')).toHaveText(/20\.500,00\s€.*Einkauf, Kassenbons, Löhne und feste Kosten/);
     const stand = inhalt(page).getByRole('region', { name: 'So stehst du gerade' });
     await expect(stand.getByRole('row', { name: /Umsatz/ })).toContainText(/gestellte Rechnungen, netto/);
-    await expect(stand.getByRole('row', { name: /Bleibt übrig/ })).toContainText(/25\.000,00\s€/);
+    await expect(stand.getByRole('row', { name: /– Kassenbons & Barausgaben/ })).toContainText(/500,00\s€/);
+    await expect(stand.getByRole('row', { name: /Bleibt übrig/ })).toContainText(/24\.500,00\s€/);
     await expect(stand).toContainText(/Kommt noch rein: 5\.950,00\s€ brutto aus 2 offenen Kundenrechnungen/);
     await expect(lohnHinweis(page)).toContainText('Es fehlen 3 Lohnabrechnungen. „Bleibt übrig“ ist dadurch zu hoch.');
     await expect(lohnHinweis(page).getByRole('listitem')).toHaveText([
@@ -153,6 +171,13 @@ test('Erfolgsanalyse als Admin: „Bleibt übrig“ aus echtem Geld, Hinweis auf
     await expect(erklaerung).toContainText('Deine eigenen Stunden und die Stundensätze aus der Kalkulation werden hier nicht abgezogen.');
     await expect(erklaerung).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: info.outputPath('bleibt-uebrig-info-offen.png') });
+    await page.keyboard.press('Escape');
+
+    await karte(page, 'Kassenbons & Barausgaben').getByRole('button', { name: 'Mehr zu: Kassenbons & Barausgaben' }).click();
+    const belegInfo = page.getByRole('dialog', { name: 'Kassenbons & Barausgaben' });
+    await expect(belegInfo).toContainText('Belege, die noch nicht geprüft oder noch nicht bezahlt sind, fehlen hier.');
+    await expect(belegInfo).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: info.outputPath('kassenbons-info-offen.png') });
     await page.keyboard.press('Escape');
 
     await spalte.getByRole('button', { name: 'Mehr zu: Ergebnis laut Nachkalkulation' }).click();
@@ -230,7 +255,7 @@ test('Fehlende Lohnabrechnung nachtragen: Liste wird kürzer, Löhne steigen, �
     await expect(lohnHinweis(page)).toContainText('Es fehlen 2 Lohnabrechnungen.');
     await expect(lohnHinweis(page).getByText('April 2026 · Max Mustermann')).toHaveCount(0);
     await expect(karte(page, 'Löhne')).toHaveText(/12\.879,80\s€/);
-    await expect(karte(page, 'Bleibt übrig')).toHaveText(/22\.120,20\s€/);
+    await expect(karte(page, 'Bleibt übrig')).toHaveText(/21\.620,20\s€/);
 });
 
 test('Viele fehlende Abrechnungen, langer Name: aufklappen, „Kein Lohn“ und Rückgängig', async ({ page }, info) => {

@@ -21,6 +21,7 @@ describe('KleinunternehmerSchalter', () => {
         expect(info).toHaveTextContent('Gibt es im Auftrag schon eine Rechnung mit Umsatzsteuer, bekommt die nächste sie auch.');
         expect(info).toHaveTextContent('Eine neue Rechnung aus Storno übernimmt sie zuerst, du kannst sie aber umstellen.');
         expect(info).toHaveTextContent('Nimmt ein Kunde ein altes Angebot online an, geht die Auftragsbestätigung mit Umsatzsteuer raus.');
+        expect(info).toHaveTextContent('In der Erfolgsanalyse zählen deine Eingangsrechnungen, Kassenbons und Barausgaben mit Umsatzsteuer');
         expect(info).toHaveTextContent('Schalt das nur ein, wenn du beim Finanzamt als Kleinunternehmer geführt wirst.');
     });
 });

@@ -6,15 +6,15 @@ import type { ErfolgsSumme } from '../erfolgsRechnung';
 import type { StandSpalten } from './standUebersicht';
 
 const summe = (werte: Partial<ErfolgsSumme> = {}): ErfolgsSumme => ({
-    netto: 20_000, einkauf: 4_000, loehne: 3_000, festeKosten: 1_000,
-    ausgaben: 8_000, bleibtUebrig: 12_000, ...werte,
+    netto: 20_000, einkauf: 4_000, belegausgaben: 500, loehne: 3_000, festeKosten: 1_000,
+    ausgaben: 8_500, bleibtUebrig: 11_500, ...werte,
 });
 
 const SPALTEN: StandSpalten = {
     monatTitel: 'November',
     jahrTitel: 'bis heute (2026)',
     monat: summe(),
-    bisHeute: summe({ netto: 200_000, einkauf: 60_000, loehne: 50_000, festeKosten: 30_000, bleibtUebrig: -5_000 }),
+    bisHeute: summe({ netto: 200_000, einkauf: 60_000, belegausgaben: 2_400, loehne: 50_000, festeKosten: 30_000, bleibtUebrig: -5_000 }),
 };
 
 const zeile = (name: RegExp) => screen.getByRole('row', { name });
@@ -29,11 +29,16 @@ describe('SoStehenSieGerade', () => {
         expect(zeile(/Umsatz/)).toHaveTextContent(/gestellte Rechnungen, netto.*20\.000,00\s€.*200\.000,00\s€/);
         expect(screen.queryByText(/Reingekommen/)).toBeNull();
         expect(zeile(/Material & Einkauf/)).toHaveTextContent(/4\.000,00\s€/);
+        expect(zeile(/– Kassenbons & Barausgaben/)).toHaveTextContent(/500,00\s€.*2\.400,00\s€/);
+        expect(screen.getAllByRole('rowheader').map(z => z.textContent)).toEqual([
+            expect.stringMatching(/^Umsatz/), '– Material & Einkauf', '– Kassenbons & Barausgaben', '– Löhne',
+            expect.stringMatching(/^– Feste Kosten/), expect.stringMatching(/^= Bleibt übrig/),
+        ]);
         expect(zeile(/Löhne/)).toHaveTextContent(/3\.000,00\s€/);
         expect(zeile(/Feste Kosten/)).toHaveTextContent(/Miete, Versicherung/);
         const bleibt = zeile(/Bleibt übrig/);
         expect(bleibt).toHaveTextContent(/= Bleibt übrig.*vor Steuern/);
-        expect(within(bleibt).getByText(/12\.000,00\s€/)).toHaveClass('text-emerald-700');
+        expect(within(bleibt).getByText(/11\.500,00\s€/)).toHaveClass('text-emerald-700');
         expect(within(bleibt).getByText(/-5\.000,00\s€/)).toHaveClass('text-red-700');
         expect(screen.queryByText(/Kommt noch rein/)).toBeNull();
         expect(screen.queryByText(/Steuerberater/)).toBeNull();
@@ -62,7 +67,7 @@ describe('SoStehenSieGerade', () => {
         expect(await screen.findByText(/Summe aller Kundenrechnungen, die noch nicht als bezahlt markiert sind/)).toBeVisible();
         expect(screen.getByText(/Im Umsatz und in „Bleibt übrig“ oben sind sie schon enthalten/)).toBeVisible();
         await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: Zum Vergleich: dein Steuerberater' }));
-        expect(await screen.findByText(/Ist der Unterschied groß, fehlen meist feste Kosten\./)).toBeVisible();
+        expect(await screen.findByText(/Ist der Unterschied groß, fehlen meist feste Kosten oder Belege sind noch nicht geprüft\./)).toBeVisible();
     });
 
     it('sagt bei einer offenen Rechnung „Kundenrechnung“ und blendet 0 offene aus', () => {

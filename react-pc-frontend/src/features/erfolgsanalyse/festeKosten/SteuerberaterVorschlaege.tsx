@@ -40,7 +40,7 @@ export function SteuerberaterVorschlaege({ antwort, onUebernehmen, uebernimmtGer
                                 {v.meistMitRechnung && (
                                     <p className="mt-1 flex items-center gap-1.5 text-xs text-amber-800">
                                         <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden />
-                                        Kommt meist als Rechnung. Nur speichern, wenn keine Rechnung im Programm ist.
+                                        Kommt meist als Rechnung oder Kassenbon. Nur speichern, wenn beides nicht im Programm ist.
                                     </p>
                                 )}
                             </div>

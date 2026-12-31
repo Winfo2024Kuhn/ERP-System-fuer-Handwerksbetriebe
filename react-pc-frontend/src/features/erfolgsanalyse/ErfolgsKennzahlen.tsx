@@ -1,11 +1,11 @@
 import { useId, type ReactNode } from 'react';
-import { AlertTriangle, ChevronRight, HandCoins, Home, Package, TrendingUp, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, ChevronRight, HandCoins, Home, Package, Receipt, TrendingUp, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { HintergrundInfo } from '../../components/ui/info-button';
 import { formatEur } from '../../lib/dezimalZahl';
 import { cn } from '../../lib/utils';
-import { FesteKostenInfo } from './erfolgsInfos';
+import { FesteKostenInfo, KassenbonsInfo } from './erfolgsInfos';
 import type { ErfolgsSumme } from './erfolgsRechnung';
 
 interface KarteProps {
@@ -95,8 +95,8 @@ function FesteKostenFehlen({ id, onEintragen }: { id: string; onEintragen?: () =
 const BLEIBT_UEBRIG_INFO = (
     <HintergrundInfo
         titel="So wird „Bleibt übrig“ gerechnet"
-        hintergrund="Vom Umsatz (netto) aller gebuchten oder verschickten Kundenrechnungen, auch der noch nicht bezahlten, werden die bezahlten Eingangsrechnungen, die gezahlten Löhne und die festen Kosten abgezogen. Die Löhne kommen aus den Lohnabrechnungen, mit Arbeitgeberanteil und Beitrag zur Berufsgenossenschaft. Im laufenden Jahr zählen die Monate bis heute."
-        wirkung="Die Zahl zeigt, was im Betrieb übrig geblieben ist. Deine eigenen Stunden und die Stundensätze aus der Kalkulation werden hier nicht abgezogen. Ausgaben, die nur im Kassenbuch stehen, sind noch nicht enthalten. Steuern sind noch nicht abgezogen. Die Auswertung deines Steuerberaters ersetzt die Zahl nicht."
+        hintergrund="Vom Umsatz (netto) aller gebuchten oder verschickten Kundenrechnungen, auch der noch nicht bezahlten, werden die bezahlten Eingangsrechnungen, die geprüften Kassenbons und Barausgaben ohne Lieferantenrechnung, die gezahlten Löhne und die festen Kosten abgezogen. Die Löhne kommen aus den Lohnabrechnungen, mit Arbeitgeberanteil und Beitrag zur Berufsgenossenschaft. Im laufenden Jahr zählen die Monate bis heute."
+        wirkung="Die Zahl zeigt, was im Betrieb übrig geblieben ist. Deine eigenen Stunden und die Stundensätze aus der Kalkulation werden hier nicht abgezogen. Noch nicht geprüfte Belege fehlen. Steuern sind noch nicht abgezogen. Die Auswertung deines Steuerberaters ersetzt die Zahl nicht."
     />
 );
 
@@ -119,7 +119,7 @@ interface Props {
 
 /**
  * Kennzahl-Karten der Erfolgsanalyse in zwei Reihen: oben „Bleibt übrig“, Umsatz (netto) und Ausgaben;
- * unten die Ausgaben einzeln (Einkauf, Löhne, feste Kosten). `erfolg` = null heißt: keine Zahlen
+ * unten die Ausgaben einzeln (Einkauf, Kassenbons & Barausgaben, Löhne, feste Kosten). `erfolg` = null heißt: keine Zahlen
  * geladen (Fehler wird von der Seite per Toast gemeldet).
  */
 export function ErfolgsKennzahlen({ erfolg, laedt, onFesteKosten, festeKostenFehlen }: Props) {
@@ -127,11 +127,14 @@ export function ErfolgsKennzahlen({ erfolg, laedt, onFesteKosten, festeKostenFeh
     const warnt = !laedt && !!festeKostenFehlen;
     return (
         <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-3 gap-3">
                 <KennzahlKarte titel="Bleibt übrig" icon={TrendingUp} wert={erfolg?.bleibtUebrig} laedt={laedt} unterzeile="Umsatz minus Ausgaben, vor Steuern" info={BLEIBT_UEBRIG_INFO} ergebnis beschreibungId={warnt ? hinweisId : undefined} />
                 <KennzahlKarte titel="Umsatz (netto)" icon={Wallet} wert={erfolg?.netto} laedt={laedt} unterzeile="Gestellte Kundenrechnungen" />
-                <KennzahlKarte titel="Ausgaben" icon={HandCoins} wert={erfolg?.ausgaben} laedt={laedt} unterzeile="Einkauf, Löhne und feste Kosten" />
+                <KennzahlKarte titel="Ausgaben" icon={HandCoins} wert={erfolg?.ausgaben} laedt={laedt} unterzeile="Einkauf, Kassenbons, Löhne und feste Kosten" />
+            </div>
+            <div className="grid grid-cols-4 gap-3">
                 <KennzahlKarte titel="Einkauf" icon={Package} wert={erfolg?.einkauf} laedt={laedt} unterzeile="Bezahlte Eingangsrechnungen" />
+                <KennzahlKarte titel="Kassenbons & Barausgaben" icon={Receipt} wert={erfolg?.belegausgaben} laedt={laedt} unterzeile="Geprüft, ohne Lieferantenrechnung" info={<KassenbonsInfo />} />
                 <KennzahlKarte titel="Löhne" icon={Users} wert={erfolg?.loehne} laedt={laedt} unterzeile="Laut Lohnabrechnung" info={LOEHNE_INFO} />
                 <KennzahlKarte
                     titel="Feste Kosten" icon={Home} wert={erfolg?.festeKosten} laedt={laedt}

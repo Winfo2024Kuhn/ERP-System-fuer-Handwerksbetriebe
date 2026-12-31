@@ -57,6 +57,7 @@ async function stubbeSeite(page: Page) {
                 monatsUmsaetze: Array.from({ length: 12 }, (_, i) => ({
                     monat: i + 1, diesesJahr: i < 11 ? 10_000 : 0, letztesJahr: 8_000,
                     lieferantenkosten: i < 11 ? 2_000 : 0, lieferantenkostenVorjahr: 500,
+                    belegausgaben: i < 11 ? 100 : 0, belegausgabenVorjahr: 0,
                     lohnkosten: i < 11 ? 3_000 : 0, lohnkostenVorjahr: 3_000,
                     festeKosten: jeMonat(), festeKostenVorjahr: 0,
                 })),
@@ -83,12 +84,12 @@ test('Feste Kosten fehlen: Vorschlag des Steuerberaters übernehmen, „Bleibt �
     const gesendet = await stubbeSeite(page);
     await page.goto('/analyse');
 
-    // 11 × (10.000 − 2.000 − 3.000) = 55.000
-    await expect(karte(page, 'Bleibt übrig')).toHaveText(/55\.000,00\s€/);
+    // 11 × (10.000 − 2.000 − 100 − 3.000) = 53.900
+    await expect(karte(page, 'Bleibt übrig')).toHaveText(/53\.900,00\s€/);
     const hinweis = inhalt(page).getByRole('status').filter({ hasText: 'Feste Kosten fehlen noch' });
     await expect(hinweis).toHaveText(/Feste Kosten fehlen noch\. „Bleibt übrig“ ist dadurch zu hoch\./);
     const stand = inhalt(page).getByRole('region', { name: 'So stehst du gerade' });
-    await expect(stand).toContainText(/Zum Vergleich: dein Steuerberater bis November 2026: 49\.500,00\s€\. Das Programm bis November: 55\.000,00\s€\./);
+    await expect(stand).toContainText(/Zum Vergleich: dein Steuerberater bis November 2026: 49\.500,00\s€\. Das Programm bis November: 53\.900,00\s€\./);
     await designPruefung(page, info, 'erfolgsanalyse-feste-kosten-fehlen', {
         primaerAktion: inhalt(page).getByRole('button', { name: 'Filtern' }),
     });
@@ -98,7 +99,7 @@ test('Feste Kosten fehlen: Vorschlag des Steuerberaters übernehmen, „Bleibt �
     await expect(dialog.getByText(/Noch keine festen Kosten eingetragen/)).toBeVisible();
     const vorschlaege = dialog.getByRole('region', { name: /Vorschläge von deinem Steuerberater/ });
     await expect(vorschlaege.getByRole('listitem', { name: 'Strom, Gas & Wasser' }))
-        .toContainText('Kommt meist als Rechnung. Nur speichern, wenn keine Rechnung im Programm ist.');
+        .toContainText('Kommt meist als Rechnung oder Kassenbon. Nur speichern, wenn beides nicht im Programm ist.');
     const versicherung = vorschlaege.getByRole('listitem', { name: 'Versicherungen' });
     await expect(versicherung).toContainText(/bis November: 5\.500,00\s€ → ca\. 500,00\s€ im Monat/);
     await designPruefung(page, info, 'feste-kosten-dialog-leer', {
@@ -128,9 +129,10 @@ test('Feste Kosten fehlen: Vorschlag des Steuerberaters übernehmen, „Bleibt �
     await dialog.getByRole('button', { name: 'Schließen', exact: true }).click();
     await expect(dialog).toHaveCount(0);
 
-    // 55.000 − 11 × 1.750 = 35.750
+    // 53.900 − 11 × 1.750 = 34.650
     await expect(karte(page, 'Feste Kosten')).toHaveText(/19\.250,00\s€/);
-    await expect(karte(page, 'Bleibt übrig')).toHaveText(/35\.750,00\s€/);
+    await expect(karte(page, 'Bleibt übrig')).toHaveText(/34\.650,00\s€/);
+    await expect(karte(page, 'Kassenbons & Barausgaben')).toHaveText(/1\.100,00\s€/);
     await expect(hinweis).toHaveCount(0);
     await expect(stand.getByRole('row', { name: /Feste Kosten/ })).toContainText(/1\.750,00\s€.*19\.250,00\s€/);
     await designPruefung(page, info, 'erfolgsanalyse-feste-kosten-eingetragen', {

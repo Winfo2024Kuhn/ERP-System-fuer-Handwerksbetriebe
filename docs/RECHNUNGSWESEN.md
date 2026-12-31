@@ -236,7 +236,7 @@ Das gilt auch für noch offene alte Angebote und Auftragsbestätigungen: Sie wer
 ### 5.4 Nettopreise und Erfolgsanalyse
 
 - **Projekt- und Anfragepreis netto** (`nettoPreis`, `betragNetto`) rechnet nur `service/steuer/Nettopreise`: das Netto der Dokumente, die auch den Bruttopreis bestimmen (gleiche Auswahl wie `ProjektpreisService`, umgesetzt in `service/projektpreis/NettoAusDokumenten`). Beispiel: AB 1.000 €/1.190 € mit 19 % und dazu ein Abschlag 500 € als Kleinunternehmer ergibt netto 1.000 €. Passt der gespeicherte Bruttopreis zu keiner Auswahl, gilt das Verhältnis netto/brutto der Dokumente; ohne Dokumente der Satz der Firmeneinstellung. Eine Abfrage je Liste.
-- **Erfolgsanalyse:** Beim Kleinunternehmer zählen Eingangsrechnungen mit Umsatzsteuer (gezahlter Betrag, sonst brutto, sonst netto + Satz), weil es keine Vorsteuer zurückgibt. Es gilt die heutige Einstellung für alle Jahre.
+- **Erfolgsanalyse:** Beim Kleinunternehmer zählen Eingangsrechnungen mit Umsatzsteuer (gezahlter Betrag, sonst brutto, sonst netto + Satz), weil es keine Vorsteuer zurückgibt; ebenso Kassenbons und Barausgaben. Es gilt die heutige Einstellung für alle Jahre.
 
 ---
 
