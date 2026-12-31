@@ -21,7 +21,7 @@ const position = (positionId: number, positionNr: number, bezeichnung: string, c
 });
 const zuordnung = (extra: Record<string, unknown> = {}) => ({ stand: 'OFFEN', herkunft: null, von: null, am: null, positionen: [], vorschlaege: [], ...extra });
 const zeile = (id: number, bezeichnung: string, extra: Record<string, unknown> = {}) => ({
-    id, bezeichnung, werkstoff: 'S235JR', charge: `CH-${id}`, abmessung: '50 x 5', artikelnummer: null, menge: 12, einheit: 'm', zuordnung: zuordnung(), ...extra,
+    id, bezeichnung, werkstoff: 'S235JR', charge: `CH-${id}`, abmessung: '50 x 5', artikelnummer: null, menge: 12, einheit: 'm', vonHand: false, platzhalter: false, zuordnung: zuordnung(), ...extra,
 });
 const SICHER = position(30, 9, 'Edelstahl Flach 40x8, Restmenge');
 /** Eine Position steht schon fest, für den Rest gibt es zwei Vorschläge. */
@@ -30,6 +30,10 @@ const VORSCHLAG = zeile(103, 'Edelstahl Flach 40x8', {
 });
 const zugeordnet = (p: ReturnType<typeof position>, extra: Record<string, unknown> = {}) => zuordnung({ stand: 'ZUGEORDNET', herkunft: 'AUTOMATISCH', positionen: [p], ...extra });
 
+const LS_POSITION = { ...position(21, 1, 'Winkel 40x4'), dokumentId: 21, dokumentTyp: 'LIEFERSCHEIN', dokumentNummer: 'LS-2026-7712' };
+const RECHNUNGSPOSITION = position(35, 5, 'Winkelstahl 40x40x4');
+const NUR_LIEFERSCHEIN = zeile(104, 'Winkel 40x4', { abmessung: '40 x 4', zuordnung: zugeordnet(LS_POSITION) });
+
 const projektZeugnis = (teilId: number, material: string, extra: Record<string, unknown> = {}) => ({
     teilId, dokumentId: DOKUMENT_ID, material, werkstoff: 'S235JR', charge: `CH-2026-${1000 + teilId}`, abmessung: '50 x 5', art: '3.1',
     lieferantId: 7, lieferantName: 'Musterstahl GmbH', lieferschein: { id: 21, nummer: 'LS-2026-7712' }, rechnung: { id: 11, nummer: 'RE-2026-100' },
@@ -37,7 +41,7 @@ const projektZeugnis = (teilId: number, material: string, extra: Record<string, 
 });
 
 test.describe('Werkstoffzeugnisse im Projekt', () => {
-    async function oeffneOrdner(page: Page) {
+    async function oeffneOrdner(page: Page, weitere: ReturnType<typeof zeile>[] = []) {
         const zeugnisse = [
             projektZeugnis(1, 'Flachstahl 50x5'), projektZeugnis(2, 'Rundstahl 20'),
             projektZeugnis(3, 'Quadratrohr 100x100x5 warmgefertigt nach DIN EN 10210, gebeizt und gefettet', {
@@ -45,7 +49,7 @@ test.describe('Werkstoffzeugnisse im Projekt', () => {
             }),
             ...Array.from({ length: 57 }, (_, i) => projektZeugnis(10 + i, `Blech ${i + 2} mm`)),
         ];
-        let offen = [{ dokumentId: DOKUMENT_ID, lieferantId: 7, lieferantName: 'Musterstahl GmbH', zeile: VORSCHLAG }];
+        let offen = [VORSCHLAG, ...weitere].map(z => ({ dokumentId: DOKUMENT_ID, lieferantId: 7, lieferantName: 'Musterstahl GmbH', zeile: z }));
         const mitschrift: string[] = [];
         await stubProjektApi(page);
         await page.route(`**${BASIS}/**`, route => {
@@ -56,6 +60,8 @@ test.describe('Werkstoffzeugnisse im Projekt', () => {
             if (pfad.endsWith('/pdf')) return route.fulfill({ status: 200, contentType: 'application/pdf', body: PDF });
             if (pfad === `/projekt/${PROJEKT_ID}/offen`) return json(route, listenSeite(offen, url));
             if (pfad === `/projekt/${PROJEKT_ID}/ohne-zeugnis`) return json(route, listenSeite([5, 6, 7].map(nr => ({ position: position(50 + nr, nr, `Schrauben M${nr * 2}`), lieferantName: 'Musterstahl GmbH' })), url));
+            if (pfad === '/zeilen/104/positionen') return json(route, listenSeite([RECHNUNGSPOSITION], url));
+            if (pfad === '/zeilen/104/zuordnung') return json(route, { ...NUR_LIEFERSCHEIN, zuordnung: zugeordnet(LS_POSITION, { positionen: [LS_POSITION, RECHNUNGSPOSITION], herkunft: 'HAND', von: 'Max Mustermann', am: '2026-12-31T09:00:00' }) });
             if (pfad === '/zeilen/103/zuordnung') {
                 offen = [];
                 zeugnisse.unshift(projektZeugnis(4, 'Edelstahl Flach 40x8'));
@@ -117,6 +123,28 @@ test.describe('Werkstoffzeugnisse im Projekt', () => {
         await suche.getByRole('button', { name: 'Zeugnis „Rohr 40x2“ hinzufügen' }).click();
         await expect(suche.getByText('Schon im Projekt')).toHaveCount(2);
         expect(mitschrift).toEqual(['PUT /zeilen/103/zuordnung {"positionIds":[30,33]}', `POST /projekt/${PROJEKT_ID}/teile {"teilId":90}`]);
+    });
+
+    test('zeigt auch Zeugnisse ohne Treffer oder nur mit Lieferschein und ergänzt die Rechnungsposition', async ({ page }, testInfo) => {
+        const ohneMaterial = zeile(105, 'Blatt 7 der Sammel-PDF', { werkstoff: null, charge: null, abmessung: null, menge: null, einheit: null, platzhalter: true });
+        const { bereich, mitschrift } = await oeffneOrdner(page, [NUR_LIEFERSCHEIN, ohneMaterial]);
+        await expect(bereich.getByText('3 Zeugnisse warten auf deine Zuordnung')).toBeVisible();
+        await bereich.getByRole('button', { name: 'Zuordnen' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Zeugnisse zuordnen' });
+        const winkel = dialog.getByRole('group', { name: 'Winkel 40x4' });
+        await expect(winkel).toContainText('Auf der Rechnung fehlt noch die passende Position');
+        const leer = dialog.getByRole('group', { name: 'Blatt 7 der Sammel-PDF' });
+        await expect(leer).toContainText('Noch kein Material eingetragen.');
+        await expect(leer).toContainText('Noch keine passende Position gefunden');
+        await leer.scrollIntoViewIfNeeded();
+        await designPruefung(page, testInfo, 'projekt-zeugnis-ohne-treffer');
+
+        await winkel.getByRole('button', { name: 'Position auswählen' }).click();
+        const wahl = page.getByRole('dialog', { name: 'Position auswählen' });
+        await wahl.getByRole('checkbox', { name: /Winkelstahl 40x40x4/ }).check();
+        await wahl.getByRole('button', { name: 'Speichern' }).click();
+        await expect(winkel).toContainText('Von Hand zugeordnet, Max Mustermann am 31.12.2026');
+        expect(mitschrift).toEqual(['PUT /zeilen/104/zuordnung {"positionIds":[21,35]}']);
     });
 
     test('„Keine davon“ lässt die schon zugeordnete Position stehen', async ({ page }) => {

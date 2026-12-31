@@ -4,7 +4,7 @@ import DocumentManager from '../../components/DocumentManager';
 import { ConfirmProvider } from '../../components/ui/confirm-dialog';
 import { ToastProvider } from '../../components/ui/toast';
 import { positionRef, projektZeugnis, zeile, zuordnung } from './zeugnisTestdaten';
-import type { ProjektZeugnis } from './zeugnisTypen';
+import type { ProjektZeugnis, Zuordnung } from './zeugnisTypen';
 
 /** Bereich „Werkstoffzeugnisse“ im Projektordner „Zertifizierungsunterlagen“. Nur Dummy-Daten. */
 
@@ -22,17 +22,19 @@ interface Szenario {
     /** `null` = kein Recht auf Rechnungen. */
     ohneZeugnis?: number | null;
     darfBearbeiten?: boolean;
+    /** Zuordnung der wartenden Zeile. */
+    offen?: Partial<Zuordnung>;
     pdf?: () => Response;
 }
 
-function stubbe({ zeugnisse = [projektZeugnis()], status = 200, offeneVorschlaege = 0, ohneZeugnis = 0, darfBearbeiten = true, pdf }: Szenario = {}) {
+function stubbe({ zeugnisse = [projektZeugnis()], status = 200, offeneVorschlaege = 0, ohneZeugnis = 0, darfBearbeiten = true, pdf, offen = { stand: 'VORSCHLAG', vorschlaege: [positionRef()] } }: Szenario = {}) {
     const liste = [...zeugnisse];
     const mock = vi.fn(async (url: string, init?: RequestInit) => {
         const methode = init?.method ?? 'GET';
         if (url.startsWith('/api/werkstoffzeugnisse/projekt/5/teile')) return json(null, 204);
         if (url.startsWith('/api/werkstoffzeugnisse/projekt/5/ohne-zeugnis')) return json(seite([{ position: positionRef({ positionId: 77, bezeichnung: 'Blech 3 mm' }), lieferantName: 'Musterstahl GmbH' }]));
         if (url.startsWith('/api/werkstoffzeugnisse/projekt/5/offen')) {
-            return json(seite([{ dokumentId: 42, lieferantId: 7, lieferantName: 'Musterstahl GmbH', zeile: zeile({ zuordnung: zuordnung({ stand: 'VORSCHLAG', vorschlaege: [positionRef()] }) }) }]));
+            return json(seite([{ dokumentId: 42, lieferantId: 7, lieferantName: 'Musterstahl GmbH', zeile: zeile({ zuordnung: zuordnung(offen) }) }]));
         }
         if (url === '/api/werkstoffzeugnisse/projekt/5/pdf') return pdf?.() ?? json({ message: 'Zu diesem Projekt gibt es noch keine Zeugnisse.' }, 404);
         if (url.startsWith('/api/werkstoffzeugnisse/projekt/5')) {
@@ -41,6 +43,8 @@ function stubbe({ zeugnisse = [projektZeugnis()], status = 200, offeneVorschlaeg
         if (url.startsWith('/api/werkstoffzeugnisse/suche')) {
             return json(seite([{ zeugnis: projektZeugnis(), schonImProjekt: true }, { zeugnis: projektZeugnis({ teilId: 9, material: 'Rohr 40x2', charge: '999' }), schonImProjekt: false }]));
         }
+        if (url.startsWith('/api/werkstoffzeugnisse/zeilen/101/positionen')) return json(seite([positionRef()]));
+        if (url === '/api/werkstoffzeugnisse/zeilen/101/zuordnung' && methode === 'DELETE') return json(zeile({ zuordnung: zuordnung(offen) }));
         if (url === '/api/werkstoffzeugnisse/zeilen/101/zuordnung' && methode === 'PUT') return json(zeile({ zuordnung: zuordnung({ stand: 'ZUGEORDNET', herkunft: 'HAND', positionen: [positionRef()] }) }));
         return json([]);
     });
@@ -162,6 +166,43 @@ describe('Werkstoffzeugnisse im Projektordner', () => {
         await waitFor(() => expect(aufrufe(mock, 'PUT')).toEqual(['/api/werkstoffzeugnisse/zeilen/101/zuordnung']));
         expect(mock.mock.calls.find(([, init]) => init?.method === 'PUT')?.[1]?.body).toBe(JSON.stringify({ positionIds: [31] }));
         expect(await screen.findByText('Zuordnung von „Flachstahl 50x5“ gespeichert.')).toBeInTheDocument();
+    });
+
+    describe('wartende Zeugnisse ohne Vorschlag', () => {
+        const put = (mock: ReturnType<typeof stubbe>) => mock.mock.calls.filter(([, init]) => init?.method === 'PUT').map(([, init]) => JSON.parse(init!.body as string).positionIds);
+        const oeffneZuordnen = async (offen: Partial<Zuordnung>) => {
+            const mock = stubbe({ offeneVorschlaege: 1, offen });
+            await oeffneOrdner();
+            fireEvent.click(await screen.findByRole('button', { name: 'Zuordnen' }));
+            const dialog = await screen.findByRole('dialog', { name: 'Zeugnisse zuordnen' });
+            return { mock, zeileImDialog: await within(dialog).findByRole('group', { name: 'Flachstahl 50x5' }) };
+        };
+        const waehle = async () => {
+            const wahl = await screen.findByRole('dialog', { name: 'Position auswählen' });
+            fireEvent.click(await within(wahl).findByRole('checkbox', { name: /Rechnung RE-2026-100, Pos. 1/ }));
+            fireEvent.click(within(wahl).getByRole('button', { name: 'Speichern' }));
+        };
+
+        it('nur auf dem Lieferschein gefunden: sagt das, die Lieferscheinposition bleibt beim Speichern', async () => {
+            const { mock, zeileImDialog } = await oeffneZuordnen({ stand: 'ZUGEORDNET', herkunft: 'AUTOMATISCH', positionen: [positionRef({ positionId: 21, dokumentTyp: 'LIEFERSCHEIN', dokumentNummer: 'LS-77' })] });
+            expect(zeileImDialog).toHaveTextContent('Auf der Rechnung fehlt noch die passende Position');
+            expect(zeileImDialog).not.toHaveTextContent('Automatisch zugeordnet');
+            expect(within(zeileImDialog).getByRole('list', { name: 'Schon zugeordnet' })).toHaveTextContent('LS-77');
+            fireEvent.click(within(zeileImDialog).getByRole('button', { name: 'Position auswählen' }));
+            await waehle();
+            await waitFor(() => expect(put(mock)).toEqual([[21, 31]]));
+            await waitFor(() => expect(zeileImDialog).not.toHaveTextContent('Auf der Rechnung fehlt'));
+        });
+
+        it('nichts gefunden: Position auswählen oder festlegen, dass es keine gibt', async () => {
+            const { mock, zeileImDialog } = await oeffneZuordnen({ stand: 'OFFEN' });
+            expect(zeileImDialog).toHaveTextContent('Noch keine passende Position gefunden');
+            expect(within(zeileImDialog).getByRole('button', { name: 'Position auswählen' })).toBeEnabled();
+            fireEvent.click(within(zeileImDialog).getByRole('button', { name: 'Gehört zu keiner Position' }));
+            await waitFor(() => expect(put(mock)).toEqual([[]]));
+            fireEvent.click(await screen.findByRole('button', { name: 'Rückgängig' }));
+            await waitFor(() => expect(aufrufe(mock, 'DELETE')).toHaveLength(1));
+        });
     });
 
     it('sucht Zeugnisse zum Hinzufügen; schon enthaltene sind gesperrt', async () => {

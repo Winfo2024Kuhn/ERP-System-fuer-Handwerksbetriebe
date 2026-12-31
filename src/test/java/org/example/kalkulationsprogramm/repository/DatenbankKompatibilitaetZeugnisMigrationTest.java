@@ -75,6 +75,9 @@ class DatenbankKompatibilitaetZeugnisMigrationTest {
         assertThat(teile(rechnung)).isEmpty();
         assertThat(jdbc.queryForObject("SELECT stand FROM zeugnis_aufteilung WHERE dokument_id = ?", String.class, zwei))
                 .isEqualTo("GANZ");
+        assertThat(jdbc.queryForObject("SELECT a.positionen_bis = (SELECT MAX(p.id) FROM lieferant_dokument_position p "
+                + "WHERE p.geschaeftsdokument_id = a.dokument_id) FROM zeugnis_aufteilung a WHERE a.dokument_id = ?",
+                Boolean.class, zwei)).as("gilt als übernommen").isTrue();
     }
 
     @Test

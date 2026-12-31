@@ -98,11 +98,25 @@ public class ZeugnisAufteilen {
             }
             soll.add(new Soll(bisher, seiten, name, art, false, nimm(e.zeilenIds(), freieZeilen), List.of()));
         }
+        verteilePlatzhalter(freieZeilen, soll);
         if (!freieZeilen.isEmpty()) {
             throw new UngueltigeEingabeException("Jede Zeile muss in einem Teil stehen. Es fehlt „"
                     + freieZeilen.values().iterator().next().getMerkmale().getBezeichnung() + "“.");
         }
         return soll;
+    }
+
+    /**
+     * Platzhalter sind kein Material und müssen nicht genannt sein: Nicht genannte bleiben mit ihrer Entscheidung bei
+     * ihrem Teil und verschwinden mit ihm. Ob sie neben Material überflüssig sind, weiß {@link ZeugnisUmbau}.
+     */
+    private void verteilePlatzhalter(Map<Long, ZeugnisZeile> freieZeilen, List<Soll> soll) {
+        List<ZeugnisZeile> platzhalter = freieZeilen.values().stream().filter(ZeugnisZeile::isPlatzhalter).toList();
+        freieZeilen.values().removeAll(platzhalter);
+        for (ZeugnisZeile zeile : platzhalter) {
+            soll.stream().filter(s -> s.bisher() != null && s.bisher().getId().equals(zeile.getTeil().getId()))
+                    .findFirst().ifPresentOrElse(s -> s.zeilen().add(zeile), () -> zeilen.delete(zeile));
+        }
     }
 
     private static List<ZeugnisZeile> nimm(List<Long> ids, Map<Long, ZeugnisZeile> frei) {

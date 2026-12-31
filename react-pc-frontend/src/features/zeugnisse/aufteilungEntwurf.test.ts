@@ -87,6 +87,18 @@ describe('Aufteilung bearbeiten: Entwurf', () => {
         ]);
     });
 
+    it('lässt Platzhalter weg: kein Material zum Verschieben, und der Teil lässt sich löschen', () => {
+        const leer = teil({ id: 2, zeilen: [zeile({ id: 200, platzhalter: true })] });
+        const stand = zeugnis({ teile: [teil(), leer] });
+        const e = entwurfAus(stand);
+        expect(e.teile[1].zeilen).toEqual([]);
+        expect(teilLoeschGrund(e, e.teile[1])).toBeNull();
+        expect(zuAnfrage(e).teile.map(t => t.zeilenIds)).toEqual([[101], []]);
+        expect(istGeaendert(e, stand)).toBe(false);
+        // Auch ein neuer Platzhalter nach fremder Änderung rutscht nicht in den ersten Teil.
+        expect(passeEntwurfAn(start(), stand).teile[0].zeilen.map(z => z.id)).toEqual([101]);
+    });
+
     it('erkennt, ob beim Schließen etwas verloren ginge', () => {
         const e = start();
         const [a, b] = e.teile.map(t => t.schluessel);

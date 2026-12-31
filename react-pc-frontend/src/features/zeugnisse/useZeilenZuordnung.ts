@@ -58,5 +58,8 @@ export function useZeilenZuordnung(zeile: Zeile, onGeaendert: (zeile: Zeile) => 
         });
     };
 
-    return { laeuft, speichere, speichereVorschlaege, lehneVorschlaegeAb, entferne, automatisch };
+    /** Legt fest, dass es zu einer offenen Zeile keine Position gibt. */
+    const keinePosition = () => fuehreAus(() => speichereZuordnung(zeile.id, []), `„${name}“ gehört zu keiner Position.`, () => void automatisch());
+
+    return { laeuft, keinePosition, speichere, speichereVorschlaege, lehneVorschlaegeAb, entferne, automatisch };
 }

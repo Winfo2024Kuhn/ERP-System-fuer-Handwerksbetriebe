@@ -20,5 +20,7 @@ class DatenbankKompatibilitaetZeugnisAufteilungTest extends ZeugnisAufteilungAbl
     @DynamicPropertySource
     static void datenbank(DynamicPropertyRegistry registry) {
         KompatibilitaetsDatenbank.eintragen(registry);
+        // Der Test wartet auf jeden Folge-Thread, und jede Ebene hält dabei ihre Verbindung. Im Betrieb wartet niemand.
+        registry.add("spring.datasource.hikari.maximum-pool-size", () -> "8");
     }
 }

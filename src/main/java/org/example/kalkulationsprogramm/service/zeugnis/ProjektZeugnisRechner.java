@@ -65,13 +65,13 @@ class ProjektZeugnisRechner {
         }
     }
 
-    /** @param ergebnis immer ein Vorschlag */
+    /** Eine Zeile, die noch jemand ansehen muss: ein Vorschlag, oder es fehlt die Position auf der Rechnung. */
     record Offen(LieferantDokument dokument, ZeugnisZeile zeile, Ergebnis ergebnis) {
     }
 
     /**
      * @param eintraege     neueste zuerst
-     * @param offen         Vorschläge, die eine Position dieses Projekts betreffen könnten
+     * @param offen         Zeilen, die eine Position dieses Projekts betreffen könnten
      * @param ohneZeugnis   Rechnungspositionen dieses Projekts ohne Zeugnis und die Menge, die auf das Projekt geht
      * @param rechnungen    alle Rechnungen des Projekts
      */
@@ -92,6 +92,7 @@ class ProjektZeugnisRechner {
             List<Long> relevant = auswertung.belege().get(dokumentId).rechnungen().stream()
                     .filter(rechnungen::contains).toList();
             boolean alles = relevant.stream().anyMatch(r -> !eigene.nachPositionen().contains(r));
+            boolean nachPositionen = relevant.stream().anyMatch(eigene.nachPositionen()::contains);
             List<ZeugnisZeile> gezeigt = new ArrayList<>();
             for (ZeugnisZeile zeile : jeTeil.getOrDefault(teil.getId(), List.of())) {
                 Ergebnis e = auswertung.zu(dokumentId, zeile);
@@ -100,7 +101,8 @@ class ProjektZeugnisRechner {
                 if (alles || trifft(e.positionen(), eigene)) {
                     gezeigt.add(zeile);
                 }
-                if (e.stand() == Stand.VORSCHLAG && trifft(e.moeglicheRechnungspositionen(), eigene)) {
+                boolean vorschlag = e.stand() == Stand.VORSCHLAG && trifft(e.moeglicheRechnungspositionen(), eigene);
+                if (vorschlag || nachPositionen && ohneRechnungsposition(e)) {
                     offen.add(new Offen(teil.getAufteilung().getDokument(), zeile, e));
                 }
             }
@@ -121,6 +123,15 @@ class ProjektZeugnisRechner {
     private Map<Long, List<ZeugnisZeile>> zeilenJeTeil(Set<Long> dokumentIds) {
         return InBloecken.lade(dokumentIds, zeilen::findeZuDokumenten).stream()
                 .collect(Collectors.groupingBy(z -> z.getTeil().getId()));
+    }
+
+    /**
+     * Ohne Position auf der Rechnung weiß niemand, zu welchem ihrer Projekte die Zeile gehört. Sie ist deshalb bei
+     * allen offen, sonst fehlte das Zeugnis überall ohne Hinweis. Von Hand gelöst ist dagegen entschieden.
+     */
+    private static boolean ohneRechnungsposition(Ergebnis e) {
+        return e.stand() != Stand.KEINE && e.moeglicheRechnungspositionen().isEmpty()
+                && e.positionen().stream().noneMatch(LieferbelegPosition::istRechnung);
     }
 
     private static boolean trifft(List<LieferbelegPosition> positionen, ProjektPositionen eigene) {

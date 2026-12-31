@@ -45,9 +45,12 @@ public final class WerkstoffzeugnisDto {
             String pdfUrl, List<Zeile> zeilen) {
     }
 
-    /** @param vonHand von Hand eingetragen; nur dann lassen sich die Angaben ändern und löschen */
+    /**
+     * @param vonHand     von Hand eingetragen; nur dann lassen sich die Angaben ändern und löschen
+     * @param platzhalter kein Material, nur der Name des Teils, damit er sich zuordnen lässt
+     */
     public record Zeile(Long id, String bezeichnung, String werkstoff, String charge, String abmessung,
-            String artikelnummer, BigDecimal menge, String einheit, boolean vonHand, Zuordnung zuordnung) {
+            String artikelnummer, BigDecimal menge, String einheit, boolean vonHand, boolean platzhalter, Zuordnung zuordnung) {
     }
 
     /**

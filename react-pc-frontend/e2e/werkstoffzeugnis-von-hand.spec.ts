@@ -18,7 +18,12 @@ test('Nicht gelesenes Zeugnis: aus der Glocke öffnen, Material eintragen, ände
         id: 42, typ: 'WERKSTOFFZEUGNIS', originalDateiname: 'scan.pdf', uploadDatum: '2026-11-02T10:00:00',
         geschaeftsdaten: { dokumentNummer: 'WZ-2026-9', dokumentDatum: '2026-11-02' }, projektAnteile: [], verknuepfteDokumente: [],
     };
-    let zeilen: Record<string, unknown>[] = [];
+    // Ohne Material trägt der Teil einen Platzhalter mit seinem Namen.
+    const platzhalter = {
+        id: 100, bezeichnung: 'scan.pdf', werkstoff: null, charge: null, abmessung: null, artikelnummer: null, menge: null, einheit: null, vonHand: false, platzhalter: true,
+        zuordnung: { stand: 'OFFEN', herkunft: null, von: null, am: null, vorschlaege: [], positionen: [] },
+    };
+    let zeilen: Record<string, unknown>[] = [platzhalter];
     let version = 1;
     const mitschrift: string[] = [];
     await page.route('**/api/**', route => {
@@ -40,9 +45,9 @@ test('Nicht gelesenes Zeugnis: aus der Glocke öffnen, Material eintragen, ände
         if (pfad.startsWith(BASIS) && request.method() !== 'GET') {
             mitschrift.push(`${request.method()} ${pfad.slice(BASIS.length)}`);
             version++;
-            if (request.method() === 'DELETE') { zeilen = []; return route.fulfill({ status: 204, body: '' }); }
+            if (request.method() === 'DELETE') { zeilen = [platzhalter]; return route.fulfill({ status: 204, body: '' }); }
             zeilen = [{
-                ...request.postDataJSON() as object, id: 101, vonHand: true,
+                ...request.postDataJSON() as object, id: 101, vonHand: true, platzhalter: false,
                 zuordnung: { stand: 'ZUGEORDNET', herkunft: 'AUTOMATISCH', von: null, am: null, vorschlaege: [], positionen: [{
                     positionId: 31, dokumentId: 11, dokumentTyp: 'RECHNUNG', dokumentNummer: 'RE-2026-100', positionNr: 1, bezeichnung: 'Flachstahl 50x5',
                     artikelnummer: null, werkstoff: 'S235JR', abmessung: '50x5', charge: null, menge: 12.5, einheit: 'm',
@@ -66,6 +71,8 @@ test('Nicht gelesenes Zeugnis: aus der Glocke öffnen, Material eintragen, ände
     const modal = page.getByRole('dialog', { name: 'Dokument bearbeiten' });
     const hinweis = modal.getByRole('note').filter({ hasText: 'Das Zeugnis konnte nicht gelesen werden.' });
     await expect(hinweis).toBeVisible();
+    await expect(modal.getByText('Noch kein Material eingetragen.')).toBeVisible();
+    await expect(modal.getByText('Noch keine passende Position gefunden')).toHaveCount(0);
     await expect(hinweis.getByRole('button', { name: 'Aufteilung bearbeiten' })).toBeEnabled();
     await hinweis.scrollIntoViewIfNeeded();
     await designPruefung(page, testInfo, 'zeugnis-nicht-gelesen');

@@ -107,7 +107,9 @@ public class ZeugnisPdf {
             ziel = temporaer();
             fuegeZusammen(geschnitten, ziel);
             return new Datei(ziel, "Zeugnisse_" + bereinigt(vorlage.name()) + ".pdf", true);
-        } catch (IOException e) {
+        } catch (ResponseStatusException unlesbar) {
+            throw unlesbar;
+        } catch (IOException | RuntimeException e) {
             loesche(ziel);
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
                     "Die Zeugnisse lassen sich nicht zusammenfügen.");

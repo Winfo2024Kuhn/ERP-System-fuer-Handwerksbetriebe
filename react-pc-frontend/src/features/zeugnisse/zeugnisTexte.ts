@@ -2,7 +2,9 @@
 import { formatMenge } from '../../components/zuordnung/positionen';
 import { formatDatum } from '../../lib/datum';
 import { seitenAlsText } from '../../lib/pdfSeiten';
-import type { PositionRef, Zuordnung } from './zeugnisTypen';
+import type { PositionRef, Zeile, Zuordnung } from './zeugnisTypen';
+
+export const KEIN_MATERIAL = 'Noch kein Material eingetragen.';
 
 /** Liste aus „1-2,4“ mit Leerzeichen, damit sie umbrechen kann. */
 const luftig = (seiten: string) => seiten.replaceAll(',', ', ');
@@ -31,6 +33,10 @@ export function zuordnungText({ stand, herkunft, von, am }: Zuordnung): string {
     const text = stand === 'KEINE' ? 'Gehört zu keiner Position' : herkunft === 'HAND' ? 'Von Hand zugeordnet' : 'Automatisch zugeordnet';
     return [text, vonAmText(von, am)].filter(Boolean).join(', ');
 }
+
+/** Nur auf dem Lieferschein gefunden: Ohne Rechnungsposition kommt das Zeugnis nicht ins Projekt. */
+export const rechnungFehlt = ({ zuordnung: { stand, positionen } }: Zeile): boolean =>
+    stand === 'ZUGEORDNET' && positionen.length > 0 && positionen.every(p => p.dokumentTyp === 'LIEFERSCHEIN');
 
 /** „Rechnung RE-2026-100, Pos. 1“ */
 export function belegPositionText({ dokumentTyp, dokumentNummer, positionNr }: PositionRef): string {

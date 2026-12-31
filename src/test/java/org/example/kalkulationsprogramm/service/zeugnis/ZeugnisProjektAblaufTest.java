@@ -1,10 +1,14 @@
 package org.example.kalkulationsprogramm.service.zeugnis;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Map;
 
+import java.util.concurrent.CompletableFuture;
+import org.example.kalkulationsprogramm.dto.WerkstoffzeugnisDto.ZeileEingabe;
+import org.springframework.web.server.ResponseStatusException;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.AusgelesenePosition;
 import org.example.kalkulationsprogramm.dto.WerkstoffzeugnisDto.PositionOhneZeugnis;
@@ -294,5 +298,95 @@ public class ZeugnisProjektAblaufTest extends ZeugnisTestBasis {
             assertThat(projektZeugnisse.offen(projekt, SEITE, ALLES).eintraege()).singleElement()
                     .satisfies(o -> assertThat(o.zeile().zuordnung().herkunft()).isEqualTo("HAND"));
         }
+    }
+
+    /** Fall A: Das Material im Zeugnis passt zu keiner Position der Belege. */
+    @Test
+    void zeileOhnePassendePositionBleibtBeiAllenProjektenDerRechnungOffen() {
+        Long rechnung = rechnung("R-1", rundstahl(), edelstahl());
+        Long zeugnis = zeugnis(1, flachstahl());
+        verknuepfe(zeugnis, rechnung);
+        bucheNachPositionen(rechnung, a, b);
+
+        for (Long projekt : List.of(a, b)) {
+            assertThat(materialien(projekt)).isEmpty();
+            erwarteOffen(projekt, "OFFEN");
+        }
+        entscheiden.ordneZu(ersteZeile(zeugnis).id(), List.of(), max, ALLES);
+        for (Long projekt : List.of(a, b)) {
+            assertThat(projektZeugnisse.liste(projekt, SEITE, ALLES).offeneVorschlaege()).as("entschieden").isZero();
+            assertThat(projektZeugnisse.offen(projekt, SEITE, ALLES).eintraege()).isEmpty();
+        }
+    }
+
+    /** Fall B: Die Zeile gehört sicher zum Lieferschein, aber auf der Rechnung findet sich nichts dazu. */
+    @Test
+    void nurAufDemLieferscheinZugeordnetBleibtBeiAllenProjektenDerRechnungOffen() {
+        Long lieferschein = lieferschein("L-1", flachstahl());
+        Long rechnung = rechnung("R-1", rundstahl(), edelstahl());
+        verknuepfe(rechnung, lieferschein);
+        verknuepfe(zeugnis(1, flachstahl()), lieferschein);
+        bucheNachPositionen(rechnung, a, b);
+
+        for (Long projekt : List.of(a, b)) {
+            assertThat(materialien(projekt)).isEmpty();
+            erwarteOffen(projekt, "ZUGEORDNET");
+            assertThat(projektZeugnisse.offen(projekt, SEITE, ALLES).eintraege().getFirst().zeile().zuordnung()
+                    .positionen()).extracting(p -> p.dokumentTyp()).containsExactly(LieferantDokumentTyp.LIEFERSCHEIN);
+        }
+        Long zeile = projektZeugnisse.offen(a, SEITE, ALLES).eintraege().getFirst().zeile().id();
+        entscheiden.ordneZu(zeile, List.of(), max, ALLES);
+        for (Long projekt : List.of(a, b)) {
+            assertThat(projektZeugnisse.liste(projekt, SEITE, ALLES).offeneVorschlaege()).as("entschieden").isZero();
+            assertThat(projektZeugnisse.offen(projekt, SEITE, ALLES).eintraege()).isEmpty();
+        }
+    }
+
+    @Test
+    void nichtGelesenesFehltNichtStillUndNachProzentGibtEsNichtsZuEntscheiden() {
+        Long rechnung = rechnung("R-1", rundstahl());
+        verknuepfe(zeugnis(1), rechnung);
+        bucheNachPositionen(rechnung, a);
+        erwarteOffen(a, "OFFEN");
+
+        Long nachProzent = rechnung("R-2", rundstahl());
+        verknuepfe(zeugnis(1, flachstahl()), nachProzent);
+        setzeAnteile(nachProzent, b);
+        assertThat(materialien(b)).hasSize(1);
+        assertThat(projektZeugnisse.liste(b, SEITE, ALLES).offeneVorschlaege()).isZero();
+    }
+
+    private void erwarteOffen(Long projekt, String stand) {
+        assertThat(projektZeugnisse.liste(projekt, SEITE, ALLES).offeneVorschlaege()).isEqualTo(1);
+        assertThat(projektZeugnisse.offen(projekt, SEITE, ALLES).eintraege()).singleElement()
+                .satisfies(o -> assertThat(o.zeile().zuordnung().stand()).isEqualTo(stand));
+    }
+
+    @Test
+    void platzhalterStehtNichtNebenEchtemMaterial() {
+        Long zeugnis = zeugnis(1);
+        entscheiden.ordneZu(ersteZeile(zeugnis).id(), List.of(), max, ALLES);
+        Long teil = zeige(zeugnis).teile().getFirst().id();
+        lager.fuegeHinzu(a, teil, max);
+        assertThat(materialien(a)).containsExactly("Werkstoffzeugnis");
+        material.trageEin(teil, new ZeileEingabe("Flachstahl", null, null, null, null, null, null), max);
+        assertThat(materialien(a)).containsExactly("Flachstahl");
+    }
+
+    /** Während des Wartens auf die Sperre verschwindet der Teil. */
+    @Test
+    void hinzufuegenZuGeradeGeloeschtemTeil() throws Exception {
+        Long zeugnis = zeugnis(1, flachstahl());
+        Long teil = zeige(zeugnis).teile().getFirst().id();
+        CompletableFuture<Void> hinzu = tx.execute(s -> {
+            aufteilungen.sperre(zeugnis);
+            CompletableFuture<Void> f = CompletableFuture.runAsync(() -> lager.fuegeHinzu(a, teil, max));
+            warte(700);
+            em.createNativeQuery("DELETE FROM zeugnis_zeile WHERE teil_id = :id").setParameter("id", teil).executeUpdate();
+            em.createNativeQuery("DELETE FROM zeugnis_teil WHERE id = :id").setParameter("id", teil).executeUpdate();
+            return f;
+        });
+        assertThatThrownBy(hinzu::join).cause().isInstanceOfSatisfying(ResponseStatusException.class,
+                e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
     }
 }

@@ -13,7 +13,9 @@
 --                                          einem Ziel steht es weiter direkt an der Position
 --   zeugnis_aufteilung                     Stand je Zeugnis-Dokument
 --     version                              zaehlt jede Aenderung der Aufteilung; veraltet = 409
---     lauf_seit                            Beginn des Auslesens, damit ein abgebrochener Lauf auffaellt
+--     lauf_seit                            Beginn des Laufs, damit ein abgebrochener auffaellt; NULL = wartet noch
+--     positionen_bis                       hoechste uebernommene lieferant_dokument_position.id; gibt es eine hoehere,
+--                                          fehlt dem Zeugnis noch, was neu ausgelesen wurde
 --   zeugnis_teil                           ein Zeugnis im Dokument
 --     seiten                               "1-2,4"; NULL = alle Seiten
 --   zeugnis_zeile                          ein Erzeugnis je Charge in einem Teil
@@ -53,7 +55,8 @@ CREATE TABLE IF NOT EXISTS zeugnis_aufteilung (
     von_hand BOOLEAN NOT NULL DEFAULT false,
     bearbeitet_von_id BIGINT REFERENCES mitarbeiter (id) ON DELETE SET NULL,
     bearbeitet_am TIMESTAMP(6),
-    lauf_seit TIMESTAMP(6)
+    lauf_seit TIMESTAMP(6),
+    positionen_bis BIGINT
 );
 
 CREATE TABLE IF NOT EXISTS zeugnis_teil (
@@ -115,8 +118,10 @@ CREATE TABLE IF NOT EXISTS zeugnis_projekt (
 );
 CREATE INDEX IF NOT EXISTS idx_zeugnis_projekt_projekt ON zeugnis_projekt (projekt_id);
 
-INSERT INTO zeugnis_aufteilung (dokument_id, stand)
-SELECT d.id, 'GANZ' FROM lieferant_dokument d WHERE d.typ = 'WERKSTOFFZEUGNIS'
+INSERT INTO zeugnis_aufteilung (dokument_id, stand, positionen_bis)
+SELECT d.id, 'GANZ',
+       (SELECT MAX(p.id) FROM lieferant_dokument_position p WHERE p.geschaeftsdokument_id = d.id)
+FROM lieferant_dokument d WHERE d.typ = 'WERKSTOFFZEUGNIS'
 ON CONFLICT DO NOTHING;
 
 INSERT INTO zeugnis_teil (dokument_id, nr, bezeichnung, suchtext)

@@ -77,7 +77,8 @@ public class AsyncConfig {
     /**
      * Ein Thread für das Aufteilen von Werkstoffzeugnissen mit der KI ({@code service/zeugnis/ZeugnisLesen}); mehr
      * nützen nichts, weil die KI-Aufrufe ohnehin nacheinander laufen. Die Warteschlange ist unbegrenzt, es warten nur
-     * IDs. Was beim Herunterfahren noch wartet, gilt nach einer halben Stunde als nicht gelesen.
+     * IDs. Was beim Herunterfahren noch wartet, reiht {@code ZeugnisListener.holeNach}
+     * nach dem Start wieder ein.
      */
     @Bean(name = "zeugnisExecutor")
     public TaskExecutor zeugnisExecutor() {

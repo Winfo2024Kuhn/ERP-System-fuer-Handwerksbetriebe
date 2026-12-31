@@ -3,7 +3,7 @@ import { Button } from '../../components/ui/button';
 import { StatusChip } from '../../components/ui/status-chip';
 import { PositionenWaehlenDialog } from './PositionenWaehlenDialog';
 import { useZeilenZuordnung } from './useZeilenZuordnung';
-import { angabenText, positionText, zuordnungText } from './zeugnisTexte';
+import { angabenText, KEIN_MATERIAL, positionText, rechnungFehlt, zuordnungText } from './zeugnisTexte';
 import type { PositionRef, Zeile } from './zeugnisTypen';
 
 interface Props {
@@ -12,34 +12,40 @@ interface Props {
     onGeaendert: (zeile: Zeile) => void;
     /** Knöpfe zum Material selbst, rechts neben dem Namen. */
     aktionen?: ReactNode;
+    /** Zeile wartet im Projekt: sagen, was noch fehlt, auch ohne Vorschlag. */
+    wartet?: boolean;
 }
 
 /** Ein Erzeugnis im Zeugnis mit seiner Zuordnung zu Positionen von Lieferschein und Rechnung. */
-export function ZeugnisZeile({ zeile, darfBearbeiten, onGeaendert, aktionen }: Props) {
+export function ZeugnisZeile({ zeile, darfBearbeiten, onGeaendert, aktionen, wartet = false }: Props) {
     const { zuordnung } = zeile;
-    const { laeuft, speichere, speichereVorschlaege, lehneVorschlaegeAb, entferne, automatisch } = useZeilenZuordnung(zeile, onGeaendert);
+    const { laeuft, keinePosition, speichere, speichereVorschlaege, lehneVorschlaegeAb, entferne, automatisch } = useZeilenZuordnung(zeile, onGeaendert);
     const [auswahlOffen, setAuswahlOffen] = useState(false);
     const zugeordnet = zuordnung.stand === 'ZUGEORDNET';
     const vorschlag = zuordnung.stand === 'VORSCHLAG';
+    const offen = zuordnung.stand === 'OFFEN';
+    const nurLieferschein = wartet && rechnungFehlt(zeile);
+    const schonZugeordnet = (vorschlag || nurLieferschein) && zuordnung.positionen.length > 0;
 
     return (
         <div role="group" aria-label={zeile.bezeichnung} className="space-y-2 text-sm">
             <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                    <p className="break-words font-medium text-slate-900">{zeile.bezeichnung}</p>
-                    <p className="break-words text-slate-600">{angabenText(zeile)}</p>
+                    {/* Im Dokument steht der Name eines Platzhalters schon über der Karte. */}
+                    {(!zeile.platzhalter || wartet) && <p className="break-words font-medium text-slate-900">{zeile.bezeichnung}</p>}
+                    <p className="break-words text-slate-600">{zeile.platzhalter ? KEIN_MATERIAL : angabenText(zeile)}</p>
                 </div>
                 {aktionen}
             </div>
 
-            {vorschlag
-                ? <StatusChip art="neutral">Vorschlag</StatusChip>
-                : <p className="text-slate-600">{zuordnungText(zuordnung)}</p>}
+            {vorschlag && <StatusChip art="neutral">Vorschlag</StatusChip>}
+            {nurLieferschein && <p className="text-slate-600">Auf der Rechnung fehlt noch die passende Position</p>}
+            {!vorschlag && !nurLieferschein && (!zeile.platzhalter || wartet || !offen) && <p className="text-slate-600">{zuordnungText(zuordnung)}</p>}
 
-            {zugeordnet && (
+            {zugeordnet && !nurLieferschein && (
                 <PositionsListe positionen={zuordnung.positionen} />
             )}
-            {vorschlag && zuordnung.positionen.length > 0 && (
+            {schonZugeordnet && (
                 <div>
                     <p className="text-slate-600">Schon zugeordnet</p>
                     <PositionsListe positionen={zuordnung.positionen} name="Schon zugeordnet" />
@@ -58,9 +64,10 @@ export function ZeugnisZeile({ zeile, darfBearbeiten, onGeaendert, aktionen }: P
             {darfBearbeiten && (
                 <div className="-ml-3 flex flex-wrap gap-1">
                     <Button type="button" variant="ghost" size="sm" onClick={() => setAuswahlOffen(true)} disabled={laeuft}>
-                        {zugeordnet ? 'Position wechseln' : vorschlag ? 'Andere Position auswählen' : 'Position auswählen'}
+                        {zugeordnet && !nurLieferschein ? 'Position wechseln' : vorschlag ? 'Andere Position auswählen' : 'Position auswählen'}
                     </Button>
                     {zugeordnet && <Button type="button" variant="ghost" size="sm" onClick={() => void entferne()} disabled={laeuft}>Entfernen</Button>}
+                    {wartet && offen && <Button type="button" variant="ghost" size="sm" onClick={() => void keinePosition()} disabled={laeuft}>Gehört zu keiner Position</Button>}
                     {zuordnung.herkunft === 'HAND' && <Button type="button" variant="ghost" size="sm" onClick={() => void automatisch()} disabled={laeuft}>Automatisch zuordnen</Button>}
                 </div>
             )}

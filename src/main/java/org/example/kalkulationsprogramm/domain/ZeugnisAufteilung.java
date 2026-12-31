@@ -32,7 +32,7 @@ import lombok.Setter;
 @Table(name = "zeugnis_aufteilung")
 public class ZeugnisAufteilung {
 
-    /** Danach gilt ein Lauf als abgebrochen, etwa weil das Programm neu gestartet wurde. */
+    /** So lange nach seinem Beginn gilt ein Lauf als abgebrochen, etwa weil das Programm neu gestartet wurde. */
     public static final Duration LAUF_HOECHSTENS = Duration.ofMinutes(30);
 
     @Id
@@ -65,8 +65,13 @@ public class ZeugnisAufteilung {
     @Column(name = "bearbeitet_am")
     private LocalDateTime bearbeitetAm;
 
+    /** Beginn des letzten Laufs; {@code null} = keiner, oder er wartet noch, bis er an der Reihe ist. */
     @Column(name = "lauf_seit")
     private LocalDateTime laufSeit;
+
+    /** Bis zu dieser gelesenen Position sind die Zeilen übernommen; gibt es eine neuere, fehlt noch etwas. */
+    @Column(name = "positionen_bis")
+    private Long positionenBis;
 
     public ZeugnisAufteilung(LieferantDokument dokument) {
         this.dokument = dokument;
@@ -85,10 +90,10 @@ public class ZeugnisAufteilung {
         erhoeheVersion();
     }
 
-    /** Der Stand, wie er gilt: Ein Lauf, der zu lange dauert, ist abgebrochen. */
+    /** Der Stand, wie er gilt: Ein Lauf, der zu lange dauert, ist abgebrochen, ein wartender nicht. */
     public ZeugnisStand geltenderStand(LocalDateTime jetzt) {
         boolean abgebrochen = stand == ZeugnisStand.WIRD_GELESEN
-                && (laufSeit == null || laufSeit.isBefore(jetzt.minus(LAUF_HOECHSTENS)));
+                && laufSeit != null && laufSeit.isBefore(jetzt.minus(LAUF_HOECHSTENS));
         return abgebrochen ? ZeugnisStand.NICHT_GELESEN : stand;
     }
 

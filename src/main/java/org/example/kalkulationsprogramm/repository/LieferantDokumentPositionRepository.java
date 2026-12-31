@@ -101,6 +101,10 @@ public interface LieferantDokumentPositionRepository extends JpaRepository<Liefe
     @Query("DELETE FROM LieferantDokumentPosition p WHERE p.geschaeftsdokument.id = :geschaeftsdokumentId")
     int deleteByGeschaeftsdokumentId(@Param("geschaeftsdokumentId") Long geschaeftsdokumentId);
 
+    /** Steigt mit jedem Auslesen, weil die Positionen dabei neu angelegt werden; {@code null} ohne Positionen. */
+    @Query("SELECT MAX(p.id) FROM LieferantDokumentPosition p WHERE p.geschaeftsdokument.id = :geschaeftsdokumentId")
+    Long findeLetzteId(@Param("geschaeftsdokumentId") Long geschaeftsdokumentId);
+
     /** Löscht die Positionsaufteilung samt Teilmengen (z. B. wenn wieder nach Prozent/Betrag aufgeteilt wird). */
     default void entferneZuordnungen(Long geschaeftsdokumentId) {
         loescheTeilziele(geschaeftsdokumentId);

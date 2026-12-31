@@ -12,7 +12,7 @@ export const zuordnung = (extra: Partial<Zuordnung> = {}): Zuordnung => ({
 
 export const zeile = (extra: Partial<Zeile> = {}): Zeile => ({
     id: 101, bezeichnung: 'Flachstahl 50x5', werkstoff: 'S235JR', charge: '123456', abmessung: '50 x 5',
-    artikelnummer: null, menge: 12, einheit: 'Stk', vonHand: false, zuordnung: zuordnung(), ...extra,
+    artikelnummer: null, menge: 12, einheit: 'Stk', vonHand: false, platzhalter: false, zuordnung: zuordnung(), ...extra,
 });
 
 export const teil = (extra: Partial<Teil> = {}): Teil => ({

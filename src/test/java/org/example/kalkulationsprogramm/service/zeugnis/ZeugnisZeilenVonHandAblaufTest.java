@@ -28,7 +28,6 @@ public class ZeugnisZeilenVonHandAblaufTest extends ZeugnisTestBasis {
             new BigDecimal("10"), "Stk");
     private static final ZeileEingabe RUND = new ZeileEingabe("Rundstahl 20", "S355J2", null, "20", null, null, null);
 
-    @Autowired ZeugnisZeilenVonHand material;
     @Autowired ZeugnisPruefbedarf pruefbedarf;
 
     private Long teil(Long dokument) {
@@ -188,5 +187,71 @@ public class ZeugnisZeilenVonHandAblaufTest extends ZeugnisTestBasis {
         material.trageEin(teil, FLACH, max);
         assertThatThrownBy(() -> material.trageEin(teil, RUND, max)).isInstanceOf(UngueltigeEingabeException.class)
                 .hasMessageContaining("300");
+    }
+
+    /** Der Teil bleibt ohne Material: derselbe Platzhalter mit seiner Entscheidung, kein zweiter. */
+    @Test
+    void nichtGenannterPlatzhalterBleibtBeiSeinemTeil() {
+        Long id = zeugnis(3);
+        Zeile vorher = ersteZeile(id);
+        assertThat(vorher.platzhalter()).isTrue();
+        Long teil = teil(id);
+        teileAuf(id, new TeilEingabe(teil, "1", "Eins", null, List.of()),
+                new TeilEingabe(null, "2-3", "Zwei", null, List.of()));
+        assertThat(zeige(id).teile()).allSatisfy(t -> assertThat(t.zeilen()).singleElement()
+                .satisfies(p -> assertThat(p.platzhalter()).isTrue()));
+        assertThat(ersteZeile(id).id()).isEqualTo(vorher.id());
+        assertThat(ersteZeile(id).bezeichnung()).isEqualTo("Eins");
+
+        entscheiden.ordneZu(vorher.id(), List.of(), max, ALLES);
+        teileAuf(id, new TeilEingabe(teil, "1-3", "Alles", null, List.of()));
+        assertThat(zeige(id).teile()).singleElement().satisfies(t -> assertThat(t.zeilen()).singleElement()
+                .satisfies(z -> {
+                    assertThat(z.id()).isEqualTo(vorher.id());
+                    assertThat(z.zuordnung().stand()).isEqualTo("KEINE");
+                }));
+    }
+
+    /** Der Teil bekommt Material: Der Platzhalter fällt weg, außer er ist von Hand zugeordnet. */
+    @Test
+    void platzhalterWeichtMaterialAusserVonHandZugeordnet() {
+        for (boolean zugeordnet : List.of(false, true)) {
+            Long id = zeugnis(3);
+            Long platzhalter = ersteZeile(id).id();
+            Long teil = teil(id);
+            teileAuf(id, new TeilEingabe(teil, "1", "Eins", null, List.of()),
+                    new TeilEingabe(null, "2-3", "Zwei", null, List.of()));
+            Long echt = material.trageEin(zeige(id).teile().get(1).id(), FLACH, max);
+            assertThat(ansicht.zeile(echt, ALLES).platzhalter()).isFalse();
+            if (zugeordnet) {
+                entscheiden.ordneZu(platzhalter, List.of(), max, ALLES);
+            }
+            teileAuf(id, new TeilEingabe(teil, "1-3", "Alles", null, List.of(echt)));
+            assertThat(zeige(id).teile()).singleElement().satisfies(t -> assertThat(t.zeilen()).extracting(Zeile::id)
+                    .containsExactlyElementsOf(zugeordnet ? List.of(echt, platzhalter) : List.of(echt)));
+        }
+    }
+
+    @Test
+    void platzhalterGehtMitSeinemTeilEchteZeilenDuerfenNichtFehlen() {
+        Long id = zeugnis(3);
+        Long erster = teil(id);
+        teileAuf(id, new TeilEingabe(erster, "1", "Eins", null, List.of()),
+                new TeilEingabe(null, "2-3", "Zwei", null, List.of()));
+        Long zweiter = zeige(id).teile().get(1).id();
+        Long echt = material.trageEin(zweiter, FLACH, max);
+        entscheiden.ordneZu(ersteZeile(id).id(), List.of(), max, ALLES);
+
+        assertThatThrownBy(() -> teileAuf(id, new TeilEingabe(zweiter, "1-3", "Alles", null, List.of())))
+                .isInstanceOf(UngueltigeEingabeException.class).hasMessageContaining("Jede Zeile");
+        teileAuf(id, new TeilEingabe(zweiter, "1-3", "Alles", null, List.of(echt)));
+        assertThat(zeige(id).teile()).singleElement().satisfies(t -> {
+            assertThat(t.id()).isEqualTo(zweiter);
+            assertThat(t.zeilen()).extracting(Zeile::id).containsExactly(echt);
+        });
+    }
+
+    private void teileAuf(Long id, TeilEingabe... teile) {
+        aufteilen.speichere(id, new AufteilungEingabe(zeige(id).version(), List.of(teile)), max);
     }
 }

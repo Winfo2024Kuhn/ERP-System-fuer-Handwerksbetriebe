@@ -30,7 +30,8 @@ export function mengeInTausendsteln(eingabe: string): number | null {
 
 export const tausendstelAlsZahl = (tausendstel: number): number => tausendstel / TAUSEND;
 
-const alsTausendstel = (menge: number) => Math.round(menge * TAUSEND);
+/** Ohne Vorzeichen: Eine Gutschrift nennt ihre Mengen oft mit Minus, verteilt wird wie auf dem Server ohne. */
+const alsTausendstel = (menge: number) => Math.round(Math.abs(menge) * TAUSEND);
 
 const mitEinheit = (tausendstel: number, einheit: string | null) => [formatMenge(tausendstelAlsZahl(tausendstel)), einheit].filter(Boolean).join(' ');
 
@@ -47,8 +48,8 @@ export function restText(menge: number, einheit: string | null, eingaben: string
 
 /** Warum sich eine Position nicht aufteilen lässt, sonst `null`. */
 export function teilbarGrund(menge: number | null): string | null {
-    if (menge == null || !(menge > 0)) return 'Ohne Menge lässt sich die Position nicht aufteilen.';
-    return Math.abs(menge * TAUSEND - alsTausendstel(menge)) > 1e-6
+    if (!menge) return 'Ohne Menge lässt sich die Position nicht aufteilen.';
+    return Math.abs(Math.abs(menge) * TAUSEND - alsTausendstel(menge)) > 1e-6
         ? 'Die Menge hat mehr als drei Stellen nach dem Komma und lässt sich nicht aufteilen.'
         : null;
 }

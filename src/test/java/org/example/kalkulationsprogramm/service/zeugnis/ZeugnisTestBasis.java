@@ -42,6 +42,7 @@ import org.example.kalkulationsprogramm.dto.WerkstoffzeugnisDto.Teil;
 import org.example.kalkulationsprogramm.dto.WerkstoffzeugnisDto.TeilEingabe;
 import org.example.kalkulationsprogramm.dto.WerkstoffzeugnisDto.Zeile;
 import org.example.kalkulationsprogramm.dto.WerkstoffzeugnisDto.Zeugnis;
+import org.example.kalkulationsprogramm.repository.ZeugnisAufteilungRepository;
 import org.example.kalkulationsprogramm.service.BildVorschauService;
 import org.example.kalkulationsprogramm.service.DokumentAnalyseService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentDateiService;
@@ -122,7 +123,10 @@ abstract class ZeugnisTestBasis {
     @Autowired ZeugnisAnsicht ansicht;
     @Autowired ZeugnisAufteilen aufteilen;
     @Autowired ZeugnisEntscheiden entscheiden;
+    @Autowired ZeugnisZeilenVonHand material;
     @Autowired ZeugnisLesen lesen;
+    @Autowired ZeugnisListener listener;
+    @Autowired ZeugnisAufteilungRepository aufteilungen;
     @Autowired ZeugnisPdf pdf;
     @Autowired ProjektZeugnisOrdner projektZeugnisse;
     @Autowired LagerZeugnisse lager;
@@ -345,6 +349,14 @@ abstract class ZeugnisTestBasis {
 
     Long positionId(Long dokument, int index) {
         return tx.execute(s -> positionenVon(dokument).get(index).getId());
+    }
+
+    static void warte(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     // ------------------------------------------------------------ KI

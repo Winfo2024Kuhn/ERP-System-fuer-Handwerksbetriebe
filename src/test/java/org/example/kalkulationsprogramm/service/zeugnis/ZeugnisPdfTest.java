@@ -1,5 +1,7 @@
 package org.example.kalkulationsprogramm.service.zeugnis;
 
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.mock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -14,6 +16,9 @@ import java.util.List;
 
 import javax.imageio.ImageIO;
 
+import java.nio.file.Path;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.example.kalkulationsprogramm.service.BildVorschauService;
 import org.example.kalkulationsprogramm.service.pdf.TestPdfs;
 import org.junit.jupiter.api.BeforeEach;
@@ -106,5 +111,25 @@ class ZeugnisPdfTest extends ZeugnisTestBasis {
         erwarte(HttpStatus.UNPROCESSABLE_CONTENT, "Muster Stahl GmbH", () -> pdf.projekt(projekt));
         ablage.remove(kaputt);
         erwarte(HttpStatus.UNPROCESSABLE_CONTENT, "Rundstahl", () -> pdf.projekt(projekt));
+    }
+
+    @Test
+    void scheitertDasZusammenfuegenBleibtKeineDateiLiegen() throws IOException {
+        Long zeugnis = zeugnis(1, flachstahl());
+        ZeugnisPdfVorlagen vorlagen = mock(ZeugnisPdfVorlagen.class);
+        // Ohne Namen scheitert erst der letzte Schritt, da liegt die fertige Datei schon da.
+        when(vorlagen.projekt(projekt)).thenReturn(new ZeugnisPdfVorlagen.Vorlage(List.of(new ZeugnisPdfVorlagen.Stueck(
+                zeugnis, ablage.get(zeugnis), ablage.get(zeugnis), "a.pdf", null, "Flachstahl", "Muster Stahl GmbH")),
+                null));
+        Set<Path> vorher = temporaere();
+        erwarte(HttpStatus.UNPROCESSABLE_CONTENT, "nicht zusammenfügen",
+                () -> new ZeugnisPdf(vorlagen, bilder).projekt(projekt));
+        assertThat(temporaere()).isEqualTo(vorher);
+    }
+
+    private static Set<Path> temporaere() throws IOException {
+        try (var dateien = Files.list(Path.of(System.getProperty("java.io.tmpdir")))) {
+            return dateien.filter(p -> p.getFileName().toString().startsWith("zeugnis-")).collect(Collectors.toSet());
+        }
     }
 }

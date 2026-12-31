@@ -85,7 +85,7 @@ export function ZeugnisAnsicht({ dokumentId, gesperrt }: { dokumentId: number; g
                         </p>
                     )}
                     {zeugnis.teile.map(teil => (
-                        <TeilKarte key={teil.id} teil={teil} darfBearbeiten={darf} darfMaterial={darfAendern} ohneHinzufuegen={materialImHinweis} nichtGelesen={nichtGelesen}
+                        <TeilKarte key={teil.id} teil={teil} darfBearbeiten={darf} darfMaterial={darfAendern} ohneHinzufuegen={materialImHinweis}
                             onZeile={ersetzeZeile} onMaterial={setMaterial} onNeuLaden={neuLaden}
                             onOeffnen={() => setVorschau({ url: teil.pdfUrl, title: `Werkstoffzeugnis ${teil.bezeichnung}` })} />
                     ))}

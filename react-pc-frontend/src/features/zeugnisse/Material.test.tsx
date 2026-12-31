@@ -40,7 +40,6 @@ describe('Zeugnis nicht gelesen', () => {
         expect(hinweis).toHaveTextContent(satz);
         expect(within(hinweis).queryAllByRole('button').map(b => b.textContent)).toEqual(knoepfe);
         for (const name of ['Aufteilung bearbeiten', 'Material hinzufügen']) expect(screen.queryAllByRole('button', { name })).toHaveLength(knoepfe.includes(name) ? 1 : 0);
-        expect(screen.queryByText('Auf diesen Seiten wurde kein Material gefunden.')).toBeNull();
     });
 });
 
@@ -110,4 +109,16 @@ describe('Material von Hand', () => {
             expect(screen.queryByRole('button', { name: 'Material hinzufügen' })).toBeNull();
             expect(screen.queryByRole('button', { name: /^Material .* löschen$/ })).toBeNull();
         });
+
+    it('zeigt statt eines Platzhalters, dass noch Material fehlt; zuordnen geht trotzdem', async () => {
+        const schreibzugriffe = zeige([zeugnis({ teile: [teil({ zeilen: [zeile({ bezeichnung: 'Ohne Namen', platzhalter: true })] })] })]);
+        const karte = await screen.findByRole('article');
+        expect(within(karte).getByText('Noch kein Material eingetragen.')).toBeInTheDocument();
+        expect(within(karte).queryByText('Ohne Namen')).toBeNull();
+        expect(within(karte).queryByText('Noch keine passende Position gefunden')).toBeNull();
+        expect(within(karte).getByRole('button', { name: 'Position auswählen' })).toBeEnabled();
+        fireEvent.click(within(karte).getByRole('button', { name: 'Material hinzufügen' }));
+        expect(await screen.findByRole('dialog', { name: 'Material hinzufügen' })).toBeInTheDocument();
+        expect(schreibzugriffe()).toEqual([]);
+    });
 });

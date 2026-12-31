@@ -1,10 +1,9 @@
 package org.example.kalkulationsprogramm.service.zeugnis;
 
-import java.time.Clock;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
@@ -20,7 +19,6 @@ import org.example.kalkulationsprogramm.repository.ZeugnisTeilRepository;
 import org.example.kalkulationsprogramm.repository.ZeugnisZeileRepository;
 import org.example.kalkulationsprogramm.service.zeugnis.MerkmalsVergleich.Grad;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,14 +40,26 @@ class ZeugnisAblage {
     private final ZeugnisZeileRepository zeilen;
     private final LieferantDokumentPositionRepository positionen;
     private final ApplicationEventPublisher ereignisse;
-    private final Clock uhr;
 
-    /** Läuft in der Transaktion des Auslesens mit: Zeilen und Zeugnis passen immer zusammen. */
-    @EventListener
+    /**
+     * Übernimmt die gelesenen Zeilen. Eigene Transaktion nach der des Auslesens: Hält gerade jemand die Sperre, bleibt
+     * das Ausgelesene trotzdem gespeichert, und {@link #holeNach} zieht das Zeugnis später nach.
+     */
     @Transactional
-    public void uebernimm(ZeugnisGelesen ereignis) {
-        ZeugnisAufteilung aufteilung = sperreOderLegeAn(ereignis.dokumentId()).orElse(null);
-        if (aufteilung == null || aufteilung.isVonHand()) {
+    public void uebernimm(Long dokumentId) {
+        sperreOderLegeAn(dokumentId).ifPresent(this::uebernimm);
+    }
+
+    /** Wie {@link #uebernimm(Long)}, aber nur, wenn das inzwischen nicht schon geschehen ist. */
+    @Transactional
+    public void holeNach(Long dokumentId) {
+        sperreOderLegeAn(dokumentId).filter(a -> a.getVersion() == 0
+                || !Objects.equals(a.getPositionenBis(), positionen.findeLetzteId(dokumentId)))
+                .ifPresent(this::uebernimm);
+    }
+
+    private void uebernimm(ZeugnisAufteilung aufteilung) {
+        if (aufteilung.isVonHand()) {
             return;
         }
         gleicheZeilenAb(aufteilung);
@@ -64,7 +74,7 @@ class ZeugnisAblage {
     @Transactional
     public void auslesenGescheitert(Long dokumentId) {
         if (aufteilungen.sperreZeugnisDokument(dokumentId).isPresent()) {
-            uebernimm(new ZeugnisGelesen(dokumentId));
+            uebernimm(dokumentId);
         }
     }
 
@@ -75,7 +85,7 @@ class ZeugnisAblage {
             return;
         }
         aufteilung.setStand(ZeugnisStand.WIRD_GELESEN);
-        aufteilung.setLaufSeit(LocalDateTime.now(uhr));
+        aufteilung.setLaufSeit(null);
         ereignisse.publishEvent(new ZeugnisLaufAngefordert(aufteilung.getDokumentId(), aufteilung.getVersion()));
     }
 
@@ -124,6 +134,7 @@ class ZeugnisAblage {
 
     private void gleicheZeilenAb(ZeugnisAufteilung aufteilung) {
         Long id = aufteilung.getDokumentId();
+        aufteilung.setPositionenBis(positionen.findeLetzteId(id));
         List<ZeugnisTeil> vorhandene = teile.findeZuDokument(id);
         ZeugnisTeil erster = vorhandene.getFirst();
         boolean geteilt = vorhandene.size() > 1 || erster.getSeiten() != null;

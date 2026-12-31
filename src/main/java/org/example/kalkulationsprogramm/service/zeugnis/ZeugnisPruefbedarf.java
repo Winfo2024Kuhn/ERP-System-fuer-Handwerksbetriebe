@@ -28,6 +28,7 @@ public class ZeugnisPruefbedarf {
     private final ZeugnisAufteilungRepository aufteilungen;
     private final ZeugnisTeilRepository teile;
     private final ZeugnisZeileRepository zeilen;
+    private final ZeugnisDateien dateien;
     private final Clock uhr;
 
     /**
@@ -52,14 +53,19 @@ public class ZeugnisPruefbedarf {
             Long id = a.getDokumentId();
             LieferantDokument d = a.getDokument();
             return new Offen(id, a.getVersion(), d.getLieferant().getId(), d.getLieferant().getLieferantenname(),
-                    beleg(d), satz(ZeugnisAnsicht.stand(a, geteilt.contains(id), jetzt), mitMaterial.contains(id)),
+                    beleg(d), satz(a, ZeugnisAnsicht.stand(a, geteilt.contains(id), jetzt), mitMaterial.contains(id)),
                     a.getLaufSeit() == null ? d.getUploadDatum() : a.getLaufSeit());
         });
     }
 
-    private static String satz(ZeugnisStand stand, boolean mitMaterial) {
+    private String satz(ZeugnisAufteilung a, ZeugnisStand stand, boolean mitMaterial) {
         if (stand == ZeugnisStand.PRUEFEN) {
             return "Bitte prüf die Aufteilung.";
+        }
+        // Das Material steht schon da und zum Aufteilen gibt es nichts: Nur ein abgebrochener Lauf endet so.
+        if (mitMaterial && a.getStand() == ZeugnisStand.WIRD_GELESEN
+                && dateien.lage(a.getDokument()).grundGegenAufteilen() != null) {
+            return "Das Lesen wurde unterbrochen. Bitte prüf das Zeugnis.";
         }
         return NICHT_GELESEN + (mitMaterial ? "Teile es von Hand auf." : "Trag das Material von Hand ein.");
     }

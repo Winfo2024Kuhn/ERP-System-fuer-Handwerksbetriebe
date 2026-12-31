@@ -102,6 +102,30 @@ describe('Position auf mehrere aufteilen', () => {
         await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Auf mehrere aufteilen' })).toBeNull());
     });
 
+    it('teilt auch eine Gutschrift mit negativer Menge, gezeigt und gespeichert ohne Minus', async () => {
+        const [erste] = await oeffne([position(1, { menge: -10, gesamtpreisNetto: -50 }), OHNE_MENGE]);
+        fireEvent.click(within(erste).getByRole('button', { name: 'Position 1 auf mehrere aufteilen' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Auf mehrere aufteilen' });
+        expect(dialog).toHaveTextContent('Flachstahl 50x5 · 10 m');
+        await waehle(within(dialog).getByRole('combobox', { name: 'Ziel 1' }), 'Halle Mustermann');
+        await waehle(within(dialog).getByRole('combobox', { name: 'Ziel 2' }), 'Carport Musterfrau');
+        for (const [ziel, menge] of [['1', '6'], ['2', '4']]) fireEvent.change(within(dialog).getByRole('textbox', { name: `Menge für Ziel ${ziel}` }), { target: { value: menge } });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen' }));
+        await waitFor(() => expect(letzteAnfrage('/vorschau').positionen[0]).toEqual({ positionId: 1, aufteilung: [{ projektId: 10, menge: 6 }, { projektId: 20, menge: 4 }] }));
+    });
+
+    it('behält beim Entfernen eines Ziels die Felder der übrigen Zeilen', async () => {
+        const [erste] = await oeffne([position(1), OHNE_MENGE], [...ZIELE, { projektId: 30, projektName: 'Garage Musterweg', prozentanteil: 0, betrag: 0, beschreibung: '' }]);
+        fireEvent.click(within(erste).getByRole('button', { name: 'Position 1 auf mehrere aufteilen' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Auf mehrere aufteilen' });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Ziel hinzufügen' }));
+        const drittes = within(dialog).getByRole('textbox', { name: 'Menge für Ziel 3' });
+        fireEvent.change(drittes, { target: { value: '7' } });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Ziel 1 entfernen' }));
+        expect(within(dialog).getByRole('textbox', { name: 'Menge für Ziel 2' })).toBe(drittes);
+        expect(drittes).toHaveValue('7');
+    });
+
     it('sperrt den Knopf bei Positionen ohne Menge und nennt den Grund', async () => {
         const [, zweite] = await oeffne([position(1), OHNE_MENGE]);
         const knopf = within(zweite).getByRole('button', { name: 'Position 2 auf mehrere aufteilen' });

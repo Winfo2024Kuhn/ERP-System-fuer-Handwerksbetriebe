@@ -35,7 +35,8 @@ class ZeugnisUmbau {
     /**
      * @param bisher     dieser Teil bleibt; {@code null} = neuer Teil
      * @param seiten     leer = alle Seiten
-     * @param neueZeilen zusätzliche Zeilen; hat ein Teil gar keine, bekommt er eine mit seinem Namen
+     * @param zeilen     Platzhalter ohne Entscheidung fallen weg, wenn der Teil andere Zeilen hat
+     * @param neueZeilen zusätzliche Zeilen; hat ein Teil gar keine, bekommt er einen Platzhalter mit seinem Namen
      */
     record Soll(ZeugnisTeil bisher, List<Integer> seiten, String bezeichnung, String art, boolean unsicher,
             List<ZeugnisZeile> zeilen, List<ZeugnisMerkmale> neueZeilen) {
@@ -69,8 +70,14 @@ class ZeugnisUmbau {
         teil.setUnsicher(soll.unsicher());
         teile.save(teil);
         int zeilenNr = 1;
+        boolean braucht = soll.neueZeilen().isEmpty() && soll.zeilen().stream().allMatch(ZeugnisZeile::istErsetzbar);
         for (ZeugnisZeile zeile : soll.zeilen()) {
+            if (zeile.istErsetzbar() && !(braucht && zeilenNr == 1)) {
+                zeilen.delete(zeile);
+                continue;
+            }
             zeile.setTeil(teil);
+            zeile.benennePlatzhalter(soll.bezeichnung());
             zeile.setNr(zeilenNr++);
         }
         for (ZeugnisMerkmale merkmale : soll.neueZeilen()) {

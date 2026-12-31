@@ -33,7 +33,7 @@ final class ZeugnisDtos {
         ZeugnisMerkmale m = z.getMerkmale();
         boolean vonHand = ergebnis.herkunft() == Herkunft.HAND;
         return new Zeile(z.getId(), m.getBezeichnung(), m.getWerkstoff(), m.getCharge(), m.getAbmessung(),
-                m.getArtikelnummer(), m.getMenge(), m.getEinheit(), z.isVonHand(),
+                m.getArtikelnummer(), m.getMenge(), m.getEinheit(), z.isVonHand(), z.isPlatzhalter(),
                 new Zuordnung(ergebnis.stand().name(), ergebnis.herkunft() == null ? null
                         : ergebnis.herkunft().name(), vonHand ? name(z.getEntschiedenVon()) : null,
                         vonHand ? z.getEntschiedenAm() : null, positionen(ergebnis.positionen(), sicht),

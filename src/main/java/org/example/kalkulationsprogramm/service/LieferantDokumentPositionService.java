@@ -93,7 +93,7 @@ public class LieferantDokumentPositionService {
      * <li>Typ ohne Positionen (z. B. SONSTIG): bestehende werden gelöscht.</li>
      * <li>sonst: alte löschen, neue in Belegreihenfolge anlegen. Eine bisherige
      * Positionsaufteilung geht dabei verloren; die Projektbeträge selbst bleiben. Ein
-     * Werkstoffzeugnis übernimmt die Zeilen zugleich in seine Teile ({@link ZeugnisGelesen}).</li>
+     * Werkstoffzeugnis übernimmt die Zeilen nach dem Commit in seine Teile ({@link ZeugnisGelesen}).</li>
      * </ul>
      *
      * @return Anzahl gespeicherter Positionen

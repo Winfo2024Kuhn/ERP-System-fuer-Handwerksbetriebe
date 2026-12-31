@@ -128,6 +128,13 @@ describe('Zeugnis-Ansicht', () => {
         });
     });
 
+    it('spricht im Dokument nicht von einer fehlenden Rechnungsposition: Die Rechnung kann noch kommen', async () => {
+        stubbe(eineZeile({ stand: 'ZUGEORDNET', herkunft: 'AUTOMATISCH', positionen: [positionRef({ dokumentTyp: 'LIEFERSCHEIN' })] }));
+        zeige();
+        expect(await screen.findByText('Automatisch zugeordnet')).toBeInTheDocument();
+        expect(screen.queryByText(/Auf der Rechnung fehlt/)).toBeNull();
+    });
+
     it('stellt eine Handzuordnung nach „Entfernen“ mit „Rückgängig“ wieder her', async () => {
         const mock = stubbe(eineZeile({ stand: 'ZUGEORDNET', herkunft: 'HAND', positionen: [positionRef()] }),
             (_url, init) => (init?.method === 'PUT' ? json(zeile({ zuordnung: zuordnung({ stand: 'KEINE', herkunft: 'HAND' }) })) : undefined));

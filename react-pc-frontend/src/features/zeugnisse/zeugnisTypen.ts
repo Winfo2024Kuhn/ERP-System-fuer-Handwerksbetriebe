@@ -37,6 +37,8 @@ export interface Zeile {
     einheit: string | null;
     /** Von Hand eingetragen: lässt sich ändern und löschen. */
     vonHand: boolean;
+    /** Teil ohne Material: trägt nur dessen Namen, damit er sich trotzdem zuordnen lässt. */
+    platzhalter: boolean;
     zuordnung: Zuordnung;
 }
 

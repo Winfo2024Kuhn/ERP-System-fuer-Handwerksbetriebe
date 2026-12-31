@@ -8,7 +8,7 @@ import { ladeOffene } from './zeugnisApi';
 import { ZeugnisZeile } from './ZeugnisZeile';
 import { ZuordnungInfo } from './ZuordnungInfo';
 
-/** Alle Zeugnisse eines Projekts, bei denen das Programm nur einen Vorschlag hat. Jede Zuordnung wird sofort gespeichert. */
+/** Alle Zeugnisse eines Projekts, zu denen noch eine Position fehlt: mit Vorschlag, ohne Treffer oder nur mit Lieferschein. Jede Zuordnung wird sofort gespeichert. */
 export function OffeneVorschlaegeDialog({ projektId, onGeaendert, onSchliessen }: { projektId: number; onGeaendert: () => void; onSchliessen: () => void }) {
     const id = useId();
     const toast = useToast();
@@ -21,7 +21,7 @@ export function OffeneVorschlaegeDialog({ projektId, onGeaendert, onSchliessen }
                         <DialogTitle id={`${id}-titel`}>Zeugnisse zuordnen</DialogTitle>
                         <ZuordnungInfo />
                     </div>
-                    <DialogDescription>Hak die passende Position an. Danach steht das Zeugnis beim richtigen Projekt.</DialogDescription>
+                    <DialogDescription>Wähl zu jedem Zeugnis die passende Position. Danach steht es beim richtigen Projekt.</DialogDescription>
                 </DialogHeader>
                 <div className="-m-1 min-h-32 flex-1 overflow-y-auto p-1">
                     <ListenStand liste={liste} leer={<p className="py-6 text-center text-sm text-slate-500">Alles zugeordnet.</p>}>
@@ -29,7 +29,7 @@ export function OffeneVorschlaegeDialog({ projektId, onGeaendert, onSchliessen }
                             {liste.eintraege.map(v => (
                                 <li key={v.zeile.id} className="rounded-lg border border-slate-200 p-4">
                                     <p className="mb-1 text-xs text-slate-500">{v.lieferantName}</p>
-                                    <ZeugnisZeile zeile={v.zeile} darfBearbeiten onGeaendert={zeile => { liste.ersetze({ ...v, zeile }); onGeaendert(); }} />
+                                    <ZeugnisZeile zeile={v.zeile} darfBearbeiten wartet onGeaendert={zeile => { liste.ersetze({ ...v, zeile }); onGeaendert(); }} />
                                 </li>
                             ))}
                         </ul>

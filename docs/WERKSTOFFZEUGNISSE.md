@@ -23,8 +23,10 @@ Issue #634. Ein Sammel-PDF wird in einzelne Zeugnisse geteilt, jedes gehört zu 
 - **Nichts bleibt still.** Ein neues Zeugnis ist `NICHT_GELESEN`, wenn das Aufteilen einer mehrseitigen PDF nicht geklappt hat (auch: KI aus, Datei zu groß) oder wenn gar kein Material gelesen wurde. Letzteres gilt auch für eine einzelne Seite, ein Foto, eine kaputte PDF und eine mit mehr als 60 Seiten. Dann meldet sich die Glocke, siehe unten.
 - Erneutes Auslesen ersetzt eine automatische Aufteilung ohne Doppel. Eine von Hand gespeicherte Aufteilung bleibt unverändert.
 - Scheitert das Aufteilen, während schon eine automatische Aufteilung da ist, bleibt diese stehen und wird `PRUEFEN`. Dateien über 14 MB nimmt die KI nicht an, sie bleiben ganz (`NICHT_GELESEN`).
-- Bricht ein Lauf ab (Neustart), gilt er nach 30 Minuten als gescheitert (`ZeugnisAufteilung.LAUF_HOECHSTENS`). Das Zeugnis lässt sich dann von Hand aufteilen.
-- Ein Teil ohne Material bekommt einen Platzhalter (`zeugnis_zeile.platzhalter`), eine Zeile, die nur die Bezeichnung trägt. Sie passt nie automatisch, lässt sich aber von Hand zuordnen.
+- Bricht ein begonnener Lauf ab (Neustart), gilt er 30 Minuten nach seinem Beginn als gescheitert (`ZeugnisAufteilung.LAUF_HOECHSTENS`). Das Zeugnis lässt sich dann von Hand aufteilen. Es läuft immer nur einer; ein **wartender** Lauf (`lauf_seit` leer) gilt nie als gescheitert.
+- Zeilen und Lauf kommen erst nach dem Commit des Auslesens, in einer eigenen Transaktion. Bearbeitet gerade jemand das Zeugnis und die Sperre kommt nicht, bleibt das Ausgelesene trotzdem gespeichert.
+- `ZeugnisListener.holeNach` läuft eine Minute nach dem Start und dann alle fünf Minuten. Es reiht wartende Läufe nach einem Neustart wieder ein und holt nach, was ausgeblieben ist: Positionen, die neuer sind als `zeugnis_aufteilung.positionen_bis`, und neue Zeugnisse, die 30 Minuten nach dem Hochladen noch keinen Lauf hatten.
+- Ein Teil ohne Material bekommt einen Platzhalter (`zeugnis_zeile.platzhalter`), eine Zeile, die nur die Bezeichnung trägt. Sie passt nie automatisch, lässt sich aber von Hand zuordnen. Sie heißt wie ihr Teil. Der Materialname im Projektordner nennt nie einen Platzhalter neben echtem Material.
 
 ### Material von Hand
 
@@ -42,7 +44,7 @@ Kategorie `WERKSTOFFZEUGNISSE_PRUEFEN` („Werkstoffzeugnisse prüfen“, Icon `
 | `id` | `WERKSTOFFZEUGNIS_PRUEFEN:{dokumentId}-{version}` |
 | `type` | `WERKSTOFFZEUGNIS_PRUEFEN` |
 | `title` | „{Lieferant} – {Dokumentnummer, sonst Dateiname}“ |
-| `subtitle` | `NICHT_GELESEN` mit Material: „Das Zeugnis konnte nicht gelesen werden. Teile es von Hand auf.“ Ohne Material: „Das Zeugnis konnte nicht gelesen werden. Trag das Material von Hand ein.“ `PRUEFEN`: „Bitte prüf die Aufteilung.“ |
+| `subtitle` | `NICHT_GELESEN` mit Material: „Das Zeugnis konnte nicht gelesen werden. Teile es von Hand auf.“ Ohne Material: „Das Zeugnis konnte nicht gelesen werden. Trag das Material von Hand ein.“ Abgebrochener Lauf, Material ist da und zum Aufteilen gibt es nichts (eine Seite, Foto, zu viele Seiten): „Das Lesen wurde unterbrochen. Bitte prüf das Zeugnis.“ `PRUEFEN`: „Bitte prüf die Aufteilung.“ |
 | `timestamp` | Beginn des letzten Laufs, sonst Hochladen |
 | `link` | `/lieferanten?lieferantId={id}&tab=dokumente&dokument={dokumentId}` |
 
@@ -65,6 +67,7 @@ Nur neue, nicht ausgeblendete Dokumente, die niemand von Hand bearbeitet hat. Ei
 ### Projekt
 
 - **Rechnung nach Positionen aufgeteilt:** Das Projekt zeigt nur Teile, deren Zeilen zu seinen Positionen gehören. Ist eine Zeile nur Vorschlag, erscheint das Zeugnis nicht in der Liste, sondern zählt in `offeneVorschlaege`. Hat sie daneben sichere Positionen in diesem Projekt, erscheint es und zählt, wenn auch das Offene dieses Projekt betreffen könnte, zusätzlich dort.
+- **Kein Zeugnis verschwindet still.** Hat eine Zeile keine Position auf der Rechnung (`OFFEN`, auch ein Platzhalter, oder nur eine Lieferscheinposition), weiß niemand, zu welchem Projekt sie gehört. Sie zählt dann bei allen Projekten der verknüpften, nach Positionen aufgeteilten Rechnungen in `offeneVorschlaege` und steht in `/offen`, mit ihrem wahren Stand. `KEINE` ist entschieden und zählt nicht. Zähler und Liste kommen aus derselben Rechnung.
 - **Nach Prozent oder Betrag aufgeteilt oder ganz zugeordnet:** alle Zeugnisse der Lieferungen dieser Rechnung. Das Programm rät nicht. Offene Vorschläge zählen auch hier in `offeneVorschlaege`, weil ihre Positionen noch als „ohne Zeugnis“ gelten.
 - **Lagerware und Reststücke** (Nutzerentscheid 31.12.2026): Zeugnis über Charge, Werkstoff, Abmessung oder Lieferant suchen und von Hand zum Projekt hinzufügen. Nur diese Verknüpfung wird am Projekt gespeichert.
 - Wird das Zeugnis danach neu aufgeteilt, behält der Teil, aus dem die Zeilen kommen, seine Projekte; neue Teile aus ihm bekommen sie dazu.
@@ -100,6 +103,7 @@ Teil    { id: number, nr: number, seiten: string|null,                      // "
 Zeile   { id: number, bezeichnung: string, werkstoff: string|null, charge: string|null,
           abmessung: string|null, artikelnummer: string|null, menge: number|null, einheit: string|null,
           vonHand: boolean,                                                 // von Hand eingetragen, änderbar
+          platzhalter: boolean,                                             // kein Material, nur der Name des Teils
           zuordnung: Zuordnung }
 Zuordnung { stand: "ZUGEORDNET"|"VORSCHLAG"|"OFFEN"|"KEINE",                 // KEINE = von Hand gelöst
             herkunft: "AUTOMATISCH"|"HAND"|null, von: string|null, am: string|null,
@@ -117,7 +121,7 @@ Teile und Zeilen ohne Seiten: durch ein Dokument begrenzt (höchstens 60 Seiten,
 
 `{ version: number, teile: { id: number|null, seiten: string, bezeichnung: string, art: string|null, zeilenIds: number[] }[] }`
 
-Vollständige neue Liste. `id: null` = neuer Teil. Jede vorhandene Zeile steht in genau einem Teil; Entscheidungen an den Zeilen bleiben erhalten. Offene Seiten sind erlaubt und werden weiter angezeigt.
+Vollständige neue Liste. `id: null` = neuer Teil. Jede vorhandene Zeile steht in genau einem Teil; Entscheidungen an den Zeilen bleiben erhalten. Platzhalter müssen nicht in `zeilenIds` stehen: Bleibt der Teil ohne Material, behält er seinen Platzhalter samt Zuordnung. Bekommt er Material, fällt der Platzhalter weg, außer er ist von Hand zugeordnet. Mit dem Teil verschwindet auch sein Platzhalter. Offene Seiten sind erlaubt und werden weiter angezeigt.
 400: kein Teil, mehr als 60, `seiten` leer oder ungültig (`PdfSeitenAuswahl.lies`), `bezeichnung` leer oder über 500 Zeichen, `art` über 20, fremde `id`, Zeile fehlt oder doppelt. `seiten` darf bis zu 200 Zeichen lang sein (`ZeugnisTeil.MAX_SEITENTEXT`), das reicht für 60 einzeln genannte Seiten.
 
 409, jeder Fall mit eigenem Satz in `message`, geprüft in dieser Reihenfolge:
@@ -173,6 +177,8 @@ BelegRef { id: number, nummer: string|null }
 Mehrere Zeilen eines Teils: verschiedene Werte mit Komma verbunden, nur die Zeilen dieses Projekts. Sortiert nach Datum absteigend, dann `teilId`.
 
 ### `GET /projekt/{projektId}/offen?seite=0&groesse=25` → `Seite<OffenerVorschlag>`
+
+Vorschläge und Zeilen ohne Position auf der Rechnung (`zuordnung.stand` ist dann `OFFEN` oder `ZUGEORDNET`).
 
 `OffenerVorschlag { dokumentId: number, lieferantId: number, lieferantName: string, zeile: Zeile }`
 

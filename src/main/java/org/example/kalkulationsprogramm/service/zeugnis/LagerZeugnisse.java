@@ -73,12 +73,11 @@ public class LagerZeugnisse {
     @Transactional
     public void fuegeHinzu(Long projektId, Long teilId, Mitarbeiter von) {
         ordner.pruefeProjekt(projektId);
-        Long dokumentId = teile.findeTeil(teilId).map(t -> t.getAufteilung().getDokumentId())
-                .orElseThrow(ZeugnisAnsicht::nichtGefunden);
+        Long dokumentId = teile.findeDokumentId(teilId).orElseThrow(ZeugnisAnsicht::nichtGefunden);
         // Gesperrt, damit der Teil nicht zugleich beim Aufteilen verschwindet und nichts doppelt entsteht.
         aufteilungen.sperre(dokumentId);
+        ZeugnisTeil teil = teile.findeTeil(teilId).orElseThrow(ZeugnisAnsicht::nichtGefunden);
         if (verknuepfungen.findByTeilIdAndProjektId(teilId, projektId).isEmpty()) {
-            ZeugnisTeil teil = teile.findById(teilId).orElseThrow(ZeugnisAnsicht::nichtGefunden);
             verknuepfungen.save(new ZeugnisProjekt(teil, projekte.getReferenceById(projektId), von,
                     LocalDateTime.now(uhr)));
         }

@@ -1,5 +1,6 @@
 package org.example.kalkulationsprogramm.service.zeugnis;
 
+import static org.mockito.Mockito.doAnswer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -11,6 +12,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Stream;
 
+import java.util.concurrent.CompletableFuture;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
@@ -206,7 +208,12 @@ public class ZeugnisFehlschlagAblaufTest extends ZeugnisTestBasis {
         lauf(id, LocalDateTime.now().minusMinutes(31));
         assertThat(meldung(id).satz()).isEqualTo(VON_HAND_AUFTEILEN);
         lauf(id, null);
-        assertThat(meldung(id)).isNotNull();
+        assertThat(meldung(id)).as("wartet noch, bis er an der Reihe ist").isNull();
+        assertThat(zeige(id).stand()).isEqualTo(ZeugnisStand.WIRD_GELESEN);
+
+        Long eineSeite = zeugnis(1, flachstahl());
+        lauf(eineSeite, LocalDateTime.now().minusMinutes(31));
+        assertThat(meldung(eineSeite).satz()).isEqualTo("Das Lesen wurde unterbrochen. Bitte prüf das Zeugnis.");
 
         kiAntwortet(ZWEI);
         Long geteilt = zeugnis(3, flachstahl(), rundstahl());
@@ -231,5 +238,74 @@ public class ZeugnisFehlschlagAblaufTest extends ZeugnisTestBasis {
         var seite = pruefbedarf.offene(1);
         assertThat(seite.getContent()).hasSize(1);
         assertThat(seite.getTotalElements()).isEqualTo(vorher + 2);
+    }
+
+    @Test
+    void laufSeitBeginntErstMitDemLauf() {
+        kiAntwortet(ZWEI);
+        doAnswer(a -> {
+            assertThat(aufteilungen.findAll()).anySatisfy(x -> {
+                assertThat(x.getStand()).isEqualTo(ZeugnisStand.WIRD_GELESEN);
+                assertThat(x.getLaufSeit()).isNotNull();
+            });
+            return ZWEI;
+        }).when(analyse).rufKiMitPrompt(any(), anyString(), anyString());
+        assertThat(zeige(zeugnis(3, flachstahl(), rundstahl())).stand()).isEqualTo(ZeugnisStand.AUFGETEILT);
+    }
+
+    /** Nach einem Neustart weiß niemand mehr von den wartenden Läufen. */
+    @Test
+    void wartendeLaeufeWerdenNachgeholt() {
+        Long id = zeugnis(3, flachstahl(), rundstahl());
+        lauf(id, null);
+        kiAntwortet(ZWEI);
+        listener.holeNach();
+        assertThat(zeige(id).stand()).isEqualTo(ZeugnisStand.AUFGETEILT);
+    }
+
+    @Test
+    void nieBearbeitetesWirdNachgeholt() {
+        Long neu = ohneGeschaeftsdaten(LieferantDokumentTyp.WERKSTOFFZEUGNIS);
+        aendere(neu, d -> d.setUploadDatum(LocalDateTime.now()));
+        Long liegt = ohneGeschaeftsdaten(LieferantDokumentTyp.WERKSTOFFZEUGNIS);
+        Long alt = ohneGeschaeftsdaten(LieferantDokumentTyp.WERKSTOFFZEUGNIS);
+        istAlt(alt);
+        tx.executeWithoutResult(s -> em.createQuery("DELETE FROM ZeugnisAufteilung a WHERE a.dokumentId = :id")
+                .setParameter("id", liegt).executeUpdate());
+
+        listener.holeNach();
+
+        assertThat(meldung(neu)).as("Die Analyse läuft vielleicht noch").isNull();
+        assertThat(meldung(liegt).satz()).isEqualTo(MATERIAL_EINTRAGEN);
+        assertThat(meldung(alt)).isNull();
+    }
+
+    /** Hält jemand die Sperre, wird das Auslesen trotzdem gespeichert und das Zeugnis danach nachgezogen. */
+    @Test
+    void gesperrtesZeugnisKipptDasAuslesenNicht() {
+        Long id = zeugnis(1, flachstahl());
+        tx.executeWithoutResult(s -> {
+            aufteilungen.sperre(id);
+            CompletableFuture.runAsync(() -> liesNeuAus(id, edelstahl())).join();
+        });
+        assertThat(tx.<String>execute(s -> positionenVon(id).getFirst().getBezeichnung())).startsWith("Edelstahl");
+        assertThat(ersteZeile(id).bezeichnung()).startsWith("Flachstahl");
+
+        listener.holeNach();
+        assertThat(ersteZeile(id).bezeichnung()).startsWith("Edelstahl");
+    }
+
+    @Test
+    void gesperrtesDokumentKipptDasErsteAuslesenNicht() {
+        Long id = dokument(LieferantDokumentTyp.SONSTIG, "WZ-1");
+        legeAb(id, ".pdf", TestPdfs.mitSeiten(1));
+        tx.executeWithoutResult(s -> em.createNativeQuery("UPDATE lieferant_dokument SET typ = 'WERKSTOFFZEUGNIS' "
+                + "WHERE id = :id").setParameter("id", id).executeUpdate());
+        tx.executeWithoutResult(s -> {
+            aufteilungen.sperreZeugnisDokument(id);
+            CompletableFuture.runAsync(() -> liesNeuAus(id, edelstahl())).join();
+        });
+        listener.holeNach();
+        assertThat(ersteZeile(id).bezeichnung()).startsWith("Edelstahl");
     }
 }

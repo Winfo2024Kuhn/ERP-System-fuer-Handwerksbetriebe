@@ -24,6 +24,12 @@ export function MengenAufteilenInfo({ className }: { className?: string }) {
     );
 }
 
+/** Eigene Nummer je Zeile, damit beim Entfernen Eingaben und Fokus bei ihrer Zeile bleiben. */
+type DialogZeile = TeilMengeEntwurf & { nr: number };
+
+const LEER: TeilMengeEntwurf = { ziel: '', menge: '' };
+const alsText = (zeilen: DialogZeile[]) => JSON.stringify(zeilen.map(({ ziel, menge }) => [ziel, menge]));
+
 interface TeilmengenDialogProps {
     position: DokumentPosition;
     zielOptionen: { value: ZielSchluessel; label: string; gruppe?: string }[];
@@ -41,17 +47,17 @@ interface TeilmengenDialogProps {
 export function TeilmengenDialog({ position, zielOptionen, teile, erstesZiel, onUebernehmen, onEntfernen, onAbbrechen }: TeilmengenDialogProps) {
     const id = useId();
     const frage = useVerwerfenFrage();
-    const [anfang] = useState<TeilMengeEntwurf[]>(() => teile?.map(t => ({ ziel: t.ziel, menge: formatDecimalInput(t.menge) }))
-        ?? [{ ziel: erstesZiel, menge: '' }, { ziel: '', menge: '' }]);
+    const [anfang] = useState<DialogZeile[]>(() => (teile?.map(t => ({ ziel: t.ziel, menge: formatDecimalInput(t.menge) }))
+        ?? [{ ...LEER, ziel: erstesZiel }, LEER]).map((z, nr) => ({ ...z, nr })));
     const [zeilen, setZeilen] = useState(anfang);
-    const menge = position.menge ?? 0;
+    const menge = Math.abs(position.menge ?? 0);
     const einheit = position.mengeneinheit;
     const grund = aufteilungSperrgrund(menge, einheit, zeilen);
     const gewaehlt = new Set(zeilen.map(z => z.ziel));
 
-    const aendere = (index: number, felder: Partial<TeilMengeEntwurf>) => setZeilen(alt => alt.map((z, i) => (i === index ? { ...z, ...felder } : z)));
+    const aendere = (nr: number, felder: Partial<TeilMengeEntwurf>) => setZeilen(alt => alt.map(z => (z.nr === nr ? { ...z, ...felder } : z)));
     const schliesse = async () => {
-        if (JSON.stringify(zeilen) === JSON.stringify(anfang) || await frage()) onAbbrechen();
+        if (alsText(zeilen) === alsText(anfang) || await frage()) onAbbrechen();
     };
     const uebernehmen = () => {
         if (!grund) onUebernehmen(zeilen.map(z => ({ ziel: z.ziel, menge: tausendstelAlsZahl(mengeInTausendsteln(z.menge) ?? 0) })));
@@ -74,17 +80,17 @@ export function TeilmengenDialog({ position, zielOptionen, teile, erstesZiel, on
                     {/* -m-1 p-1: Fokus-Ringe am Scrollrand nicht abschneiden */}
                     <ul className="-m-1 min-h-0 space-y-2 overflow-y-auto p-1">
                         {zeilen.map((zeile, index) => (
-                            <li key={index} className="grid grid-cols-[minmax(0,1fr)_7rem_3rem_2.25rem] items-center gap-2">
+                            <li key={zeile.nr} className="grid grid-cols-[minmax(0,1fr)_7rem_3rem_2.25rem] items-center gap-2">
                                 <Select
                                     options={zielOptionen.filter(o => o.value === zeile.ziel || !gewaehlt.has(o.value))}
                                     value={zeile.ziel}
-                                    onChange={ziel => aendere(index, { ziel })}
+                                    onChange={ziel => aendere(zeile.nr, { ziel })}
                                     placeholder="Projekt oder Kostenstelle …"
                                     aria-label={`Ziel ${index + 1}`}
                                 />
                                 <DecimalInput
                                     value={zeile.menge}
-                                    onChange={wert => aendere(index, { menge: wert })}
+                                    onChange={wert => aendere(zeile.nr, { menge: wert })}
                                     aria-label={`Menge für Ziel ${index + 1}`}
                                     placeholder="z. B. 2,5"
                                     className="text-right tabular-nums"
@@ -93,7 +99,7 @@ export function TeilmengenDialog({ position, zielOptionen, teile, erstesZiel, on
                                 <span title={zeilen.length <= 2 ? 'Zum Aufteilen braucht es mindestens zwei Ziele.' : 'Ziel entfernen'}>
                                     <button
                                         type="button"
-                                        onClick={() => setZeilen(alt => alt.filter((_, i) => i !== index))}
+                                        onClick={() => setZeilen(alt => alt.filter(z => z.nr !== zeile.nr))}
                                         disabled={zeilen.length <= 2}
                                         aria-label={`Ziel ${index + 1} entfernen`}
                                         className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-40"
@@ -108,7 +114,7 @@ export function TeilmengenDialog({ position, zielOptionen, teile, erstesZiel, on
                     <div className="flex items-center justify-between gap-3">
                         <Button
                             type="button" variant="outline" size="sm"
-                            onClick={() => setZeilen(alt => [...alt, { ziel: '', menge: '' }])}
+                            onClick={() => setZeilen(alt => [...alt, { ...LEER, nr: Math.max(...alt.map(z => z.nr)) + 1 }])}
                             disabled={zeilen.length >= zielOptionen.length}
                             title={zeilen.length >= zielOptionen.length ? 'Alle Projekte und Kostenstellen dieser Rechnung sind schon dabei.' : undefined}
                         >

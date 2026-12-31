@@ -111,6 +111,13 @@ public class ZeugnisZeile {
         platzhalter = false;
     }
 
+    /** Ein Platzhalter heißt wie sein Teil, alle anderen Zeilen behalten ihren Namen. */
+    public void benennePlatzhalter(String name) {
+        if (platzhalter) {
+            merkmale = ZeugnisMerkmale.nurName(name);
+        }
+    }
+
     /** Ein Platzhalter weicht echten Angaben, außer jemand hat ihn von Hand zugeordnet. */
     public boolean istErsetzbar() {
         return platzhalter && entscheidung == null;

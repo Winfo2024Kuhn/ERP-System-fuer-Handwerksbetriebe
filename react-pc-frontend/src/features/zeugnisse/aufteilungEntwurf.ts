@@ -22,6 +22,9 @@ export interface AufteilungEntwurf {
     teile: TeilEntwurf[];
 }
 
+/** Platzhalter sind kein Material: nichts zum Verschieben, der Server legt sie selbst an und löscht sie. */
+const nurMaterial = (zeilen: Zeile[]) => zeilen.filter(z => !z.platzhalter);
+
 const alleSeiten = (gesamt: number | null) => (gesamt == null || gesamt <= 1 ? '1' : `1-${gesamt}`);
 
 export function entwurfAus(zeugnis: Zeugnis): AufteilungEntwurf {
@@ -29,7 +32,7 @@ export function entwurfAus(zeugnis: Zeugnis): AufteilungEntwurf {
         version: zeugnis.version,
         teile: zeugnis.teile.map((teil: Teil) => ({
             schluessel: `t${teil.id}`, id: teil.id, seiten: teil.seiten ?? alleSeiten(zeugnis.seitenGesamt),
-            bezeichnung: teil.bezeichnung, art: teil.art ?? '', zeilen: teil.zeilen,
+            bezeichnung: teil.bezeichnung, art: teil.art ?? '', zeilen: nurMaterial(teil.zeilen),
         })),
     };
 }
@@ -126,7 +129,7 @@ export function istGeaendert(entwurf: AufteilungEntwurf, zeugnis: Zeugnis): bool
  */
 export function passeEntwurfAn(entwurf: AufteilungEntwurf, neu: Zeugnis): AufteilungEntwurf {
     const teilIds = new Set(neu.teile.map(t => t.id));
-    const neueZeilen = new Map(neu.teile.flatMap(t => t.zeilen).map(z => [z.id, z]));
+    const neueZeilen = new Map(neu.teile.flatMap(t => nurMaterial(t.zeilen)).map(z => [z.id, z]));
     const teile = entwurf.teile.map(t => ({
         ...t,
         id: t.id != null && teilIds.has(t.id) ? t.id : null,

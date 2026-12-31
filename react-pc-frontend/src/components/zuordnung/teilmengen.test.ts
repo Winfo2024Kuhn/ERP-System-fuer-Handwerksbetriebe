@@ -39,4 +39,13 @@ describe('Teilmengen in Tausendsteln', () => {
         expect(teilbarGrund(1.2345)).toBe('Die Menge hat mehr als drei Stellen nach dem Komma und lässt sich nicht aufteilen.');
         expect(teilbarGrund(12.5)).toBeNull();
     });
+
+    it('rechnet bei einer Gutschrift ohne Minus, wie der Server', () => {
+        const z = (ziel: string, menge: string) => ({ ziel, menge });
+        expect(teilbarGrund(-12.5)).toBeNull();
+        expect(teilbarGrund(-1.2345)).toBe('Die Menge hat mehr als drei Stellen nach dem Komma und lässt sich nicht aufteilen.');
+        expect(restText(-10, 'm', ['6', ''])).toBe('noch 4 m offen');
+        expect(aufteilungSperrgrund(-10, 'm', [z('p:1', '6'), z('p:2', '3')])).toBe('Die Teilmengen müssen zusammen 10 m ergeben: noch 1 m offen.');
+        expect(aufteilungSperrgrund(-10, 'm', [z('p:1', '6'), z('p:2', '4')])).toBeNull();
+    });
 });

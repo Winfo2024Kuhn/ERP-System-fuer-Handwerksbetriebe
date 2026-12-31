@@ -11,6 +11,7 @@ import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.ZeugnisMerkmale;
 import org.example.kalkulationsprogramm.domain.ZeugnisProjekt;
 import org.example.kalkulationsprogramm.domain.ZeugnisTeil;
+import org.example.kalkulationsprogramm.domain.ZeugnisZeile;
 import org.example.kalkulationsprogramm.dto.WerkstoffzeugnisDto.BelegRef;
 import org.example.kalkulationsprogramm.dto.WerkstoffzeugnisDto.ProjektZeugnis;
 import org.example.kalkulationsprogramm.repository.BelegnetzRepository;
@@ -40,11 +41,12 @@ class ZeugnisKarten {
         ZeugnisTeil teil = e.teil();
         LieferantDokument dokument = e.dokument();
         ZeugnisProjekt vonHand = e.vonHand();
-        String material = ZeugnisDtos.verbunden(e.zeilen(), ZeugnisMerkmale::getBezeichnung);
+        List<ZeugnisZeile> zeilen = e.zeilen().stream().filter(z -> !z.isPlatzhalter()).toList();
+        String material = ZeugnisDtos.verbunden(zeilen, ZeugnisMerkmale::getBezeichnung);
         return new ProjektZeugnis(teil.getId(), dokument.getId(), material == null ? teil.getBezeichnung() : material,
-                ZeugnisDtos.verbunden(e.zeilen(), ZeugnisMerkmale::getWerkstoff),
-                ZeugnisDtos.verbunden(e.zeilen(), ZeugnisMerkmale::getCharge),
-                ZeugnisDtos.verbunden(e.zeilen(), ZeugnisMerkmale::getAbmessung), teil.getArt(),
+                ZeugnisDtos.verbunden(zeilen, ZeugnisMerkmale::getWerkstoff),
+                ZeugnisDtos.verbunden(zeilen, ZeugnisMerkmale::getCharge),
+                ZeugnisDtos.verbunden(zeilen, ZeugnisMerkmale::getAbmessung), teil.getArt(),
                 dokument.getLieferant().getId(), dokument.getLieferant().getLieferantenname(),
                 ref(e.lieferscheinId(), LieferantDokumentTyp.LIEFERSCHEIN, nummern, sicht),
                 ref(e.rechnungId(), LieferantDokumentTyp.RECHNUNG, nummern, sicht),
