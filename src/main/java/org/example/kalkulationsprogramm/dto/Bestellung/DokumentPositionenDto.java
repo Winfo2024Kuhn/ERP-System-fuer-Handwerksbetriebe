@@ -24,6 +24,8 @@ public final class DokumentPositionenDto {
      * @param projektKunde          Kundenname des Ziel-Projekts, sonst {@code null}
      * @param bezugPositionIds nur bei Nebenkosten/Rabatten: die Warenpositionen, zu denen die
      *                         Zeile gehört; leer = gilt für alle Positionen
+     * @param aufteilung       die Ziele mit ihrer Menge, wenn die Position geteilt ist, sonst leer; Projekt und
+     *                         Kostenstelle der Position selbst sind dann {@code null}
      */
     public record Position(
             Long id,
@@ -45,7 +47,19 @@ public final class DokumentPositionenDto {
             String werkstoff,
             String charge,
             String abmessung,
-            List<Long> bezugPositionIds) {
+            List<Long> bezugPositionIds,
+            List<PositionsAnteil> aufteilung) {
+    }
+
+    /** Teilmenge einer Position mit den Angaben ihres Projekts oder ihrer Kostenstelle. */
+    public record PositionsAnteil(
+            Long projektId,
+            String projektName,
+            String projektAuftragsnummer,
+            String projektKunde,
+            Long kostenstelleId,
+            String kostenstelleName,
+            BigDecimal menge) {
     }
 
     /**
@@ -76,12 +90,31 @@ public final class DokumentPositionenDto {
      * @param bezugPositionIds nur bei Nebenkosten/Rabatten: {@code null} = gespeicherten Bezug
      *                         behalten, leer = auf alle verteilen, sonst nur auf die Ziele dieser
      *                         Warenpositionen
+     * @param aufteilung       Teilmengen für mehrere Ziele, zusammen genau die Menge der Position; Projekt und
+     *                         Kostenstelle sind dann leer
      */
     public record PositionsZiel(
             @NotNull @Positive Long positionId,
             @Positive Long projektId,
             @Positive Long kostenstelleId,
-            @Size(max = 2000) List<@NotNull @Positive Long> bezugPositionIds) {
+            @Size(max = 2000) List<@NotNull @Positive Long> bezugPositionIds,
+            @Size(max = 200) List<@Valid @NotNull Teilmenge> aufteilung) {
+
+        /** Eine Position mit höchstens einem Ziel. */
+        public PositionsZiel(Long positionId, Long projektId, Long kostenstelleId, List<Long> bezugPositionIds) {
+            this(positionId, projektId, kostenstelleId, bezugPositionIds, null);
+        }
+
+        public boolean istGeteilt() {
+            return aufteilung != null && !aufteilung.isEmpty();
+        }
+    }
+
+    /** So viel einer Position geht an ein Projekt ODER eine Kostenstelle. */
+    public record Teilmenge(
+            @Positive Long projektId,
+            @Positive Long kostenstelleId,
+            @NotNull BigDecimal menge) {
     }
 
     /** Zusatzangaben je Ziel (wie bei der Prozent-/Betragsaufteilung). */

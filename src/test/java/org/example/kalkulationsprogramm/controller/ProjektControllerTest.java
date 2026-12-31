@@ -56,6 +56,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = ProjektController.class)
+@org.springframework.context.annotation.Import(org.example.kalkulationsprogramm.service.zeugnis.ProjektBelegKetten.class)
 @AutoConfigureMockMvc(addFilters = false)
 class ProjektControllerTest {
 
@@ -123,6 +124,9 @@ class ProjektControllerTest {
 
         @MockitoBean
         private ProjektBelegkosten projektBelegkosten;
+
+        @MockitoBean
+        private org.example.kalkulationsprogramm.service.zeugnis.ProjektZeugnisOrdner projektZeugnisse;
 
         @MockitoBean
         private org.example.kalkulationsprogramm.service.erfolgsanalyse.ErfolgsanalyseAbfrage erfolgsanalyseAbfrage;
@@ -481,7 +485,7 @@ class ProjektControllerTest {
 
                 when(lieferantDokumentProjektAnteilRepository.findByProjektIdEager(99L))
                         .thenReturn(List.of(anteil));
-                when(lieferantDokumentProjektAnteilRepository.findByDokumentIdEager(1L))
+                when(lieferantDokumentProjektAnteilRepository.findeZuDokumenten(List.of(1L)))
                         .thenReturn(List.of(anteil));
 
                 // berechneterBetrag muss 75,00 sein (75% von 100 Netto), NICHT 89,25 (75% von 119 Brutto)
@@ -521,7 +525,7 @@ class ProjektControllerTest {
 
                 when(lieferantDokumentProjektAnteilRepository.findByProjektIdEager(99L))
                         .thenReturn(List.of(anteil));
-                when(lieferantDokumentProjektAnteilRepository.findByDokumentIdEager(2L))
+                when(lieferantDokumentProjektAnteilRepository.findeZuDokumenten(List.of(2L)))
                         .thenReturn(List.of(anteil));
 
                 // berechneterBetrag muss 200,00 sein (100% von 200 Netto), NICHT 238,00 (Brutto)
@@ -556,7 +560,7 @@ class ProjektControllerTest {
         void eingangsrechnungen_gutschriftMindertAuchWennPositivGespeichert() throws Exception {
                 var gutschrift = anteilMitTyp(3L, org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.GUTSCHRIFT);
                 when(lieferantDokumentProjektAnteilRepository.findByProjektIdEager(99L)).thenReturn(List.of(gutschrift));
-                when(lieferantDokumentProjektAnteilRepository.findByDokumentIdEager(3L)).thenReturn(List.of(gutschrift));
+                when(lieferantDokumentProjektAnteilRepository.findeZuDokumenten(List.of(3L))).thenReturn(List.of(gutschrift));
 
                 mockMvc.perform(get("/api/projekte/99/eingangsrechnungen"))
                                 .andExpect(status().isOk())
@@ -584,7 +588,7 @@ class ProjektControllerTest {
                                                 .of(org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.RECHNUNG)));
                 when(lieferantDokumentProjektAnteilRepository.findByProjektIdEager(99L))
                                 .thenReturn(List.of(rechnung, gutschrift));
-                when(lieferantDokumentProjektAnteilRepository.findByDokumentIdEager(1L)).thenReturn(List.of(rechnung));
+                when(lieferantDokumentProjektAnteilRepository.findeZuDokumenten(List.of(1L))).thenReturn(List.of(rechnung));
 
                 mockMvc.perform(get("/api/projekte/99/eingangsrechnungen"))
                                 .andExpect(status().isOk())
@@ -631,7 +635,7 @@ class ProjektControllerTest {
                                                 org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.RECHNUNG,
                                                 org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.LIEFERSCHEIN)));
                 when(lieferantDokumentProjektAnteilRepository.findByProjektIdEager(99L)).thenReturn(List.of(rechnung));
-                when(lieferantDokumentProjektAnteilRepository.findByDokumentIdEager(1L)).thenReturn(List.of(rechnung));
+                when(lieferantDokumentProjektAnteilRepository.findeZuDokumenten(List.of(1L))).thenReturn(List.of(rechnung));
 
                 mockMvc.perform(get("/api/projekte/99/eingangsrechnungen"))
                                 .andExpect(status().isOk())
@@ -654,9 +658,9 @@ class ProjektControllerTest {
                 lieferschein.getVerknuepftVon().add(zeugnis);
                 zeugnis.getVerknuepfteDokumente().add(lieferschein);
                 zeugnis.setUploadDatum(java.time.LocalDateTime.of(2026, 9, 22, 8, 30));
-                zeugnis.setAusgeblendet(true);
                 when(lieferantDokumentProjektAnteilRepository.findByProjektIdEager(99L)).thenReturn(List.of(rechnungAnteil));
-                when(lieferantDokumentProjektAnteilRepository.findByDokumentIdEager(1L)).thenReturn(List.of(rechnungAnteil));
+                when(lieferantDokumentProjektAnteilRepository.findeZuDokumenten(List.of(1L))).thenReturn(List.of(rechnungAnteil));
+                when(projektZeugnisse.dokumentIds(99L)).thenReturn(java.util.Set.of(8L));
 
                 mockMvc.perform(get("/api/projekte/99/eingangsrechnungen"))
                                 .andExpect(status().isOk())
@@ -665,7 +669,10 @@ class ProjektControllerTest {
                                 .andExpect(jsonPath("$[0].dokumentenKette[1].typ").value("LIEFERSCHEIN"))
                                 .andExpect(jsonPath("$[0].dokumentenKette[2].typ").value("WERKSTOFFZEUGNIS"))
                                 .andExpect(jsonPath("$[0].dokumentenKette[2].eingangsDatum").value("2026-09-22"))
-                                .andExpect(jsonPath("$[0].dokumentenKette[2].ausgeblendet").value(true))
+                                .andExpect(jsonPath("$[0].dokumentenKette[2].ausgeblendet").value(false))
+                                // Nicht die ganze Datei, sondern nur die Seiten, die zu diesem Projekt gehören
+                                .andExpect(jsonPath("$[0].dokumentenKette[2].pdfUrl")
+                                                .value("/api/werkstoffzeugnisse/8/pdf?projektId=99"))
                                 .andExpect(jsonPath("$[0].dokumentenKette[3].typ").value("RECHNUNG"))
                                 .andExpect(jsonPath("$[0].dokumentenKetteVerbindungen.length()").value(3))
                                 .andExpect(jsonPath("$[0].dokumentenKetteVerbindungen[?(@.vonId==8 && @.zuId==5)]").isNotEmpty())
@@ -673,11 +680,51 @@ class ProjektControllerTest {
                                 .andExpect(jsonPath("$[0].dokumentenKetteVerbindungen[?(@.vonId==1 && @.zuId==7)]").isNotEmpty());
         }
 
+        /** Zwei Zeugnisse am selben Lieferschein: Nur das mit Material für dieses Projekt gehört in seine Kette. */
+        @Test
+        void eingangsrechnungen_zeugnisseAndererProjekteFehlenInDerKette() throws Exception {
+                var rechnungAnteil = anteilMitTyp(1L, org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.RECHNUNG);
+                var zweiteRechnung = anteilMitTyp(2L, org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.RECHNUNG);
+                for (var rechnung : List.of(rechnungAnteil.getDokument(), zweiteRechnung.getDokument())) {
+                        for (long id : new long[] { 8L, 9L }) {
+                                rechnung.getVerknuepftVon().add(anteilMitTyp(id,
+                                                org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.WERKSTOFFZEUGNIS)
+                                                .getDokument());
+                        }
+                }
+                when(lieferantDokumentProjektAnteilRepository.findByProjektIdEager(99L))
+                                .thenReturn(List.of(rechnungAnteil, zweiteRechnung));
+                when(projektZeugnisse.dokumentIds(99L)).thenReturn(java.util.Set.of(9L));
+
+                mockMvc.perform(get("/api/projekte/99/eingangsrechnungen"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$[0].dokumentenKette.length()").value(2))
+                                .andExpect(jsonPath("$[0].dokumentenKette[0].id").value(9))
+                                .andExpect(jsonPath("$[1].dokumentenKette.length()").value(2));
+
+                // Einmal je Anfrage gerechnet, nicht je Rechnung
+                verify(projektZeugnisse).dokumentIds(99L);
+        }
+
+        /** Ohne Zeugnis fürs Projekt bleibt nur die Rechnung: Das ist keine Kette. */
+        @Test
+        void eingangsrechnungen_nurFremdesZeugnisIstKeineKette() throws Exception {
+                var rechnungAnteil = anteilMitTyp(1L, org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.RECHNUNG);
+                rechnungAnteil.getDokument().getVerknuepftVon().add(anteilMitTyp(8L,
+                                org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.WERKSTOFFZEUGNIS).getDokument());
+                when(lieferantDokumentProjektAnteilRepository.findByProjektIdEager(99L)).thenReturn(List.of(rechnungAnteil));
+
+                mockMvc.perform(get("/api/projekte/99/eingangsrechnungen"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$[0].dokumentenKette").isEmpty())
+                                .andExpect(jsonPath("$[0].dokumentenKetteVerbindungen").isEmpty());
+        }
+
         @Test
         void eingangsrechnungen_ohneKetteLeereListen() throws Exception {
                 var rechnung = anteilMitTyp(1L, org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.RECHNUNG);
                 when(lieferantDokumentProjektAnteilRepository.findByProjektIdEager(99L)).thenReturn(List.of(rechnung));
-                when(lieferantDokumentProjektAnteilRepository.findByDokumentIdEager(1L)).thenReturn(List.of(rechnung));
+                when(lieferantDokumentProjektAnteilRepository.findeZuDokumenten(List.of(1L))).thenReturn(List.of(rechnung));
 
                 mockMvc.perform(get("/api/projekte/99/eingangsrechnungen"))
                                 .andExpect(status().isOk())

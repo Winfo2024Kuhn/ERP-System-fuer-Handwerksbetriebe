@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.service.gutschrift;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -17,6 +18,7 @@ import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.dto.Bestellung.GutschriftVorschlag.Art;
 import org.example.kalkulationsprogramm.service.Betragsansicht;
 import org.example.kalkulationsprogramm.service.PositionsAufteilung;
+import org.example.kalkulationsprogramm.service.PositionsAufteilung.Teil;
 import org.example.kalkulationsprogramm.service.PositionsAufteilung.Ziel;
 import org.example.kalkulationsprogramm.service.PositionsVergleich;
 import org.example.kalkulationsprogramm.service.PositionsVergleich.Merkmal;
@@ -183,13 +185,20 @@ public final class GutschriftAufteilung {
                 ziele.put(zeile.getId(), ziel);
             }
         }
-        var betraege = Betragsansicht.teileAuf(gutschrift.daten(), gutschrift.positionen(), ziele, Map.of()).ziele();
+        var betraege = Betragsansicht.teileAuf(gutschrift.daten(), gutschrift.positionen(), alsTeile(ziele), Map.of()).ziele();
         if (betraege.stream().anyMatch(z -> z.betrag() == null || z.betrag().signum() <= 0)) {
             return Ergebnis.unklar("Bitte prüfen: Die Artikel der Gutschrift ergeben nicht für jedes Projekt einen "
                     + "Betrag.");
         }
         return new Ergebnis(Art.POSITION, betraege.stream()
                 .map(z -> new Zielbetrag(z.ziel(), z.betrag(), null, vorlagen.get(z.ziel()))).toList(), null, ziele);
+    }
+
+    /** Eine Zeile der Gutschrift geht immer ganz an ein Ziel. */
+    private static Map<Long, List<Teil>> alsTeile(Map<Long, Ziel> ziele) {
+        Map<Long, List<Teil>> teile = new HashMap<>();
+        ziele.forEach((id, ziel) -> teile.put(id, List.of(new Teil(ziel, null))));
+        return teile;
     }
 
     /** Das Ziel der am besten passenden Rechnungspositionen; {@code null}, wenn keine passt oder die Ziele abweichen. */
@@ -207,7 +216,7 @@ public final class GutschriftAufteilung {
                 ziele.clear();
             }
             if (ziele.isEmpty() || paar.aehnlichkeit() >= beste) {
-                ziele.add(ziel(p));
+                ziele.addAll(ziele(p));
                 beste = paar.aehnlichkeit();
                 gleicheNummer = paar.gleicheNummer();
             }
@@ -219,12 +228,11 @@ public final class GutschriftAufteilung {
         return PositionsVergleich.merkmal(p.getExterneArtikelnummer(), p.getBezeichnung(), p.getMenge()).stream().toList();
     }
 
-    private static Ziel ziel(LieferantDokumentPosition p) {
-        if (p.getProjekt() == null && p.getKostenstelle() == null) {
-            return null;
-        }
-        return new Ziel(p.getProjekt() == null ? null : p.getProjekt().getId(),
-                p.getKostenstelle() == null ? null : p.getKostenstelle().getId());
+    /** Alle Ziele der Rechnungsposition; {@code null} steht für „keins“. Nach Menge geteilt sind es mehrere. */
+    private static List<Ziel> ziele(LieferantDokumentPosition p) {
+        return p.istZugeordnet()
+                ? p.zielanteile().stream().map(z -> new Ziel(z.projektId(), z.kostenstelleId())).toList()
+                : Collections.singletonList(null);
     }
 
     private static BigDecimal ersterWert(BigDecimal a, BigDecimal b) {

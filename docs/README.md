@@ -34,6 +34,7 @@ Stand: Oktober 2026. Den vollständigen Bestand samt Lücken führt [DOKUMENTATI
 | [LIEFERANTEN_DOKUMENTEN.md](LIEFERANTEN_DOKUMENTEN.md) | Eingangsrechnungen, KI-Erkennung, Freigabe |
 | [DOKUMENTE_SCANNEN.md](DOKUMENTE_SCANNEN.md) | Scannen mit der Handy-App: Rechte, Erkennung, nicht angenommene Scans |
 | [WARENEINGANG.md](WARENEINGANG.md) | Angekommene Ware am Handy kontrollieren: Vergleich mit der Bestellung, Mängel, Reklamation |
+| [WERKSTOFFZEUGNISSE.md](WERKSTOFFZEUGNISSE.md) | Zeugnis-PDFs aufteilen, Positionen und Projekten zuordnen, Lagerware, Positionen nach Menge teilen |
 | [WARENEINGANG_BUERO.md](WARENEINGANG_BUERO.md) | Wareneingang am PC: Mängel klären, berichtigen, Verlauf und Nachweis, Rechnung „Zurückgestellt“ |
 | [BESTELLWESEN.md](BESTELLWESEN.md) | Einkauf: Bedarf, Bestellungen, Bestell-PDF |
 | [email-system-refactoring.md](email-system-refactoring.md) | E-Mail-System: Postfächer, Import, Zuordnung, Versand, Signaturen |
@@ -57,7 +58,7 @@ Stand: Oktober 2026. Den vollständigen Bestand samt Lücken führt [DOKUMENTATI
 | Dokument | Inhalt |
 |----------|--------|
 | [ARCHITEKTUR_UEBERSICHT.md](ARCHITEKTUR_UEBERSICHT.md) | Tech-Stack, Paketstruktur, Integrationen, Konfiguration |
-| [API_REFERENZ.md](API_REFERENZ.md) | Alle REST-Endpunkte (97 Controller) und ihre Absicherung |
+| [API_REFERENZ.md](API_REFERENZ.md) | Alle REST-Endpunkte und ihre Absicherung |
 | [MONATS_SALDO_CACHING.md](MONATS_SALDO_CACHING.md) | Monatssalden der Zeitkonten und Monatsabschluss |
 | [TESTPLAN.md](TESTPLAN.md) | Testarten, Befehle, CI und Lücken |
 | [agent instructions/docs/](agent%20instructions/docs/) | Pflichtlektüre für KI-Agenten: `BACKEND_ARCH.md`, `FRONTEND_UI.md`, `TESTING_SECURITY.md` |

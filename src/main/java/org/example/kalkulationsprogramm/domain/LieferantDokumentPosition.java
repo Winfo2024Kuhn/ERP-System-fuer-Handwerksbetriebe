@@ -1,9 +1,13 @@
 package org.example.kalkulationsprogramm.domain;
 
 import java.math.BigDecimal;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -16,14 +20,18 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
+import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+
+import org.hibernate.annotations.BatchSize;
 
 /**
  * Eine Position auf einem Lieferanten-Dokument (Angebot, AB, Lieferschein,
@@ -95,7 +103,11 @@ public class LieferantDokumentPosition {
     @Column(name = "gesamtpreis_netto", precision = 15, scale = 2)
     private BigDecimal gesamtpreisNetto;
 
-    /** Ziel bei der Aufteilung nach Positionen (entweder Projekt oder Kostenstelle). */
+    /**
+     * Ziel bei der Aufteilung nach Positionen (entweder Projekt oder Kostenstelle). Leer, wenn die Position nach Menge
+     * an mehrere Ziele geht. Wer wissen will, wohin eine Position gehört, fragt {@link #zielanteile()}, nie nur diese
+     * beiden Felder.
+     */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "projekt_id")
     private Projekt projekt;
@@ -103,6 +115,13 @@ public class LieferantDokumentPosition {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "kostenstelle_id")
     private Kostenstelle kostenstelle;
+
+    /** Teilmengen bei mehreren Zielen, sonst leer. Außerhalb der Klasse gilt nur {@link #zielanteile()}. */
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @OneToMany(mappedBy = "position", cascade = CascadeType.ALL, orphanRemoval = true)
+    @BatchSize(size = 50)
+    private Set<LieferantDokumentPositionZiel> teilziele = new LinkedHashSet<>();
 
     /**
      * Nur bei Nebenkosten und Rabatten: die Warenpositionen desselben Belegs, zu denen
@@ -119,6 +138,38 @@ public class LieferantDokumentPosition {
     @Transient
     public boolean istWare() {
         return positionsArt == null || positionsArt == PositionsArt.WARE;
+    }
+
+    /** Wohin die Position gehört: kein, ein oder mehrere Ziele mit ihrer Menge. Die eine Stelle für alle Leser. */
+    public List<PositionsZielanteil> zielanteile() {
+        if (projekt != null || kostenstelle != null) {
+            return List.of(new PositionsZielanteil(projekt, kostenstelle, menge));
+        }
+        return teilziele.stream()
+                .sorted(Comparator.comparing(LieferantDokumentPositionZiel::getId,
+                        Comparator.nullsLast(Comparator.naturalOrder())))
+                .map(z -> new PositionsZielanteil(z.getProjekt(), z.getKostenstelle(), z.getMenge())).toList();
+    }
+
+    @Transient
+    public boolean istZugeordnet() {
+        return projekt != null || kostenstelle != null || !teilziele.isEmpty();
+    }
+
+    /** Der Anteil dieses Projekts; leer, wenn nichts von der Position dorthin geht. */
+    public Optional<PositionsZielanteil> anteilFuerProjekt(Long projektId) {
+        return zielanteile().stream().filter(z -> z.gehoertZuProjekt(projektId)).findFirst();
+    }
+
+    /** Ersetzt alle Ziele. Ein einzelnes steht danach direkt an der Position, mehrere mit ihrer Menge daneben. */
+    public void setzeZiele(List<PositionsZielanteil> ziele) {
+        boolean geteilt = ziele.size() > 1;
+        projekt = geteilt || ziele.isEmpty() ? null : ziele.getFirst().projekt();
+        kostenstelle = geteilt || ziele.isEmpty() ? null : ziele.getFirst().kostenstelle();
+        teilziele.clear();
+        if (geteilt) {
+            ziele.forEach(z -> teilziele.add(new LieferantDokumentPositionZiel(this, z)));
+        }
     }
 
     @PrePersist

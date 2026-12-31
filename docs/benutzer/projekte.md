@@ -95,7 +95,19 @@ Der Reiter „Wareneingang“ zeigt, welche Ware für dieses Projekt kam, wer si
 
 - **„E-Mails“:** alle E-Mails zu diesem Projekt, mit Suche und Filter „Alle“ / „Eingang“ / „Ausgang“. Antworten sind zu einem Verlauf zusammengefasst; der Verlauf mit der neuesten Nachricht steht oben. Angezeigt werden zuerst 25 Verläufe, „Mehr laden“ holt die nächsten 25 (darunter steht z. B. „25 von 140 angezeigt“). Suche und Filter durchsuchen alle E-Mails, nicht nur die angezeigten; die Suche sucht in Absender, Empfänger, Betreff, Anhangnamen und Text. Ein Klick (oder Tab und Enter) öffnet den ganzen Verlauf, Escape schließt ihn wieder. Bild- und PDF-Anhänge öffnen eine Vorschau darüber; dort schließt Escape nur die Vorschau. „Neue E-Mail“ schreibt eine E-Mail, die gleich beim Projekt abgelegt wird; geöffnete E-Mails lassen sich beantworten. „Antworten“ im geöffneten Verlauf zeigt oben „Antwort“ mit dem Betreff. Der Pfeil links oben oder „Zurück zum Verlauf“ unten führen zurück zum Verlauf, die angefangene Antwort bleibt als Entwurf gespeichert; das X schließt den ganzen Verlauf. Einen Entwurf im Verlauf löscht der Papierkorb daneben; „Rückgängig“ in der Meldung holt ihn einige Sekunden lang zurück. Mehr dazu in [E-Mail-Center](email-center.md).
 - **„Geschäftsdokumente“:** Angebote, Auftragsbestätigungen und Rechnungen. „Neues Dokument“ legt ein neues an (siehe [Rechnungen schreiben und stornieren](rechnungen.md)). Darunter stehen die zugeordneten Lieferantenrechnungen.
-- **„Dateien“:** Ordner „Bilder“, „Geschäftsdokumente“, „Planungsdokumente“, „Kalkulationsdokumente“, „Dokumentation 1090“, „Eingangsrechnungen“ und „Diverse Dokumente“. Dateien in einen geöffneten Ordner ziehen oder „durchsuchen“ wählen. Beim Drüberfahren über eine Datei (oder mit der Tab-Taste) erscheinen „Öffnen“, „Herunterladen“ und „Löschen“, bei Excel, HiCAD und Tenado auch „Frühere Stände“.
+- **„Dateien“:** Ordner „Bilder“, „Geschäftsdokumente“, „Planungsdokumente“, „Kalkulationsdokumente“, „Zertifizierungsunterlagen“ (z. B. EN 1090, Werkstoffzeugnisse), „Eingangsrechnungen“ und „Diverse Dokumente“. Dateien in einen geöffneten Ordner ziehen oder „durchsuchen“ wählen. Beim Drüberfahren über eine Datei (oder mit der Tab-Taste) erscheinen „Öffnen“, „Herunterladen“ und „Löschen“, bei Excel, HiCAD und Tenado auch „Frühere Stände“.
+
+### Werkstoffzeugnisse im Projekt
+
+Im Ordner „Zertifizierungsunterlagen“ stehen über den hochgeladenen Dateien alle Werkstoffzeugnisse des Projekts. Hochladen musst du sie nicht: Ist eine Rechnung oder eine einzelne Position auf das Projekt gebucht, erscheint das passende Zeugnis von selbst, auch wenn es erst später kommt. Den Bereich sieht nur, wer Werkstoffzeugnisse sehen darf.
+
+- **Ansehen:** Jede Zeile ist ein Material mit Werkstoff, Charge, Abmessung, Art, Lieferant, Lieferschein und Rechnung. Ein Klick öffnet das Zeugnis. Bei mehr als 50 Zeugnissen holt „Mehr laden“ die nächsten.
+- **„Alle als PDF“:** lädt alle Zeugnisse des Projekts als eine Datei herunter, z. B. für den Prüfer.
+- **„Zeugnis hinzufügen“:** für Lagerware und Reststücke. Such nach Charge, Werkstoff, Abmessung oder Lieferant (ab zwei Zeichen). Was schon im Projekt ist, ist gekennzeichnet. In der Liste steht danach „von Hand hinzugefügt“ mit Name und Datum. „Entfernen“ am Zeilenende nimmt das Zeugnis wieder aus dem Projekt, die Datei selbst bleibt.
+- **„3 Zeugnisse warten auf deine Zuordnung“:** Das Programm hat mehrere passende Positionen gefunden. Klick auf „Zuordnen“, hak die richtige Position an und wähl „Zuordnung speichern“.
+- **„Kein Zeugnis“:** zeigt die Positionen des Projekts, zu denen es noch kein Zeugnis gibt. Das ist nur eine Übersicht. Ob du ein Zeugnis brauchst, entscheidest du. Die Übersicht sieht nur, wer Rechnungen sehen darf.
+
+Ist eine Rechnung nach Prozent oder Betrag aufgeteilt, erscheinen in jedem beteiligten Projekt alle Zeugnisse der Lieferung. Genau wird es, wenn du die Rechnung nach Positionen aufteilst, siehe [Rechnung zuordnen](bestellungen.md#rechnung-einem-projekt-oder-einer-kostenstelle-zuordnen).
 
 ### Frühere Stände von Excel-, HiCAD- und Tenado-Dateien
 

@@ -17,6 +17,7 @@ import { istVorschlagsTyp, lieferantDokumentAlsBeleg } from "../features/bestell
 import { DokumentKarte } from "../features/lieferanten/dokumente/DokumentKarte";
 import { DokumenteSuchleiste } from "../features/lieferanten/dokumente/DokumenteSuchleiste";
 import { usePositionssuche } from "../features/lieferanten/dokumente/usePositionssuche";
+import { useVerlinktesDokument } from "../features/lieferanten/dokumente/useVerlinktesDokument";
 import { DokumentenKette } from "../features/lieferanten/dokumente/DokumentenKette";
 import { gruppiereDokumente, passtZurSuche, type SortFeld, type SortRichtung } from "../features/lieferanten/dokumente/dokumentGruppen";
 
@@ -133,6 +134,7 @@ export default function LieferantDokumenteTab({ lieferantId, lieferantName, doku
         }
     }, [ladeDokumente, initialDokumente]);
 
+    const verlinkt = useVerlinktesDokument(lieferantId, dokumente, !loading);
     const positionsTreffer = usePositionssuche(lieferantId, suche);
 
     // Intelligente Suche über alle relevanten Felder – vereinigt mit den Positionstreffern
@@ -297,9 +299,12 @@ export default function LieferantDokumenteTab({ lieferantId, lieferantName, doku
 
             {/* Dokument Detail Modal */}
             <LieferantDokumentModal
-                isOpen={showDokumentModal}
-                onClose={() => setShowDokumentModal(false)}
-                dokument={selectedDokument}
+                isOpen={showDokumentModal || verlinkt.dokument !== null}
+                onClose={() => {
+                    setShowDokumentModal(false);
+                    if (verlinkt.dokument) verlinkt.schliesse();
+                }}
+                dokument={verlinkt.dokument ?? selectedDokument}
                 lieferantId={lieferantId}
                 onSave={(updated, { zuordnungGeaendert }) => {
                     setDokumente(prev => prev.map(d => d.id === updated.id ? updated : d));

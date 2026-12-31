@@ -25,6 +25,7 @@ import org.example.kalkulationsprogramm.dto.LohnabrechnungFassungDto;
 import org.example.kalkulationsprogramm.repository.LohnabrechnungFassungRepository;
 import org.example.kalkulationsprogramm.repository.LohnabrechnungRepository;
 import org.example.kalkulationsprogramm.service.LohnabrechnungService.PdfDatei;
+import org.example.kalkulationsprogramm.service.pdf.TestPdfs;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

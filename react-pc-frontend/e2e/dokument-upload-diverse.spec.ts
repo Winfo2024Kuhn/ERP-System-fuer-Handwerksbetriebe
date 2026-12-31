@@ -2,7 +2,7 @@ import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { DUMMY_NACHKALKULATION } from './hilfen/projektStub';
 import { designPruefung } from './hilfen/design';
-import { PIXEL_PNG } from './hilfen/api';
+import { KEINE_ZEUGNISSE, PIXEL_PNG } from './hilfen/api';
 
 /**
  * Projekt-Dateien: Hochladen in "Diverse Dokumente" geht direkt, wie in jeder
@@ -63,6 +63,7 @@ async function stubbeProjektApi(page: Page, vorhanden: object[] = []): Promise<M
         const pfad = url.pathname;
         const methode = request.method();
 
+        if (pfad.startsWith('/api/werkstoffzeugnisse/projekt/')) return json(route, KEINE_ZEUGNISSE);
         if (pfad === '/api/auth/me') {
             return json(route, {
                 id: 1, username: 'max.mustermann', displayName: 'Max Mustermann',

@@ -11,7 +11,7 @@ import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungDateiablage;
 import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungFassungen;
 import org.example.kalkulationsprogramm.service.lohn.LohnNamensAbgleich;
-import org.example.kalkulationsprogramm.service.lohn.PdfSeitenAuswahl;
+import org.example.kalkulationsprogramm.service.pdf.PdfSeitenAuswahl;
 import org.example.kalkulationsprogramm.util.KiGeldbetrag;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;

@@ -684,12 +684,13 @@ export type DokumentGruppe =
   | 'EINGANGSRECHNUNGEN'
   | 'DIVERSE_DOKUMENTE';
 
-export const DOKUMENT_GRUPPEN: { value: DokumentGruppe; label: string }[] = [
+/** `hinweis`: kurze Beispiele neben dem Ordnernamen. */
+export const DOKUMENT_GRUPPEN: { value: DokumentGruppe; label: string; hinweis?: string }[] = [
   { value: 'BILDER', label: 'Bilder' },
   { value: 'GESCHAEFTSDOKUMENTE', label: 'Geschäftsdokumente' },
   { value: 'PLANUNGSDOKUMENTE', label: 'Planungsdokumente' },
   { value: 'KALKULATIONSDOKUMENTE', label: 'Kalkulationsdokumente' },
-  { value: 'DOKUMENTATION_1090', label: 'Dokumentation 1090' },
+  { value: 'DOKUMENTATION_1090', label: 'Zertifizierungsunterlagen', hinweis: 'z. B. EN 1090, Werkstoffzeugnisse' },
   { value: 'EINGANGSRECHNUNGEN', label: 'Eingangsrechnungen' },
   { value: 'DIVERSE_DOKUMENTE', label: 'Diverse Dokumente' },
 ];

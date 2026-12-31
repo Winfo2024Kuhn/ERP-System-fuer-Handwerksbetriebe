@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.service.wareneingang;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -117,6 +118,12 @@ final class Belegnetz {
                 .flatMap(ab -> verknuepfte(ab, LieferantDokumentTyp.LIEFERSCHEIN).stream())
                 .filter(l -> nummernSchluessel(l).equals(nummer)).forEach(ergebnis::add);
         return ergebnis;
+    }
+
+    /** Von Dokumenten mit gleicher Nummer nur das erste. */
+    List<Long> ohneDoppel(List<Long> ids) {
+        Set<String> gesehen = new HashSet<>();
+        return ids.stream().filter(id -> gesehen.add(nummernSchluessel(id))).toList();
     }
 
     private String nummernSchluessel(Long id) {

@@ -1,11 +1,10 @@
-import { memo, useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
     DndContext,
     DragOverlay,
     PointerSensor,
     pointerWithin,
-    useDraggable,
     useSensor,
     useSensors,
     type DragEndEvent,
@@ -18,20 +17,20 @@ import { useToast } from '../ui/toast';
 import { cn } from '../../lib/utils';
 import { KI_AUS_ERKLAERUNG, useKiFunktionAktiv } from '../../features/ki/useKiAktiv';
 import {
-    formatMenge,
     gezogenePositionen,
     gueltigFuerText,
-    istBetragDa,
     istWare,
     istZuschlag,
-    nebenkostenAufAlle,
     zielAusAblage,
-    type DokumentPosition,
     type ZielSchluessel,
 } from './positionen';
 import { formatBetrag } from '../../lib/dezimalZahl';
 import { NichtZugeordnetAblage } from './PositionsZielZeile';
-import { BezugDialog, ZuschlagBezugInfo } from './BezugDialog';
+import { PositionsZeile } from './PositionsZeile';
+import { BezugDialog } from './BezugDialog';
+import { MengenAufteilenInfo, TeilmengenDialog } from './TeilmengenDialog';
+import { VorschauZusammenfassung } from './VorschauZusammenfassung';
+import { RASTER, type ZiehDaten } from './positionsRaster';
 import type { ZielFarbe } from './zielFarben';
 import type { PositionsAufteilung as Aufteilung } from './usePositionsAufteilung';
 
@@ -54,18 +53,10 @@ interface PositionsAufteilungProps {
 
 const OFFEN = '__offen__';
 
-/** Spaltenraster – Kopf und Zeilen teilen es, damit der Kopf beim Scrollen stehen bleiben kann. */
-const RASTER = 'grid grid-cols-[1rem_1.5rem_2rem_minmax(0,1fr)_4.5rem_5.75rem_6rem_14rem] items-center gap-x-2';
-
-interface ZiehDaten {
-    positionId: number;
-    anzahl: number;
-}
-
 /**
  * Aufteilung einer Lieferanten-Rechnung oder Gutschrift nach Positionen: Jede Warenposition
- * geht ganz an genau ein Projekt oder eine Kostenstelle – per Ziehen auf die
- * Zielkarte oder per Auswahlliste in der Zeile. Nebenkosten und Rabatte
+ * geht ganz an ein Projekt oder eine Kostenstelle (per Ziehen auf die Zielkarte
+ * oder per Auswahlliste in der Zeile) oder nach Menge an mehrere. Nebenkosten und Rabatte
  * verteilt das Backend anteilig nach Warenwert – entweder auf alle Ziele oder,
  * wenn sie zu bestimmten Positionen gehören („Gilt für“), nur auf deren Ziele.
  */
@@ -74,13 +65,17 @@ export function PositionsAufteilung({ aufteilung, ziele, zielKarten, onProjektHi
     // Positionen liest nur die KI aus. Ohne KI-Schlüssel bleibt der Knopf sichtbar, aber gesperrt (mit Grund).
     const kiAktiv = useKiFunktionAktiv('DOKUMENT_ANALYSE');
     const kiAusId = useId();
-    const { uebersicht, positionen, zuweisungen, weiseZu, weiseOffeneZu, anzahlOffen, anzahlWare, bezuege, setzeBezug } = aufteilung;
+    const { uebersicht, positionen, zuweisungen, aufteilungen, weiseZu, teileAuf, weiseOffeneZu, anzahlOffen, anzahlWare, bezuege, setzeBezug } = aufteilung;
     const [ausgewaehlt, setAusgewaehlt] = useState<Set<number>>(() => new Set());
     const [nurOffene, setNurOffene] = useState(false);
     const [gezogen, setGezogen] = useState<ZiehDaten | null>(null);
     /** Zuschlag, dessen „Gilt für“ gerade geändert wird. */
     const [bezugFuer, setBezugFuer] = useState<number | null>(null);
     const bezugZuschlag = bezugFuer != null ? positionen.find(p => p.id === bezugFuer && istZuschlag(p)) : undefined;
+
+    /** Position, die gerade nach Menge aufgeteilt wird. */
+    const [teilenFuer, setTeilenFuer] = useState<number | null>(null);
+    const zuTeilen = teilenFuer != null ? positionen.find(p => p.id === teilenFuer) : undefined;
 
     // Fehler der Live-Vorschau einmal melden, nicht bei jedem neuen Versuch erneut.
     const { vorschauFehler } = aufteilung;
@@ -100,8 +95,8 @@ export function PositionsAufteilung({ aufteilung, ziele, zielKarten, onProjektHi
     const zeilenOptionen = useMemo(() => [{ value: OFFEN, label: 'Nicht zugeordnet' }, ...zielOptionen], [zielOptionen]);
 
     const sichtbar = useMemo(
-        () => (nurOffene ? positionen.filter(p => !istWare(p) || !zuweisungen[p.id]) : positionen),
-        [nurOffene, positionen, zuweisungen],
+        () => (nurOffene ? positionen.filter(p => !istWare(p) || (!zuweisungen[p.id] && !aufteilungen[p.id])) : positionen),
+        [nurOffene, positionen, zuweisungen, aufteilungen],
     );
     const sichtbareWare = useMemo(() => sichtbar.filter(istWare).map(p => p.id), [sichtbar]);
     const alleSichtbarenGewaehlt = sichtbareWare.length > 0 && sichtbareWare.every(id => ausgewaehlt.has(id));
@@ -361,11 +356,14 @@ export function PositionsAufteilung({ aufteilung, ziele, zielKarten, onProjektHi
                             <span className="text-right">Menge</span>
                             <span className="text-right">Einzelpreis</span>
                             <span className="text-right">Gesamt</span>
-                            <span>Projekt / Kostenstelle</span>
+                            <span className="flex items-center gap-1">
+                                Projekt / Kostenstelle
+                                <MengenAufteilenInfo className="normal-case" />
+                            </span>
                         </div>
                     </div>
 
-                    <div role="list" aria-label={`Positionen der ${belegart}`} className="divide-y divide-slate-100">
+                    <div role="list" aria-label={`Positionen der ${belegart}`}>
                         {sichtbar.length === 0 ? (
                             <p className="px-3 py-6 text-center text-sm text-slate-500">Alle Positionen sind zugeordnet.</p>
                         ) : sichtbar.map(position => {
@@ -387,6 +385,9 @@ export function PositionsAufteilung({ aufteilung, ziele, zielKarten, onProjektHi
                                     onZiel={waehleZiel}
                                     onAuswahl={schalteAuswahl}
                                     onBezugAendern={bezugAendern}
+                                    teile={aufteilungen[position.id]}
+                                    zielNamen={farbeJeZiel}
+                                    onAufteilen={setTeilenFuer}
                                 />
                             );
                         })}
@@ -409,6 +410,18 @@ export function PositionsAufteilung({ aufteilung, ziele, zielKarten, onProjektHi
                 />
             )}
 
+            {zuTeilen && (
+                <TeilmengenDialog
+                    position={zuTeilen}
+                    zielOptionen={zielOptionen}
+                    teile={aufteilungen[zuTeilen.id] ?? null}
+                    erstesZiel={zuweisungen[zuTeilen.id] ?? ''}
+                    onAbbrechen={() => setTeilenFuer(null)}
+                    onUebernehmen={teile => { teileAuf(zuTeilen.id, teile); setTeilenFuer(null); }}
+                    onEntfernen={() => { weiseZu([zuTeilen.id], ''); setTeilenFuer(null); }}
+                />
+            )}
+
             {createPortal(
                 <DragOverlay dropAnimation={null} zIndex={70}>
                     {gezogen && (
@@ -423,176 +436,5 @@ export function PositionsAufteilung({ aufteilung, ziele, zielKarten, onProjektHi
                 document.body,
             )}
         </DndContext>
-    );
-}
-
-interface PositionsZeileProps {
-    position: DokumentPosition;
-    ziel: ZielSchluessel;
-    farbe: ZielFarbe | undefined;
-    zielName: string | undefined;
-    ausgewaehlt: boolean;
-    /** Wie viele Positionen mitwandern, wenn diese Zeile gezogen wird. */
-    anzahlBeimZiehen: number;
-    wirdGezogen: boolean;
-    optionen: { value: string; label: string; gruppe?: string }[];
-    gesperrtGrund?: string;
-    /** Nur bei Nebenkosten/Rabatt: Text hinter „Gilt für:“, z. B. „alle Positionen“ oder „Pos. 3, 5“. */
-    gueltigFuer?: string;
-    onZiel: (positionId: number, ziel: string) => void;
-    onAuswahl: (positionId: number, an: boolean) => void;
-    onBezugAendern: (positionId: number) => void;
-}
-
-/** Eine Zeile; memo, damit bei 100+ Positionen nur die geänderte Zeile neu zeichnet. */
-const PositionsZeile = memo(function PositionsZeile({
-    position, ziel, farbe, zielName, ausgewaehlt, anzahlBeimZiehen, wirdGezogen, optionen, gesperrtGrund, gueltigFuer, onZiel, onAuswahl, onBezugAendern,
-}: PositionsZeileProps) {
-    const ware = istWare(position);
-    const name = position.bezeichnung || `Position ${position.positionNr}`;
-    const { setNodeRef, listeners } = useDraggable({
-        id: `position:${position.id}`,
-        data: { positionId: position.id, anzahl: anzahlBeimZiehen } satisfies ZiehDaten,
-        disabled: !ware || !!gesperrtGrund,
-    });
-    return (
-        <div
-            ref={setNodeRef}
-            role="listitem"
-            aria-label={`Position ${position.positionNr}: ${name}`}
-            className={cn(
-                RASTER,
-                'border-l-4 px-3 py-2 text-sm transition-opacity',
-                ware && farbe ? farbe.rand : 'border-l-transparent',
-                ware ? 'text-slate-800' : 'bg-slate-50 text-slate-500',
-                ausgewaehlt && 'bg-rose-50',
-                wirdGezogen && 'opacity-40',
-            )}
-        >
-            <span>
-                {ware && !gesperrtGrund && (
-                    <span
-                        {...listeners}
-                        aria-hidden="true"
-                        data-griff
-                        title="Ziehen, um die Position zuzuordnen"
-                        className="flex h-8 cursor-grab touch-none items-center text-slate-400 hover:text-rose-600 active:cursor-grabbing"
-                    >
-                        <GripVertical className="h-4 w-4" />
-                    </span>
-                )}
-            </span>
-            <span>
-                {ware && (
-                    <input
-                        type="checkbox"
-                        className="h-4 w-4"
-                        aria-label={`Position ${position.positionNr} markieren`}
-                        checked={ausgewaehlt}
-                        disabled={!!gesperrtGrund}
-                        onChange={e => onAuswahl(position.id, e.target.checked)}
-                    />
-                )}
-            </span>
-            <span className="tabular-nums text-slate-500">{position.positionNr}</span>
-            <span className="min-w-0">
-                <span className="block break-words">{name}</span>
-                {position.externeArtikelnummer && (
-                    <span className="block text-xs text-slate-400">Art.-Nr. {position.externeArtikelnummer}</span>
-                )}
-            </span>
-            <span className="text-right tabular-nums">
-                {formatMenge(position.menge)}{position.mengeneinheit ? ` ${position.mengeneinheit}` : ''}
-            </span>
-            <span className="text-right tabular-nums">
-                {position.einzelpreis != null ? `${formatBetrag(position.einzelpreis)} €` : '–'}
-                {position.preiseinheit && <span className="block text-xs text-slate-400">je {position.preiseinheit}</span>}
-            </span>
-            <span className="text-right font-medium tabular-nums">{formatBetrag(position.gesamtpreisNetto)} €</span>
-            <span>
-                {ware ? (
-                    // Lange Projektnamen dürfen gekürzt werden – der volle Name steht im Tooltip und in der Zielliste.
-                    <div className="flex items-center gap-2" title={gesperrtGrund ?? zielName} data-kuerzung-erlaubt>
-                        <span
-                            aria-hidden="true"
-                            className={cn('h-2.5 w-2.5 shrink-0 rounded-full', farbe ? farbe.punkt : 'border border-dashed border-slate-300')}
-                        />
-                        <Select
-                            options={optionen}
-                            value={ziel}
-                            onChange={wert => onZiel(position.id, wert)}
-                            disabled={!!gesperrtGrund}
-                            placeholder="Zuordnen zu …"
-                            aria-label={`Ziel für Position ${position.positionNr}`}
-                        />
-                    </div>
-                ) : gueltigFuer != null ? (
-                    <span className="flex flex-wrap items-baseline gap-x-2 text-xs">
-                        <span className="min-w-0 break-words">
-                            Gilt für: <span className="font-medium text-slate-700">{gueltigFuer}</span>
-                        </span>
-                        <button
-                            type="button"
-                            onClick={() => onBezugAendern(position.id)}
-                            aria-label={`Wofür ${position.positionsArt === 'RABATT' ? 'der Rabatt' : 'die Nebenkosten'} „${name}“ gilt, ändern`}
-                            className="rounded font-medium text-rose-700 underline underline-offset-2 hover:text-rose-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-rose-500"
-                        >
-                            ändern
-                        </button>
-                    </span>
-                ) : null}
-            </span>
-        </div>
-    );
-});
-
-function VorschauZusammenfassung({ aufteilung }: { aufteilung: Aufteilung }) {
-    const { vorschau, vorschauLaeuft, uebersicht, positionen } = aufteilung;
-    const verteilt = vorschau?.ziele.reduce((s, z) => s + (z.betragNetto ?? 0), 0) ?? 0;
-    const mitBezug = vorschau?.nebenkostenMitBezug;
-    const hatZuschlaege = positionen.some(istZuschlag);
-    return (
-        <div
-            aria-live="polite"
-            aria-busy={vorschauLaeuft}
-            className={cn(
-                'rounded-xl border p-4 text-sm transition-opacity',
-                vorschauLaeuft && 'opacity-70',
-                aufteilung.speicherbar ? 'border-green-200 bg-green-50' : 'border-amber-200 bg-amber-50',
-            )}
-        >
-            <div className="flex items-center justify-between">
-                <span>Ware</span>
-                <span className="tabular-nums">{formatBetrag(vorschau?.warenwert)} €</span>
-            </div>
-            <div className="mt-1 flex items-center justify-between">
-                <span className="flex items-center gap-1">
-                    <span>Nebenkosten und Rabatte <span className="text-slate-500">(anteilig auf alle verteilt)</span></span>
-                    {hatZuschlaege && <ZuschlagBezugInfo />}
-                </span>
-                <span className="tabular-nums">{formatBetrag(nebenkostenAufAlle(vorschau))} €</span>
-            </div>
-            {istBetragDa(mitBezug) && (
-                <div className="mt-1 flex items-center justify-between">
-                    <span>Nebenkosten und Rabatte <span className="text-slate-500">(nur für bestimmte Positionen)</span></span>
-                    <span className="tabular-nums">{formatBetrag(mitBezug)} €</span>
-                </div>
-            )}
-            <div className="mt-1 flex items-center justify-between font-semibold">
-                <span className="flex items-center gap-2">
-                    Verteilt (netto)
-                    {vorschauLaeuft && <RefreshCw className="h-3.5 w-3.5 text-slate-400 motion-safe:animate-spin" aria-label="Wird berechnet" />}
-                </span>
-                <span className="tabular-nums">
-                    {formatBetrag(verteilt)} € <span className="font-normal text-slate-500">von {formatBetrag(uebersicht?.betragNetto)} €</span>
-                </span>
-            </div>
-            {vorschau?.hinweis && !vorschauLaeuft && (
-                <p className="mt-2 text-amber-800">{vorschau.hinweis}</p>
-            )}
-            {aufteilung.vorschauFehler && (
-                <p role="alert" className="mt-2 text-rose-700">{aufteilung.vorschauFehler}</p>
-            )}
-        </div>
     );
 }

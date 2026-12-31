@@ -55,7 +55,7 @@ function uebersicht(positionen: ReturnType<typeof vielePositionen>, extra: Recor
     };
 }
 
-type VorschauAnfrage = { positionen: { positionId: number; projektId?: number; kostenstelleId?: number; bezugPositionIds?: number[] | null }[] };
+type VorschauAnfrage = { positionen: { positionId: number; projektId?: number; kostenstelleId?: number; bezugPositionIds?: number[] | null; aufteilung?: { projektId?: number; kostenstelleId?: number; menge: number }[] }[] };
 
 /** Vorschau wie das Backend: Zuschläge ohne Bezug anteilig auf alle, mit Bezug nur auf die Ziele ihrer Positionen. */
 function vorschau(positionen: ReturnType<typeof vielePositionen>, body: VorschauAnfrage) {
@@ -68,12 +68,15 @@ function vorschau(positionen: ReturnType<typeof vielePositionen>, body: Vorschau
     let offen = 0;
     for (const p of body.positionen) {
         if (p.bezugPositionIds !== undefined) continue;
-        if (p.projektId == null && p.kostenstelleId == null) { offen++; continue; }
-        const key = `${p.projektId}/${p.kostenstelleId}`;
-        const z = jeZiel.get(key) ?? { projektId: p.projektId ?? null, kostenstelleId: p.kostenstelleId ?? null, warenwert: 0, mitBezug: 0 };
-        z.warenwert += preis.get(p.positionId) ?? 0;
-        jeZiel.set(key, z);
-        zielVon.set(p.positionId, key);
+        const gesamt = p.aufteilung?.reduce((s, t) => s + t.menge, 0) ?? 1;
+        for (const t of p.aufteilung ?? [{ projektId: p.projektId, kostenstelleId: p.kostenstelleId, menge: 1 }]) {
+            if (t.projektId == null && t.kostenstelleId == null) { offen++; continue; }
+            const key = `${t.projektId}/${t.kostenstelleId}`;
+            const z = jeZiel.get(key) ?? { projektId: t.projektId ?? null, kostenstelleId: t.kostenstelleId ?? null, warenwert: 0, mitBezug: 0 };
+            z.warenwert += (preis.get(p.positionId) ?? 0) * t.menge / gesamt;
+            jeZiel.set(key, z);
+            zielVon.set(p.positionId, key);
+        }
     }
     let aufAlle = netto - warenwert;
     let mitBezug = 0;
@@ -187,6 +190,8 @@ async function oeffneZuordnung(page: Page) {
     await page.getByRole('button', { name: 'Projekten zuordnen' }).click();
     const dialog = page.getByRole('dialog', { name: 'Rechnung RE-2026-0815' });
     await expect(dialog.getByText('Verteilungsmodus:')).toBeVisible();
+    // Solange die PDF lädt, liegt „PDF wird geladen …“ unter dem Drucken-Knopf: erst danach prüfen.
+    await expect(dialog.getByText('PDF wird geladen …')).toHaveCount(0);
     return dialog;
 }
 
@@ -323,6 +328,48 @@ test.describe('Rechnung nach Positionen auf Projekte aufteilen', () => {
         expect(body.positionen.filter(p => p.projektId === 20).map(p => p.positionId)).toEqual([2, 3, 5, 120]);
         expect(body.positionen.filter(p => p.projektId === 10)).toHaveLength(116);
         expect(body.ziele).toEqual([{ projektId: 10, beschreibung: '' }, { projektId: 20, beschreibung: '' }]);
+    });
+
+    test('eine Position nach Menge auf zwei Projekte aufteilen', async ({ page }, testInfo) => {
+        const mitschrift: { pfad: string; body: unknown }[] = [];
+        const positionen = vielePositionen().slice(1, 4);
+        await stubApi(page, { positionen, zuordnungen: ZWEI_PROJEKTE }, mitschrift);
+        const dialog = await oeffneZuordnung(page);
+        await dialog.getByRole('button', { name: 'Nach Positionen' }).click();
+
+        await dialog.getByRole('button', { name: 'Position 3 auf mehrere aufteilen' }).click();
+        const teilen = page.getByRole('dialog', { name: 'Auf mehrere aufteilen' });
+        const uebernehmen = teilen.getByRole('button', { name: 'Übernehmen' });
+        for (const [nr, name, menge] of [[1, 'Hallenanbau Mustermann', '1,5'], [2, 'Carport Musterfrau', '1']] as const) {
+            await teilen.getByRole('combobox', { name: `Ziel ${nr}` }).click();
+            await page.getByRole('option', { name }).click();
+            await teilen.getByRole('textbox', { name: `Menge für Ziel ${nr}` }).fill(menge);
+        }
+        await expect(teilen.getByText('noch 0,5 Stk offen', { exact: true })).toBeVisible();
+        await expect(uebernehmen).toBeDisabled();
+        await designPruefung(page, testInfo, 'zuordnung-menge-offen', { primaerAktion: uebernehmen });
+        // Escape wirft die Mengen nicht ohne Rückfrage weg.
+        await page.keyboard.press('Escape');
+        await page.getByRole('dialog', { name: 'Änderungen verwerfen?' }).getByRole('button', { name: 'Weiter bearbeiten' }).click();
+        await teilen.getByRole('textbox', { name: 'Menge für Ziel 2' }).fill('1,5');
+        await uebernehmen.click();
+
+        await expect(dialog.getByRole('listitem', { name: `Position 3: ${ARTIKEL[2]}` })).toContainText('1,5 StkCarport Musterfrau');
+        await dialog.getByRole('combobox', { name: 'Alle übrigen zu' }).click();
+        await page.getByRole('option', { name: 'Hallenanbau Mustermann' }).click();
+        // Jede ganz zugeordnete Zeile trägt links die Farbe ihres Projekts, nicht nur die erste.
+        const farbe = await dialog.getByRole('listitem', { name: `Position 2: ${ARTIKEL[1]}` }).evaluate(el => getComputedStyle(el).borderLeftColor);
+        await expect(dialog.getByRole('listitem', { name: `Position 4: ${ARTIKEL[3]}` })).toHaveCSS('border-left-color', farbe);
+        const speichern = dialog.getByRole('button', { name: 'Speichern' });
+        await expect(speichern).toBeEnabled();
+        await designPruefung(page, testInfo, 'zuordnung-menge-aufgeteilt', { primaerAktion: speichern });
+        await speichern.click();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        expect((mitschrift[0].body as VorschauAnfrage).positionen).toEqual([
+            { positionId: 2, projektId: 10 },
+            { positionId: 3, aufteilung: [{ projektId: 10, menge: 1.5 }, { projektId: 20, menge: 1.5 }] },
+            { positionId: 4, projektId: 10 },
+        ]);
     });
 
     test('ohne Positionen: KI liest aus, Hinweis auf Differenz, ein Ziel wird vorbelegt', async ({ page }, testInfo) => {

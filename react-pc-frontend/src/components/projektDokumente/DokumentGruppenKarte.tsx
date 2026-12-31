@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { ChevronDown, ChevronRight, FolderOpen, Upload } from 'lucide-react';
 import { cn } from '../../lib/utils';
@@ -8,6 +9,12 @@ import { ProjektDokumentKarte } from './ProjektDokumentKarte';
 /** Aufklappbare Gruppe (z. B. „Bilder“) mit Ablage per Ziehen und den Dokumentkarten. */
 interface DokumentGruppenKarteProps {
     label: string;
+    /** Kurze Beispiele neben dem Namen, z. B. „z. B. EN 1090, Werkstoffzeugnisse“. */
+    hinweis?: string;
+    /** Einträge aus `vorDateien`, die in der Ordnerzahl mitzählen. */
+    zusatzAnzahl?: number;
+    /** Eigener Bereich über den hochgeladenen Dateien, außerhalb der Ablage per Ziehen. */
+    vorDateien?: ReactNode;
     documents: ProjektDokument[];
     isExpanded: boolean;
     isUploading: boolean;
@@ -22,6 +29,9 @@ interface DokumentGruppenKarteProps {
 
 export function DokumentGruppenKarte({
     label,
+    hinweis,
+    zusatzAnzahl = 0,
+    vorDateien,
     documents,
     isExpanded,
     isUploading,
@@ -54,9 +64,12 @@ export function DokumentGruppenKarte({
                     )}
                     <FolderOpen className="w-5 h-5 text-rose-500" />
                     <span className="font-medium text-slate-900">{label}</span>
-                    <span className="text-sm text-slate-500">({documents.length})</span>
+                    <span className="text-sm text-slate-500">({documents.length + zusatzAnzahl})</span>
+                    {hinweis && <span className="text-sm text-slate-500">{hinweis}</span>}
                 </div>
             </button>
+
+            {isExpanded && vorDateien}
 
             {/* Content */}
             {isExpanded && (

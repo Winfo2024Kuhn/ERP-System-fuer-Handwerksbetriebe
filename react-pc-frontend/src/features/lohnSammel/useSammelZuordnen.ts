@@ -5,7 +5,7 @@ import { fehlerText } from '../../lib/apiFehler';
 import { useAktiveMitarbeiter } from '../mitarbeiter/aktiveMitarbeiter';
 import { pruefePdf } from '../../components/pdfDialog/pruefePdf';
 import { KI_LIEST_NOCH, monatOptionenNachtrag, vormonat, type MonatJahr } from '../mitarbeiter/lohnNachtragen';
-import { ersteSeite } from '../mitarbeiter/lohnSeiten';
+import { ersteSeite } from '../../lib/pdfSeiten';
 import { zeitraumAusVorschlag } from '../mitarbeiter/lohnVorschlag';
 import { ladeSammelVorschlag, speichereSammel, type SammelVorschlag } from './sammelApi';
 import { erfolgText, leereZeile, pruefeSammel, zeilenAusVorschlag, type SammelZeile } from './sammelZuordnung';

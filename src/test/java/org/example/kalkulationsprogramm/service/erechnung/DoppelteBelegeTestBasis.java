@@ -25,6 +25,8 @@ import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRe
 import org.example.kalkulationsprogramm.repository.LieferantReklamationRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.repository.LieferungRepository;
+import org.example.kalkulationsprogramm.repository.ZeugnisAufteilungRepository;
+import org.example.kalkulationsprogramm.repository.ZeugnisZeileRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.repository.WareneingangKontrolleRepository;
 import org.example.kalkulationsprogramm.repository.WareneingangVerlaufRepository;
@@ -79,6 +81,8 @@ abstract class DoppelteBelegeTestBasis {
     @Autowired WareneingangKontrolleRepository kontrollen;
     @Autowired WareneingangVerlaufRepository verlauf;
     @Autowired LieferungRepository lieferungen;
+    @Autowired ZeugnisAufteilungRepository zeugnisse;
+    @Autowired ZeugnisZeileRepository zeugnisZeilen;
     @Autowired MitarbeiterRepository mitarbeiterRepository;
     @Autowired PlatformTransactionManager transactionManager;
     @Autowired EntityManager em;
@@ -133,7 +137,7 @@ abstract class DoppelteBelegeTestBasis {
                 sperreRepository, belegDateien,
                 new WareneingangSchutz(kontrollen, geschaeftsdokumentRepository, lieferungen,
                         new WareneingangVerlaufBuch(verlauf)),
-                new ErsetzungUmzug(ersetzungen), ereignisse);
+                new ErsetzungUmzug(ersetzungen), zeugnisse, zeugnisZeilen, ereignisse);
     }
 
     /** Der Dienst hinter {@code /duplicates}, mit seinen echten {@code @Transactional}-Grenzen. */

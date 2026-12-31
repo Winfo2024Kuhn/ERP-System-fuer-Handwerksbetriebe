@@ -19,11 +19,12 @@ public interface BenachrichtigungErledigtRepository extends JpaRepository<Benach
     List<BenachrichtigungErledigt> findByBenutzerIdAndSchluesselIn(@Param("benutzerId") Long benutzerId,
             @Param("schluessel") Collection<String> schluessel);
 
-    /** Löscht alles vor {@code grenze} außer Schlüsseln, die auf eines der drei LIKE-Muster passen. */
+    /** Löscht alles vor {@code grenze} außer Schlüsseln, die auf eines der vier LIKE-Muster passen. */
     @Modifying
     @Query("DELETE FROM BenachrichtigungErledigt e WHERE e.erledigtAm < :grenze "
             + "AND e.schluessel NOT LIKE :behalten AND e.schluessel NOT LIKE :auchBehalten "
-            + "AND e.schluessel NOT LIKE :ebenfallsBehalten")
+            + "AND e.schluessel NOT LIKE :ebenfallsBehalten AND e.schluessel NOT LIKE :zusaetzlichBehalten")
     int deleteAelterAls(@Param("grenze") LocalDateTime grenze, @Param("behalten") String behalten,
-            @Param("auchBehalten") String auchBehalten, @Param("ebenfallsBehalten") String ebenfallsBehalten);
+            @Param("auchBehalten") String auchBehalten, @Param("ebenfallsBehalten") String ebenfallsBehalten,
+            @Param("zusaetzlichBehalten") String zusaetzlichBehalten);
 }

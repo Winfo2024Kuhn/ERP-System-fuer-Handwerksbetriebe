@@ -119,8 +119,8 @@ In der Lieferantenansicht, Reiter „Dokumente“, auf den Stift oben rechts an 
 - **Betrag:** den Steuersatz wählen (19 %, 7 %, 0 %) und einen Betrag eintragen, wahlweise brutto oder netto. Den anderen Betrag und die MwSt rechnet das Programm und zeigt sie darunter. Stehen mehrere Steuersätze auf der Rechnung (z. B. eine Vignette mit 22 % und 19 %), „Gemischt“ wählen und Netto und Brutto von der Rechnung abschreiben.
 - **Zahlung** (nur Rechnungen und Gutschriften): „Zahlbar in … Tagen“, das Datum dahinter rechnet das Programm ab dem Rechnungsdatum. Skonto in einer Zeile: Prozent und Tage, Betrag und letzter Tag stehen dahinter.
 - **Bereits bezahlt:** Haken setzen, dann „Bezahlt am“ (vorbelegt mit heute) und die Zahlungsart wählen. Der gezahlte Betrag ist das Brutto, mit „Mit Skonto bezahlt“ abzüglich Skonto. Nur wenn wirklich etwas anderes überwiesen wurde, über „Betrag weicht ab“ den Betrag eintragen.
-- **Zuordnung:** über „Projekt“ oder „Kostenstelle“ die Ziele wählen. Projekte stehen mit Nummer, Bauvorhaben und Kunde da, z. B. „2026/11/09600 – Handlauf Außenbereich (Mustermann)“. Ein Ziel bekommt 100 %, bei mehreren werden Prozent oder Euro eingetragen, das letzte bekommt den Rest. Bei Kostenstellen lassen sich die Kosten über mehrere Jahre verteilen. War die Rechnung nach Positionen aufgeteilt, steht das dort mit „Aufteilung bearbeiten“; mit „Nach Positionen …“ lässt sich jede Position einem Projekt zuordnen.
-- Bei Werkstoffzeugnissen stehen statt Betrag und Zuordnung Werkstoff, Charge und Abmessung.
+- **Zuordnung:** über „Projekt“ oder „Kostenstelle“ die Ziele wählen. Projekte stehen mit Nummer, Bauvorhaben und Kunde da, z. B. „2026/11/09600 – Handlauf Außenbereich (Mustermann)“. Ein Ziel bekommt 100 %, bei mehreren werden Prozent oder Euro eingetragen, das letzte bekommt den Rest. Bei Kostenstellen lassen sich die Kosten über mehrere Jahre verteilen. War die Rechnung nach Positionen aufgeteilt, steht das dort mit „Aufteilung bearbeiten“; mit „Nach Positionen …“ lässt sich jede Position einem Projekt zuordnen, auf Wunsch auch nach Menge auf mehrere.
+- Bei Werkstoffzeugnissen steht statt Betrag und Zuordnung, welche Zeugnisse in der PDF stecken, siehe unten.
 
 „Speichern“ sichert alle Angaben und die Zuordnung zusammen; eine Meldung bestätigt das. Was nicht angefasst wurde, bleibt genau so gespeichert, z. B. ein Zahlungsziel ohne Rechnungsdatum oder krumme Beträge. Wird eine bestehende Zuordnung ganz entfernt, steht das im Abschnitt, und beim Speichern fragt das Programm nach. Geht nur die Zuordnung schief, sagt eine Meldung das, die übrigen Angaben sind dann schon gespeichert. An der Karte steht die Zuordnung danach als „Fuhrpark 100 % · 29,51 €“.
 
@@ -129,6 +129,21 @@ Wurde die Rechnung beim Eingang als bezahlt markiert (Lieferant mit „Vorauskas
 **Schon freigegebene Rechnung:** Nummer, Datum, Beträge und die übrigen Rechnungsdaten darf nur noch ändern, wer Rechnungen genehmigen darf. Bei allen anderen meldet das Programm beim Speichern „Diese Rechnung ist schon freigegeben. …“ und speichert nichts; die Eingaben bleiben stehen. Die Zuordnung zu Projekten und Kostenstellen und „Bereits bezahlt“ gehen weiterhin.
 
 Es kann immer nur eine Person einen Beleg bearbeiten. Arbeitet gerade jemand daran, steht dort sein Name, und die Felder sind gesperrt.
+
+## Werkstoffzeugnis: mehrere Zeugnisse in einer PDF
+
+Schickt der Lieferant alle Zeugnisse in einer PDF, sucht die KI-Hilfe die Seiten zu jedem Zeugnis heraus. Die Original-PDF bleibt, wie sie ist. Im Fenster „Dokument bearbeiten“ steht je Zeugnis, auf welchen Seiten es liegt, welches Material darin steht und zu welcher Position auf Lieferschein und Rechnung es gehört. „Öffnen“ zeigt nur dieses eine Zeugnis.
+
+- **Zuordnung:** Passt genau eine Position, ordnet das Programm selbst zu. Passen mehrere, steht dort „Vorschlag“: die richtige anhaken und „Zuordnung speichern“, oder „Keine davon“. Steht darüber schon etwas unter „Schon zugeordnet“, bleibt das in beiden Fällen dabei. „Keine davon“ lässt sich mit „Rückgängig“ zurücknehmen. Nur wenn du die Zeile vorher selbst zugeordnet hattest, geht das nicht, dann fragt das Programm nach.
+- **Ändern:** „Position wechseln“ wählt eine andere Position, auch mehrere. „Entfernen“ löst die Zuordnung. „Automatisch zuordnen“ nimmt deine Auswahl zurück und lässt wieder das Programm suchen. Diese Änderungen werden sofort gespeichert.
+- **„Aufteilung bearbeiten“:** wenn die Seiten nicht stimmen oder eine Seite zu keinem Zeugnis gehört. Links stehen die Teile, rechts die Seiten. Teil anklicken, dann die Seiten anklicken oder als „1-2,4“ eintragen. Ein Teil lässt sich erst löschen, wenn sein Material in einem anderen Teil steht. Was du von Hand speicherst, überschreibt das Programm nicht mehr.
+- **Speichern klappt gerade nicht**, z. B. weil jemand anderes inzwischen gespeichert hat oder das Zeugnis noch gelesen wird: Der Grund steht oben im Fenster, deine Eingaben bleiben stehen. Prüf sie und speichere noch einmal, oder wähl „Eingaben verwerfen“.
+- **Das Zeugnis konnte nicht gelesen werden:** Die Glocke meldet es unter „Lieferanten“ als „Werkstoffzeugnisse prüfen“. „Zeugnis prüfen“ öffnet es direkt. Dort teilst du es über „Aufteilung bearbeiten“ von Hand auf und trägst das Material selbst ein.
+- **„Material hinzufügen“:** trägt Material von Hand ein, auch bei alten Zeugnissen oder wenn beim Lesen etwas fehlt. Das Zeugnis steht im Fenster daneben, so schreibst du die Werte einfach ab. Nur die Bezeichnung ist Pflicht. Mit Werkstoff, Abmessung und Charge findet das Programm die passende Position leichter. Was du selbst eingetragen hast, lässt sich über Stift und Papierkorb ändern und löschen, gelesenes Material nicht.
+- **Fenster schließen:** Hast du an der Aufteilung oder am Material etwas geändert, fragt das Programm vor dem Schließen „Änderungen verwerfen?“.
+- Fotos lassen sich nicht aufteilen, der Knopf ist dann gesperrt und nennt den Grund. Zeugnisse, die schon vor dieser Funktion da waren, bleiben ganz, dort gibt es den Knopf nicht.
+
+Über die Position kommt das Zeugnis von selbst ins Projekt, siehe [Werkstoffzeugnisse im Projekt](projekte.md#werkstoffzeugnisse-im-projekt).
 
 ## Rechnung, Lieferschein und Auftragsbestätigung verbinden
 

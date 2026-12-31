@@ -19,7 +19,6 @@ import java.util.Set;
 
 import org.example.kalkulationsprogramm.domain.DokumentGruppe;
 import org.example.kalkulationsprogramm.domain.Kunde;
-import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentProjektAnteil;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
@@ -55,8 +54,9 @@ import org.example.kalkulationsprogramm.repository.ZeitbuchungRepository;
 import org.example.kalkulationsprogramm.service.DateiSpeicherService;
 import org.example.kalkulationsprogramm.service.DokumentFreigabeService;
 import org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService;
-import org.example.kalkulationsprogramm.service.LieferantDokumentKette;
 import org.example.kalkulationsprogramm.service.nachkalkulation.Lieferantenanteile;
+import org.example.kalkulationsprogramm.service.wareneingang.InBloecken;
+import org.example.kalkulationsprogramm.service.zeugnis.ProjektBelegKetten;
 import org.example.kalkulationsprogramm.service.PdfAiExtractorService;
 import org.example.kalkulationsprogramm.service.dateistaende.DokumentStaende;
 import org.example.kalkulationsprogramm.service.erfolgsanalyse.ErfolgsanalyseAbfrage;
@@ -113,6 +113,7 @@ public class ProjektController {
     private final LieferantenRepository lieferantenRepository;
     private final LieferantDokumentProjektAnteilRepository lieferantDokumentProjektAnteilRepository;
     private final ProjektBelegkosten projektBelegkosten;
+    private final ProjektBelegKetten projektBelegKetten;
     private final LieferantGeschaeftsdokumentRepository lieferantGeschaeftsdokumentRepository;
     private final org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService lieferantDokumentZugriffService;
     private final ProjektNotizRepository projektNotizRepository;
@@ -507,6 +508,12 @@ public class ProjektController {
                 .filter(a -> a.getDokument() != null && sichtbar.contains(a.getDokument().getTyp()))
                 .toList();
         
+        Map<Long, List<LieferantDokumentProjektAnteil>> zuordnungen = InBloecken
+                .lade(anteile.stream().map(a -> a.getDokument().getId()).toList(),
+                        lieferantDokumentProjektAnteilRepository::findeZuDokumenten)
+                .stream().collect(java.util.stream.Collectors.groupingBy(a -> a.getDokument().getId()));
+        ProjektBelegKetten.Ketten ketten = projektBelegKetten.fuer(projektID, sichtbar);
+
         Map<Long, ProjektEingangsrechnungDto> dtoMap = new HashMap<>();
 
         // Map Anteile first (Priorität)
@@ -549,20 +556,10 @@ public class ProjektController {
                     dto.lieferantName = dok.getLieferant().getLieferantenname();
                 }
 
-                // PDF-URL: bevorzugt über Email-Attachment, Fallback über allgemeinen Download-Endpoint
-                if (dok.getAttachment() != null && dok.getAttachment().getEmail() != null && dok.getLieferant() != null) {
-                    var att = dok.getAttachment();
-                    dto.pdfUrl = "/api/lieferanten/" + dok.getLieferant().getId() +
-                            "/emails/" + att.getEmail().getId() +
-                            "/attachments/" + att.getId();
-                } else {
-                    dto.pdfUrl = "/api/lieferant-dokumente/" + dok.getId() + "/download";
-                }
+                dto.pdfUrl = ProjektBelegKetten.pdfUrl(dok);
 
                 // Alle Zuordnungen dieses Dokuments (alle Projekte + Kostenstellen)
-                List<LieferantDokumentProjektAnteil> alleDokAnteile = lieferantDokumentProjektAnteilRepository
-                        .findByDokumentIdEager(dok.getId());
-                dto.alleZuordnungen = alleDokAnteile.stream().map(a -> {
+                dto.alleZuordnungen = zuordnungen.getOrDefault(dok.getId(), List.of()).stream().map(a -> {
                     ProjektEingangsrechnungDto.AnteilDto ad = new ProjektEingangsrechnungDto.AnteilDto();
                     if (a.getProjekt() != null) {
                         ad.projektId = a.getProjekt().getId();
@@ -587,15 +584,9 @@ public class ProjektController {
                     return ad;
                 }).collect(java.util.stream.Collectors.toList());
 
-                // Dokumentenkette: alle Dokumente, die über Verknüpfungen zusammenhängen – auch
-                // über Umwege (Zeugnis am Lieferschein, weitere Lieferscheine an der AB). Nicht
-                // sichtbare Typen geben keine Metadaten preis.
-                List<LieferantDokument> kette = LieferantDokumentKette.sichtbar(dok, sichtbar);
-                dto.dokumentenKette = new java.util.ArrayList<>();
-                if (kette.size() > 1) {
-                    kette.forEach(chainDoc -> dto.dokumentenKette.add(toKetteRef(chainDoc)));
-                    dto.dokumentenKetteVerbindungen = LieferantDokumentKette.verbindungen(kette);
-                }
+                ProjektBelegKetten.Kette kette = ketten.zu(dok);
+                dto.dokumentenKette = kette.belege();
+                dto.dokumentenKetteVerbindungen = kette.verbindungen();
             }
             // Add to map - Key is GeschaeftsdokumentId (usually same as DocumentId)
             if (dto.geschaeftsdokumentId != null) {
@@ -606,30 +597,6 @@ public class ProjektController {
         List<ProjektEingangsrechnungDto> zeilen = new java.util.ArrayList<>(dtoMap.values());
         zeilen.addAll(projektBelegkosten.zeilen(projektID, token, authentication));
         return ResponseEntity.ok(zeilen);
-    }
-
-    private static ProjektEingangsrechnungDto.DokumentKetteRefDto toKetteRef(LieferantDokument chainDoc) {
-        ProjektEingangsrechnungDto.DokumentKetteRefDto ref = new ProjektEingangsrechnungDto.DokumentKetteRefDto();
-        ref.id = chainDoc.getId();
-        ref.typ = chainDoc.getTyp().name();
-        ref.dateiname = chainDoc.getEffektiverDateiname();
-        ref.eingangsDatum = chainDoc.getUploadDatum() != null ? chainDoc.getUploadDatum().toLocalDate() : null;
-        ref.ausgeblendet = chainDoc.isAusgeblendet();
-        if (chainDoc.getGeschaeftsdaten() != null) {
-            ref.dokumentNummer = chainDoc.getGeschaeftsdaten().getDokumentNummer();
-            ref.dokumentDatum = chainDoc.getGeschaeftsdaten().getDokumentDatum();
-            ref.betragNetto = chainDoc.getGeschaeftsdaten().getBetragNetto();
-            ref.betragBrutto = chainDoc.getGeschaeftsdaten().getBetragBrutto();
-        }
-        if (chainDoc.getAttachment() != null && chainDoc.getAttachment().getEmail() != null && chainDoc.getLieferant() != null) {
-            var att = chainDoc.getAttachment();
-            ref.pdfUrl = "/api/lieferanten/" + chainDoc.getLieferant().getId() +
-                    "/emails/" + att.getEmail().getId() +
-                    "/attachments/" + att.getId();
-        } else {
-            ref.pdfUrl = "/api/lieferant-dokumente/" + chainDoc.getId() + "/download";
-        }
-        return ref;
     }
 
     // Sendbare Dokumente (Rechnung/Anfrage/Auftragsbestätigung/Zeichnung) für

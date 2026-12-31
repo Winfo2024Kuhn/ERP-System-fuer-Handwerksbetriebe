@@ -48,6 +48,17 @@ class OpenEntityManagerInViewConfigTest {
         assertThat(greiftBei(osiv, "/api/telefon/live")).isFalse();
     }
 
+    /** Sonst hielte die Anfrage ihre Datenbankverbindung, solange die PDF geschnitten und ausgeliefert wird. */
+    @Test
+    void zeugnisPdfsLaufenOhneOpenInView() {
+        MappedInterceptor osiv = (MappedInterceptor) registriere(mock(EntityManagerFactory.class)).alle().get(0);
+
+        assertThat(greiftBei(osiv, "/api/werkstoffzeugnisse/projekt/7/pdf")).isFalse();
+        assertThat(greiftBei(osiv, "/api/werkstoffzeugnisse/teile/7/pdf")).isFalse();
+        assertThat(greiftBei(osiv, "/api/werkstoffzeugnisse/7/pdf")).isFalse();
+        assertThat(greiftBei(osiv, "/api/werkstoffzeugnisse/projekt/7")).isTrue();
+    }
+
     @Test
     void normaleEndpunkteBehaltenOpenInView() {
         MappedInterceptor osiv = (MappedInterceptor) registriere(mock(EntityManagerFactory.class)).alle().get(0);

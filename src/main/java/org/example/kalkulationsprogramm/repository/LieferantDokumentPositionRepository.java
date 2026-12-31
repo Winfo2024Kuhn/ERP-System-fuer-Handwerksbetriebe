@@ -52,12 +52,17 @@ public interface LieferantDokumentPositionRepository extends JpaRepository<Liefe
 
     /**
      * Positionen eines Dokuments in Belegreihenfolge, mit Projekt samt Kunde (Anzeige „Nummer –
-     * Bauvorhaben (Kunde)“), Kostenstelle und Bezug der Nebenkosten.
+     * Bauvorhaben (Kunde)“), Kostenstelle, Teilmengen und Bezug der Nebenkosten. Beide Listen in einer Abfrage sind
+     * unschädlich: Teilmengen hat nur Ware, einen Bezug nur Nebenkosten.
      */
     @Query("SELECT p FROM LieferantDokumentPosition p "
             + "LEFT JOIN FETCH p.projekt pr "
             + "LEFT JOIN FETCH pr.kundenId "
             + "LEFT JOIN FETCH p.kostenstelle "
+            + "LEFT JOIN FETCH p.teilziele tz "
+            + "LEFT JOIN FETCH tz.projekt tp "
+            + "LEFT JOIN FETCH tp.kundenId "
+            + "LEFT JOIN FETCH tz.kostenstelle "
             + "LEFT JOIN FETCH p.bezugPositionIds "
             + "WHERE p.geschaeftsdokument.id = :geschaeftsdokumentId "
             + "ORDER BY p.positionNr")
@@ -69,6 +74,10 @@ public interface LieferantDokumentPositionRepository extends JpaRepository<Liefe
             + "LEFT JOIN FETCH p.projekt pr "
             + "LEFT JOIN FETCH pr.kundenId "
             + "LEFT JOIN FETCH p.kostenstelle "
+            + "LEFT JOIN FETCH p.teilziele tz "
+            + "LEFT JOIN FETCH tz.projekt tp "
+            + "LEFT JOIN FETCH tp.kundenId "
+            + "LEFT JOIN FETCH tz.kostenstelle "
             + "LEFT JOIN FETCH p.bezugPositionIds "
             + "WHERE p.geschaeftsdokument.id IN :geschaeftsdokumentIds "
             + "ORDER BY p.geschaeftsdokument.id, p.positionNr")
@@ -92,11 +101,23 @@ public interface LieferantDokumentPositionRepository extends JpaRepository<Liefe
     @Query("DELETE FROM LieferantDokumentPosition p WHERE p.geschaeftsdokument.id = :geschaeftsdokumentId")
     int deleteByGeschaeftsdokumentId(@Param("geschaeftsdokumentId") Long geschaeftsdokumentId);
 
-    /** Löscht die Positionsaufteilung (z. B. wenn wieder nach Prozent/Betrag aufgeteilt wird). */
+    /** Löscht die Positionsaufteilung samt Teilmengen (z. B. wenn wieder nach Prozent/Betrag aufgeteilt wird). */
+    default void entferneZuordnungen(Long geschaeftsdokumentId) {
+        loescheTeilziele(geschaeftsdokumentId);
+        leereZiele(geschaeftsdokumentId);
+    }
+
+    /** Nur über {@link #entferneZuordnungen}. */
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM LieferantDokumentPositionZiel z WHERE z.position.id IN ("
+            + "SELECT p.id FROM LieferantDokumentPosition p WHERE p.geschaeftsdokument.id = :geschaeftsdokumentId)")
+    int loescheTeilziele(@Param("geschaeftsdokumentId") Long geschaeftsdokumentId);
+
+    /** Nur über {@link #entferneZuordnungen}. */
     @Modifying(flushAutomatically = true)
     @Query("UPDATE LieferantDokumentPosition p SET p.projekt = null, p.kostenstelle = null "
             + "WHERE p.geschaeftsdokument.id = :geschaeftsdokumentId")
-    int entferneZuordnungen(@Param("geschaeftsdokumentId") Long geschaeftsdokumentId);
+    int leereZiele(@Param("geschaeftsdokumentId") Long geschaeftsdokumentId);
 
     /**
      * Geschäftsdokumente mit KI-Antwort, aber ohne gespeicherte Positionen – für den

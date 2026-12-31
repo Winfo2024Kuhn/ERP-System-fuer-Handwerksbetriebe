@@ -7,7 +7,7 @@ import { designPruefung } from './hilfen/design';
  * Werkstoffzeugnis als Lieferanten-Dokumenttyp und die Suche nach Positionen
  * („Flachstahl“ findet Zeugnis, Lieferschein, Rechnung):
  *  - Lieferant → Reiter „Dokumente“: Typ-Filter, Browser-Suche sofort,
- *    Positionssuche verzögert, Trefferzeile, Zeugnis-Detail mit Positionen.
+ *    Positionssuche verzögert, Trefferzeile (Inhalt eines Zeugnisses: `werkstoffzeugnisse.spec.ts`).
  *  - Projektmanagement → Dokumente → Eingang: Filter und Trefferzeile.
  * /api ist vollständig gestubbt, nur Fantasienamen (DSGVO).
  */
@@ -23,11 +23,6 @@ const TREFFER_TEXT = 'Flachstahl 50x5 · S235JR · Charge 123456 · 12 Stück';
 function json(route: Route, body: unknown, status = 200) {
     return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 }
-
-const MINI_PDF = Buffer.from(
-    '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n' +
-    '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Size 4/Root 1 0 R>>\n%%EOF',
-);
 
 function dokument(id: number, typ: string, nummer: string, datum: string, geschaeftsdaten: Record<string, unknown> = {}) {
     return {
@@ -56,19 +51,6 @@ const LIEFERANT = {
     dokumente: DOKUMENTE,
 };
 
-function zeugnisPosition(id: number, bezeichnung: string, werkstoff: string, charge: string, abmessung: string, menge: number) {
-    return {
-        id, positionNr: id, positionsArt: 'WARE', externeArtikelnummer: null, bezeichnung, menge, mengeneinheit: 'Stück',
-        einzelpreis: null, preiseinheit: null, gesamtpreisNetto: null, projektId: null, projektName: null,
-        kostenstelleId: null, kostenstelleName: null, werkstoff, charge, abmessung,
-    };
-}
-
-function lockDto() {
-    const jetzt = new Date().toISOString();
-    return { status: 'ACQUIRED', holderUserId: 1, holderDisplayName: 'Max Mustermann', acquiredAt: jetzt, lastHeartbeatAt: jetzt };
-}
-
 interface Mitschrift {
     positionssuche: string[];
     eingang: URLSearchParams[];
@@ -96,24 +78,6 @@ async function stubApi(page: Page): Promise<Mitschrift> {
                 ]);
             }
             return json(route, []);
-        }
-        if (/\/dokumente\/\d+\/download$/.test(pfad)) {
-            return route.fulfill({ status: 200, contentType: 'application/pdf', body: MINI_PDF });
-        }
-        if (pfad === `/api/bestellungen-uebersicht/positionen/${ZEUGNIS_ALLEIN_ID}`) {
-            return json(route, {
-                geschaeftsdokumentId: ZEUGNIS_ALLEIN_ID, dokumentTyp: 'WERKSTOFFZEUGNIS', auslesbar: true,
-                betragNetto: null, betragBrutto: null, summePositionen: null, abweichung: null, abweichungAuffaellig: false,
-                nachPositionenAufgeteilt: false,
-                positionen: [
-                    zeugnisPosition(1, 'Flachstahl 50x5', 'S235JR', '123456', '50 x 5', 12),
-                    zeugnisPosition(2, 'Rundrohr 33,7x2,6', 'S355J2H', '778899', '33,7 x 2,6', 6),
-                ],
-            });
-        }
-        if (pfad.startsWith('/api/datensatz-locks/')) {
-            if (request.method() === 'DELETE') return route.fulfill({ status: 204, body: '' });
-            return json(route, lockDto());
         }
         if (pfad === '/api/dokumentuebersicht/eingang') {
             mitschrift.eingang.push(url.searchParams);
@@ -209,23 +173,6 @@ test.describe('Werkstoffzeugnis – Lieferanten-Dokumente', () => {
         await suche.fill('RE-2026-9');
         await zweiteAntwort;
         await expect(hinweis).toHaveCount(1);
-    });
-
-    test('Zeugnis öffnen zeigt Erzeugnisse mit Werkstoff, Charge und Abmessung', async ({ page }, testInfo) => {
-        await stubApi(page);
-        await stubbeOffeneArtikelnummern(page);
-        await page.goto(`/lieferanten?lieferantId=${LIEFERANT_ID}&tab=dokumente`);
-        await page.getByRole('button', { name: /^WZ-2026-80/ }).click();
-        const dialog = page.getByRole('dialog', { name: 'Dokument bearbeiten' });
-        await expect(dialog).toBeVisible();
-
-        const tabelle = dialog.getByRole('table');
-        await expect(tabelle.getByRole('columnheader')).toHaveText(['Erzeugnis', 'Werkstoff', 'Charge', 'Abmessung', 'Menge']);
-        await expect(tabelle.getByRole('row', { name: /Flachstahl 50x5/ })).toContainText('S235JR');
-        await expect(tabelle.getByRole('row', { name: /Flachstahl 50x5/ })).toContainText('123456');
-        await expect(tabelle.getByRole('row', { name: /Rundrohr/ })).toContainText('6 Stück');
-        await expect(dialog.getByText('Beträge')).toHaveCount(0);
-        await designPruefung(page, testInfo, 'werkstoffzeugnis-detail', { primaerAktion: dialog.getByRole('button', { name: 'Speichern' }) });
     });
 });
 

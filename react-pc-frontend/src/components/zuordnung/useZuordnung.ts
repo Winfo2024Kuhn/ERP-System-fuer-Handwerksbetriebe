@@ -81,7 +81,7 @@ export function useZuordnung({ id, istBeleg, onGespeichert }: Optionen) {
 
     /** Bei genau einem Ziel bekommen im Positionsmodus alle offenen Positionen dieses Ziel. */
     const wechsleModus = (neu: ZuordnungsModus) => {
-        if (neu === 'positionen' && anteile.length === 1 && Object.keys(positionen.zuweisungen).length === 0) {
+        if (neu === 'positionen' && anteile.length === 1 && positionen.anzahlOffen === positionen.anzahlWare) {
             positionen.weiseOffeneZu(zielSchluessel(anteile[0]));
         }
         setModus(neu);

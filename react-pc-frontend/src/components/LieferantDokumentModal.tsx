@@ -2,7 +2,7 @@ import { AlertCircle, CheckCircle, Eye, RefreshCw, X } from "lucide-react";
 import { Button } from "./ui/button";
 import { cn } from "../lib/utils";
 import type { LieferantDokument } from "../types";
-import { ZeugnisPositionen } from "./ZeugnisPositionen";
+import { ZeugnisAnsicht } from "../features/zeugnisse/ZeugnisAnsicht";
 import { useDokumentSperre } from "../features/lieferanten/dokument/useDokumentSperre";
 import { DokumentSperrLeiste } from "../features/lieferanten/dokument/DokumentSperrLeiste";
 import { useDokumentVorschau } from "../features/lieferanten/dokument/useDokumentVorschau";
@@ -129,7 +129,7 @@ export default function LieferantDokumentModal({ isOpen, onClose, dokument, lief
                                         gespeicherteZahlungsart={dokument.geschaeftsdaten?.zahlungsart}
                                     />
                                 )}
-                                {dokument.typ === "WERKSTOFFZEUGNIS" && <ZeugnisPositionen dokumentId={dokument.id} />}
+                                {dokument.typ === "WERKSTOFFZEUGNIS" && <ZeugnisAnsicht dokumentId={dokument.id} gesperrt={formGesperrt} />}
                                 {zuordnungAktiv && (
                                     <ZuordnungAbschnitt
                                         zuordnung={zuordnung}

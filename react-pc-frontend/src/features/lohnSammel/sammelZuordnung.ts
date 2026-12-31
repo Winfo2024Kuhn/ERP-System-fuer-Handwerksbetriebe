@@ -4,7 +4,7 @@
  */
 import { monatsName } from '../../lib/datum';
 import { bruttolohnEntwurf, pruefeBruttolohn, type MonatJahr } from '../mitarbeiter/lohnNachtragen';
-import { pruefeSeiten, seitenNummern } from '../mitarbeiter/lohnSeiten';
+import { pruefeSeiten, seitenNummern } from '../../lib/pdfSeiten';
 import type { SammelVorschlag, SammelZuordnung } from './sammelApi';
 
 /** Eine Zeile der Zuordnungsliste, Werte wie im Formular (Text). */

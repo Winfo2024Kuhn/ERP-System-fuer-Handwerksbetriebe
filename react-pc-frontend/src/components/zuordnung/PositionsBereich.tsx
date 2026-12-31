@@ -1,6 +1,7 @@
 import { PositionsAufteilung, type AufteilungsZiel } from './PositionsAufteilung';
 import { PositionsZielZeile } from './PositionsZielZeile';
 import { zielSchluessel } from './positionen';
+import { anzahlJeZiel } from './teilmengen';
 import type { Zuordnung } from './useZuordnung';
 import { zielFarbe } from './zielFarben';
 import { zielAnzeige } from './zuordnungAnteile';
@@ -10,8 +11,7 @@ export function PositionsBereich({ zuordnung, onProjektHinzufuegen }: { zuordnun
     const { anteile, positionen, jahr, aendern, entfernen } = zuordnung;
     const ziele = anteile.map((anteil, index) => ({ anteil, schluessel: zielSchluessel(anteil), name: zielAnzeige(anteil), farbe: zielFarbe(anteil.farbIndex ?? index) }));
     const vorschauJeZiel = new Map((positionen.vorschau?.ziele ?? []).map(z => [zielSchluessel(z), z]));
-    const anzahlJeZiel = new Map<string, number>();
-    for (const ziel of Object.values(positionen.zuweisungen)) anzahlJeZiel.set(ziel, (anzahlJeZiel.get(ziel) ?? 0) + 1);
+    const anzahl = anzahlJeZiel(positionen.zuweisungen, positionen.aufteilungen);
 
     return (
         <PositionsAufteilung
@@ -24,7 +24,7 @@ export function PositionsBereich({ zuordnung, onProjektHinzufuegen }: { zuordnun
                     name={name}
                     istKostenstelle={anteil.kostenstelleId != null}
                     farbe={farbe}
-                    anzahlPositionen={anzahlJeZiel.get(schluessel) ?? 0}
+                    anzahlPositionen={anzahl.get(schluessel) ?? 0}
                     vorschau={vorschauJeZiel.get(schluessel)}
                     beschreibung={anteil.beschreibung}
                     streckungJahre={anteil.streckungJahre ?? 1}

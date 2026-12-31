@@ -19,7 +19,8 @@ import org.example.kalkulationsprogramm.domain.PositionsArt;
  *
  * <p>Regeln:
  * <ul>
- * <li>Jede Warenposition gehört genau einem Ziel.</li>
+ * <li>Eine Warenposition gehört einem Ziel oder teilt sich nach Menge auf mehrere. Der Preis teilt sich mit,
+ * ungerundet; gerundet wird erst am Ende.</li>
  * <li>Gehört eine Nebenkosten- oder Rabattzeile zu bestimmten Warenpositionen
  * („Legierungszuschlag zu Pos. 3“), landet sie nur bei deren Zielen – bei
  * mehreren nach deren Warenwert (Issue #242). Haben diese Positionen kein Ziel
@@ -57,19 +58,25 @@ public final class PositionsAufteilung {
         }
     }
 
+    /** Diese Menge einer Position geht an das Ziel; {@code menge} zählt nur bei mehreren Teilen. */
+    public record Teil(Ziel ziel, BigDecimal menge) {
+    }
+
     /**
-     * Eine Position mit ihrem gewählten Ziel ({@code null} = nicht zugeordnet).
+     * Eine Position mit ihren gewählten Zielen.
      *
+     * @param teile leer = nicht zugeordnet, einer = ganz, mehrere = nach Menge
      * @param bezug nur bei Nebenkosten/Rabatten: IDs der Warenpositionen, zu denen die Zeile
      *              gehört; leer = gilt für alle
      */
-    public record Eingabe(Long id, PositionsArt art, BigDecimal gesamtpreisNetto, Ziel ziel, Set<Long> bezug) {
+    public record Eingabe(Long id, PositionsArt art, BigDecimal gesamtpreisNetto, List<Teil> teile, Set<Long> bezug) {
         public Eingabe {
+            teile = teile == null ? List.of() : List.copyOf(teile);
             bezug = bezug == null ? Set.of() : Set.copyOf(bezug);
         }
 
         public Eingabe(PositionsArt art, BigDecimal gesamtpreisNetto, Ziel ziel) {
-            this(null, art, gesamtpreisNetto, ziel, Set.of());
+            this(null, art, gesamtpreisNetto, ziel == null ? List.of() : List.of(new Teil(ziel, null)), Set.of());
         }
 
         boolean istWare() {
@@ -78,6 +85,19 @@ public final class PositionsAufteilung {
 
         BigDecimal wert() {
             return gesamtpreisNetto != null ? gesamtpreisNetto : BigDecimal.ZERO;
+        }
+
+        /** Der Preis je Ziel, bei mehreren nach Menge. */
+        Map<Ziel, BigDecimal> wertJeZiel() {
+            Map<Ziel, BigDecimal> werte = new LinkedHashMap<>();
+            if (teile.size() == 1) {
+                werte.put(teile.getFirst().ziel(), wert());
+                return werte;
+            }
+            BigDecimal gesamt = teile.stream().map(Teil::menge).reduce(BigDecimal.ZERO, BigDecimal::add);
+            teile.forEach(t -> werte.merge(t.ziel(), wert().multiply(t.menge(), GENAU).divide(gesamt, GENAU),
+                    BigDecimal::add));
+            return werte;
         }
     }
 
@@ -115,11 +135,11 @@ public final class PositionsAufteilung {
                 nebenkostenZeilen.add(p);
                 continue;
             }
-            if (p.ziel() == null) {
+            if (p.teile().isEmpty()) {
                 nichtZugeordnet++;
                 continue;
             }
-            warenwerte.merge(p.ziel(), p.wert(), BigDecimal::add);
+            p.wertJeZiel().forEach((ziel, wert) -> warenwerte.merge(ziel, wert, BigDecimal::add));
             warenwert = warenwert.add(p.wert());
             if (p.id() != null) {
                 zugeordneteWare.put(p.id(), p);
@@ -165,6 +185,7 @@ public final class PositionsAufteilung {
                     .add(rest.multiply(warenAnteil, GENAU));
             belegAnteile.add(netto.signum() != 0 ? nettoJeZiel.divide(netto, GENAU) : warenAnteil);
         }
+        List<BigDecimal> warenBetraege = verteile(warenwert, warenAnteile);
         List<BigDecimal> nettoBetraege = verteile(netto, belegAnteile);
         List<BigDecimal> bruttoBetraege = verteile(brutto, belegAnteile);
 
@@ -172,7 +193,7 @@ public final class PositionsAufteilung {
         for (int i = 0; i < zielListe.size(); i++) {
             Ziel z = zielListe.get(i);
             BigDecimal betrag = z.istKostenstelle() ? nettoBetraege.get(i) : bruttoBetraege.get(i);
-            ergebnis.add(new ZielBetrag(z, warenwerte.get(z), warenAnteile.get(i).setScale(4, RoundingMode.HALF_UP),
+            ergebnis.add(new ZielBetrag(z, warenBetraege.get(i), warenAnteile.get(i).setScale(4, RoundingMode.HALF_UP),
                     nettoBetraege.get(i), bruttoBetraege.get(i), betrag,
                     gebunden.getOrDefault(z, BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP)));
         }
@@ -185,7 +206,7 @@ public final class PositionsAufteilung {
         for (Long id : bezug) {
             Eingabe ware = zugeordneteWare.get(id);
             if (ware != null) {
-                basis.merge(ware.ziel(), ware.wert(), BigDecimal::add);
+                ware.wertJeZiel().forEach((ziel, wert) -> basis.merge(ziel, wert, BigDecimal::add));
             }
         }
         return basis;

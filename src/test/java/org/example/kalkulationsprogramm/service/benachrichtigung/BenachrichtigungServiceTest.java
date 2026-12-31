@@ -89,6 +89,7 @@ class BenachrichtigungServiceTest {
 
     @org.mockito.Mock private LangeKrankheitBenachrichtigungen langeKrankheitBenachrichtigungen;
     @org.mockito.Mock private OrganigrammBenachrichtigungen organigrammBenachrichtigungen;
+    @Mock private ZeugnisBenachrichtigungen zeugnisBenachrichtigungen;
     private BenachrichtigungService service;
 
     @org.junit.jupiter.api.BeforeEach
@@ -110,6 +111,7 @@ class BenachrichtigungServiceTest {
                 new LieferantenBenachrichtigungen(lieferantDokumentRepository, lieferantReklamationRepository,
                         org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.WareneingangKontrolleRepository.class)),
                 org.mockito.Mockito.mock(BankverbindungBenachrichtigungen.class),
+                zeugnisBenachrichtigungen,
                 new FreigabeBenachrichtigungen(dokumentFreigabeRepository, ausgangsGeschaeftsDokumentRepository,
                         anfrageDokumentRepository, anfrageRepository),
                 zeitenBenachrichtigungen, ehegattengehaltBenachrichtigungen, meinUrlaubBenachrichtigungen, frontendUserProfileService,
@@ -131,6 +133,16 @@ class BenachrichtigungServiceTest {
                 .doesNotContain("URLAUBSANTRAEGE", "ZEITEN_AUTO_BEENDET", "MONATSABSCHLUSS")
                 .contains("TERMINE", "MEIN_URLAUB"); // eigene Anträge braucht kein Zeiterfassungs-Recht
         org.assertj.core.api.Assertions.assertThat(BenachrichtigungService.KATEGORIEN).contains("MEIN_URLAUB");
+    }
+
+    @Test
+    void werkstoffzeugnisseNurMitRecht() {
+        var auth = org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated("max", null, List.of());
+        org.assertj.core.api.Assertions.assertThat(service.quellen(1L, auth)).extracting(q -> q.typ())
+                .doesNotContain("WERKSTOFFZEUGNISSE_PRUEFEN");
+        given(zeugnisBenachrichtigungen.darfSehen(auth)).willReturn(true);
+        org.assertj.core.api.Assertions.assertThat(service.quellen(1L, auth)).extracting(q -> q.typ())
+                .contains("WERKSTOFFZEUGNISSE_PRUEFEN");
     }
 
     @Test

@@ -11,6 +11,8 @@ import { StaendeHochladenDialog } from './projektDokumente/staende/StaendeHochla
 import { useStaendeFrage } from './projektDokumente/staende/useStaendeFrage';
 import { LADEFEHLER_DOKUMENTE, useProjektDokumente } from './projektDokumente/useProjektDokumente';
 import { VerbindungsHinweis } from './ui/lade-anzeige';
+import { ProjektZeugnisse } from '../features/zeugnisse/ProjektZeugnisse';
+import { useProjektZeugnisse } from '../features/zeugnisse/useProjektZeugnisse';
 
 interface DocumentManagerProps {
     projektId?: number;
@@ -24,6 +26,7 @@ interface DocumentManagerProps {
  */
 export default function DocumentManager({ projektId, anfrageId, className }: DocumentManagerProps) {
     const { documents, loading, fehler, neuLaden, uploadingGroups, deletingIds, hochladen, loeschen, merkeStaende } = useProjektDokumente({ projektId, anfrageId });
+    const zeugnisse = useProjektZeugnisse(projektId ?? null);
     const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
     const [previewDoc, setPreviewDoc] = useState<ProjektDokument | null>(null);
 
@@ -72,10 +75,14 @@ export default function DocumentManager({ projektId, anfrageId, className }: Doc
 
     return (
         <div className={cn("space-y-4", className)}>
-            {DOKUMENT_GRUPPEN.map(({ value: gruppe, label }) => (
+            {DOKUMENT_GRUPPEN.map(({ value: gruppe, label, hinweis }) => (
                 <DokumentGruppenKarte
                     key={gruppe}
                     label={label}
+                    hinweis={hinweis}
+                    zusatzAnzahl={gruppe === 'DOKUMENTATION_1090' ? zeugnisse.liste.gesamt : 0}
+                    vorDateien={gruppe === 'DOKUMENTATION_1090' && projektId != null && zeugnisse.sichtbar
+                        ? <ProjektZeugnisse stand={zeugnisse} projektId={projektId} /> : undefined}
                     documents={groupedDocuments[gruppe] || []}
                     isExpanded={expandedGroups.has(gruppe)}
                     isUploading={uploadingGroups.has(gruppe)}

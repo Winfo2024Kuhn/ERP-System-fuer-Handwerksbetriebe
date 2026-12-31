@@ -421,4 +421,95 @@ class LieferantDokumentZuordnungServiceTest {
         assertThat(LieferantDokumentZuordnungService.istAuffaellig(new BigDecimal("15"), new BigDecimal("1000"))).isTrue();
         assertThat(LieferantDokumentZuordnungService.istAuffaellig(null, null)).isFalse();
     }
+
+    @Nested
+    class NachMengeGeteilt {
+
+        private DokumentPositionenDto.PositionsZiel geteilt(long id, DokumentPositionenDto.Teilmenge... teile) {
+            return new PositionsZiel(id, null, null, null, List.of(teile));
+        }
+
+        private DokumentPositionenDto.Teilmenge projekt(long id, String menge) {
+            return new DokumentPositionenDto.Teilmenge(id, null, new BigDecimal(menge));
+        }
+
+        private List<LieferantDokumentPosition> rechnungMitMengen() {
+            List<LieferantDokumentPosition> positionen = rechnungMitFracht();
+            positionen.get(0).setMenge(new BigDecimal("10.000"));
+            positionen.get(0).setMengeneinheit("Stk");
+            return positionen;
+        }
+
+        private void lehntAb(String meldung, PositionsZiel ziel) {
+            assertThatThrownBy(() -> service.vorschau(10L, List.of(ziel, new PositionsZiel(2L, 1L, null, null))))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessage(meldung);
+        }
+
+        @Test
+        void speichertTeilmengenUndDenBelegbetrag() {
+            var positionen = rechnungMitMengen();
+
+            service.speichereNachPositionen(10L, request(geteilt(1, projekt(1, "3"), projekt(2, "7")),
+                    new PositionsZiel(2L, null, 9L, null)), null);
+
+            assertThat(positionen.get(0).getProjekt()).isNull();
+            assertThat(positionen.get(0).zielanteile()).extracting(z -> z.projektId() + ":" + z.menge())
+                    .containsExactlyInAnyOrder("1:3", "2:7");
+            assertThat(positionen.get(1).getKostenstelle()).isSameAs(lager);
+            var uebersicht = service.positionsUebersicht(10L);
+            assertThat(uebersicht.nachPositionenAufgeteilt()).isTrue();
+            assertThat(uebersicht.positionen().get(0).projektId()).isNull();
+            assertThat(uebersicht.positionen().get(0).aufteilung())
+                    .extracting(DokumentPositionenDto.PositionsAnteil::projektName)
+                    .containsExactlyInAnyOrder("BV Mustermann", "BV Musterfrau");
+            assertThat(uebersicht.positionen().get(1).aufteilung()).isEmpty();
+        }
+
+        @Test
+        void einZielMitGanzerMengeStehtDirektAnDerPosition() {
+            var positionen = rechnungMitMengen();
+
+            service.speichereNachPositionen(10L, request(geteilt(1, projekt(1, "10")),
+                    new PositionsZiel(2L, 1L, null, null)), null);
+
+            assertThat(positionen.get(0).getProjekt()).isSameAs(projektA);
+            assertThat(service.positionsUebersicht(10L).positionen().get(0).aufteilung()).isEmpty();
+        }
+
+        @Test
+        void prueftDieTeilmengen() {
+            rechnungMitMengen();
+
+            lehntAb("Die Teilmengen müssen zusammen 10 Stk ergeben.", geteilt(1, projekt(1, "3"), projekt(2, "6.999")));
+            lehntAb("Jede Teilmenge muss größer als 0 sein.", geteilt(1, projekt(1, "0"), projekt(2, "10")));
+            lehntAb("Eine Teilmenge darf höchstens drei Nachkommastellen haben.",
+                    geteilt(1, projekt(1, "3.0001"), projekt(2, "6.9999")));
+            lehntAb("Jedes Projekt und jede Kostenstelle darf bei einer Position nur einmal vorkommen.",
+                    geteilt(1, projekt(1, "3"), projekt(1, "7")));
+            lehntAb("Eine Teilmenge gehört entweder zu einem Projekt oder zu einer Kostenstelle.",
+                    geteilt(1, new DokumentPositionenDto.Teilmenge(1L, 9L, BigDecimal.TEN)));
+            lehntAb("Diese Position hat keine Menge und lässt sich nicht teilen.",
+                    geteilt(2, projekt(1, "1"), projekt(2, "1")));
+            lehntAb("Nur Warenpositionen lassen sich nach Menge teilen.", geteilt(3, projekt(1, "1")));
+            lehntAb("Eine Position hat entweder ein Ziel oder Teilmengen.",
+                    new PositionsZiel(1L, 1L, null, null, List.of(projekt(2, "10"))));
+        }
+
+        @Test
+        void geteilteGutschriftBleibtInDerSummeGenau() {
+            var positionen = rechnungMitMengen();
+            gd.getDokument().setTyp(LieferantDokumentTyp.GUTSCHRIFT);
+            gd.setBetragNetto(new BigDecimal("-1100.00"));
+            gd.setBetragBrutto(new BigDecimal("-1309.00"));
+            positionen.forEach(p -> p.setGesamtpreisNetto(p.getGesamtpreisNetto().negate()));
+            positionen.get(0).setMenge(new BigDecimal("-10"));
+
+            var vorschau = service.vorschau(10L, List.of(geteilt(1, projekt(1, "3.333"), projekt(2, "6.667")),
+                    new PositionsZiel(2L, 1L, null, null)));
+
+            assertThat(vorschau.speicherbar()).isTrue();
+            assertThat(vorschau.ziele().stream().map(DokumentPositionenDto.ZielBetrag::betragBrutto)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add)).isEqualByComparingTo("1309.00");
+        }
+    }
 }

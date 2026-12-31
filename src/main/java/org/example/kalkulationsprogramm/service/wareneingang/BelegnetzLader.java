@@ -25,13 +25,31 @@ class BelegnetzLader {
     /** Mit den Lieferungen dieser Rechnungen und ihrer Bestellung und den anderen Rechnungen darüber. */
     Belegnetz zuRechnungen(Collection<Long> rechnungIds) {
         Belegnetz netz = beginne(rechnungIds);
+        ladeLieferungenUndRechnungen(netz);
+        return mitErsetzungen(netz);
+    }
+
+    /** Mit den Lieferungen, Bestellungen und Rechnungen dieser Werkstoffzeugnisse. */
+    Belegnetz zuZeugnissen(Collection<Long> zeugnisIds) {
+        return zuRechnungen(zeugnisIds);
+    }
+
+    /** Wie {@link #zuRechnungen}, dazu die Werkstoffzeugnisse daran mit allen ihren Belegen. */
+    Belegnetz zeugnisseZuRechnungen(Collection<Long> rechnungIds) {
+        Belegnetz netz = beginne(rechnungIds);
+        ladeLieferungenUndRechnungen(netz);
+        erweitere(netz, LieferantDokumentTyp.WERKSTOFFZEUGNIS);
+        ladeLieferungenUndRechnungen(netz);
+        return mitErsetzungen(netz);
+    }
+
+    private void ladeLieferungenUndRechnungen(Belegnetz netz) {
         erweitere(netz, LieferantDokumentTyp.LIEFERSCHEIN);
         ladeBestellungen(netz);
         erweitere(netz, LieferantDokumentTyp.LIEFERSCHEIN);
         erweitere(netz, LieferantDokumentTyp.RECHNUNG);
         // Die anderen Rechnungen können eigene Lieferscheine haben, die nicht an dieser Bestellung hängen.
         erweitere(netz, LieferantDokumentTyp.LIEFERSCHEIN);
-        return mitErsetzungen(netz);
     }
 
     /** Mit den Rechnungen, die zu diesen Lieferungen gehören können. */

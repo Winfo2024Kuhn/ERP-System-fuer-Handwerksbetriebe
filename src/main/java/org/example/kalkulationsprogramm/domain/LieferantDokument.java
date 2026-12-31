@@ -23,6 +23,7 @@ import java.util.Set;
 @Getter
 @Setter
 @Entity
+@EntityListeners(ZeugnisDokumentBeobachter.class)
 @Table(name = "lieferant_dokument")
 public class LieferantDokument {
 
@@ -79,6 +80,13 @@ public class LieferantDokument {
 
     @Column(nullable = false)
     private boolean ausgeblendet = false;
+
+    /**
+     * Darf dieses Werkstoffzeugnis in einzelne Zeugnisse geteilt werden? {@code false} nur bei Dokumenten, die es vor
+     * der Aufteilung schon gab (V493, docs/WERKSTOFFZEUGNISSE.md); wird nie nachträglich geändert.
+     */
+    @Column(name = "zeugnis_aufteilen", nullable = false, updatable = false)
+    private boolean zeugnisAufteilen = true;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "uploaded_by_id")

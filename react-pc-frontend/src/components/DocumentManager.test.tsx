@@ -15,11 +15,12 @@ const HOCHGELADEN = {
 /** Wie der Server: nach einem erfolgreichen Upload liefert die Dokumentliste die neue Datei mit. */
 function stubbeFetch({ uploadOk = true }: { uploadOk?: boolean } = {}) {
     const gespeichert: typeof HOCHGELADEN[] = [];
-    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
         if (init?.method === 'POST') {
             if (uploadOk) gespeichert.push(HOCHGELADEN);
             return { ok: uploadOk, status: uploadOk ? 200 : 500, json: async () => (uploadOk ? [HOCHGELADEN] : {}) };
         }
+        if (url.startsWith('/api/werkstoffzeugnisse/')) return { ok: false, status: 403, json: async () => ({}) };
         return { ok: true, status: 200, json: async () => [...gespeichert] };
     });
     vi.stubGlobal('fetch', fetchMock);

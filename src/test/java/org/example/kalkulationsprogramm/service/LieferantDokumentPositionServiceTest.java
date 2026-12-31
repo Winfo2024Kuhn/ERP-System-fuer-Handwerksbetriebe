@@ -26,6 +26,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import tools.jackson.databind.ObjectMapper;
 
@@ -36,12 +37,14 @@ class LieferantDokumentPositionServiceTest {
 
     @Mock
     private LieferantDokumentPositionRepository repository;
+    @Mock
+    private ApplicationEventPublisher ereignisse;
 
     private LieferantDokumentPositionService service;
 
     @BeforeEach
     void setUp() {
-        service = new LieferantDokumentPositionService(repository);
+        service = new LieferantDokumentPositionService(repository, ereignisse);
     }
 
     private static LieferantGeschaeftsdokument gd() {

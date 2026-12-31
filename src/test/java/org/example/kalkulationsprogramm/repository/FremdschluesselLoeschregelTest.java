@@ -36,9 +36,30 @@ class FremdschluesselLoeschregelTest {
             "lieferant_dokument_projekt_anteil, zugeordnet_von_user_id",
             "lieferanten, standard_kostenstelle_id",
             "mitarbeiter, krankenkasse_id",
+            "zeugnis_aufteilung, bearbeitet_von_id",
+            "zeugnis_projekt, hinzugefuegt_von_id",
+            "zeugnis_zeile, entschieden_von_id",
     })
     void spalteWirdBeimLoeschenDesZielsLeer(String tabelle, String spalte) {
         assertThat(loeschregeln(tabelle, spalte)).containsExactly("SET NULL");
+    }
+
+    /** Zeugnisse und Mengenteilung halten weder Beleg noch Projekt oder Kostenstelle fest. */
+    @ParameterizedTest(name = "{0}.{1} -> CASCADE")
+    @CsvSource({
+            "lieferant_dokument_position_ziel, kostenstelle_id",
+            "lieferant_dokument_position_ziel, position_id",
+            "lieferant_dokument_position_ziel, projekt_id",
+            "zeugnis_aufteilung, dokument_id",
+            "zeugnis_projekt, projekt_id",
+            "zeugnis_projekt, teil_id",
+            "zeugnis_teil, dokument_id",
+            "zeugnis_zeile, teil_id",
+            "zeugnis_zeile_position, dokument_id",
+            "zeugnis_zeile_position, zeile_id",
+    })
+    void zeileVerschwindetMitDemZiel(String tabelle, String spalte) {
+        assertThat(loeschregeln(tabelle, spalte)).containsExactly("CASCADE");
     }
 
     @Test

@@ -1091,6 +1091,15 @@ public class DokumentAnalyseService {
     // REQUIRES_NEW: Jede Dokumentanalyse in eigener Transaktion → sofortiger Commit
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
     public LieferantGeschaeftsdokument analysiereDokument(LieferantDokument dokument, Path explicitPath) {
+        LieferantGeschaeftsdokument ergebnis = liesUndSpeichere(dokument, explicitPath);
+        if (ergebnis == null) {
+            positionService.meldeAuslesenGescheitert(dokument.getId());
+        }
+        return ergebnis;
+    }
+
+    /** @return {@code null}, wenn das Auslesen ganz gescheitert ist */
+    private LieferantGeschaeftsdokument liesUndSpeichere(LieferantDokument dokument, Path explicitPath) {
         try {
             // Bei REQUIRES_NEW müssen wir das Dokument frisch laden, da es sonst "detached"
             // ist
@@ -1340,7 +1349,7 @@ public class DokumentAnalyseService {
             return;
         }
         boolean aufgeteilt = positionService.findePositionen(partner.getId()).stream()
-                .anyMatch(p -> p.getProjekt() != null || p.getKostenstelle() != null);
+                .anyMatch(p -> p.istZugeordnet());
         if (aufgeteilt) {
             log.info("Positionen von Dokument {} sind schon aufgeteilt und bleiben unverändert.", partner.getId());
         } else {

@@ -54,6 +54,18 @@ describe('Meine Anträge', () => {
     });
 });
 
+describe('Werkstoffzeugnisse prüfen', () => {
+    it('steht unter Lieferanten, nennt die Handlung und bleibt, bis das Zeugnis erledigt ist', () => {
+        const nichtGelesen = eintrag('WERKSTOFFZEUGNIS_PRUEFEN:42', 'WERKSTOFFZEUGNIS_PRUEFEN', '/lieferanten?lieferantId=7&tab=dokumente&dokument=42');
+        expect(kategorieFuerEintrag(nichtGelesen)).toBe('WERKSTOFFZEUGNISSE_PRUEFEN');
+        const [gruppe] = gruppiere({ totalCount: 1, categories: [{ type: 'WERKSTOFFZEUGNISSE_PRUEFEN', label: 'Werkstoffzeugnisse prüfen', count: 1, icon: 'FileBadge', link: '/lieferanten' }], recentItems: [nichtGelesen] });
+        expect(gruppe).toMatchObject({ gruppe: { id: 'lieferanten' }, anzahl: 1, reste: [] });
+        expect(EINTRAG_ICONS.WERKSTOFFZEUGNIS_PRUEFEN).toBeDefined();
+        expect(EINTRAG_FARBEN.WERKSTOFFZEUGNIS_PRUEFEN).toBeDefined();
+        expect(EINTRAG_AKTIONEN.WERKSTOFFZEUGNIS_PRUEFEN).toEqual({ text: 'Zeugnis prüfen', wegklicken: 'Ausblenden', bleibtBeimOeffnen: true });
+    });
+});
+
 describe('Lange Krankheit', () => {
     const TYPEN = ['LK_VIER_WOCHEN', 'LK_LOHNFORTZAHLUNG_ENDET', 'LK_UMSTELLEN', 'LK_URLAUB', 'LK_GESPRAECH'];
 
@@ -95,7 +107,7 @@ describe('GRUPPEN', () => {
             'ANFRAGEN_WEBSEITE', 'AUSGANG_UEBERFAELLIG', 'BANKVERBINDUNG_NEU', 'BAUTAGEBUCH', 'EHEGATTENGEHALT_FEHLT', 'EINGANG_FAELLIG', 'EMAILS',
             'EMAILS_OFFERS', 'EMAILS_PROJECTS', 'EMAILS_SPAM_VERDACHT', 'EMAILS_SUPPLIERS', 'FREIGABEN_ANGENOMMEN', 'LANGE_KRANKHEIT', 'LIEFERSCHEINE',
             'MEIN_URLAUB', 'MONATSABSCHLUSS', 'ORGANIGRAMM', 'RECHNUNGEN', 'REKLAMATIONEN', 'SICHERUNG', 'SPRACHNACHRICHTEN', 'TERMINE', 'UPDATE',
-            'URLAUBSANTRAEGE', 'VERPASSTE_ANRUFE', 'ZEITEN_AUTO_BEENDET', 'ZEITEN_UEBERSCHNEIDUNG',
+            'URLAUBSANTRAEGE', 'VERPASSTE_ANRUFE', 'WERKSTOFFZEUGNISSE_PRUEFEN', 'ZEITEN_AUTO_BEENDET', 'ZEITEN_UEBERSCHNEIDUNG',
         ]);
     });
 
