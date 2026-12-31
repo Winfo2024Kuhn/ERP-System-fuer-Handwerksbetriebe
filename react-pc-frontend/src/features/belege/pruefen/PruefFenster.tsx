@@ -8,7 +8,7 @@ import { formatEur } from '../../../lib/dezimalZahl';
 import { cn } from '../../../lib/utils';
 import type { Beleg } from '../../../types';
 import { HANDY_VOLLBILD } from '../../kasse/buchen/fensterMasse';
-import { useVerwerfenFrage } from '../../kasse/buchen/useVerwerfenFrage';
+import { useVerwerfenFrage } from '../../../hooks/useVerwerfenFrage';
 import { WechselSperre } from '../../kasse/buchen/WechselSperre';
 import { useKassenstand } from '../../kasse/useKassenstand';
 import type { BelegAnsicht } from '../belegeApi';

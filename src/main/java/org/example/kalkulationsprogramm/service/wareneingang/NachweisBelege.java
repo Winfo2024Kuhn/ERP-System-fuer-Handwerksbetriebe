@@ -73,7 +73,7 @@ class NachweisBelege {
         List<LieferantDokumentPosition> ware = positionen.findeMitZielen(rechnungen).stream()
                 .filter(LieferantDokumentPosition::istWare).toList();
         return ProjektAusschnitt.stellen(lieferung, ware.stream().map(NachweisBelege::alsZeile).toList(),
-                ware.stream().filter(p -> p.getProjekt() != null && p.getProjekt().getId().equals(projektId))
+                ware.stream().filter(p -> p.anteilFuerProjekt(projektId).isPresent())
                         .map(NachweisBelege::alsZeile).toList());
     }
 

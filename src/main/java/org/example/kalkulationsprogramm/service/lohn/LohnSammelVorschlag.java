@@ -15,6 +15,7 @@ import org.example.kalkulationsprogramm.repository.LohnabrechnungRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.service.ki.KiFunktion;
 import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungEingaben.LohnPdf;
+import org.example.kalkulationsprogramm.service.pdf.PdfSeitenAuswahl;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 

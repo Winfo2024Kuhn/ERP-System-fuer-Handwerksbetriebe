@@ -75,6 +75,23 @@ public class AsyncConfig {
     }
 
     /**
+     * Ein Thread für das Aufteilen von Werkstoffzeugnissen mit der KI ({@code service/zeugnis/ZeugnisLesen}); mehr
+     * nützen nichts, weil die KI-Aufrufe ohnehin nacheinander laufen. Die Warteschlange ist unbegrenzt, es warten nur
+     * IDs. Was beim Herunterfahren noch wartet, reiht {@code ZeugnisListener.holeNach}
+     * nach dem Start wieder ein.
+     */
+    @Bean(name = "zeugnisExecutor")
+    public TaskExecutor zeugnisExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(1);
+        executor.setMaxPoolSize(1);
+        executor.setThreadNamePrefix("zeugnis-");
+        executor.setWaitForTasksToCompleteOnShutdown(false);
+        executor.initialize();
+        return executor;
+    }
+
+    /**
      * TaskScheduler für @Scheduled-Methoden.
      * Default-Pool wäre 1 Thread → ein hängender @Scheduled-Job blockiert
      * alle anderen. Mit 4 Threads bleibt der Email-Import unabhängig von

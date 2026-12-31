@@ -22,8 +22,13 @@ import java.util.List;
 @Configuration
 public class OpenEntityManagerInViewConfig implements WebMvcConfigurer {
 
-    /** Endpunkte, die dauerhaft offen bleiben und deshalb ohne Open-in-View laufen. */
-    private static final List<String> OHNE_OPEN_IN_VIEW = List.of("/api/telefon/live");
+    /**
+     * Endpunkte, die lange laufen und deshalb ohne Open-in-View: die Live-Strecke und die Zeugnis-PDFs, die nach dem
+     * Laden der Daten noch geschnitten, zusammengefügt und ausgeliefert werden.
+     */
+    private static final List<String> OHNE_OPEN_IN_VIEW = List.of("/api/telefon/live",
+            "/api/werkstoffzeugnisse/*/pdf", "/api/werkstoffzeugnisse/teile/*/pdf",
+            "/api/werkstoffzeugnisse/projekt/*/pdf");
 
     private final ObjectProvider<EntityManagerFactory> entityManagerFactory;
 

@@ -1,6 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { DUMMY_NACHKALKULATION } from './hilfen/projektStub';
+import { KEINE_ZEUGNISSE } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 import { ANFRAGE_ID, stubAnfrageApi } from './hilfen/anfrageStub';
 
@@ -47,6 +48,7 @@ async function stubbeApi(page: Page, dokumente: Record<string, unknown>[], start
         const pfad = url.pathname;
         const methode = request.method();
 
+        if (pfad.startsWith('/api/werkstoffzeugnisse/projekt/')) return json(route, KEINE_ZEUGNISSE);
         if (pfad.startsWith('/api/datei-staende/')) {
             if (methode !== 'GET') schreibend.push(`${methode} ${pfad} ${request.postData() ?? ''}`.trim());
             if (pfad.endsWith('/wiederherstellen')) {

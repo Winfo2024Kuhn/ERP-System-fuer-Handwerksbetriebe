@@ -6,6 +6,7 @@ import LieferantDokumentModal from './LieferantDokumentModal';
 import { ToastProvider } from './ui/toast';
 import { ConfirmProvider } from './ui/confirm-dialog';
 import type { LieferantDokument } from '../types';
+import { zeugnis } from '../features/zeugnisse/zeugnisTestdaten';
 
 /**
  * Deckt die Umstellung von LieferantDokumentModal auf das neue,
@@ -536,36 +537,22 @@ describe('LieferantDokumentModal', () => {
             geschaeftsdaten: { dokumentNummer: 'WZ-2026-7', dokumentDatum: '2026-08-02' },
         };
 
-        it('zeigt die Erzeugnisse als Tabelle und blendet die Beträge aus', async () => {
+        it('zeigt die Teile des Zeugnisses und blendet die Beträge aus', async () => {
             const basis = buildFetchMock();
-            const fetchMock = vi.fn((url: string, options?: RequestInit) => {
-                if (url === `/api/bestellungen-uebersicht/positionen/${DOKUMENT_ID}`) {
-                    return Promise.resolve(new Response(JSON.stringify({
-                        geschaeftsdokumentId: DOKUMENT_ID,
-                        positionen: [{
-                            id: 1, positionNr: 1, positionsArt: 'WARE', externeArtikelnummer: null,
-                            bezeichnung: 'Flachstahl 50x5', menge: 12, mengeneinheit: 'Stück', einzelpreis: null,
-                            preiseinheit: null, gesamtpreisNetto: null, projektId: null, projektName: null,
-                            kostenstelleId: null, kostenstelleName: null,
-                            werkstoff: 'S235JR', charge: '123456', abmessung: '50 x 5',
-                        }],
-                    }), { status: 200 }));
-                }
-                return basis(url, options);
-            });
+            const fetchMock = vi.fn((url: string, options?: RequestInit) => (url === `/api/werkstoffzeugnisse/${DOKUMENT_ID}`
+                ? Promise.resolve(new Response(JSON.stringify(zeugnis({ dokumentId: DOKUMENT_ID }))))
+                : basis(url, options)));
             global.fetch = fetchMock as unknown as typeof fetch;
 
             renderModal({ dokument: ZEUGNIS });
 
-            expect(await screen.findByText('Flachstahl 50x5')).toBeInTheDocument();
-            expect(screen.getByText('Inhalt des Werkstoffzeugnisses')).toBeInTheDocument();
-            expect(screen.getByText('S235JR')).toBeInTheDocument();
-            expect(screen.getByText('123456')).toBeInTheDocument();
-            expect(screen.getByText('12 Stück')).toBeInTheDocument();
+            expect(await screen.findByRole('article', { name: 'Flachstahl S235JR' })).toHaveTextContent('Charge 123456');
+            expect(screen.getByRole('heading', { name: 'Inhalt des Werkstoffzeugnisses' })).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: 'Aufteilung bearbeiten' })).toBeEnabled();
             expect(screen.queryByRole('heading', { name: 'Betrag' })).toBeNull();
         });
 
-        it('lädt bei anderen Dokumenttypen keine Zeugnis-Positionen', async () => {
+        it('zeigt den Zeugnis-Inhalt nur bei Werkstoffzeugnissen', async () => {
             const fetchMock = buildFetchMock();
             global.fetch = fetchMock as unknown as typeof fetch;
 

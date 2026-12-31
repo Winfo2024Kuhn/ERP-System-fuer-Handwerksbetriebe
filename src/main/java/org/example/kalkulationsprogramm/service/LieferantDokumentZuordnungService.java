@@ -9,12 +9,10 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
-import java.util.Set;
 
 import org.example.kalkulationsprogramm.util.ProjektKennzeichen;
 import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
@@ -27,6 +25,7 @@ import org.example.kalkulationsprogramm.domain.LieferantDokumentProjektAnteil;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.PositionsArt;
+import org.example.kalkulationsprogramm.domain.PositionsZielanteil;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.domain.ProjektDokument;
 import org.example.kalkulationsprogramm.dto.Bestellung.DokumentPositionenDto;
@@ -54,8 +53,8 @@ import lombok.extern.slf4j.Slf4j;
  *
  * <p>Alle drei Wege enden in {@link LieferantDokumentProjektAnteil}: Projekt-
  * kosten, Kostenstellen-Auswertung und Nachkalkulation kennen nur diese
- * Anteile. Die Positionsaufteilung merkt sich zusätzlich an jeder Position ihr
- * Ziel, damit der Dialog sie beim nächsten Öffnen wieder zeigt.
+ * Anteile. Die Positionsaufteilung merkt sich zusätzlich an jeder Position ihre
+ * Ziele, bei mehreren mit Menge, damit der Dialog sie beim nächsten Öffnen wieder zeigt.
  */
 @Slf4j
 @Service
@@ -137,7 +136,7 @@ public class LieferantDokumentZuordnungService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal abweichung = netto != null && !positionen.isEmpty() ? netto.subtract(summe) : null;
         boolean nachPositionen = positionen.stream()
-                .anyMatch(p -> p.getProjekt() != null || p.getKostenstelle() != null);
+                .anyMatch(LieferantDokumentPosition::istZugeordnet);
         var typ = gd.getDokument() != null ? gd.getDokument().getTyp() : null;
 
         return new DokumentPositionenDto.Uebersicht(
@@ -160,7 +159,7 @@ public class LieferantDokumentZuordnungService {
         LieferantGeschaeftsdokument gd = ladeGeschaeftsdokument(geschaeftsdokumentId);
         List<LieferantDokumentPosition> positionen = positionRepository.findByGeschaeftsdokumentId(gd.getId());
         PositionsAufteilung.Ergebnis ergebnis = teileAuf(gd, positionen,
-                Auswahl.aus(positionen, zuordnung));
+                PositionsAuswahl.aus(positionen, zuordnung));
         String hinweis = pruefe(ergebnis, positionen);
         return new DokumentPositionenDto.Vorschau(
                 ergebnis.ziele().stream().map(LieferantDokumentZuordnungService::alsDto).toList(),
@@ -174,7 +173,7 @@ public class LieferantDokumentZuordnungService {
     }
 
     /**
-     * Speichert eine Aufteilung nach Positionen: merkt sich das Ziel jeder
+     * Speichert eine Aufteilung nach Positionen: merkt sich die Ziele jeder
      * Warenposition und den Bezug jeder Nebenkostenzeile und legt daraus die
      * Projekt-/Kostenstellen-Anteile an.
      *
@@ -187,7 +186,7 @@ public class LieferantDokumentZuordnungService {
             FrontendUserProfile zugeordnetVon) {
         LieferantGeschaeftsdokument gd = ladeGeschaeftsdokument(geschaeftsdokumentId);
         List<LieferantDokumentPosition> positionen = positionRepository.findByGeschaeftsdokumentId(gd.getId());
-        Auswahl auswahl = Auswahl.aus(positionen, request.positionen());
+        PositionsAuswahl auswahl = PositionsAuswahl.aus(positionen, request.positionen());
         PositionsAufteilung.Ergebnis ergebnis = teileAuf(gd, positionen, auswahl);
         String fehler = pruefe(ergebnis, positionen);
         if (fehler != null) {
@@ -201,13 +200,14 @@ public class LieferantDokumentZuordnungService {
                 p.getBezugPositionIds().clear();
                 p.getBezugPositionIds().addAll(auswahl.bezuege().get(p.getId()));
             }
-            PositionsAufteilung.Ziel ziel = p.getPositionsArt() == PositionsArt.WARE ? auswahl.ziele().get(p.getId()) : null;
-            p.setProjekt(ziel != null && ziel.projektId() != null
-                    ? projekte.computeIfAbsent(ziel.projektId(), this::ladeProjekt)
-                    : null);
-            p.setKostenstelle(ziel != null && ziel.kostenstelleId() != null
-                    ? kostenstellen.computeIfAbsent(ziel.kostenstelleId(), this::ladeKostenstelle)
-                    : null);
+            List<PositionsAufteilung.Teil> teile = p.getPositionsArt() == PositionsArt.WARE
+                    ? auswahl.ziele().getOrDefault(p.getId(), List.of()) : List.of();
+            p.setzeZiele(teile.stream().map(t -> new PositionsZielanteil(
+                    t.ziel().projektId() == null ? null
+                            : projekte.computeIfAbsent(t.ziel().projektId(), this::ladeProjekt),
+                    t.ziel().kostenstelleId() == null ? null
+                            : kostenstellen.computeIfAbsent(t.ziel().kostenstelleId(), this::ladeKostenstelle),
+                    t.menge())).toList());
         }
         positionRepository.saveAll(positionen);
 
@@ -268,62 +268,8 @@ public class LieferantDokumentZuordnungService {
                 .orElseThrow(() -> new IllegalArgumentException("Kostenstelle nicht gefunden: " + id));
     }
 
-    /**
-     * Was der Nutzer im Dialog gewählt hat.
-     *
-     * @param ziele    Ziel je Warenposition
-     * @param bezuege  neuer Bezug je Nebenkosten-/Rabattzeile; fehlt eine Zeile, gilt der gespeicherte
-     */
-    private record Auswahl(Map<Long, PositionsAufteilung.Ziel> ziele, Map<Long, Set<Long>> bezuege) {
-
-        /** Liest die Auswahl; unbekannte Positionen, Doppelziele und falsche Bezüge werden abgelehnt. */
-        static Auswahl aus(List<LieferantDokumentPosition> positionen,
-                List<DokumentPositionenDto.PositionsZiel> zuordnung) {
-            Map<Long, PositionsAufteilung.Ziel> ziele = new HashMap<>();
-            Map<Long, Set<Long>> bezuege = new HashMap<>();
-            if (zuordnung == null) {
-                return new Auswahl(ziele, bezuege);
-            }
-            Map<Long, LieferantDokumentPosition> nachId = new HashMap<>();
-            positionen.forEach(p -> nachId.put(p.getId(), p));
-            for (DokumentPositionenDto.PositionsZiel z : zuordnung) {
-                LieferantDokumentPosition position = z == null ? null : nachId.get(z.positionId());
-                if (position == null) {
-                    throw new IllegalArgumentException("Position gehört nicht zu diesem Dokument");
-                }
-                if (z.bezugPositionIds() != null) {
-                    bezuege.put(position.getId(), pruefeBezug(position, z.bezugPositionIds(), nachId));
-                }
-                if (z.projektId() == null && z.kostenstelleId() == null) {
-                    continue;
-                }
-                PositionsAufteilung.Ziel ziel = new PositionsAufteilung.Ziel(z.projektId(), z.kostenstelleId());
-                if (!ziel.gueltig()) {
-                    throw new IllegalArgumentException("Eine Position gehört entweder zu einem Projekt oder zu einer Kostenstelle");
-                }
-                ziele.put(z.positionId(), ziel);
-            }
-            return new Auswahl(ziele, bezuege);
-        }
-
-        private static Set<Long> pruefeBezug(LieferantDokumentPosition position, List<Long> bezug,
-                Map<Long, LieferantDokumentPosition> nachId) {
-            if (bezug.isEmpty()) {
-                return Set.of();
-            }
-            if (position.istWare()) {
-                throw new IllegalArgumentException("Nur Nebenkosten und Rabatte können zu einzelnen Positionen gehören.");
-            }
-            boolean nurWare = bezug.stream().allMatch(id -> nachId.containsKey(id) && nachId.get(id).istWare());
-            if (!nurWare) {
-                throw new IllegalArgumentException("Ein Zuschlag kann nur zu Warenpositionen dieses Belegs gehören.");
-            }
-            return new LinkedHashSet<>(bezug);
-        }
-    }
-
     private static PositionsAufteilung.Ergebnis teileAuf(LieferantGeschaeftsdokument gd,
-            List<LieferantDokumentPosition> positionen, Auswahl auswahl) {
+            List<LieferantDokumentPosition> positionen, PositionsAuswahl auswahl) {
         return Betragsansicht.teileAuf(gd, positionen, auswahl.ziele(), auswahl.bezuege());
     }
 
@@ -545,7 +491,21 @@ public class LieferantDokumentZuordnungService {
                 p.getKostenstelle() != null ? p.getKostenstelle().getId() : null,
                 p.getKostenstelle() != null ? p.getKostenstelle().getBezeichnung() : null,
                 p.getWerkstoff(), p.getCharge(), p.getAbmessung(),
-                p.getBezugPositionIds() != null ? List.copyOf(p.getBezugPositionIds()) : List.of());
+                p.getBezugPositionIds() != null ? List.copyOf(p.getBezugPositionIds()) : List.of(),
+                istGeteilt(p) ? p.zielanteile().stream().map(LieferantDokumentZuordnungService::alsDto).toList()
+                        : List.of());
+    }
+
+    /** Auch mit nur noch einer Teilmenge: So fällt auf, wenn ein Projekt gelöscht wurde und Menge übrig ist. */
+    private static boolean istGeteilt(LieferantDokumentPosition p) {
+        return p.istZugeordnet() && p.getProjekt() == null && p.getKostenstelle() == null;
+    }
+
+    private static DokumentPositionenDto.PositionsAnteil alsDto(PositionsZielanteil z) {
+        return new DokumentPositionenDto.PositionsAnteil(z.projektId(),
+                z.projekt() == null ? null : z.projekt().getBauvorhaben(),
+                ProjektKennzeichen.auftragsnummer(z.projekt()), ProjektKennzeichen.kunde(z.projekt()),
+                z.kostenstelleId(), z.kostenstelle() == null ? null : z.kostenstelle().getBezeichnung(), z.menge());
     }
 
     private static DokumentPositionenDto.ZielBetrag alsDto(PositionsAufteilung.ZielBetrag zb) {

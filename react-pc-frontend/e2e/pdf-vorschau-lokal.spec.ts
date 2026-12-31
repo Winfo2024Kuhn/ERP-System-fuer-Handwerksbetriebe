@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test';
+import { pdfMitSeiten } from './hilfen/pdf';
 import { test, expect } from './hilfen/test';
 import { stubbeOffeneArtikelnummern } from './hilfen/api';
 
@@ -10,26 +11,6 @@ import { stubbeOffeneArtikelnummern } from './hilfen/api';
  */
 
 const LIEFERANT_ID = 7;
-
-/** Eine leere Seite mit gültiger Querverweistabelle – PDF.js muss nichts reparieren. */
-function miniPdf(): Buffer {
-    const objekte = [
-        '<</Type/Catalog/Pages 2 0 R>>',
-        '<</Type/Pages/Kids[3 0 R]/Count 1>>',
-        '<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>',
-    ];
-    let pdf = '%PDF-1.4\n';
-    const versatz: number[] = [];
-    objekte.forEach((inhalt, i) => {
-        versatz.push(pdf.length);
-        pdf += `${i + 1} 0 obj${inhalt}endobj\n`;
-    });
-    const xref = pdf.length;
-    pdf += `xref\n0 ${objekte.length + 1}\n0000000000 65535 f \n`;
-    pdf += versatz.map(v => `${String(v).padStart(10, '0')} 00000 n \n`).join('');
-    pdf += `trailer<</Size ${objekte.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`;
-    return Buffer.from(pdf);
-}
 
 function dokument(id: number, typ: string, nummer: string, verknuepft: { id: number; typ: string }[] = []) {
     return {
@@ -56,7 +37,7 @@ async function stubApi(page: Page) {
             return json(route, { id: 1, username: 'max.mustermann', displayName: 'Max Mustermann', active: true, roles: ['USER'], admin: false, requiresInitialSetup: false });
         }
         if (pfad === '/api/notifications/summary') return json(route, { totalCount: 0, categories: [], recentItems: [] });
-        if (/\/dokumente\/\d+\/download$/.test(pfad)) return route.fulfill({ status: 200, contentType: 'application/pdf', body: miniPdf() });
+        if (/\/dokumente\/\d+\/download$/.test(pfad)) return route.fulfill({ status: 200, contentType: 'application/pdf', body: pdfMitSeiten(['Seite 1']) });
         if (pfad === `/api/lieferanten/${LIEFERANT_ID}`) {
             return json(route, {
                 id: LIEFERANT_ID, lieferantenname: 'Musterstahl GmbH', lieferantenTyp: 'Lieferant', rollen: [],

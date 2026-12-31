@@ -50,6 +50,7 @@ export default function LieferantenEditor() {
             naechste.set('tab', tab);
             // Ein verlinkter Anruf gilt nur im Reiter „Anrufe“.
             if (tab !== 'anrufe') naechste.delete('anruf');
+            if (tab !== 'dokumente') naechste.delete('dokument');
             return naechste;
         }, { replace: true });
     }, [setSearchParams]);

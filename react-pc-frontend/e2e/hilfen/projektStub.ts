@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test';
+import { KEINE_ZEUGNISSE } from './api';
 
 /**
  * Gestubbte /api fuer die Projekt-Detailseite (Deep-Link `/projekte?projektId=5`),
@@ -113,6 +114,7 @@ export async function stubProjektApi(page: Page) {
         if (pfad === `/api/projekte/${PROJEKT_ID}/nachkalkulation`) return json(route, DUMMY_NACHKALKULATION);
         if (pfad === `/api/projekte/${PROJEKT_ID}/notizen`) return json(route, []);
         if (pfad === `/api/projekte/${PROJEKT_ID}/dokumente`) return json(route, []);
+        if (pfad.startsWith('/api/werkstoffzeugnisse/projekt/')) return json(route, KEINE_ZEUGNISSE);
         if (pfad === `/api/projekte/${PROJEKT_ID}/eingangsrechnungen`) return json(route, [DUMMY_EINGANGSRECHNUNG]);
         if (pfad === `/api/ausgangs-dokumente/projekt/${PROJEKT_ID}`) return json(route, [DUMMY_AUSGANGSDOKUMENT]);
         if (pfad === '/api/ausgangs-dokumente/freigabe-status') return json(route, {});

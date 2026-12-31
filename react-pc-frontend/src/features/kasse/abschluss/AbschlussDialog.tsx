@@ -14,7 +14,7 @@ import { formatEur } from '../../../lib/dezimalZahl';
 import { cn } from '../../../lib/utils';
 import { HANDY_VOLLBILD } from '../buchen/fensterMasse';
 import { FormFeld } from '../buchen/FormFeld';
-import { useVerwerfenFrage } from '../buchen/useVerwerfenFrage';
+import { useVerwerfenFrage } from '../../../hooks/useVerwerfenFrage';
 import { WechselSperre } from '../buchen/WechselSperre';
 import { ladeVorschau, schliesseMonatAb } from '../kasseApi';
 import type { KasseUebersicht } from '../kasseTypen';

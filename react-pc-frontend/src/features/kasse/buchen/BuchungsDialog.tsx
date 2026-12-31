@@ -5,7 +5,7 @@ import { Dialog, DialogTitle } from '../../../components/ui/dialog';
 import { formatEur } from '../../../lib/dezimalZahl';
 import { cn } from '../../../lib/utils';
 import { HANDY_VOLLBILD } from './fensterMasse';
-import { useVerwerfenFrage } from './useVerwerfenFrage';
+import { useVerwerfenFrage } from '../../../hooks/useVerwerfenFrage';
 import { WechselSperre } from './WechselSperre';
 
 interface Props {

@@ -63,6 +63,7 @@ class LieferantDokumentDuplikatServiceTest {
                 reklamationRepository, sperreRepository, belegDateien,
                 mock(org.example.kalkulationsprogramm.service.wareneingang.WareneingangSchutz.class),
                 mock(org.example.kalkulationsprogramm.service.fassung.ErsetzungUmzug.class),
+                mock(org.example.kalkulationsprogramm.repository.ZeugnisAufteilungRepository.class), mock(org.example.kalkulationsprogramm.repository.ZeugnisZeileRepository.class),
                 mock(ApplicationEventPublisher.class));
         service = new LieferantDokumentDuplikatService(dokumentRepository, attachmentRepository, anhangService,
                 zusammenfuehrung, transactionManager);

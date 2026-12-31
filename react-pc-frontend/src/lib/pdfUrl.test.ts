@@ -17,6 +17,7 @@ describe('isPdfUrl', () => {
     it('ignoriert Query-String und Hash bei der Erkennung', () => {
         expect(isPdfUrl('/api/buchhaltung/auswertung/monat/pdf?jahr=2026&monat=11')).toBe(true);
         expect(isPdfUrl('/files/x.pdf?token=abc#page=2')).toBe(true);
+        expect(isPdfUrl('/api/werkstoffzeugnisse/42/pdf?projektId=5')).toBe(true);
     });
 
     it('liefert false für Nicht-PDF-URLs', () => {

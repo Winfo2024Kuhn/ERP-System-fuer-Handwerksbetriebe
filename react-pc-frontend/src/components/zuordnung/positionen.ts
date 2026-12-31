@@ -6,9 +6,21 @@
  * Warenposition zu welchem Projekt bzw. welcher Kostenstelle gehört.
  */
 
+import type { TeilMenge } from './teilmengen';
 import type { ZuordnungsZiel } from './zuordnungAnteile';
 
 export type PositionsArt = 'WARE' | 'NEBENKOSTEN' | 'RABATT';
+
+/** Ein Ziel einer nach Menge aufgeteilten Position; Namen und Nummern sind nur Anzeige. */
+export interface PositionsTeil {
+    projektId: number | null;
+    projektName: string | null;
+    projektAuftragsnummer: string | null;
+    projektKunde: string | null;
+    kostenstelleId: number | null;
+    kostenstelleName: string | null;
+    menge: number;
+}
 
 export interface DokumentPosition {
     id: number;
@@ -40,6 +52,8 @@ export interface DokumentPosition {
      * Zuschlag gehört. Leer (oder fehlend bei älteren Antworten) = gilt für alle.
      */
     bezugPositionIds?: number[] | null;
+    /** Nur bei mehreren Zielen gefüllt; dann sind `projektId` und `kostenstelleId` oben leer. */
+    aufteilung?: PositionsTeil[] | null;
 }
 
 export interface PositionsUebersicht {
@@ -59,6 +73,8 @@ export interface PositionsZiel {
     positionId: number;
     projektId?: number;
     kostenstelleId?: number;
+    /** Mehrere Ziele mit Teilmengen statt des einen Ziels oben. */
+    aufteilung?: { projektId?: number; kostenstelleId?: number; menge: number }[];
     /**
      * Nur bei Nebenkosten und Rabatten: `[]` = auf alle verteilen, `[ids]` = nur
      * auf die Ziele dieser Warenpositionen. Weggelassen = gespeicherten Bezug behalten.
@@ -157,9 +173,12 @@ export function zuweisungenAusPositionen(positionen: DokumentPosition[]): Record
     return ergebnis;
 }
 
-/** Warenpositionen ohne Ziel. */
-export function offeneWarenpositionen(positionen: DokumentPosition[], zuweisungen: Record<number, ZielSchluessel>): DokumentPosition[] {
-    return positionen.filter(p => istWare(p) && !zuweisungen[p.id]);
+/** Aufgeteilte Positionen: Position-ID → Teilmengen je Ziel. */
+export type Aufteilungen = Record<number, TeilMenge[]>;
+
+/** Warenpositionen ohne Ziel, weder ganz noch aufgeteilt. */
+export function offeneWarenpositionen(positionen: DokumentPosition[], zuweisungen: Record<number, ZielSchluessel>, aufteilungen: Aufteilungen = {}): DokumentPosition[] {
+    return positionen.filter(p => istWare(p) && !zuweisungen[p.id] && !aufteilungen[p.id]);
 }
 
 /** Nebenkosten oder Rabatt – kann zu einzelnen Warenpositionen gehören. */
@@ -186,13 +205,15 @@ export function bezuegeAusPositionen(positionen: DokumentPosition[]): Bezuege {
 }
 
 /**
- * Request-Teil „positionen“: jede Warenposition mit ihrem Ziel (oder ohne = offen),
+ * Request-Teil „positionen“: jede Warenposition mit ihrem Ziel oder ihrer Aufteilung (oder ohne = offen),
  * jede Nebenkosten-/Rabattzeile mit ihrem aktuellen Bezug (immer ausdrücklich).
  */
-export function baueAufteilung(positionen: DokumentPosition[], zuweisungen: Record<number, ZielSchluessel>, bezuege: Bezuege = {}): PositionsZiel[] {
+export function baueAufteilung(positionen: DokumentPosition[], zuweisungen: Record<number, ZielSchluessel>, bezuege: Bezuege = {}, aufteilungen: Aufteilungen = {}): PositionsZiel[] {
     const ergebnis: PositionsZiel[] = [];
     for (const p of positionen) {
-        if (istWare(p)) ergebnis.push({ positionId: p.id, ...zielAusSchluessel(zuweisungen[p.id] ?? '') });
+        const teile = aufteilungen[p.id];
+        if (istWare(p) && teile) ergebnis.push({ positionId: p.id, aufteilung: teile.map(t => ({ ...zielAusSchluessel(t.ziel), menge: t.menge })) });
+        else if (istWare(p)) ergebnis.push({ positionId: p.id, ...zielAusSchluessel(zuweisungen[p.id] ?? '') });
         else if (istZuschlag(p)) ergebnis.push({ positionId: p.id, bezugPositionIds: [...(bezuege[p.id] ?? [])] });
     }
     return ergebnis;
@@ -233,16 +254,13 @@ export const formatProzent = (value: number | null | undefined): string => {
     return value.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 };
 
-/** Alle Ziele, die an Warenpositionen hängen – je Ziel einmal, in Positionsreihenfolge. */
+/** Alle Ziele, die an Warenpositionen hängen (auch an aufgeteilten): je Ziel einmal, in Positionsreihenfolge. */
 export function zieleAusPositionen(positionen: DokumentPosition[]): ZuordnungsZiel[] {
-    const gesehen = new Set<string>();
-    const ergebnis: ZuordnungsZiel[] = [];
-    for (const p of positionen) {
-        if (!istWare(p)) continue;
+    const ergebnis = new Map<ZielSchluessel, ZuordnungsZiel>();
+    for (const p of positionen.filter(istWare).flatMap((q): (DokumentPosition | PositionsTeil)[] => (q.aufteilung?.length ? q.aufteilung : [q]))) {
         const schluessel = zielSchluessel(p);
-        if (!schluessel || gesehen.has(schluessel)) continue;
-        gesehen.add(schluessel);
-        ergebnis.push(p.projektId != null
+        if (!schluessel || ergebnis.has(schluessel)) continue;
+        ergebnis.set(schluessel, p.projektId != null
             ? {
                 projektId: p.projektId,
                 projektName: p.projektName ?? `Projekt ${p.projektId}`,
@@ -251,7 +269,7 @@ export function zieleAusPositionen(positionen: DokumentPosition[]): ZuordnungsZi
             }
             : { kostenstelleId: p.kostenstelleId ?? undefined, kostenstelleName: p.kostenstelleName ?? `Kostenstelle ${p.kostenstelleId}` });
     }
-    return ergebnis;
+    return [...ergebnis.values()];
 }
 
 // ---------------------------------------------------------------- Ziehen & Ablegen

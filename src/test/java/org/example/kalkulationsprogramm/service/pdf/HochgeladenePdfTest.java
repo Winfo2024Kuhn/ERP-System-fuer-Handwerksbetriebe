@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.nio.charset.StandardCharsets;
 
 import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
-import org.example.kalkulationsprogramm.service.lohn.TestPdfs;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 

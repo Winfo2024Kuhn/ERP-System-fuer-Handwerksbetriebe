@@ -323,3 +323,9 @@ export async function stubbeOffeneBelege(page: Page, belege: () => Record<string
 export async function stubbeOffeneArtikelnummern(page: Page, alle: unknown[] = []): Promise<void> {
     await page.route('**/api/lieferanten/*/offene-artikelnummern?*', route => json(route, listenSeite(alle, route.request().url())));
 }
+
+/** Antwort auf `GET /api/werkstoffzeugnisse/projekt/{id}` ohne Zeugnisse (Ordner „Zertifizierungsunterlagen“). */
+export const KEINE_ZEUGNISSE = {
+    zeugnisse: { eintraege: [], gesamt: 0, seite: 0, seitenGroesse: 50 },
+    offeneVorschlaege: 0, positionenOhneZeugnis: 0, darfBearbeiten: true,
+};

@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.function.Function;
 
 /** Fragt viele IDs in Blöcken ab: PostgreSQL nimmt höchstens 65 535 Werte je Abfrage. */
-final class InBloecken {
+public final class InBloecken {
 
     private static final int BLOCK = 10_000;
 
@@ -14,7 +14,7 @@ final class InBloecken {
     }
 
     /** Ohne IDs keine Abfrage. */
-    static <T> List<T> lade(Collection<Long> ids, Function<Collection<Long>, List<T>> abfrage) {
+    public static <T> List<T> lade(Collection<Long> ids, Function<Collection<Long>, List<T>> abfrage) {
         List<Long> alle = ids.stream().distinct().toList();
         List<T> ergebnis = new ArrayList<>();
         for (int i = 0; i < alle.size(); i += BLOCK) {

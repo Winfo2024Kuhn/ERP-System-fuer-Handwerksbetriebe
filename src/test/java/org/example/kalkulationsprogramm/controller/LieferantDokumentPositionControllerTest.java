@@ -92,7 +92,7 @@ class LieferantDokumentPositionControllerTest {
                 List.of(new DokumentPositionenDto.Position(1L, 1, "WARE", "MAT-001", "Flachstahl 50x5",
                         BigDecimal.TEN, "m", new BigDecimal("10"), "€/m", new BigDecimal("100"),
                         7L, "Handlauf Außenbereich", "2026/11/09600", "Max Mustermann",
-                        null, null, null, null, null, List.of())));
+                        null, null, null, null, null, List.of(), List.of())));
     }
 
     @Nested

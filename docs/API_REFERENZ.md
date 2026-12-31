@@ -324,7 +324,7 @@ Antworten mit einem Projekt tragen neben `bruttoPreis` auch `nettoPreis`; beim K
 | `POST` | `/{projektID}/dokumente` | Dokumente zum Projekt hochladen (optional `staende=true`: frühere Stände aufheben) |
 | `GET` | `/{projektID}/dokumente` | Dokumente des Projekts |
 | `GET` | `/{projektID}/rechnungen` | Rechnungen des Projekts |
-| `GET` | `/{projektID}/eingangsrechnungen` | Zugeordnete Lieferanten-Rechnungen (Nachkalkulation „Materialkosten“) und Belege ohne Dokument (Kassenbon, Ersatzbeleg). Bei Belegen ist `dokumentId` leer und `belegId` gesetzt; `pdfUrl` steht dort nur mit dem Recht „Belege sehen“ |
+| `GET` | `/{projektID}/eingangsrechnungen` | Zugeordnete Lieferanten-Rechnungen (Nachkalkulation „Materialkosten“) und Belege ohne Dokument (Kassenbon, Ersatzbeleg). Bei Belegen ist `dokumentId` leer und `belegId` gesetzt; `pdfUrl` steht dort nur mit dem Recht „Belege sehen“. In `dokumentenKette` stehen Werkstoffzeugnisse nur, wenn ein Teil zum Projekt gehört ([WERKSTOFFZEUGNISSE.md](WERKSTOFFZEUGNISSE.md)) |
 | `GET` | `/{projektID}/nachkalkulation` | Ergebnis laut Nachkalkulation: `{netto, arbeitskosten, material, ergebnis}`, netto mit zwei Nachkommastellen. Rechte wie `/eingangsrechnungen` (ohne Anmeldung 401, für die Handy-App nicht freigegeben). Ohne Recht auf Lieferantenrechnungen sind `material` und `ergebnis` `null`, sonst immer die volle Summe. Unbekanntes Projekt 404. Regeln: `docs/erfolgsanalyse-finanzen-api.md` |
 | `GET` | `/{projektID}/email-dokumente` | Versendbare Dokumente für den Mail-Dialog |
 | `GET` | `/offene-posten` | Offene Geschäftsdokumente aller Projekte; Mahnungen mit `perPost` (ohne E-Mail, zum Drucken) und `gedrucktAm` |
@@ -854,7 +854,35 @@ Lieferanten-Rechnungen nach Positionen auf Projekte/Kostenstellen aufteilen.
 | `POST` | `/{geschaeftsdokumentId}/vorschau` | Aufteilung durchrechnen, ohne zu speichern |
 | `POST` | `/{geschaeftsdokumentId}/zuordnen` | Aufteilung speichern |
 
+Eine Position kann auf mehrere Projekte oder Kostenstellen gehen: dann steht je Ziel eine Teilmenge in `aufteilung`, beim Lesen und beim Speichern. Regeln in [WERKSTOFFZEUGNISSE.md](WERKSTOFFZEUGNISSE.md), Abschnitt „Eine Position für mehrere Projekte“.
+
 Bei Gutschriften sind in `GET` und `/vorschau` alle Beträge so gedreht, dass die Gutschrift insgesamt positiv ist; `/zuordnen` nimmt sie genauso entgegen und speichert die Anteile negativ.
+
+### WerkstoffzeugnisController und ProjektWerkstoffzeugnisController
+
+**Basis-URL:** `/api/werkstoffzeugnisse`
+
+Alle Pfade: 401 ohne Anmeldung, 403 ohne das Recht auf Werkstoffzeugnisse, nur PC, nie Preise, Fehler als `{message}`. Felder und Regeln in [WERKSTOFFZEUGNISSE.md](WERKSTOFFZEUGNISSE.md).
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/{dokumentId}` | Zeugnis mit Teilen, Zeilen und ihrer Zuordnung |
+| `PUT` | `/{dokumentId}/aufteilung` | Aufteilung von Hand speichern; 409, wenn nicht aufteilbar, gerade gelesen oder veraltet |
+| `GET` | `/{dokumentId}/pdf` | Die Datei; mit `projektId` nur die Seiten dieses Projekts |
+| `GET` | `/teile/{teilId}/pdf` | Ein einzelnes Zeugnis als PDF |
+| `POST` | `/teile/{teilId}/zeilen` | Material von Hand eintragen (`201`) |
+| `PUT` | `/zeilen/{zeileId}` | Von Hand eingetragenes Material ändern; Gelesenes `409` |
+| `DELETE` | `/zeilen/{zeileId}` | Von Hand eingetragenes Material löschen; Gelesenes `409` |
+| `GET` | `/zeilen/{zeileId}/positionen` | Wählbare Positionen (`suche`, `seite`, `groesse`) |
+| `PUT` | `/zeilen/{zeileId}/zuordnung` | Von Hand zuordnen, `{positionIds}`; leer = gehört zu keiner |
+| `DELETE` | `/zeilen/{zeileId}/zuordnung` | Entscheidung von Hand zurücknehmen |
+| `GET` | `/projekt/{projektId}` | Zeugnisse des Projekts (`seite`, `groesse`) |
+| `GET` | `/projekt/{projektId}/offen` | Zeugnisse, deren Zuordnung noch jemand bestätigen muss |
+| `GET` | `/projekt/{projektId}/ohne-zeugnis` | Rechnungspositionen des Projekts ohne Zeugnis; `403` ohne das Recht auf Rechnungen |
+| `GET` | `/projekt/{projektId}/pdf` | Alle Zeugnisse des Projekts als eine PDF |
+| `GET` | `/suche` | Zeugnisse für Lagerware suchen (`q`, `projektId`, `seite`, `groesse`) |
+| `POST` | `/projekt/{projektId}/teile` | Zeugnis von Hand hinzufügen, `{teilId}` |
+| `DELETE` | `/projekt/{projektId}/teile/{teilId}` | Von Hand hinzugefügtes wieder entfernen; sonst 409 |
 
 ### LieferantDokumentWartungController
 
@@ -2195,6 +2223,8 @@ sobald der Schritt erledigt ist; weggeklickt erinnern sie nach 7 Tagen erneut, n
 Kategorie `ORGANIGRAMM` („Organigramm prüfen“, Icon `Network`, Link `/organigramm-editor`) sieht nur ein Admin und nur, wenn ein Organigramm
 gespeichert ist: neue Mitarbeiter und Abteilungen, unbesetzte Stellen (ohne Namen) und gelöschte Abteilungen, die beim letzten Speichern noch niemand gesehen hatte.
 Verschwindet mit dem nächsten Speichern, wenn der Editor die Änderung schon geladen hatte (`bekannt`); weggeklickt bleibt sie bis dahin weg.
+
+Kategorie `WERKSTOFFZEUGNISSE_PRUEFEN` („Werkstoffzeugnisse prüfen“, Icon `FileBadge`) sieht nur, wer Werkstoffzeugnisse sehen darf. Einträge vom Typ `WERKSTOFFZEUGNIS_PRUEFEN` öffnen das Dokument beim Lieferanten. Regeln in [WERKSTOFFZEUGNISSE.md](WERKSTOFFZEUGNISSE.md), Abschnitt „Glocke“.
 
 Einträge der Typen `ZEIT_UEBERSCHNEIDUNG` und `ZEIT_AUTO_BEENDET` verlinken direkt auf den Tag im Zeitkalender
 (`ZeitkalenderLink`): `/zeitbuchungen?mitarbeiterId=7&jahr=2026&monat=11&tag=2026-11-18&anlass=ueberschneidung&markiert=12,31`

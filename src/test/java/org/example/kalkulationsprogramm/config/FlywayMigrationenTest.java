@@ -133,7 +133,8 @@ class FlywayMigrationenTest {
             Map.entry("V489__organigramm_positionen_austritt.sql", 1459717123),
             Map.entry("V490__wareneingang_buero.sql", -2089189954),
             Map.entry("V491__kasse_und_belege.sql", -1743858665),
-            Map.entry("V492__beleg_zahlstand.sql", -2142933105));
+            Map.entry("V492__beleg_zahlstand.sql", -2142933105),
+            Map.entry("V493__werkstoffzeugnisse_aufteilen.sql", -998120834));
 
     private static final char BOM = 0xFEFF;
 

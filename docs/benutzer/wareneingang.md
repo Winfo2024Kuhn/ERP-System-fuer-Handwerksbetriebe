@@ -81,6 +81,8 @@ Klären und berichtigen kann, wer Lieferscheine sehen darf und einem Mitarbeiter
 
 Du brauchst dafür kein Papier. Im Projekt zeigt der Reiter „Wareneingang“ alle Lieferungen für dieses Projekt. Ein Klick darauf zeigt, wer wann geprüft hat, was bestellt war und was angekommen ist, mit Werkstoff, Charge, Fotos und Verlauf. Ist die Rechnung nach Positionen auf mehrere Projekte aufgeteilt, stehen dort nur die Positionen dieses Projekts. Bei einer Aufteilung nach Prozent oder Betrag, oder wenn sich die Positionen nicht sicher zuordnen lassen, siehst du die ganze Lieferung.
 
+Die Werkstoffzeugnisse dazu stehen im Projekt im Reiter „Dateien“, Ordner „Zertifizierungsunterlagen“. „Alle als PDF“ macht daraus eine Datei für den Prüfer. Mehr dazu unter [Werkstoffzeugnisse im Projekt](projekte.md#werkstoffzeugnisse-im-projekt).
+
 Eine Lieferung erscheint im Projekt, sobald ihre Rechnung dem Projekt zugeordnet ist. Vorher weiß das Programm nicht, für welches Projekt die Ware ist. Du findest die Lieferung solange unter „Bestellungen“ im Reiter „Wareneingang“.
 
 ## Ohne Netz

@@ -45,9 +45,9 @@ function antwort(body: unknown, status = 200) {
     return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
-function rendere(dokumente = DOKUMENTE) {
+function rendere(dokumente = DOKUMENTE, adresse = '/lieferanten') {
     return render(
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[adresse]}>
             <ToastProvider>
                 <ConfirmProvider>
                     <LieferantDokumenteTab lieferantId={LIEFERANT_ID} lieferantName="Musterstahl GmbH" dokumente={dokumente} />
@@ -68,6 +68,35 @@ function sichtbareNummern() {
 function positionssucheAufrufe(fetchMock: ReturnType<typeof vi.fn>) {
     return fetchMock.mock.calls.filter(([url]) => String(url).includes('/positionssuche'));
 }
+
+describe('LieferantDokumenteTab – verlinktes Dokument (?dokument=)', () => {
+    beforeEach(() => {
+        globalThis.fetch = vi.fn((url: string) => Promise.resolve(url === '/api/werkstoffzeugnisse/2'
+            ? antwort({ dokumentId: 2, version: 0, seitenGesamt: 1, stand: 'NICHT_GELESEN', vonHand: false, bearbeitetVon: null, bearbeitetAm: null, aufteilbar: false, nichtAufteilbarGrund: null, offeneSeiten: [], originalUrl: '', darfBearbeiten: true, teile: [] })
+            : antwort([]))) as unknown as typeof fetch;
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it('öffnet das Zeugnis aus der Glocke und nach dem Schließen nicht noch einmal', async () => {
+        rendere(DOKUMENTE, `/lieferanten?lieferantId=${LIEFERANT_ID}&tab=dokumente&dokument=2`);
+        const fenster = await screen.findByRole('dialog', { name: 'Dokument bearbeiten' });
+        expect(await within(fenster).findByRole('heading', { name: 'Inhalt des Werkstoffzeugnisses' })).toBeInTheDocument();
+        fireEvent.click(within(fenster).getByRole('button', { name: 'Abbrechen' }));
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Dokument bearbeiten' })).toBeNull());
+    });
+
+    it('sagt Bescheid, wenn es das Dokument nicht mehr gibt', async () => {
+        rendere(DOKUMENTE, `/lieferanten?lieferantId=${LIEFERANT_ID}&tab=dokumente&dokument=99`);
+        expect(await screen.findByText('Das Dokument ist nicht mehr da. Vielleicht wurde es gelöscht.')).toBeInTheDocument();
+        expect(screen.queryByRole('dialog', { name: 'Dokument bearbeiten' })).toBeNull();
+    });
+
+    it('wartet, solange noch der vorige Lieferant angezeigt wird', async () => {
+        rendere(DOKUMENTE, '/lieferanten?lieferantId=8&tab=dokumente&dokument=99');
+        await screen.findByRole('textbox', { name: 'Dokumente durchsuchen' });
+        expect(screen.queryByText(/Das Dokument ist nicht mehr da/)).toBeNull();
+    });
+});
 
 describe('LieferantDokumenteTab – Werkstoffzeugnis und Positionssuche', () => {
     let fetchMock: ReturnType<typeof vi.fn>;

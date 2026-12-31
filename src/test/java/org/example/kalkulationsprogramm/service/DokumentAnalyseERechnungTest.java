@@ -145,6 +145,7 @@ class DokumentAnalyseERechnungTest {
         assertThat(daten.getDokumentNummer()).isEqualTo("RE-2026-0915");
         assertThat(daten.getBetragNetto()).isEqualByComparingTo("300.00");
         assertThat(daten.getBetragBrutto()).isEqualByComparingTo("357.00");
+        verify(positionService, never()).meldeAuslesenGescheitert(any());
     }
 
     @Test
@@ -155,6 +156,7 @@ class DokumentAnalyseERechnungTest {
         assertThat(service.analysiereDokument(dokument)).isNull();
 
         verifyNoInteractions(zugferdExtractorService, kiDienst, geschaeftsdokumentRepository);
+        verify(positionService).meldeAuslesenGescheitert(dokument.getId());
     }
 
     private LieferantGeschaeftsdokument liesMitXml(String xml) throws Exception {

@@ -18,6 +18,7 @@ import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.service.lohn.LohnSammelZuordnungen.Eintrag;
 import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungEingaben.LohnPdf;
 import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungEingaben.OffenePdf;
+import org.example.kalkulationsprogramm.service.pdf.PdfSeitenAuswahl;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

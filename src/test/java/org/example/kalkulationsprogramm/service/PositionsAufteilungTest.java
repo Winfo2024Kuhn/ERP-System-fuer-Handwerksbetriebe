@@ -8,6 +8,7 @@ import java.util.Set;
 
 import org.example.kalkulationsprogramm.domain.PositionsArt;
 import org.example.kalkulationsprogramm.service.PositionsAufteilung.Eingabe;
+import org.example.kalkulationsprogramm.service.PositionsAufteilung.Teil;
 import org.example.kalkulationsprogramm.service.PositionsAufteilung.Ziel;
 import org.junit.jupiter.api.Test;
 
@@ -26,11 +27,12 @@ class PositionsAufteilungTest {
     }
 
     private static Eingabe ware(long id, String betrag, Ziel ziel) {
-        return new Eingabe(id, PositionsArt.WARE, new BigDecimal(betrag), ziel, Set.of());
+        return new Eingabe(id, PositionsArt.WARE, new BigDecimal(betrag),
+                ziel == null ? List.of() : List.of(new Teil(ziel, null)), Set.of());
     }
 
     private static Eingabe zuschlag(PositionsArt art, String betrag, Long... bezug) {
-        return new Eingabe(99L, art, new BigDecimal(betrag), null, Set.of(bezug));
+        return new Eingabe(99L, art, new BigDecimal(betrag), List.of(), Set.of(bezug));
     }
 
     @Test

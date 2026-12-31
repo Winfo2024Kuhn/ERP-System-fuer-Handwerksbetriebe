@@ -49,11 +49,11 @@ public record Betragsansicht(boolean gutschrift, boolean positionenDrehen) {
     /**
      * Teilt den Beleg nach Positionen auf, alle Beträge in dieser Ansicht.
      *
-     * @param ziele   Ziel je Warenposition
+     * @param ziele   Ziele je Warenposition, bei mehreren mit Menge
      * @param bezuege neuer Bezug je Nebenkostenzeile; fehlt eine Zeile, gilt der gespeicherte
      */
     public static PositionsAufteilung.Ergebnis teileAuf(LieferantGeschaeftsdokument gd,
-            List<LieferantDokumentPosition> positionen, Map<Long, PositionsAufteilung.Ziel> ziele,
+            List<LieferantDokumentPosition> positionen, Map<Long, List<PositionsAufteilung.Teil>> ziele,
             Map<Long, Set<Long>> bezuege) {
         Betragsansicht ansicht = von(gd, positionen);
         List<PositionsAufteilung.Eingabe> eingabe = positionen.stream()

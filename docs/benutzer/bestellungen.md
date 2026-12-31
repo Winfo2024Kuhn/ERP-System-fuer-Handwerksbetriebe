@@ -85,6 +85,10 @@ Kommt zu einer abgelegten Bestellung eine neue Rechnung dazu, steht sie von selb
 2. Rechts Projekt oder Kostenstelle hinzufügen und bei Bedarf aufteilen. Bei gescannten Belegen schlägt die KI manchmal eine Kostenstelle vor. „Kostenstelle übernehmen“ setzt sie ein.
 3. „Speichern“. Vorher ist nichts zugeordnet.
 
+**Nach Positionen aufteilen:** Unter „Nach Positionen“ bekommt jede Position ihr Projekt oder ihre Kostenstelle, per Ziehen oder über die Auswahl in der Zeile. So landen auch die Werkstoffzeugnisse nur beim richtigen Projekt.
+
+**Eine Position auf mehrere aufteilen:** Von 12 m Flachstahl gehen 8 m auf das eine und 4 m auf das andere Projekt. Dafür erst beide Projekte hinzufügen, dann an der Position „Auf mehrere aufteilen“ anklicken und je Ziel die Menge eintragen (höchstens drei Stellen hinter dem Komma). Das Fenster zeigt, was noch offen ist, z. B. „noch 4 m offen“. „Übernehmen“ geht erst, wenn alles verteilt ist. Schließt du das Fenster vorher, fragt das Programm nach, damit deine Mengen nicht verloren gehen. Gespeichert wird mit „Speichern“ im großen Fenster. Der Preis wird nach Menge verteilt, zusammen ergibt es genau den Rechnungsbetrag. Steht die Menge auf einer Gutschrift mit Minus, trägst du die Teilmengen ohne Minus ein. Hat eine Position keine Menge, ist der Knopf gesperrt.
+
 ## Gutschrift zuordnen
 
 Eine Gutschrift vom Lieferanten steht unter „Kosten zuordnen“, bis ihr Betrag bei einem Projekt oder einer Kostenstelle abgezogen ist. Das Programm sucht die passende Rechnung und zeigt darunter, wo die Kosten sinken würden:

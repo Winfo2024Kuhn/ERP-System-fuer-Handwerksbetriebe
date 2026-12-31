@@ -20,6 +20,9 @@ import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.PositionsArt;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdArtikelPosition;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentPositionRepository;
+import org.example.kalkulationsprogramm.service.zeugnis.ZeugnisAuslesenGescheitert;
+import org.example.kalkulationsprogramm.service.zeugnis.ZeugnisGelesen;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -69,6 +72,7 @@ public class LieferantDokumentPositionService {
     static final int MAX_POSITIONEN = 2000;
 
     private final LieferantDokumentPositionRepository positionRepository;
+    private final ApplicationEventPublisher ereignisse;
 
     /** Alle Dokumenttypen, die Positionen bekommen. */
     public static Set<LieferantDokumentTyp> typenMitPositionen() {
@@ -84,10 +88,12 @@ public class LieferantDokumentPositionService {
      * Ersetzt die gespeicherten Positionen eines Geschäftsdokuments.
      *
      * <ul>
-     * <li>{@code positionen == null}: nicht ausgelesen – bestehende bleiben.</li>
+     * <li>{@code positionen == null}: nicht ausgelesen – bestehende bleiben. Ein
+     * Werkstoffzeugnis wird trotzdem aufgeteilt, die Seiten sind ja da.</li>
      * <li>Typ ohne Positionen (z. B. SONSTIG): bestehende werden gelöscht.</li>
      * <li>sonst: alte löschen, neue in Belegreihenfolge anlegen. Eine bisherige
-     * Positionsaufteilung geht dabei verloren; die Projektbeträge selbst bleiben.</li>
+     * Positionsaufteilung geht dabei verloren; die Projektbeträge selbst bleiben. Ein
+     * Werkstoffzeugnis übernimmt die Zeilen nach dem Commit in seine Teile ({@link ZeugnisGelesen}).</li>
      * </ul>
      *
      * @return Anzahl gespeicherter Positionen
@@ -95,7 +101,11 @@ public class LieferantDokumentPositionService {
     @Transactional
     public int ersetzePositionen(LieferantGeschaeftsdokument gd, LieferantDokumentTyp typ,
             List<AusgelesenePosition> positionen) {
-        if (gd == null || gd.getId() == null || positionen == null) {
+        if (gd == null || gd.getId() == null) {
+            return 0;
+        }
+        if (positionen == null) {
+            meldeZeugnis(gd, typ);
             return 0;
         }
         positionRepository.deleteByGeschaeftsdokumentId(gd.getId());
@@ -130,8 +140,23 @@ public class LieferantDokumentPositionService {
         }
         positionRepository.saveAll(neu);
         verknuepfeNebenkosten(neu, gelesen);
+        meldeZeugnis(gd, typ);
         log.debug("[Positionen] Dokument {}: {} Positionen gespeichert", gd.getId(), neu.size());
         return neu.size();
+    }
+
+    /**
+     * Das Auslesen hat gar nichts ergeben (Ausnahme, Datei fehlt). Ein Werkstoffzeugnis bleibt damit nicht still,
+     * andere Belege ignorieren das.
+     */
+    public void meldeAuslesenGescheitert(Long dokumentId) {
+        ereignisse.publishEvent(new ZeugnisAuslesenGescheitert(dokumentId));
+    }
+
+    private void meldeZeugnis(LieferantGeschaeftsdokument gd, LieferantDokumentTyp typ) {
+        if (typ == LieferantDokumentTyp.WERKSTOFFZEUGNIS) {
+            ereignisse.publishEvent(new ZeugnisGelesen(gd.getId()));
+        }
     }
 
     /**

@@ -3,22 +3,19 @@ import { vergissDokumentPositionen } from '../../features/bestellungen/dokumentP
 import { leseFehlermeldung } from '../../lib/apiFehler';
 import {
     baueAufteilung,
-    bezuegeAusPositionen,
     nachPositionenAufteilbar,
-    offeneWarenpositionen,
-    zuweisungenAusPositionen,
-    type Bezuege,
     type DokumentPosition,
     type PositionsUebersicht,
     type PositionsVorschau,
     type ZielDetail,
     type ZielSchluessel,
 } from './positionen';
+import { usePositionsWahl, type PositionsWahl } from './usePositionsWahl';
 
 const BASIS = '/api/bestellungen-uebersicht/positionen';
 const VORSCHAU_VERZOEGERUNG_MS = 300;
 
-export interface PositionsAufteilung {
+export interface PositionsAufteilung extends Omit<PositionsWahl, 'uebernehmen'> {
     /** Positionen des Dokuments; `null` solange nicht geladen oder bei Fehler. */
     uebersicht: PositionsUebersicht | null;
     positionen: DokumentPosition[];
@@ -30,20 +27,6 @@ export interface PositionsAufteilung {
     auslesen: (vorbelegung?: ZielSchluessel) => Promise<PositionsUebersicht | null>;
     auslesenLaeuft: boolean;
     auslesenFehler: string | null;
-
-    zuweisungen: Record<number, ZielSchluessel>;
-    weiseZu: (positionIds: number[], ziel: ZielSchluessel) => void;
-    /** Alle noch offenen Warenpositionen bekommen dieses Ziel. */
-    weiseOffeneZu: (ziel: ZielSchluessel) => void;
-    /** Nimmt ein entferntes Ziel von allen Positionen wieder herunter. */
-    entferneZiel: (ziel: ZielSchluessel) => void;
-    anzahlOffen: number;
-    anzahlWare: number;
-
-    /** Wozu gehört welcher Zuschlag (Nebenkosten/Rabatt)? Leer = gilt für alle Positionen. */
-    bezuege: Bezuege;
-    /** Setzt den Bezug eines Zuschlags; `[]` = auf alle verteilen. Die Vorschau rechnet neu. */
-    setzeBezug: (positionId: number, warenPositionIds: number[]) => void;
 
     vorschau: PositionsVorschau | null;
     vorschauLaeuft: boolean;
@@ -59,8 +42,6 @@ export interface PositionsAufteilung {
  */
 export function usePositionsAufteilung(geschaeftsdokumentId: number | null | undefined, aktiv: boolean): PositionsAufteilung {
     const [uebersicht, setUebersicht] = useState<PositionsUebersicht | null>(null);
-    const [zuweisungen, setZuweisungen] = useState<Record<number, ZielSchluessel>>({});
-    const [bezuege, setBezuege] = useState<Bezuege>({});
     const [auslesenLaeuft, setAuslesenLaeuft] = useState(false);
     const [auslesenFehler, setAuslesenFehler] = useState<string | null>(null);
     const [vorschau, setVorschau] = useState<{ schluessel: string; daten: PositionsVorschau } | null>(null);
@@ -68,19 +49,15 @@ export function usePositionsAufteilung(geschaeftsdokumentId: number | null | und
     const [vorschauFehler, setVorschauFehler] = useState<string | null>(null);
 
     const positionen = useMemo(() => uebersicht?.positionen ?? [], [uebersicht]);
+    const { uebernehmen: uebernehmeWahl, ...wahl } = usePositionsWahl(positionen);
+    const { zuweisungen, aufteilungen, bezuege, anzahlOffen } = wahl;
 
     const uebernehmen = useCallback((daten: PositionsUebersicht, vorbelegung?: ZielSchluessel) => {
         const sauber = { ...daten, positionen: Array.isArray(daten.positionen) ? daten.positionen : [] };
-        const gespeichert = zuweisungenAusPositionen(sauber.positionen);
-        if (vorbelegung) {
-            for (const p of offeneWarenpositionen(sauber.positionen, gespeichert)) gespeichert[p.id] = vorbelegung;
-        }
         setUebersicht(sauber);
-        setZuweisungen(gespeichert);
-        // Bezug der Zuschläge: gespeichert bzw. nach dem Auslesen frisch von der KI
-        setBezuege(bezuegeAusPositionen(sauber.positionen));
+        uebernehmeWahl(sauber.positionen, vorbelegung);
         return sauber;
-    }, []);
+    }, [uebernehmeWahl]);
 
     const laden = useCallback(async () => {
         if (geschaeftsdokumentId == null) return null;
@@ -114,39 +91,8 @@ export function usePositionsAufteilung(geschaeftsdokumentId: number | null | und
         }
     }, [geschaeftsdokumentId, uebernehmen]);
 
-    const weiseZu = useCallback((positionIds: number[], ziel: ZielSchluessel) => {
-        setZuweisungen(alt => {
-            const neu = { ...alt };
-            for (const id of positionIds) {
-                if (ziel) neu[id] = ziel;
-                else delete neu[id];
-            }
-            return neu;
-        });
-    }, []);
-
-    const weiseOffeneZu = useCallback((ziel: ZielSchluessel) => {
-        if (!ziel) return;
-        setZuweisungen(alt => {
-            const neu = { ...alt };
-            for (const p of offeneWarenpositionen(positionen, alt)) neu[p.id] = ziel;
-            return neu;
-        });
-    }, [positionen]);
-
-    const entferneZiel = useCallback((ziel: ZielSchluessel) => {
-        setZuweisungen(alt => Object.fromEntries(Object.entries(alt).filter(([, z]) => z !== ziel)));
-    }, []);
-
-    const setzeBezug = useCallback((positionId: number, warenPositionIds: number[]) => {
-        setBezuege(alt => ({ ...alt, [positionId]: [...new Set(warenPositionIds)] }));
-    }, []);
-
-    const anzahlWare = useMemo(() => positionen.filter(p => p.positionsArt === 'WARE').length, [positionen]);
-    const anzahlOffen = useMemo(() => offeneWarenpositionen(positionen, zuweisungen).length, [positionen, zuweisungen]);
-
     // Request für Vorschau/Speichern; der JSON-Text dient zugleich als Vergleichsschlüssel.
-    const aufteilung = useMemo(() => baueAufteilung(positionen, zuweisungen, bezuege), [positionen, zuweisungen, bezuege]);
+    const aufteilung = useMemo(() => baueAufteilung(positionen, zuweisungen, bezuege, aufteilungen), [positionen, zuweisungen, bezuege, aufteilungen]);
     const aufteilungsSchluessel = useMemo(() => JSON.stringify(aufteilung), [aufteilung]);
 
     // Neue Auswahl: „rechnet“ sofort an (bzw. aus, wenn keine Vorschau läuft),
@@ -217,14 +163,7 @@ export function usePositionsAufteilung(geschaeftsdokumentId: number | null | und
         auslesen,
         auslesenLaeuft,
         auslesenFehler,
-        zuweisungen,
-        weiseZu,
-        weiseOffeneZu,
-        entferneZiel,
-        anzahlOffen,
-        anzahlWare,
-        bezuege,
-        setzeBezug,
+        ...wahl,
         // Letzte Vorschau weiter zeigen, während die neue rechnet – sonst flackern die Beträge.
         vorschau: aktuelleVorschau ?? vorschau?.daten ?? null,
         vorschauLaeuft,

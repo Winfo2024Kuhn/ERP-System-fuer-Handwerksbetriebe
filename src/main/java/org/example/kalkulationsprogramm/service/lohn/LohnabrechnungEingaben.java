@@ -8,6 +8,7 @@ import java.util.List;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
 import org.example.kalkulationsprogramm.service.pdf.HochgeladenePdf;
+import org.example.kalkulationsprogramm.service.pdf.PdfSeitenAuswahl;
 import org.springframework.web.multipart.MultipartFile;
 
 /**

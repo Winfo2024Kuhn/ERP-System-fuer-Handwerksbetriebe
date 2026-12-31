@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react';
 import {
-    AlertTriangle, Bell, Briefcase, Building2, CalendarCheck, CalendarClock, CheckCircle2, Clock, FileText,
+    AlertTriangle, Bell, Briefcase, Building2, CalendarCheck, CalendarClock, CheckCircle2, Clock, FileBadge, FileText,
     Globe, HardDrive, Inbox, Landmark, Mail, Network, Package, Phone, PhoneMissed, Plane, RefreshCw, Stethoscope, Truck, Undo2, Users, Voicemail,
     Wallet,
 } from 'lucide-react';
@@ -147,8 +147,9 @@ export const GRUPPEN: BenachrichtigungsGruppe[] = [
         icon: Building2,
         accentText: 'text-cyan-600',
         accentBg: 'bg-cyan-50',
-        types: ['LIEFERSCHEINE', 'REKLAMATIONEN'],
-        recentTypes: ['LIEFERSCHEIN', 'REKLAMATION'],
+        // WERKSTOFFZEUGNISSE_PRUEFEN: konnte nicht gelesen oder aufgeteilt werden, das geht dann von Hand.
+        types: ['LIEFERSCHEINE', 'REKLAMATIONEN', 'WERKSTOFFZEUGNISSE_PRUEFEN'],
+        recentTypes: ['LIEFERSCHEIN', 'REKLAMATION', 'WERKSTOFFZEUGNIS_PRUEFEN'],
     },
 ];
 
@@ -185,6 +186,7 @@ export const EINTRAG_FARBEN: Record<string, string> = {
     TERMIN: 'text-rose-500',
     LIEFERSCHEIN: 'text-cyan-500',
     REKLAMATION: 'text-pink-500',
+    WERKSTOFFZEUGNIS_PRUEFEN: 'text-amber-600',
     FREIGABE_ANGENOMMEN: 'text-emerald-500',
     ANFRAGE_WEBSEITE: 'text-rose-600',
     ZEIT_AUTO_BEENDET: 'text-amber-600',
@@ -217,6 +219,7 @@ export const EINTRAG_ICONS: Record<string, IconKomponente> = {
     TERMIN: CalendarClock,
     LIEFERSCHEIN: Package,
     REKLAMATION: AlertTriangle,
+    WERKSTOFFZEUGNIS_PRUEFEN: FileBadge,
     FREIGABE_ANGENOMMEN: CheckCircle2,
     ANFRAGE_WEBSEITE: Globe,
     ZEIT_AUTO_BEENDET: Clock,
@@ -244,6 +247,8 @@ export const EINTRAG_AKTIONEN: Partial<Record<string, EintragAktion>> = {
     LK_UMSTELLEN: { text: 'Umstellen', wegklicken: 'Ausblenden', bleibtBeimOeffnen: true },
     LK_URLAUB: { text: 'Urlaub prüfen', wegklicken: 'Ausblenden', bleibtBeimOeffnen: true },
     LK_GESPRAECH: { text: 'Gespräch vermerken', wegklicken: 'Ausblenden', bleibtBeimOeffnen: true },
+    // Verschwindet, sobald das Zeugnis von Hand aufgeteilt oder ergänzt ist.
+    WERKSTOFFZEUGNIS_PRUEFEN: { text: 'Zeugnis prüfen', wegklicken: 'Ausblenden', bleibtBeimOeffnen: true },
     // Verschwindet, sobald das Organigramm gespeichert ist.
     ORGANIGRAMM: { text: 'Organigramm prüfen', wegklicken: 'Ausblenden', bleibtBeimOeffnen: true },
 };

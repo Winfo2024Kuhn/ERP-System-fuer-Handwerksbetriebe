@@ -58,20 +58,10 @@ public interface LieferantDokumentProjektAnteilRepository extends JpaRepository<
      */
     List<LieferantDokumentProjektAnteil> findByDokumentId(Long dokumentId);
 
-    /**
-     * Findet alle Projekt-Anteile für ein bestimmtes Dokument mit eager-loaded Projekt/Kostenstelle/User.
-     */
-    @Query("SELECT pa FROM LieferantDokumentProjektAnteil pa " +
-            "LEFT JOIN FETCH pa.projekt " +
-            "LEFT JOIN FETCH pa.kostenstelle " +
-            "LEFT JOIN FETCH pa.zugeordnetVon " +
-            "WHERE pa.dokument.id = :dokumentId")
-    List<LieferantDokumentProjektAnteil> findByDokumentIdEager(@Param("dokumentId") Long dokumentId);
-
-    /** Anteile vieler Dokumente auf einmal, mit Projekt samt Kunde und Kostenstelle, in fester Reihenfolge. */
+    /** Anteile vieler Dokumente auf einmal, mit Projekt samt Kunde, Kostenstelle und Bearbeiter, in fester Reihenfolge. */
     @Query("SELECT pa FROM LieferantDokumentProjektAnteil pa "
             + "LEFT JOIN FETCH pa.projekt pr LEFT JOIN FETCH pr.kundenId "
-            + "LEFT JOIN FETCH pa.kostenstelle "
+            + "LEFT JOIN FETCH pa.kostenstelle LEFT JOIN FETCH pa.zugeordnetVon "
             + "WHERE pa.dokument.id IN :dokumentIds ORDER BY pa.id")
     List<LieferantDokumentProjektAnteil> findeZuDokumenten(@Param("dokumentIds") Collection<Long> dokumentIds);
 

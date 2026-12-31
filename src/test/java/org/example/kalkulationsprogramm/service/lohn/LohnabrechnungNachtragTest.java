@@ -29,6 +29,7 @@ import org.example.kalkulationsprogramm.repository.LohnabrechnungFassungReposito
 import org.example.kalkulationsprogramm.repository.LohnabrechnungKeinLohnRepository;
 import org.example.kalkulationsprogramm.repository.LohnabrechnungRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
+import org.example.kalkulationsprogramm.service.pdf.TestPdfs;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

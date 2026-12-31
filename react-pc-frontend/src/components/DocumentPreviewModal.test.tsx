@@ -78,4 +78,19 @@ describe('DocumentPreviewModal', () => {
         expect(oeffnen).toHaveBeenCalledWith('/api/dokumente/1', '_blank', 'noopener,noreferrer');
         oeffnen.mockRestore();
     });
+
+    it('lässt Parameter der Adresse bei Herunterladen und neuem Tab stehen', () => {
+        const url = '/api/werkstoffzeugnisse/42/pdf?projektId=5';
+        const oeffnen = vi.spyOn(window, 'open').mockReturnValue(null);
+        const geladen: string[] = [];
+        const klick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { geladen.push(this.getAttribute('href') ?? ''); });
+        render(<DocumentPreviewModal doc={{ url, title: 'WZ-2026-7' }} onClose={() => {}} />);
+        expect(screen.getByTestId('pdf')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Herunterladen' }));
+        fireEvent.click(screen.getByRole('button', { name: /Neuer Tab/ }));
+        expect(geladen).toEqual([url]);
+        expect(oeffnen).toHaveBeenCalledWith(url, '_blank', 'noopener,noreferrer');
+        klick.mockRestore();
+        oeffnen.mockRestore();
+    });
 });

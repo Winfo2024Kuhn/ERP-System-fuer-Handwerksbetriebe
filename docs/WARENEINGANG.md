@@ -1,6 +1,6 @@
 # Wareneingangskontrolle am Handy
 
-Issue #628, Teil 1: Einstellung am Rechner und Kontrolle am Handy. Was das Büro damit macht (Tab „Wareneingang“, Mängel klären, Rechnungen zurückstellen, Nachweis) steht in [WARENEINGANG_BUERO.md](WARENEINGANG_BUERO.md). Es fehlen noch: Zeugnis und Prüfprotokoll, Kontrolle ohne Lieferschein (nur gegen die Auftragsbestätigung), gesicherte Lager-Kostenstelle.
+Issue #628, Teil 1: Einstellung am Rechner und Kontrolle am Handy. Was das Büro damit macht (Tab „Wareneingang“, Mängel klären, Rechnungen zurückstellen, Nachweis) steht in [WARENEINGANG_BUERO.md](WARENEINGANG_BUERO.md). Werkstoffzeugnisse gehören über den Lieferschein zur Position und zum Projekt ([WERKSTOFFZEUGNISSE.md](WERKSTOFFZEUGNISSE.md)). Es fehlen noch: Zeugnis und Prüfprotokoll bei der Kontrolle, Kontrolle ohne Lieferschein (nur gegen die Auftragsbestätigung), gesicherte Lager-Kostenstelle.
 
 ## Einstellung
 

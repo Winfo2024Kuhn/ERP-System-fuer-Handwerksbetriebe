@@ -18,6 +18,8 @@ import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfungSperreRepository;
 import org.example.kalkulationsprogramm.repository.LieferantReklamationRepository;
+import org.example.kalkulationsprogramm.repository.ZeugnisAufteilungRepository;
+import org.example.kalkulationsprogramm.repository.ZeugnisZeileRepository;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
 import org.example.kalkulationsprogramm.service.textbezug.BelegEingeordnet;
 import org.example.kalkulationsprogramm.service.fassung.ErsetzungUmzug;
@@ -36,8 +38,9 @@ import lombok.RequiredArgsConstructor;
  * und beim Löschen von Belegen mit gleicher Nummer ({@link NummernDoppelBereinigung}).
  *
  * <p>Von Hand Gepflegtes geht nicht verloren: Ist genau ein Beleg bezahlt, freigegeben, als
- * Lagerbestellung markiert, zugeordnet, reklamiert oder aus einem Scan entstanden, bleibt dieser. Sind es
- * mehrere, bleibt die ganze Gruppe unangetastet und jemand muss sie von Hand prüfen. Eine
+ * Lagerbestellung markiert, zugeordnet, reklamiert, aus einem Scan entstanden oder als Werkstoffzeugnis von Hand
+ * aufgeteilt oder zugeordnet, bleibt dieser. Sind es mehrere, bleibt die ganze Gruppe unangetastet und jemand muss
+ * sie von Hand prüfen. Von Hand zu einem Zeugnis gewählte Positionen zeigen danach auf den bleibenden Beleg. Eine
  * Wareneingangskontrolle vom Handy zieht zum bleibenden Lieferschein um; sind mehrere kontrolliert, gilt
  * dasselbe wie bei mehreren gepflegten.
  */
@@ -57,6 +60,8 @@ public class DoppelZusammenfuehrung {
     private final ERechnungBelegDateien belegDateien;
     private final WareneingangSchutz wareneingang;
     private final ErsetzungUmzug ersetzungUmzug;
+    private final ZeugnisAufteilungRepository zeugnisse;
+    private final ZeugnisZeileRepository zeugnisZeilen;
     private final ApplicationEventPublisher eventPublisher;
 
     /** Woran die Belege als Doppel erkannt wurden. Davon hängt ab, welche Dateien übergehen. */
@@ -121,8 +126,8 @@ public class DoppelZusammenfuehrung {
     }
 
     /**
-     * Überträgt Sperren, Verknüpfungen, Wareneingangskontrolle, Ersetzungen, Mail-Anhänge und Dateien der Doppel auf
-     * den bleibenden Beleg und löscht sie. In der Transaktion, in der die Belege geladen wurden.
+     * Überträgt Sperren, Verknüpfungen, Wareneingangskontrolle, Ersetzungen, Zeugnis-Zuordnungen, Mail-Anhänge und
+     * Dateien der Doppel auf den bleibenden Beleg und löscht sie. In der Transaktion, in der die Belege geladen wurden.
      *
      * @return Anzahl gelöschter Belege
      * @throws NichtLoeschbar wenn ein Doppel scheitert; der Aufrufer rollt dann alles zurück
@@ -143,6 +148,7 @@ public class DoppelZusammenfuehrung {
                 uebernimmDateien(duplikat, behalten, art);
                 wareneingang.zieheUm(duplikat, behalten);
                 ersetzungUmzug.zieheUm(duplikat.getId(), behalten.getId());
+                zeugnisZeilen.haengeUm(duplikat.getId(), behalten.getId());
                 loesche(duplikat);
             } catch (RuntimeException e) {
                 throw new NichtLoeschbar(duplikat.getId(), e);
@@ -186,7 +192,8 @@ public class DoppelZusammenfuehrung {
         return gdGepflegt
                 || !dokument.getProjektAnteile().isEmpty()
                 || dokument.getBeleg() != null
-                || reklamationRepository.existsByLieferscheinId(dokument.getId());
+                || reklamationRepository.existsByLieferscheinId(dokument.getId())
+                || zeugnisse.istVonHandGepflegt(dokument.getId());
     }
 
     /** IDs der Dokumente, mit denen dieses Dokument nicht verknüpft werden darf (von Hand gelöst). */

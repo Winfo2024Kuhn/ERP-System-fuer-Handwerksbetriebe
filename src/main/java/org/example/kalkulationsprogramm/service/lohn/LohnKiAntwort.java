@@ -11,7 +11,7 @@ import tools.jackson.databind.JsonNode;
 /**
  * Eine Abrechnung aus der Antwort der KI („Wo steht die Abrechnung von Max Mustermann und welcher
  * Bruttolohn steht darauf?“ bzw. ein Eintrag der Sammel-PDF), tolerant gelesen: Unplausible Werte
- * werden {@code null}, Text-Beträge wie „2.879,80“ werden gelesen. Die Seitenangabe ist noch ungeprüft (das macht {@link PdfSeitenAuswahl}).
+ * werden {@code null}, Text-Beträge wie „2.879,80“ werden gelesen. Die Seitenangabe ist noch ungeprüft (das macht {@link org.example.kalkulationsprogramm.service.pdf.PdfSeitenAuswahl}).
  *
  * @param gefunden steht die Person in der PDF?
  * @param name     Name wie in der PDF, ohne HTML, höchstens {@value #MAX_NAME} Zeichen

@@ -108,7 +108,7 @@ Für den Speicherort gibt es analog `getEffektiverGespeicherterDateiname()`. Das
 | `ANGEBOT` | Angebot | Angebot vom Lieferanten |
 | `AUFTRAGSBESTAETIGUNG` | AB / Auftragsbestätigung | Auftragsbestätigung des Lieferanten |
 | `LIEFERSCHEIN` | Lieferschein | Lieferschein zur Warenlieferung |
-| `WERKSTOFFZEUGNIS` | Werkstoffzeugnis | Abnahmeprüfzeugnis 3.1/3.2 oder Werkszeugnis 2.2 zum Lieferschein, mit Werkstoff und Charge |
+| `WERKSTOFFZEUGNIS` | Werkstoffzeugnis | Abnahmeprüfzeugnis 3.1/3.2 oder Werkszeugnis 2.2 zum Lieferschein, mit Werkstoff und Charge. Mehrere in einer PDF werden aufgeteilt ([WERKSTOFFZEUGNISSE.md](WERKSTOFFZEUGNISSE.md)) |
 | `RECHNUNG` | Rechnung | Eingangsrechnung des Lieferanten |
 | `GUTSCHRIFT` | Gutschrift | Gutschrift vom Lieferanten. Beträge werden negativ gespeichert; ältere ohne Minus zählen trotzdem als Minderung |
 | `SONSTIG` | Sonstiges | Kein Geschäftsdokument (Katalog, Infoblatt …) |
@@ -252,7 +252,7 @@ Die Geschäftsdaten teilen sich den Primärschlüssel mit dem Dokument (`@MapsId
 
 ### 4.2 Positionen
 
-Ausgelesene Positionen stehen in `LieferantDokumentPosition` (Positionsnummer, Artikelnummer, Bezeichnung, Werkstoff, Charge, Abmessung, Menge, Einheit, Einzelpreis, Gesamtpreis netto und optional Projekt oder Kostenstelle). Sie werden für die Suche („Nummer, Material, Charge, Kommission …“) und für die Kostenverteilung „nach Positionen“ genutzt. Bei gescannten Lieferscheinen entstehen sie nur, wenn die Wareneingangskontrolle eingeschaltet ist ([WARENEINGANG.md](WARENEINGANG.md)).
+Ausgelesene Positionen stehen in `LieferantDokumentPosition` (Positionsnummer, Artikelnummer, Bezeichnung, Werkstoff, Charge, Abmessung, Menge, Einheit, Einzelpreis, Gesamtpreis netto und optional Projekt oder Kostenstelle; geht eine Position auf mehrere, steht je Ziel eine Teilmenge in `LieferantDokumentPositionZiel`). Sie werden für die Suche („Nummer, Material, Charge, Kommission …“) und für die Kostenverteilung „nach Positionen“ genutzt. Bei gescannten Lieferscheinen entstehen sie nur, wenn die Wareneingangskontrolle eingeschaltet ist ([WARENEINGANG.md](WARENEINGANG.md)).
 
 ---
 
@@ -497,7 +497,8 @@ Die Endpunkte der Bestellübersicht (`/api/bestellungen-uebersicht/...`) stehen 
 |---|---|
 | `LieferantDokument` | Dateicontainer für Lieferanten-Dokumente |
 | `LieferantGeschaeftsdokument` | Ausgelesene Geschäftsdaten (1:1 mit LieferantDokument) |
-| `LieferantDokumentPosition` | Ausgelesene Positionen |
+| `LieferantDokumentPosition`, `LieferantDokumentPositionZiel` | Ausgelesene Positionen und ihre Teilmengen je Projekt oder Kostenstelle |
+| `ZeugnisAufteilung`, `ZeugnisTeil`, `ZeugnisZeile` | Einzelne Werkstoffzeugnisse in einer PDF ([WERKSTOFFZEUGNISSE.md](WERKSTOFFZEUGNISSE.md)) |
 | `LieferantDokumentProjektAnteil` | Aufteilung auf Projekte und Kostenstellen |
 | `LieferantDokumentErsetzung` | Antwort, ob eine Auftragsbestätigung eine ältere mit anderer Nummer ersetzt |
 | `LieferantDokumentTyp` (Enum) | Angebot, AB, Lieferschein, Werkstoffzeugnis, Rechnung, Gutschrift, Sonstiges, Beleg |
@@ -513,6 +514,7 @@ Die Endpunkte der Bestellübersicht (`/api/bestellungen-uebersicht/...`) stehen 
 | `BelegZuordnungService`, `LieferantDokumentAbgleich` | Neues Dokument in die Kette einordnen |
 | `service/textbezug/*` | Auftrags- und Lieferscheinnummern im PDF-Text von E-Rechnungen finden und verknüpfen (Abschnitt 8.3) |
 | `service/pdf/PdfText` | Sichtbaren Text einer PDF lesen, ohne KI |
+| `service/zeugnis/*` | Werkstoffzeugnisse aufteilen, Positionen und Projekten zuordnen ([WERKSTOFFZEUGNISSE.md](WERKSTOFFZEUGNISSE.md)) |
 | `service/wareneingang/*` | Wareneingangskontrolle am Handy ([WARENEINGANG.md](WARENEINGANG.md)) und im Büro samt „Zurückgestellt“ ([WARENEINGANG_BUERO.md](WARENEINGANG_BUERO.md)) |
 | `service/beleg/BelegKette` | Gescannte Belege mit Lieferant als Dokument führen (Abschnitt 3.6) |
 | `RechnungsVorschlagService`, `KettenVorschlagService` | Vorschläge in der Bestellübersicht |

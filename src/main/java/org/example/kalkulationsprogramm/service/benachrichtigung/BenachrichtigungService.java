@@ -68,7 +68,8 @@ import lombok.RequiredArgsConstructor;
  * {@link FinanzBenachrichtigungen}, {@link LieferantenBenachrichtigungen},
  * {@link FreigabeBenachrichtigungen}, {@link ZeitenBenachrichtigungen},
  * {@link EhegattengehaltBenachrichtigungen}, {@link MeinUrlaubBenachrichtigungen},
- * {@link LangeKrankheitBenachrichtigungen}, {@link OrganigrammBenachrichtigungen}.
+ * {@link LangeKrankheitBenachrichtigungen}, {@link OrganigrammBenachrichtigungen},
+ * {@link BankverbindungBenachrichtigungen}, {@link ZeugnisBenachrichtigungen}.
  */
 @Service
 @RequiredArgsConstructor
@@ -86,7 +87,7 @@ public class BenachrichtigungService {
             "AUSGANG_UEBERFAELLIG", "RECHNUNGEN", "TERMINE", "LIEFERSCHEINE", "REKLAMATIONEN",
             "FREIGABEN_ANGENOMMEN", "ZEITEN_AUTO_BEENDET", "ZEITEN_UEBERSCHNEIDUNG", "MONATSABSCHLUSS", "SPRACHNACHRICHTEN",
             "VERPASSTE_ANRUFE", "SICHERUNG", "UPDATE", "EHEGATTENGEHALT_FEHLT", BankverbindungBenachrichtigungen.TYP, MeinUrlaubBenachrichtigungen.TYP,
-            OrganigrammBenachrichtigungen.TYP);
+            OrganigrammBenachrichtigungen.TYP, ZeugnisBenachrichtigungen.TYP);
 
     /** Art der Mail-Einträge; ihr Schlüssel ist {@code EMAIL:<id>}. */
     static final String EMAIL_ART = "EMAIL";
@@ -110,6 +111,7 @@ public class BenachrichtigungService {
     private final FinanzBenachrichtigungen finanzBenachrichtigungen;
     private final LieferantenBenachrichtigungen lieferantenBenachrichtigungen;
     private final BankverbindungBenachrichtigungen bankverbindungBenachrichtigungen;
+    private final ZeugnisBenachrichtigungen zeugnisBenachrichtigungen;
     private final FreigabeBenachrichtigungen freigabeBenachrichtigungen;
     private final ZeitenBenachrichtigungen zeitenBenachrichtigungen;
     private final EhegattengehaltBenachrichtigungen ehegattengehaltBenachrichtigungen;
@@ -400,6 +402,9 @@ public class BenachrichtigungService {
         if (bankverbindungBenachrichtigungen.darfSehen(authentication)) {
             quellen.add(new QuellenAufruf(BankverbindungBenachrichtigungen.TYP,
                     bankverbindungBenachrichtigungen::neueBankverbindungen));
+        }
+        if (zeugnisBenachrichtigungen.darfSehen(authentication)) {
+            quellen.add(new QuellenAufruf(ZeugnisBenachrichtigungen.TYP, zeugnisBenachrichtigungen::zeugnisse));
         }
         quellen.add(new QuellenAufruf("FREIGABEN_ANGENOMMEN", freigabeBenachrichtigungen::freigaben));
         if (zeiterfassung) {

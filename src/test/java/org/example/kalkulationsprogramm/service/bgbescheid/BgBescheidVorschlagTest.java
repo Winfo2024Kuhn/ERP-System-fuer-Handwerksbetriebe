@@ -16,8 +16,8 @@ import java.time.ZoneId;
 
 import org.example.kalkulationsprogramm.dto.bgbescheid.BgBescheidVorschlagDto;
 import org.example.kalkulationsprogramm.service.lohn.LohnKiAuslesen;
-import org.example.kalkulationsprogramm.service.lohn.TestPdfs;
 import org.example.kalkulationsprogramm.service.pdf.HochgeladenePdf;
+import org.example.kalkulationsprogramm.service.pdf.TestPdfs;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;

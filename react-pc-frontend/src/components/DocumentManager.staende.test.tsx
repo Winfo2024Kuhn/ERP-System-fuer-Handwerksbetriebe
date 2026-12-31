@@ -15,6 +15,7 @@ function datei(name: string, groesse = 10) {
 function stubbeFetch({ staendeAktiv = true }: { staendeAktiv?: boolean } = {}) {
     const gespeichert: object[] = [];
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.startsWith('/api/werkstoffzeugnisse/')) return new Response(null, { status: 403 });
         if (init?.method === 'POST') {
             const mit = String(url).includes('staende=true');
             const neu = ((init.body as FormData).getAll('datei') as File[]).map((f, i) => {

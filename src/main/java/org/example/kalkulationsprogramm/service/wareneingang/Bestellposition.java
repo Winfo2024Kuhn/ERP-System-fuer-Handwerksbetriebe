@@ -41,6 +41,11 @@ final class Bestellposition {
         return ergebnis;
     }
 
+    /** Ohne Zusammenfassen: Jede Zeile bleibt für sich. */
+    static Bestellposition einzeln(GespeichertePosition zeile) {
+        return new Bestellposition(zeile);
+    }
+
     static boolean derselbeArtikel(GespeichertePosition a, GespeichertePosition b) {
         return new Bestellposition(a).istDerselbeArtikel(new Bestellposition(b));
     }
