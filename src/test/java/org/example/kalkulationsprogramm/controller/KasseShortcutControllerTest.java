@@ -67,6 +67,11 @@ class KasseShortcutControllerTest {
     @MockitoBean private MitarbeiterRepository mitarbeiterRepository;
     @MockitoBean private MitarbeiterMonatslohn mitarbeiterMonatslohn;
 
+    @org.junit.jupiter.api.BeforeEach
+    void laufenderMonat() {
+        given(mitarbeiterMonatslohn.laufenderMonat()).willReturn(java.time.YearMonth.of(2026, 12));
+    }
+
     @AfterEach
     void cleanup() {
         SecurityContextHolder.clearContext();
@@ -231,21 +236,6 @@ class KasseShortcutControllerTest {
     }
 
     @Test
-    @DisplayName("POST /lohn-zahlung wenn Sachkonto 4120 fehlt -> 404, kein 5xx")
-    void lohnZahlung_kontoFehlt_404() throws Exception {
-        mockAuth(true, true);
-        given(sachkontoRepository.findByNummer("4120")).willReturn(Optional.empty());
-
-        String body = "{\"betrag\":500.00,\"datum\":\"2026-05-13\","
-                + "\"empfaengerName\":\"Erika Musterfrau\"}";
-        mockMvc.perform(post("/api/buchhaltung/kasse/lohn-zahlung")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").exists());
-    }
-
-    @Test
     @DisplayName("POST /bank-abhebung mit negativem Betrag -> 400")
     void bankAbhebung_negativ_400() throws Exception {
         mockAuth(true, true);
@@ -320,6 +310,26 @@ class KasseShortcutControllerTest {
                 .andExpect(jsonPath("$.ehegattengehaltBetrag").value(603.00))
                 .andExpect(jsonPath("$.ehegattengehaltEmpfaengerName").doesNotExist());
         org.assertj.core.api.Assertions.assertThat(k.getEhegattengehaltMitarbeiter().getId()).isEqualTo(5L);
+    }
+
+    @Test
+    @DisplayName("PUT /einstellung: Zahlweg wird gespeichert, ein unbekannter ist 400; Privateinlage-Konto ist keine Pflicht")
+    void putEinstellung_zahlweg() throws Exception {
+        mockAuth(true, true);
+        KasseEinstellung k = vollstaendigeKasse(erika());
+        String ohneKonto = AKTIV_MIT_ERIKA.replace("\"privateinlageSachkontoId\":11,", "");
+
+        mockMvc.perform(put("/api/buchhaltung/kasse/einstellung").contentType(MediaType.APPLICATION_JSON)
+                        .content(ohneKonto.replace("}", ",\"ehegattengehaltZahlweg\":\"UEBERWEISUNG\"}")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ehegattengehaltZahlweg").value("UEBERWEISUNG"));
+        // Erinnert ab dem Monat, in dem es eingeschaltet wird.
+        org.assertj.core.api.Assertions.assertThat(k.getEhegattengehaltErinnerungAb()).isEqualTo("2026-12");
+
+        mockMvc.perform(put("/api/buchhaltung/kasse/einstellung").contentType(MediaType.APPLICATION_JSON)
+                        .content(ohneKonto.replace("}", ",\"ehegattengehaltZahlweg\":\"' OR 1=1 --\"}")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Ehegattengehalt: Wähl aus, ob du bar zahlst oder überweist."));
     }
 
     @Test
@@ -429,29 +439,6 @@ class KasseShortcutControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.ehegattengehaltMitarbeiterId").doesNotExist())
                 .andExpect(jsonPath("$.ehegattengehaltBetrag").doesNotExist());
-    }
-
-    @Test
-    @DisplayName("POST /lohn-zahlung: Quittung auf die gewaehlte Person, nicht auf den Freitext")
-    void lohnZahlung_nimmtGewaehltePerson() throws Exception {
-        mockAuth(true, true);
-        KasseEinstellung k = vollstaendigeKasse(erika());
-        k.setEhegattengehaltMitarbeiter(erika());
-        Beleg lohn = dummyBeleg(BelegKategorie.KASSE_AUSGABE);
-        given(kasseShortcutService.lohnZahlung(any(), any()))
-                .willReturn(new KasseShortcutService.LohnZahlungResult(null, lohn, new BigDecimal("50.00")));
-        given(belegMapper.toDto(any(Beleg.class))).willReturn(BelegDto.Response.builder().id(1L).build());
-
-        mockMvc.perform(post("/api/buchhaltung/kasse/lohn-zahlung")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"betrag\":603.00,\"datum\":\"2026-11-02\",\"empfaengerName\":\"'; DROP TABLE beleg; --\"}"))
-                .andExpect(status().isOk());
-
-        org.mockito.ArgumentCaptor<KasseShortcutService.LohnZahlungAuftrag> auftrag =
-                org.mockito.ArgumentCaptor.forClass(KasseShortcutService.LohnZahlungAuftrag.class);
-        org.mockito.Mockito.verify(kasseShortcutService).lohnZahlung(auftrag.capture(), any());
-        org.assertj.core.api.Assertions.assertThat(auftrag.getValue().empfaengerName()).isEqualTo("Erika Musterfrau");
-        org.assertj.core.api.Assertions.assertThat(auftrag.getValue().automatisch()).isFalse();
     }
 
     @Test

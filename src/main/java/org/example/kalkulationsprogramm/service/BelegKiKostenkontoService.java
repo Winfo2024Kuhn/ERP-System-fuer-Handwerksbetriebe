@@ -9,6 +9,7 @@ import org.example.kalkulationsprogramm.service.ki.KiNachricht;
 import org.example.kalkulationsprogramm.service.ki.KiNichtVerfuegbar;
 import org.example.kalkulationsprogramm.service.ki.KiTeil;
 import org.example.kalkulationsprogramm.service.ki.KiWerkzeug;
+import org.example.kalkulationsprogramm.service.beleg.BelegPlatz;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -58,7 +59,7 @@ import java.util.List;
  * sich verheddert oder kein finale_zuordnung-Tool waehlt, brechen wir ab und
  * lassen den Buchhalter manuell entscheiden.
  *
- * Bei Confidence >= AUTO_APPLY_THRESHOLD wird das Sachkonto eingetragen. Die Kostenstelle bleibt immer ein
+ * Bei Confidence >= AUTO_APPLY_THRESHOLD wird das Sachkonto eingetragen, aber nur bei bar bezahlten Belegen. Die Kostenstelle bleibt immer ein
  * Vorschlag: Zugeordnet wird sie nur von Hand unter "Bestellungen".
  */
 @Slf4j
@@ -332,7 +333,9 @@ public class BelegKiKostenkontoService {
         // zaehlen, und wird deshalb nur in Bestellungen von Hand gespeichert. Das Sachkonto bleibt im Pruef-Dialog frei
         // aenderbar. Es muss aktiv sein: Die KI darf keins setzen, das es in liste_sachkonten nie gab.
         boolean autoAppliedSachkonto = false;
-        if (highConfidence && ergebnis.sachkontoId() != null && beleg.getSachkonto() == null) {
+        // Ein Konto gibt es nur bei Bargeld, alles andere kontiert der Steuerberater aus den Rechnungen.
+        if (highConfidence && ergebnis.sachkontoId() != null && beleg.getSachkonto() == null
+                && BelegPlatz.istBar(beleg)) {
             Sachkonto sk = sachkontoRepository.findById(ergebnis.sachkontoId())
                     .filter(Sachkonto::isAktiv)
                     .orElse(null);

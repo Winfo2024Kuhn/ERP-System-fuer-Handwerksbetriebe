@@ -8,7 +8,7 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Löscht Dateien zu Datensätzen erst, wenn der Datensatz wirklich weg ist. */
+/** Löscht Dateien zu Datensätzen erst, wenn der Datensatz wirklich weg ist oder nie entstanden ist. */
 public final class DateiLoeschung {
 
     private static final Logger log = LoggerFactory.getLogger(DateiLoeschung.class);
@@ -24,17 +24,24 @@ public final class DateiLoeschung {
      * @param dateien mögliche Ablageorte in der Reihenfolge der Suche
      */
     public static void ersteNachCommit(String wozu, List<Path> dateien) {
-        NachCommit.ausfuehren(() -> {
-            try {
-                for (Path datei : dateien) {
-                    if (Files.deleteIfExists(datei)) {
-                        return;
-                    }
+        NachCommit.ausfuehren(() -> loescheErste(wozu, dateien));
+    }
+
+    /** Eine gerade geschriebene Datei wieder löschen, falls die laufende Transaktion zurückgerollt wird. */
+    public static void beiRollback(String wozu, Path datei) {
+        NachCommit.beiRollback(() -> loescheErste(wozu, List.of(datei)));
+    }
+
+    private static void loescheErste(String wozu, List<Path> dateien) {
+        try {
+            for (Path datei : dateien) {
+                if (Files.deleteIfExists(datei)) {
+                    return;
                 }
-            } catch (IOException | RuntimeException e) {
-                // Nur die Fehlerart: Der Text der Ausnahme enthält den Dateinamen.
-                log.warn("Datei zu {} nicht gelöscht: {}", wozu, e.getClass().getSimpleName());
             }
-        });
+        } catch (IOException | RuntimeException e) {
+            // Nur die Fehlerart: Der Text der Ausnahme enthält den Dateinamen.
+            log.warn("Datei zu {} nicht gelöscht: {}", wozu, e.getClass().getSimpleName());
+        }
     }
 }

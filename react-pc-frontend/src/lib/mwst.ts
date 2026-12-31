@@ -1,7 +1,7 @@
 /**
  * Umsatzsteuer-Rechnen für die Belegerfassung.
  *
- * Ausgelagert aus dem Prüf-Dialog (BelegeKasseEditor), wo die Rechnung inline
+ * Ausgelagert aus dem Prüffenster der Belege, wo die Rechnung inline
  * in einem State-Updater steckte und deshalb nicht testbar war. Bei Geldbeträgen
  * ist das genau die Stelle, an der sich ein Rundungsfehler am teuersten rächt:
  * Er landet unbemerkt im Kassenbuch und ist nach der Festschreibung nur noch

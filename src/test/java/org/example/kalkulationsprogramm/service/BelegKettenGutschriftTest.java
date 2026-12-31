@@ -177,6 +177,7 @@ class BelegKettenGutschriftTest extends BelegKettenTestBasis {
     void nachlauf_gutschriftMitMinus() {
         Long lieferantId = lieferant("Muster GmbH");
         Long belegId = rechnungsBeleg(b -> {
+            b.setStatus(BelegStatus.VALIDIERT);
             b.setDokumentTyp(LieferantDokumentTyp.GUTSCHRIFT);
             b.setKiAnalyseStatus(BelegKiAnalyseStatus.DONE);
             b.setLieferant(lieferantenRepository.findById(lieferantId).orElseThrow());

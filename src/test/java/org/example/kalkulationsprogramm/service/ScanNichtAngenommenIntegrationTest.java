@@ -118,7 +118,8 @@ class ScanNichtAngenommenIntegrationTest extends ScanAblaufTestBasis {
         assertThat(scan).returns(id, ScanDto.Scan::id).returns(ScanStand.FERTIG, ScanDto.Scan::stand)
                 .returns(lieferant, ScanDto.Scan::lieferantId);
         assertThat(scan.version()).isEqualTo(abfrage.scan(max, id).version());
-        assertThat(dokumentRepository.findByBelegId(id)).isPresent();
+        // Zur Rechnung in den Bestellungen wird der Scan erst, wenn das Büro ihn geprüft hat.
+        assertThat(dokumentRepository.findByBelegId(id)).isEmpty();
         verify(auditService).protokolliereAenderung(any(), argThat(m -> m != null && max.equals(m.getId())),
                 argThat(t -> t.contains("Status")), any());
     }

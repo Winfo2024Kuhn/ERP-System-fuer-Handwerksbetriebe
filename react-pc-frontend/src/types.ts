@@ -1143,12 +1143,7 @@ export interface AbrechnungsverlaufDto {
   naechsterSteuersatz?: number;
 }
 
-// ===== Belege & Kasse =====
-//
-// Task 9 (reine Verschiebung, kein Verhalten geaendert): Typen 1:1 aus
-// BelegeKasseEditor.tsx uebernommen, damit alle Kasse-Komponenten (dieser und
-// spaeterer Tasks) von hier importieren statt jede ihre eigene Kopie zu
-// pflegen.
+// ===== Kasse und Belege =====
 
 export type BelegStatus = 'NEU' | 'VALIDIERT' | 'VERWORFEN';
 export type SachkontoTyp = 'AUFWAND' | 'ERTRAG' | 'PRIVAT' | 'NEUTRAL';
@@ -1168,25 +1163,6 @@ export interface Zahlungsart {
   bezeichnung: string;
   aktiv: boolean;
   sortierung: number;
-}
-
-export interface AuswertungZeile {
-  sachkontoId: number | null;
-  nummer?: string | null;
-  bezeichnung: string;
-  kontoTyp: SachkontoTyp | null;
-  summe: number;
-  anzahlBelege: number;
-}
-
-export interface Auswertung {
-  von: string | null;
-  bis: string | null;
-  summeAufwand: number;
-  summeErtrag: number;
-  summePrivat: number;
-  summeOhneKonto: number;
-  zeilen: AuswertungZeile[];
 }
 
 export type BelegKategorie =
@@ -1280,11 +1256,49 @@ export interface Beleg {
   kiBelegdatum?: string | null;
   kiBetragBrutto?: number | null;
   kiKostenkontoHinweis?: string | null;
+  /** Zahlstand der eigenen Rechnung, ohne eine die Wahl aus dem Prüffenster; null = nie gewählt. */
   eingangsrechnungBezahlt?: boolean | null;
   eingangsrechnungBezahltAm?: string | null;
+  /** Nur am ungeprüften Beleg: Woher der Server weiß, dass die Rechnung schon bezahlt ist. */
+  zahlstandVorschlag?: { bezahlt: boolean; grund: 'VORAUSKASSE' | 'LAUT_RECHNUNG' } | null;
   vorschlagSachkonto?: BelegVorschlag | null;
   /** Nur in der Antwort auf das Speichern gefüllt: Wo der Beleg jetzt steht. */
   uebernahme?: BelegUebernahme | null;
+  /** Papier beim Lieferanten, das dieser Beleg nur wiederholt. In Listen leer. */
+  vorhandenesDokument?: VorhandenesDokument | null;
+  /** Auf welche Seite der Beleg gehört: Bargeld auf „Kasse“, alles andere auf „Belege“. */
+  seite?: BelegSeite | null;
+  /** Wohin der Beleg nach dem Prüfen gehört bzw. wo er steht. */
+  platz?: BelegPlatz | null;
+  /** Projekt oder Kostenstelle; bei mehreren Anteilen steht nur `anzahl`. */
+  zuordnung?: BelegZuordnung | null;
+  /** Weitere Dateien am Beleg, z. B. die unterschriebene Lohnquittung. In Listen leer. */
+  anhaenge?: BelegAnhang[] | null;
+}
+
+export type BelegSeite = 'KASSE' | 'BELEGE';
+
+export type BelegPlatz =
+  | 'KASSE'
+  | 'KASSE_UND_RECHNUNGEN'
+  | 'RECHNUNGEN'
+  | 'RECHNUNGEN_UND_OFFENE_POSTEN'
+  | 'KASSENBONS'
+  | 'BESTELLUNGEN';
+
+export interface BelegZuordnung {
+  projektId: number | null;
+  projektName: string | null;
+  kostenstelleId: number | null;
+  kostenstelleName: string | null;
+  anzahl: number;
+}
+
+export interface BelegAnhang {
+  id: number;
+  dateiname: string;
+  mimeType: string;
+  hochgeladenAm: string;
 }
 
 /**
@@ -1293,6 +1307,17 @@ export interface Beleg {
  */
 export type BelegUebernahme = 'OFFENE_POSTEN' | 'BESTELLUNGEN' | 'SCHON_VORHANDEN' | 'UNVERAENDERT';
 
+export interface VorhandenesDokument {
+  dokumentTyp: string;
+  dokumentNummer: string | null;
+  /** Tatsächlicher Stand; null bei Arten, die niemand bezahlt. */
+  bezahlt: boolean | null;
+  /** Zahldatum, JJJJ-MM-TT; null oder leer, wenn es keins gibt. */
+  bezahltAm?: string | null;
+  /** Warum es trotz Zahlung offen bleibt; null, wenn der Grund nicht sicher ist. */
+  offenWeil: 'BETRAG_WEICHT_AB' | 'TEILS_PRIVAT' | 'WIEDER_GEOEFFNET' | null;
+}
+
 export interface BelegVorschlag {
   id: number;
   nummer?: string | null;
@@ -1300,6 +1325,8 @@ export interface BelegVorschlag {
   quelle: 'KI' | 'HISTORIE' | 'LIEFERANT_STANDARD';
   begruendung?: string | null;
 }
+
+export type EhegattengehaltZahlweg = 'BAR' | 'UEBERWEISUNG';
 
 export interface KasseEinstellung {
   id?: number | null;
@@ -1312,6 +1339,8 @@ export interface KasseEinstellung {
   ehegattengehaltMitarbeiterId?: number | null;
   /** Nur lesend: „Vorname Nachname“ der Person. */
   ehegattengehaltMitarbeiterName?: string | null;
+  /** Bar aus der Kasse oder per Überweisung vom Bankkonto. */
+  ehegattengehaltZahlweg?: EhegattengehaltZahlweg | null;
   privateinlageSachkontoId?: number | null;
   datevBeraternummer?: string | null;
   datevMandantennummer?: string | null;

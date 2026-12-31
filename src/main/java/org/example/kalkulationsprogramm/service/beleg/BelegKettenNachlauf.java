@@ -15,7 +15,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Holt alte Belege mit Lieferant einmalig in die Bestellkette. Zugeordnete Belege bleiben unberührt.
+ * Holt alte Belege mit Lieferant einmalig in die Bestellkette: geprüfte Rechnungen und Gutschriften, die übrigen
+ * Papiere (Lieferschein, Angebot …) auch ungeprüft, Kassenbons nie. Zugeordnete Belege bleiben unberührt.
  *
  * <p>Damit die Offenen Posten nicht mit längst Bezahltem volllaufen, gilt ein Altbeleg als bezahlt; offen ist er nur
  * bei Zahlungsart „Rechnung“. Keine Migration, weil hier dieselben Regeln gelten sollen wie beim Speichern

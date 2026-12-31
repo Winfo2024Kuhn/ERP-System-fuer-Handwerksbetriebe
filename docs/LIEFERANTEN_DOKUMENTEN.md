@@ -36,7 +36,7 @@ Lieferanten-Dokumente können aus drei Quellen stammen:
 |---|---|
 | **E-Mail-Anhang** | Das Dokument zeigt auf die bereits gespeicherte Anhangsdatei (`gespeicherterDateiname` = Dateiname des `EmailAttachment`). Die Datei wird **nicht** kopiert. Der Anhang verweist umgekehrt über `EmailAttachment.lieferantDokument` auf das Dokument. |
 | **Upload am PC** | Datei wird unter `uploads/lieferanten/{lieferantId}/{UUID}_{Originalname}` gespeichert. |
-| **Beleg-Scan** | Alles, was am Handy über „Dokumente scannen“ oder am PC unter „Belege & Kasse“ hereinkommt, ist zuerst ein `Beleg`. Mit Lieferant bekommt er ein Lieferanten-Dokument, das über `LieferantDokument.beleg` auf ihn verweist. Die Datei bleibt am Beleg (`gespeicherterDateiname` = `belege/<Datei>`), Liste und Download finden sie dort. Siehe Abschnitt 3.6 und [DOKUMENTE_SCANNEN.md](DOKUMENTE_SCANNEN.md). |
+| **Beleg-Scan** | Alles, was am Handy über „Dokumente scannen“ oder am PC unter „Belege“ hereinkommt, ist zuerst ein `Beleg`. Mit Lieferant bekommt er ein Lieferanten-Dokument (Rechnung und Gutschrift erst nach dem Prüfen, ein Kassenbon nie), das über `LieferantDokument.beleg` auf ihn verweist. Die Datei bleibt am Beleg (`gespeicherterDateiname` = `belege/<Datei>`), Liste und Download finden sie dort. Siehe Abschnitt 3.6 und [DOKUMENTE_SCANNEN.md](DOKUMENTE_SCANNEN.md). |
 
 ### 1.1a E-Rechnung: Original-XML und Lesefassung
 
@@ -94,7 +94,7 @@ Für den Speicherort gibt es analog `getEffektiverGespeicherterDateiname()`. Das
 | `uploadDatum` | `LocalDateTime` | Zeitpunkt des Imports |
 | `ausgeblendet` | `boolean` | In der Bestellübersicht von Hand abgelegt („Ablegen“, siehe [BESTELLWESEN.md](BESTELLWESEN.md) 7.2) |
 | `uploadedBy` | `Mitarbeiter` (FK) | Hochladender Mitarbeiter |
-| `beleg` | `Beleg` (FK) | Optionaler Beleg aus „Belege & Kasse“ |
+| `beleg` | `Beleg` (FK) | Gescannter Beleg, aus dem das Dokument entstanden ist (optional) |
 | `geschaeftsdaten` | `LieferantGeschaeftsdokument` (1:1) | Ausgelesene Geschäftsdaten |
 | `projektAnteile` | `Set<LieferantDokumentProjektAnteil>` (1:N) | Aufteilung auf Projekte/Kostenstellen |
 | `verknuepfteDokumente` / `verknuepftVon` | `Set<LieferantDokument>` (M:N) | Verknüpfte Dokumente der Kette |
@@ -112,7 +112,7 @@ Für den Speicherort gibt es analog `getEffektiverGespeicherterDateiname()`. Das
 | `RECHNUNG` | Rechnung | Eingangsrechnung des Lieferanten |
 | `GUTSCHRIFT` | Gutschrift | Gutschrift vom Lieferanten. Beträge werden negativ gespeichert; ältere ohne Minus zählen trotzdem als Minderung |
 | `SONSTIG` | Sonstiges | Kein Geschäftsdokument (Katalog, Infoblatt …) |
-| `BELEG` | Belege (Kasse, Bank) | Kein Dokumenttyp im engeren Sinn: steuert in den Berechtigungen den Zugriff auf „Belege & Kasse“ |
+| `BELEG` | Belege (Kasse, Bank) | Kein Dokumenttyp im engeren Sinn: steuert in den Berechtigungen den Zugriff auf „Kasse“ und „Belege“. An einem Beleg heißt die Art „Kassenbon“ |
 
 Der alte Wert `EINGANGSRECHNUNG` wird beim Lesen auf `RECHNUNG` abgebildet (`LieferantDokumentTypConverter`).
 
@@ -165,17 +165,26 @@ Dokumenttyp, Dokumentnummer, Datum, Beträge (netto/brutto), MwSt-Satz, Bestelln
 - Verarbeitet werden nur **eingehende** E-Mails, die einem Lieferanten zugeordnet sind, und nur PDF- und XML-Anhänge.
 - Hat ein Anhang denselben Inhalt wie ein schon bekannter Anhang desselben Lieferanten (z. B. AGB, die jeder Mail beiliegen), wird er nicht noch einmal ausgelesen.
 - XML-E-Rechnung und PDF aus derselben Mail werden ein Beleg; eine XML ohne PDF bekommt eine Lesefassung (Abschnitt 1.1a). XML-Anhänge werden vor den übrigen PDFs verarbeitet.
-- Gibt es beim Lieferanten schon ein Dokument mit derselben Dokumentnummer und derselben Art, wird kein zweites angelegt (`DoppelSuche.nummerVergeben`, auch im Import-Fenster). Die Auftragsbestätigung „123“ sperrt also nicht die Rechnung „123“. Bei Angeboten und Auftragsbestätigungen wird zusätzlich der Inhalt verglichen (`service/fassung/FassungsVergleich`): Unterscheiden sich Datum, Betrag, Liefertermin oder Artikel, ist es eine geänderte Fassung und wird angelegt ([BESTELLWESEN.md](BESTELLWESEN.md), Abschnitt 7.3). Stammt das vorhandene aus einem Scan und steht dort ein anderer Betrag, ist es ebenfalls ein anderes Papier; beim Mischbon genügt der Firmenanteil oder der volle Betrag. Fehlt der Betrag oder ist die Art nicht erkannt, gilt es im Zweifel als dasselbe. Ausnahmen: Zeigt das vorhandene Dokument nur eine Lesefassung und kommt jetzt ein PDF, ersetzt das PDF die Lesefassung. Hat das vorhandene Dokument noch keine Original-XML und kommt jetzt die XML, wird sie dort vermerkt (Abschnitt 1.1a).
+- Gibt es beim Lieferanten schon ein Dokument mit derselben Dokumentnummer und derselben Art, wird kein zweites angelegt (`DoppelSuche.nummerVergeben`, auch im Import-Fenster). Die Auftragsbestätigung „123“ sperrt also nicht die Rechnung „123“. Bei Angeboten und Auftragsbestätigungen wird zusätzlich der Inhalt verglichen (`service/fassung/FassungsVergleich`): Unterscheiden sich Datum, Betrag, Liefertermin oder Artikel, ist es eine geänderte Fassung und wird angelegt ([BESTELLWESEN.md](BESTELLWESEN.md), Abschnitt 7.3). Stammt das vorhandene aus einem Scan und steht dort ein anderer Betrag, ist es ebenfalls ein anderes Papier; beim Mischbon genügt der Firmenanteil oder der volle Betrag. Fehlt der Betrag oder ist die Art nicht erkannt, gilt es im Zweifel als dasselbe. Ausnahmen: Zeigt das vorhandene Dokument nur eine Lesefassung und kommt jetzt ein PDF, ersetzt das PDF die Lesefassung. Hat das vorhandene Dokument noch keine Original-XML und kommt jetzt die XML, wird sie dort vermerkt (Abschnitt 1.1a). Auch ein geprüfter Kassenbon mit gleicher Nummer und gleichem Betrag sperrt die Rechnung: Er hat kein Lieferanten-Dokument, seine Kosten sind aber schon gebucht (`DoppelSuche.istAlsKassenbonGebucht`).
 - Nach dem Speichern sucht `BelegZuordnungService` die passende Kette (Abschnitt 8). Ist beim Lieferanten eine Standard-Kostenstelle hinterlegt, wird eine Rechnung automatisch zu 100 % dorthin gebucht. Ist der Lieferant auf **„Zahlung im Voraus“** gestellt, gilt die Rechnung sofort als bezahlt (Haken „Bereits bezahlt“ gesetzt, `bezahlt` + `bezahltAm` = Rechnungsdatum, zusätzlich `bereitsGezahlt` als Hinweis, Zahlungsart „VORAUSKASSE“) und steht nicht unter Offene Posten. Wer den Haken herausnimmt, holt sie zurück in die Offenen Posten. Schaltet man „Zahlung im Voraus“ am Lieferanten wieder ab, ändert das bereits eingegangene Rechnungen nicht.
 
 ### 3.6 Gescannte Belege (`service/beleg/BelegKette`)
 
 Was vorher am Handy passiert (Art erkennen, Rechte prüfen, nicht angenommene Scans): [DOKUMENTE_SCANNEN.md](DOKUMENTE_SCANNEN.md).
 
-Ein Beleg aus „Belege & Kasse“ mit Lieferant bekommt ein `LieferantDokument` (`beleg_id`), beim Auslesen oder sobald jemand den Lieferanten einträgt. Anlegen, Nachziehen und Entfernen laufen in derselben Transaktion wie das Speichern des Belegs, nur das Suchen der passenden Kette läuft danach.
+Ein gescannter Beleg mit Lieferant bekommt ein `LieferantDokument` (`beleg_id`), je nach Art:
 
-- **Wer dazugehört** (`KettenStand`): Belege mit Kosten und Lieferant, nicht verworfen, keine Kasseneinnahme, kein Storno. Fehlt die Art oder ist sie `SONSTIG`/`BELEG`, wird es eine Rechnung.
-- **Doppel** (`DokumentMerkmale`): gleicher Lieferant, gleiche Nummer, gleiche Art und gleicher Bruttobetrag ohne Vorzeichen (beim Mischbon Firmenanteil oder voller Betrag, denn per E-Mail kommt die ganze Rechnung); fehlt auf einer Seite der Betrag, zählt das gleiche Datum. Dann entsteht kein eigenes Dokument, und die Kostenstellen des Belegs gehen an das vorhandene, falls dort noch nichts zugeordnet ist. Geprüft wird auch, wenn eine Korrektur den Beleg erst zum Doppel macht. „Belegkosten zuordnen“ nutzt dieselbe Regel als Abfrage (`BelegRepository.DOPPEL`).
+| Art | Wann |
+|---|---|
+| Rechnung, Gutschrift, ohne erkannte Art (`null`/`SONSTIG`) | erst, wenn der Beleg geprüft ist (`VALIDIERT`) |
+| Lieferschein, Angebot, Auftragsbestätigung, Werkstoffzeugnis | beim Auslesen oder sobald jemand den Lieferanten einträgt (daran hängt der Wareneingang) |
+| Kassenbon (`BELEG`) | nie, seine Kosten hängen am Beleg |
+
+Dokumente, die vor V491 zu Kassenbons oder ungeprüften Belegen entstanden sind, bleiben und laufen bei Änderungen weiter mit. Nur wer die Art beim Speichern ausdrücklich auf Kassenbon stellt, nimmt das Dokument heraus; die Zuordnung zieht dann an den Beleg um, auch wenn er im selben Schritt den Lieferanten entfernt.
+Anlegen, Nachziehen und Entfernen laufen in derselben Transaktion wie das Speichern des Belegs, nur das Suchen der passenden Kette läuft danach.
+
+- **Wer dazugehört** (`KettenStand`): Belege mit Kosten und Lieferant, nicht verworfen, keine Kasseneinnahme, kein Storno. Fehlt die Art oder ist sie `SONSTIG`, wird es eine Rechnung.
+- **Doppel** (`DokumentMerkmale`): gleicher Lieferant, gleiche Nummer, gleiche Art und gleicher Bruttobetrag ohne Vorzeichen (beim Mischbon Firmenanteil oder voller Betrag, denn per E-Mail kommt die ganze Rechnung); fehlt auf einer Seite der Betrag, zählt das gleiche Datum. Dann entsteht kein eigenes Dokument, und Projekte und Kostenstellen des Belegs gehen an das vorhandene, falls dort noch nichts zugeordnet ist. Kommt die Mail zwischen Scan und Prüfung, fällt das beim Prüfen auf (`SCHON_VORHANDEN`), ebenso, wenn eine Korrektur den Beleg erst zum Doppel macht. „Kosten zuordnen“ nutzt dieselbe Regel als Abfrage (`BelegRepository.DOPPEL`). Wird ein Beleg geprüft oder geändert und zeigt dadurch neu, dass bezahlt ist, übernimmt das vorhandene Dokument das (`DoppelZahlung`, Bedingungen in [KASSE_BUCHHALTUNG.md](KASSE_BUCHHALTUNG.md), Abschnitt 8).
 - **Gutschriften** stehen wie beim E-Mail-Weg immer mit Minus am Dokument, der Beleg selbst bleibt, wie er gescannt wurde. Wechselt die Art, wechselt das Vorzeichen mit. Schon gespeicherte Dokumente werden nicht umgeschrieben.
 - **Wechsel zwischen Rechnung und Gutschrift:** Am Dokument dreht sich nur das Vorzeichen; ein dort von Hand korrigierter Betrag bleibt.
 - **Storno des Belegs:** Das Dokument geht samt Zuordnung heraus, siehe [KASSE_BUCHHALTUNG.md](KASSE_BUCHHALTUNG.md), Abschnitt „Storno“.
@@ -187,7 +196,7 @@ Ein Beleg aus „Belege & Kasse“ mit Lieferant bekommt ein `LieferantDokument`
   - Wird der Betrag kleiner als die fest in Euro verteilten Kosten, wird das Speichern abgelehnt (409). Anteile in Prozent rechnen einfach mit.
   - Wird aus einer bezahlten Rechnung ein Angebot, eine Auftragsbestätigung oder ein Lieferschein, entfällt „bezahlt“. Umgekehrt gelten die Regeln wie beim Anlegen.
 - **Kein automatisches Buchen auf die Standard-Kostenstelle:** Beim Scan ist sie nur ein Vorschlag.
-- **Altbestand:** `BelegKettenNachlauf` holt nach dem ersten Start einmalig alte Belege mit Lieferant, aber ohne Kostenstelle und ohne Dokument in die Kette. Sie gelten als bezahlt, außer bei Zahlungsart „Rechnung“. Der Stand steht in den System-Einstellungen unter `beleg.kette.nachlauf` (erst die höchste Beleg-ID, dann `fertig`), abschaltbar mit `beleg.kette.nachlauf-on-start=false`. Die Belege selbst ändern sich nicht.
+- **Altbestand:** `BelegKettenNachlauf` holt nach dem ersten Start einmalig alte Belege mit Lieferant, aber ohne Zuordnung und ohne Dokument in die Kette, nach denselben Regeln wie oben (Rechnungen nur geprüft, Kassenbons nie). Sie gelten als bezahlt, außer bei Zahlungsart „Rechnung“. Der Stand steht in den System-Einstellungen unter `beleg.kette.nachlauf` (erst die höchste Beleg-ID, dann `fertig`), abschaltbar mit `beleg.kette.nachlauf-on-start=false`. Die Belege selbst ändern sich nicht.
 
 ---
 

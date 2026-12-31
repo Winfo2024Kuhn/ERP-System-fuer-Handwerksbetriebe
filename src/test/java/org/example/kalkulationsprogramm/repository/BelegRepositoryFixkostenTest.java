@@ -77,11 +77,12 @@ class BelegRepositoryFixkostenTest {
         Beleg normalerKostenbeleg = saveUnzugeordnetenBeleg(BelegKategorie.KASSE_AUSGABE, false);
         saveUnzugeordnetenBeleg(BelegKategorie.KASSE_AUSGABE, true);
         saveUnzugeordnetenBeleg(BelegKategorie.PRIVATEINLAGE, false);
+        saveUnzugeordnetenBeleg(BelegKategorie.KASSE_EINNAHME, false);
         Beleg kassenLohn = saveUnzugeordnetenBeleg(BelegKategorie.KASSE_AUSGABE, false);
         kassenLohn.setSachkonto(saveSachkonto("4120"));
         belegRepository.saveAndFlush(kassenLohn);
-        Beleg andereKategorieAuf4120 = saveUnzugeordnetenBeleg(BelegKategorie.KASSE_EINNAHME, false);
-        andereKategorieAuf4120.setSachkonto(saveSachkonto("4120-Einnahme"));
+        Beleg andereKategorieAuf4120 = saveUnzugeordnetenBeleg(BelegKategorie.BANK, false);
+        andereKategorieAuf4120.setSachkonto(saveSachkonto("4120-Bank"));
         andereKategorieAuf4120.getSachkonto().setNummer("4120");
         sachkontoRepository.saveAndFlush(andereKategorieAuf4120.getSachkonto());
         belegRepository.saveAndFlush(andereKategorieAuf4120);

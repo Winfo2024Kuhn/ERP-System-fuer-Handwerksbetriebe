@@ -328,26 +328,31 @@ Gespeicherte Anteile einer Gutschrift mindern Projektkosten, Nachkalkulation, Ge
 
 ### 7.5 Gescannte Belege
 
-Ein Beleg aus „Belege & Kasse“ läuft wie ein Dokument aus einer E-Mail, sobald ein Lieferant daran steht:
+Eine gescannte Rechnung läuft wie ein Dokument aus einer E-Mail, sobald sie geprüft ist:
 
 | Beleg | Wo er steht |
 |---|---|
-| ohne Lieferant (Tankquittung, Parkschein) | hinter dem Knopf **„Belegkosten zuordnen (n)“** im Seitenkopf; dort bekommt er seine Kostenstelle (Projekte gehen hier nicht) |
-| mit Lieferant | in den Reitern oben, je nach Art als Angebot, Auftragsbestätigung, Lieferschein, Rechnung oder Gutschrift. Ohne erkannte Art gilt er als Rechnung |
-| Rechnung oder Gutschrift mit Lieferant, noch nicht bezahlt | zusätzlich in Offene Posten › Eingangsrechnungen |
+| Kassenbon (Tankquittung, Parkschein) und jeder Beleg ohne Lieferant | im Reiter **„Kosten zuordnen“** unter „Belege ohne Bestellung“, bis er ein Projekt oder eine Kostenstelle hat |
+| Rechnung oder Gutschrift mit Lieferant, noch nicht geprüft | ebenfalls dort, sonst nur unter Belege, „Noch zu prüfen“ |
+| Rechnung oder Gutschrift mit Lieferant, geprüft | in den Reitern oben. Ohne erkannte Art gilt er als Rechnung |
+| Angebot, Auftragsbestätigung, Lieferschein, Werkstoffzeugnis mit Lieferant | sofort nach dem Auslesen in den Reitern oben, auch ungeprüft |
+| geprüfte Rechnung oder Gutschrift mit Lieferant, noch nicht bezahlt | zusätzlich in Offene Posten › Eingangsrechnungen |
 
-- **Lieferant nachgetragen:** Der Beleg wandert in die Kette. Kostenstellen, die er schon hatte, ziehen mit Prozent, Betrag, Verteilung über Jahre und Beschreibung an das Lieferanten-Dokument um. Die Kosten zählen immer genau einmal.
-- **Lieferant entfernt:** Das Dokument verschwindet aus der Kette, der Beleg steht wieder unter „Belegkosten zuordnen“. Ist es schon zugeordnet, genehmigt oder reklamiert, geht das nicht (409).
+- **Geprüft oder Lieferant nachgetragen:** Der Beleg wandert in die Kette. Projekte und Kostenstellen, die er schon hatte (auch in der Kasse gewählte), ziehen mit Prozent, Betrag, Verteilung über Jahre und Beschreibung an das Lieferanten-Dokument um. Die Kosten zählen immer genau einmal.
+- **Aus der Rechnung wird ein Kassenbon:** Das Dokument verschwindet aus der Kette, seine Zuordnung zieht an den Beleg zurück. Ist die Rechnung genehmigt, geht das nicht (409).
+- **Lieferant entfernt:** Das Dokument verschwindet aus der Kette, der Beleg steht wieder unter „Belege ohne Bestellung“. Ist es schon zugeordnet, genehmigt oder reklamiert, geht das nicht (409).
 - **Lieferant oder Art gewechselt:** Das Dokument geht immer mit, auch wenn die Rechnung schon bezahlt ist, und sucht sich seine Kette neu. Dieselben Sperren wie beim Entfernen gelten auch hier.
-- **Dasselbe Papier gibt es bei dem Lieferanten schon** (die Mail war schneller): Es entsteht kein zweites Dokument, und der Beleg erscheint auch nicht unter „Belegkosten zuordnen“. Dasselbe Papier heißt: gleiche Nummer, gleiche Art und gleicher Bruttobetrag (gehört nur ein Teil des Bons der Firma, genügt der Firmenanteil oder der volle Betrag); steht auf einem der beiden kein Betrag, zählt das gleiche Datum. Zwei Kassenbons „0815“ über 50 € und 100 € sind also zwei Dokumente.
-- **Kosten bei einem Doppel:** Ist das vorhandene Dokument noch nicht zugeordnet, bekommt es die Kostenstellen des Belegs. Sonst fallen sie am Beleg weg. Beides steht im Verlauf des Belegs.
-- **Beleg storniert:** Das Dokument verschwindet samt Zuordnung. Kam es auch per E-Mail, bleibt es stehen. Ist die Rechnung genehmigt, geht das Stornieren erst, wenn die Genehmigung zurückgenommen ist (409).
+- **Dasselbe Papier gibt es bei dem Lieferanten schon** (die Mail war schneller): Es entsteht kein zweites Dokument, und der Beleg erscheint auch nicht unter „Kosten zuordnen“. Dasselbe Papier heißt: gleiche Nummer, gleiche Art und gleicher Bruttobetrag (gehört nur ein Teil des Bons der Firma, genügt der Firmenanteil oder der volle Betrag); steht auf einem der beiden kein Betrag, zählt das gleiche Datum. Zwei Rechnungen „0815“ über 50 € und 100 € sind also zwei Dokumente.
+- **Kosten bei einem Doppel:** Ist das vorhandene Dokument noch nicht zugeordnet, bekommt es Projekte und Kostenstellen des Belegs. Sonst fallen sie am Beleg weg. Beides steht im Verlauf des Belegs. Ist das vorhandene Dokument ein Lieferschein, bleiben sie am Beleg, denn an ihm zählen keine Kosten.
+- **Bezahlt bei einem Doppel:** Ist der geprüfte Beleg bezahlt und stimmt der volle Betrag, gilt auch das vorhandene Dokument als bezahlt, selbst wenn es genehmigt ist. Beim Mischbon oder bei anderem Betrag bleibt es offen.
+- **Beleg storniert:** Das Dokument verschwindet samt Zuordnung; beim Kassenbon fällt die Zuordnung am Beleg weg. Kam es auch per E-Mail, bleibt es stehen. Ist die Rechnung genehmigt, geht das Stornieren erst, wenn die Genehmigung zurückgenommen ist (409).
 - **Gutschriften** stehen mit Minus in der Kette und mindern die Kosten, auch wenn auf dem Papier kein Minus steht.
 - **Beträge** sind der Buchungsbetrag, beim Mischbeleg also nur der Firmenanteil.
 - **Vorschlag für die Kostenstelle:** erst der von der KI, dann die beim Lieferanten hinterlegte, dann die in den letzten zwei Jahren bei ihm häufigste. Gespeichert wird nur, was jemand auswählt.
-- **Nicht in der Kette:** Privates, Umbuchungen, Kasseneinnahmen, Verworfenes und Stornos.
+- **„Kosten zuordnen“ vor dem Prüfen:** Nur Kassenbons. Gescannte Rechnungen und Gutschriften erscheinen erst nach dem Prüfen, Bareinnahmen nie.
+- **Nicht in der Kette:** Kassenbons, ungeprüfte Rechnungen, Privates, Umbuchungen, Kasseneinnahmen, Verworfenes und Stornos.
 
-Code: `service/beleg/BelegKette` (anlegen, nachziehen, entfernen), `BelegkostenZuordnung` (Belege ohne Lieferant), `KostenstellenVorschlag`. Einzelheiten zu Korrekturen und Altbestand: [LIEFERANTEN_DOKUMENTEN.md](LIEFERANTEN_DOKUMENTEN.md), Abschnitt 3.6.
+Code: `service/beleg/BelegKette` (anlegen, nachziehen, entfernen), `BelegkostenZuordnung` (Belege ohne Dokument), `KostenstellenVorschlag`. Einzelheiten zu Korrekturen und Altbestand: [LIEFERANTEN_DOKUMENTEN.md](LIEFERANTEN_DOKUMENTEN.md), Abschnitt 3.6.
 
 Welche Dokumentarten jemand in der Übersicht sieht, richtet sich nach den Rechten seiner Abteilung (Einstellungen › Reiter „Abteilungen & Rechte“, Spalte „Sehen“); Administratoren sehen alle.
 
@@ -387,9 +392,9 @@ Welche Dokumentarten jemand in der Übersicht sieht, richtet sich nach den Recht
 | `GET` | `/zuordnungen/{dokId}` | Bestehende Zuordnungen eines Dokuments |
 | `GET` | `/kostenstellen` | Aktive Kostenstellen |
 | `GET` | `/kostenstellen/auswertung` | Jahresauswertung aller Kostenstellen mit Vorjahresvergleich (liegt im `KostenstellenAuswertungController`; Buchungen einer Kostenstelle: `/api/kostenstellen-auswertung/{id}/…`, siehe `API_REFERENZ.md`) |
-| `GET` | `/belege-offen` | Belege für „Belegkosten zuordnen“, seitenweise (`seite`, `groesse`, `suche`; siehe `API_REFERENZ.md`) |
-| `GET` | `/belegdaten/{belegId}`, `/beleg-zuordnungen/{belegId}` | Eckdaten mit Vorschlag bzw. Kostenstellen eines Belegs |
-| `POST` | `/beleg-zuordnen` | Beleg-Kosten auf Kostenstellen verteilen |
+| `GET` | `/belege-offen` | Belege für „Kosten zuordnen“, seitenweise (`seite`, `groesse`, `suche`; siehe `API_REFERENZ.md`) |
+| `GET` | `/belegdaten/{belegId}`, `/beleg-zuordnungen/{belegId}` | Eckdaten mit Vorschlag bzw. Projekte und Kostenstellen eines Belegs |
+| `POST` | `/beleg-zuordnen` | Beleg-Kosten auf Projekte und Kostenstellen verteilen |
 | `GET` | `/positionen/{geschaeftsdokumentId}` | Ausgelesene Positionen eines Dokuments |
 | `POST` | `/positionen/{id}/auslesen`, `/positionen/{id}/vorschau`, `/positionen/{id}/zuordnen` | Positionen auslesen, Aufteilung berechnen, Positionen zuordnen |
 
@@ -435,4 +440,4 @@ Welche Dokumentarten jemand in der Übersicht sieht, richtet sich nach den Recht
 | `VergangeneBestellungenService`, `KettenBau`, `KettenBereich` (`service/bestelluebersicht/`) | Vergangene Bestellungen seitenweise; Ketten bilden; Regel, wo eine Kette steht (für „vergangen“ zusätzlich als SQL in `VergangeneKettenSql`) |
 | `RechnungsVorschlagService`, `KettenVorschlagService` | Rechnungs- und Dokumentvorschläge für die Ketten |
 | `LieferantDokumentZuordnungService` | Kosten einer Rechnung auf Projekte und Kostenstellen verteilen |
-| `BelegKette`, `BelegkostenZuordnung`, `KostenstellenVorschlag` (`service/beleg/`) | Gescannte Belege in der Kette bzw. unter „Belegkosten zuordnen“ |
+| `BelegKette`, `BelegkostenZuordnung`, `KostenstellenVorschlag` (`service/beleg/`) | Gescannte Belege in der Kette bzw. unter „Kosten zuordnen“ |

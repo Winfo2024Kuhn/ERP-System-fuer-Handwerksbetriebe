@@ -17,6 +17,6 @@ final class EmailTestBausteine {
     static EmailBelegDoppel doppel(LieferantGeschaeftsdokumentRepository geschaeftsdokumente,
             ERechnungBelegDateien belegDateien, LieferantDokumentRepository dokumente, BelegZuordnungService zuordnung) {
         return new EmailBelegDoppel(new NummernPruefung(geschaeftsdokumente,
-                mock(LieferantDokumentPositionRepository.class)), belegDateien, dokumente, zuordnung);
+                mock(LieferantDokumentPositionRepository.class), mock(org.example.kalkulationsprogramm.service.beleg.DoppelSuche.class)), belegDateien, dokumente, zuordnung);
     }
 }

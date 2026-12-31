@@ -52,10 +52,10 @@ const zeige = (start = '/bestellungen') => render(
 const adresse = () => screen.getByTestId('adresse').textContent;
 
 describe('Reiter „Wareneingang“', () => {
-    it('steht zwischen „Bestellt“ und „Rechnung zuordnen“ und zählt, was zu tun ist', async () => {
+    it('steht zwischen „Bestellt“ und „Kosten zuordnen“ und zählt, was zu tun ist', async () => {
         zeige();
         expect(await screen.findByRole('tab', { name: /^Wareneingang\s*1$/ })).toBeInTheDocument();
-        expect(screen.getAllByRole('tab').map(t => t.textContent!.replace(/\d+$/, ''))).toEqual(['Angebote', 'Bestellt', 'Wareneingang', 'Rechnung zuordnen', 'Vergangene']);
+        expect(screen.getAllByRole('tab').map(t => t.textContent!.replace(/\d+$/, ''))).toEqual(['Angebote', 'Bestellt', 'Wareneingang', 'Kosten zuordnen', 'Vergangene']);
         // Die Liste lädt erst, wenn jemand den Reiter öffnet
         expect(aufrufe(`${PFAD}/wareneingang`)).toHaveLength(0);
     });

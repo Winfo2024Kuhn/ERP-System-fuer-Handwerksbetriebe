@@ -113,11 +113,26 @@ class BelegKettenNachlaufTest extends BelegKettenTestBasis {
         });
     }
 
+    /** Rechnungen kommen erst nach dem Prüfen in die Kette, alte Kassenbons gar nicht. */
+    @Test
+    void ungepruefteRechnungUndKassenbonBleibenDraussen() {
+        Long lieferantId = lieferant("Muster GmbH");
+        nochUngeprueft(alt(lieferantId, "RE-1", null));
+        Long bon = alt(lieferantId, "RE-2", null);
+        tx.executeWithoutResult(s -> belegRepository.findById(bon).orElseThrow()
+                .setDokumentTyp(LieferantDokumentTyp.BELEG));
+
+        assertThat(nachlauf.laufe(nachlauf.hoechsteBelegId())).isTrue();
+
+        assertThat(dokumentRepository.count()).isZero();
+    }
+
     private Long alt(Long lieferantId, String nummer, String zahlungsart) {
         return rechnungsBeleg(b -> {
             b.setBelegNummer(nummer);
             b.setZahlungsart(zahlungsart);
             b.setKiAnalyseStatus(BelegKiAnalyseStatus.DONE);
+            b.setStatus(BelegStatus.VALIDIERT);
             if (lieferantId != null) {
                 b.setLieferant(lieferantenRepository.findById(lieferantId).orElseThrow());
             }

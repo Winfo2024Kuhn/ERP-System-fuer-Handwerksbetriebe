@@ -149,7 +149,7 @@ test.describe('Bestellungen – Karten', () => {
         expect(await karten.evaluateAll(alle => alle.every(k => k.scrollHeight <= k.clientHeight && k.scrollWidth <= k.clientWidth))).toBe(true);
         await designPruefung(page, testInfo, 'karten-bestellt', { ganzeSeite: true, primaerAktion: page.getByRole('button', { name: 'Rechnung suchen' }).first() });
 
-        await page.getByRole('tab', { name: /^Rechnung zuordnen/ }).click();
+        await page.getByRole('tab', { name: /^Kosten zuordnen/ }).click();
         await expect(karten).toHaveCount(ZUORDNEN.length);
         pruefeHoehen(await hoehen(karten), GRENZE.zuordnen);
         // Lange Nummer ohne Trennstelle: höchstens zwei Zeilen, so hoch wie der Knopf daneben. Der volle Text steht im Titel
@@ -159,6 +159,8 @@ test.describe('Bestellungen – Karten', () => {
         await designPruefung(page, testInfo, 'karten-rechnung-zuordnen', { primaerAktion: page.getByRole('button', { name: 'Projekten zuordnen' }).first() });
 
         await page.getByRole('tab', { name: 'Vergangene' }).click();
+        // Beide Reiter können gleich viele Karten haben: erst auf eine Karte warten, die es nur hier gibt
+        await expect(karte(page, 300)).toBeVisible();
         await expect(karten).toHaveCount(VERGANGENE.length);
         pruefeHoehen(await hoehen(karten), GRENZE.vergangene);
     });
@@ -234,7 +236,7 @@ test.describe('Bestellungen – Karten', () => {
         };
         await pruefe(BESTELLT.length);
         await designPruefung(page, testInfo, 'liste-bestellt', { ganzeSeite: true, primaerAktion: page.getByRole('button', { name: 'Rechnung suchen' }).first() });
-        await page.getByRole('tab', { name: /^Rechnung zuordnen/ }).click();
+        await page.getByRole('tab', { name: /^Kosten zuordnen/ }).click();
         await expect(page.getByRole('columnheader', { name: 'Lieferung' })).toHaveCount(0);
         await pruefe(ZUORDNEN.length);
         await designPruefung(page, testInfo, 'liste-rechnung-zuordnen');
@@ -353,7 +355,7 @@ test.describe('Bestellungen – Karten', () => {
         const laufend = page.getByRole('region', { name: 'Laufend' });
         await expect(laufend.getByRole('heading', { level: 2 })).toHaveText(/Laufend \(\d+\)/);
         await expect(karte(page, 100).locator('[data-fundort]')).toHaveText('Bestellt');
-        await expect(karte(page, 200).locator('[data-fundort]')).toHaveText('Rechnung zuordnen');
+        await expect(karte(page, 200).locator('[data-fundort]')).toHaveText('Kosten zuordnen');
         await expect(page.getByRole('region', { name: 'Vergangene' }).locator('[data-kette-id="300"]')).toBeVisible();
         const alle = await hoehen(page.locator('[data-kette-id]'));
         // Gleich hoch je Abschnitt

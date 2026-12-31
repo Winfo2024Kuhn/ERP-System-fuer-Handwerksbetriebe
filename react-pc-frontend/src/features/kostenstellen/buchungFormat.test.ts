@@ -73,9 +73,9 @@ describe('ursprungLink', () => {
         expect(ursprungLink(buchung({}))).toEqual({ adresse: '/lieferanten?lieferantId=5&tab=dokumente', text: 'Zum Lieferanten' });
     });
 
-    it('führt bei Belegen zu „Belege & Kasse“', () => {
+    it('führt bei Belegen zu „Belege“ (Bar-Belege schickt die Seite weiter)', () => {
         expect(ursprungLink(buchung({ quelle: 'BELEG_DIREKT', belegId: 77, lieferantId: null })))
-            .toEqual({ adresse: '/belege-kasse?belegId=77', text: 'Zum Beleg' });
+            .toEqual({ adresse: '/belege?belegId=77', text: 'Zum Beleg' });
     });
 
     it('liefert nichts, wenn die Herkunft keine Adresse hat', () => {

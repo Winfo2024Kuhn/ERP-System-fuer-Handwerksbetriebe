@@ -15,7 +15,16 @@ public interface BelegKostenstellenAnteilRepository extends JpaRepository<BelegK
     @Query("SELECT a FROM BelegKostenstellenAnteil a WHERE a.beleg.id = :belegId ORDER BY a.id ASC")
     List<BelegKostenstellenAnteil> findByBelegId(@Param("belegId") Long belegId);
 
-    @Query("SELECT a FROM BelegKostenstellenAnteil a JOIN FETCH a.beleg LEFT JOIN FETCH a.kostenstelle WHERE a.beleg.id IN :belegIds ORDER BY a.id ASC")
+    /** Wie viele Belege an diesem Projekt hängen, egal ob ihre Kosten noch zählen (der Fremdschlüssel fragt nicht danach). */
+    @Query("SELECT COUNT(DISTINCT a.beleg.id) FROM BelegKostenstellenAnteil a WHERE a.projekt.id = :projektId")
+    long zaehleBelegeAmProjekt(@Param("projektId") Long projektId);
+
+    /** Davon die, die noch Kosten tragen und sich deshalb umordnen lassen (nicht verworfen, storniert oder Einnahme). */
+    @Query("SELECT COUNT(DISTINCT b.id) FROM BelegKostenstellenAnteil a JOIN a.beleg b LEFT JOIN b.sachkonto sk "
+            + "WHERE a.projekt.id = :projektId AND " + BelegRepository.KOSTENRELEVANT)
+    long zaehleBelegeMitKostenAmProjekt(@Param("projektId") Long projektId);
+
+    @Query("SELECT a FROM BelegKostenstellenAnteil a JOIN FETCH a.beleg LEFT JOIN FETCH a.kostenstelle LEFT JOIN FETCH a.projekt WHERE a.beleg.id IN :belegIds ORDER BY a.id ASC")
     List<BelegKostenstellenAnteil> findByBelegIds(@Param("belegIds") List<Long> belegIds);
 
     @Modifying
@@ -82,7 +91,8 @@ public interface BelegKostenstellenAnteilRepository extends JpaRepository<BelegK
             + "LEFT JOIN b.sachkonto sk "
             + "WHERE b.status = org.example.kalkulationsprogramm.domain.BelegStatus.VALIDIERT "
             + "AND (b.istUmbuchung = false OR b.istUmbuchung IS NULL) "
-            + "AND b.belegKategorie NOT IN (org.example.kalkulationsprogramm.domain.BelegKategorie.PRIVATEINLAGE, org.example.kalkulationsprogramm.domain.BelegKategorie.PRIVATENTNAHME) "
+            + "AND b.belegKategorie NOT IN (org.example.kalkulationsprogramm.domain.BelegKategorie.KASSE_EINNAHME, "
+            + "  org.example.kalkulationsprogramm.domain.BelegKategorie.PRIVATEINLAGE, org.example.kalkulationsprogramm.domain.BelegKategorie.PRIVATENTNAHME) "
             + "AND (b.belegKategorie <> org.example.kalkulationsprogramm.domain.BelegKategorie.KASSE_AUSGABE OR sk.id IS NULL OR sk.nummer <> '4120') "
             + "AND ks.istFixkosten = true "
             // Gleicher Ausschluss wie in BelegRepository#findValidierteFixkostenBelegeImZeitraum:
@@ -99,6 +109,39 @@ public interface BelegKostenstellenAnteilRepository extends JpaRepository<BelegK
             + "   AND :jahr < a.streckungStartJahr + a.streckungJahre)"
             + ")")
     List<BelegKostenstellenAnteil> findAktiveFixkostenAnteileImJahr(@Param("jahr") int jahr);
+
+    /**
+     * Der Beleg trägt Kosten und sie zählen an ihm, nicht an einem Lieferanten-Dokument (seinem eigenen oder dem, das er
+     * nur wiederholt). Eine ungeprüfte Rechnung zählt noch nicht: Ihre Kosten bekommt erst das Dokument, das beim
+     * Prüfen entsteht; was in der Kasse schon gewählt ist, bleibt am Beleg gespeichert. Erwartet {@code l} = Lieferant und {@code sk} = Konto des Belegs. Dieselbe Regel steht für die
+     * Buchungen einer Kostenstelle in {@code KostenstellenBuchungSql}.
+     */
+    String ZAEHLT_AM_BELEG = BelegRepository.KOSTENRELEVANT
+            + "AND NOT " + BelegRepository.UNGEPRUEFTE_RECHNUNG + " "
+            + "AND NOT EXISTS (SELECT d.id FROM LieferantDokument d WHERE d.beleg = b "
+            + "  AND d.typ <> org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.LIEFERSCHEIN) "
+            + "AND NOT " + BelegRepository.ZAEHLT_SCHON_AM_DOPPEL;
+
+    /**
+     * Projektkosten direkt an Belegen (Kassenbon, Ersatzbeleg) für die Nachkalkulation. Hat
+     * der Beleg ein Lieferanten-Dokument, zählt nur das
+     * ({@link LieferantDokumentProjektAnteilRepository#findLieferantenanteileJeProjekt}).
+     */
+    @Query("SELECT new org.example.kalkulationsprogramm.repository.LieferantenanteilZeile(a.projekt.id, "
+            + "CAST(NULL AS Long), a.prozent, a.berechneterBetrag, "
+            + "CASE WHEN b.aufteilungsModus = org.example.kalkulationsprogramm.domain.BelegAufteilungsModus.TEILWEISE "
+            + "  AND COALESCE(b.betragFirmaNetto, b.betragFirmaBrutto) IS NOT NULL "
+            + "  THEN COALESCE(b.betragFirmaNetto, b.betragFirmaBrutto) "
+            + "  ELSE COALESCE(b.betragNetto, b.betragBrutto) END, b.dokumentTyp, b.id) "
+            + "FROM BelegKostenstellenAnteil a JOIN a.beleg b LEFT JOIN b.lieferant l LEFT JOIN b.sachkonto sk "
+            + "WHERE a.projekt.id IN :ids AND " + ZAEHLT_AM_BELEG + "ORDER BY a.id ASC")
+    List<LieferantenanteilZeile> findBeleganteileJeProjekt(@Param("ids") Collection<Long> ids);
+
+    /** Dieselben Anteile für die Liste am Projekt, mit Beleg und Lieferant. */
+    @Query("SELECT a FROM BelegKostenstellenAnteil a JOIN FETCH a.beleg b LEFT JOIN FETCH b.lieferant l "
+            + "LEFT JOIN b.sachkonto sk LEFT JOIN FETCH a.zugeordnetVon "
+            + "WHERE a.projekt.id = :projektId AND " + ZAEHLT_AM_BELEG + "ORDER BY a.id ASC")
+    List<BelegKostenstellenAnteil> findZuProjekt(@Param("projektId") Long projektId);
 
     /** Aufgeteilte Belege je Lieferant und aktiver Kostenstelle ab dem Datum. */
     @Query("SELECT new org.example.kalkulationsprogramm.repository.KostenstellenHaeufigkeit(l.id, k.id, "

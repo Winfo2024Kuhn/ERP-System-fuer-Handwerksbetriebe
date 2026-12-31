@@ -122,7 +122,7 @@ describe('Gutschrift', () => {
     const oeffneZuordnen = async (...optionen: Parameters<typeof mitGutschrift>) => {
         daten = antwort([], [mitGutschrift(...optionen)]);
         zeige();
-        await userEvent.click(await screen.findByRole('tab', { name: /Rechnung zuordnen/ }));
+        await userEvent.click(await screen.findByRole('tab', { name: /Kosten zuordnen/ }));
     };
 
     it('„Zuordnen“ schickt Gutschrift, Rechnung und Stand', async () => {

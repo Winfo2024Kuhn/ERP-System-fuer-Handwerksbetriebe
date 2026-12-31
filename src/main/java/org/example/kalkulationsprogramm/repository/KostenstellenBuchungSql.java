@@ -19,7 +19,10 @@ import org.example.kalkulationsprogramm.util.LikeMuster;
  * <p>Die drei Quellen stehen als {@code UNION ALL} in der CTE {@code buchung}, mit denselben
  * Ausschlüssen wie überall im Programm: verworfene Belege zählen nicht, und ein Beleg, der schon
  * als Lieferanten-Dokument geführt wird (außer als Lieferschein), zählt dort und nicht noch einmal
- * hier. Ein Beleg mit Aufteilung zählt nur über seine Anteile.</p>
+ * hier. Dasselbe gilt für einen ungeprüften Bon, dessen Rechnung per E-Mail kam und schon zugeordnet ist
+ * ({@code BelegRepository.ZAEHLT_SCHON_AM_DOPPEL}). Ungeprüfte Rechnungen zählen noch nicht
+ * ({@code BelegRepository.UNGEPRUEFTE_RECHNUNG}), Bareinnahmen sind keine Kosten. Ein Beleg mit Aufteilung zählt nur
+ * über seine Anteile.</p>
  */
 final class KostenstellenBuchungSql {
 
@@ -51,9 +54,24 @@ final class KostenstellenBuchungSql {
                  ELSE COALESCE(b.betrag_netto, b.betrag_brutto) END""";
 
     private static final String BELEG_ZAEHLT = """
-            b.status <> 'VERWORFEN'
+            b.status <> 'VERWORFEN' AND b.beleg_kategorie <> 'KASSE_EINNAHME'
+              AND NOT (b.status = 'NEU' AND (COALESCE(b.dokument_typ, 'SONSTIG') IN ('RECHNUNG', 'GUTSCHRIFT')
+                  OR COALESCE(b.dokument_typ, 'SONSTIG') = 'SONSTIG' AND b.lieferant_id IS NOT NULL))
               AND NOT EXISTS (SELECT 1 FROM lieferant_dokument bd
-                              WHERE bd.beleg_id = b.id AND bd.typ <> 'LIEFERSCHEIN')""";
+                              WHERE bd.beleg_id = b.id AND bd.typ <> 'LIEFERSCHEIN')
+              AND NOT (b.status = 'NEU' AND EXISTS (
+                  SELECT 1 FROM lieferant_dokument zd JOIN lieferant_geschaeftsdokument zg ON zg.id = zd.id
+                  WHERE zd.lieferant_id = b.lieferant_id AND TRIM(b.beleg_nummer) <> ''
+                    AND LOWER(zg.dokument_nummer) = LOWER(SUBSTRING(TRIM(b.beleg_nummer), 1, 50))
+                    AND zd.typ <> 'LIEFERSCHEIN'
+                    AND (zd.typ = b.dokument_typ OR zd.typ IN ('RECHNUNG', 'SONSTIG', 'BELEG')
+                         AND (b.dokument_typ IS NULL OR b.dokument_typ IN ('RECHNUNG', 'SONSTIG', 'BELEG')))
+                    AND (ABS(zg.betrag_brutto) = ABS(b.betrag_brutto)
+                         OR b.aufteilungs_modus = 'TEILWEISE' AND ABS(zg.betrag_brutto) = ABS(b.betrag_firma_brutto)
+                         OR (zg.betrag_brutto IS NULL OR COALESCE(CASE WHEN b.aufteilungs_modus = 'TEILWEISE'
+                                 THEN b.betrag_firma_brutto END, b.betrag_brutto) IS NULL)
+                            AND zg.dokument_datum = b.beleg_datum)
+                    AND EXISTS (SELECT 1 FROM lieferant_dokument_projekt_anteil za WHERE za.dokument_id = zd.id)))""";
 
     private static final String BELEG_ANTEILE = """
             SELECT 'BELEG_SPLIT' AS quelle, a.id AS id, a.kostenstelle_id AS kostenstelle_id,

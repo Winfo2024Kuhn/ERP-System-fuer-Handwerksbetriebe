@@ -107,7 +107,7 @@ describe('BuchungenListe: Zeilen', () => {
             testBuchung({ schluessel: 'BELEG_DIREKT-77', quelle: 'BELEG_DIREKT', belegId: 77, lieferantId: null }),
         ] });
         expect(screen.getByRole('link', { name: /Zum Lieferanten/ })).toHaveAttribute('href', '/lieferanten?lieferantId=5&tab=dokumente');
-        expect(screen.getByRole('link', { name: /Zum Beleg/ })).toHaveAttribute('href', '/belege-kasse?belegId=77');
+        expect(screen.getByRole('link', { name: /Zum Beleg/ })).toHaveAttribute('href', '/belege?belegId=77');
     });
 });
 

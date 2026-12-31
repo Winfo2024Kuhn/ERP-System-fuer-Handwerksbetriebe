@@ -10,6 +10,8 @@ import { SessionGuard } from './auth/SessionGuard';
 import { installSessionInterceptor } from './auth/sessionInterceptor';
 import { AnrufFensterHost } from './features/telefon/AnrufFensterHost';
 import { BESTELLBEDARF_PFAD, istFreigegeben } from './lib/freigaben';
+import { ALTE_BELEGE_ADRESSE } from './components/layout/navigation';
+import { BelegeKasseWeiterleitung } from './pages/BelegeKasseWeiterleitung';
 
 // Jede Seite ist eine eigene Datei und wird erst beim Öffnen geladen – der erste Aufruf
 // (von unterwegs über Tailscale) lädt so nur das Gerüst und die aktuelle Seite.
@@ -46,7 +48,8 @@ const Urlaubsantraege = lazy(() => import('./pages/Urlaubsantraege'));
 const Langzeitkrankmeldungen = lazy(() => import('./pages/Langzeitkrankmeldungen'));
 const TerminKalender = lazy(() => import('./pages/TerminKalender'));
 const RechnungsuebersichtEditor = lazy(() => import('./pages/RechnungsuebersichtEditor'));
-const BelegeKasseEditor = lazy(() => import('./pages/BelegeKasseEditor'));
+const KasseSeite = lazy(() => import('./pages/KasseSeite'));
+const BelegeSeite = lazy(() => import('./pages/BelegeSeite'));
 const DokumentUebersichtEditor = lazy(() => import('./pages/DokumentUebersichtEditor'));
 const FirmaEditor = lazy(() => import('./pages/FirmaEditor'));
 const BestellungEditor = lazy(() => import('./pages/BestellungEditor'));
@@ -109,7 +112,9 @@ const router = createBrowserRouter(createRoutesFromElements(
                 <Route path="/formulare" element={<RequireAdmin><Seite><FormularwesenEditor /></Seite></RequireAdmin>} />
                 <Route path="/offeneposten" element={<Seite><OffenePostenEditor /></Seite>} />
                 <Route path="/rechnungsuebersicht" element={<Seite><RechnungsuebersichtEditor /></Seite>} />
-                <Route path="/belege-kasse" element={<Seite><BelegeKasseEditor /></Seite>} />
+                <Route path="/kasse" element={<Seite><KasseSeite /></Seite>} />
+                <Route path="/belege" element={<Seite><BelegeSeite /></Seite>} />
+                <Route path={ALTE_BELEGE_ADRESSE} element={<BelegeKasseWeiterleitung />} />
                 <Route path="/dokumentuebersicht" element={<Seite><DokumentUebersichtEditor /></Seite>} />
                 <Route path="/emails" element={<Navigate to="/emails/inbox" replace />} />
                 <Route path="/emails/:folder" element={<Seite><EmailCenter /></Seite>} />

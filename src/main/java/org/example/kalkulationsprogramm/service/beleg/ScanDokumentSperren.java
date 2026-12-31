@@ -28,13 +28,27 @@ public class ScanDokumentSperren {
     private final WareneingangSchutz wareneingang;
 
     void pruefeEntfernen(LieferantDokument dokument) {
-        if (istGenehmigt(dokument)) {
-            throw konflikt("Die Rechnung ist schon genehmigt. Der Beleg muss deshalb bei diesem Lieferanten bleiben.");
-        }
+        pruefeNichtGenehmigt(dokument);
         if (!dokument.getProjektAnteile().isEmpty()) {
             throw konflikt("Der Beleg ist in Bestellungen schon einem Projekt oder einer Kostenstelle zugeordnet. "
                     + "Nimm dort zuerst die Zuordnung weg.");
         }
+        pruefeNichtReklamiert(dokument);
+    }
+
+    /** Die Rechnung war nur ein Kassenbon. Zugeordnete Kosten blockieren nicht, sie ziehen an den Beleg um. */
+    void pruefeWirdKassenbon(LieferantDokument dokument) {
+        pruefeNichtGenehmigt(dokument);
+        pruefeNichtReklamiert(dokument);
+    }
+
+    private static void pruefeNichtGenehmigt(LieferantDokument dokument) {
+        if (istGenehmigt(dokument)) {
+            throw konflikt("Die Rechnung ist schon genehmigt. Der Beleg muss deshalb bei diesem Lieferanten bleiben.");
+        }
+    }
+
+    private void pruefeNichtReklamiert(LieferantDokument dokument) {
         if (reklamationen.existsByLieferscheinId(dokument.getId())) {
             throw konflikt("Zu diesem Lieferschein gibt es eine Reklamation. Der Beleg muss deshalb bei diesem "
                     + "Lieferanten bleiben.");
@@ -97,10 +111,13 @@ public class ScanDokumentSperren {
         if (daten == null) {
             return;
         }
-        BigDecimal aufKostenstellen = festVerteilt(dokument, true);
-        BigDecimal insgesamt = festVerteilt(dokument, false);
-        if (passtNichtMehr(aufKostenstellen, alterNetto, daten.getBetragNetto())
-                || passtNichtMehr(insgesamt, alterBrutto, daten.getBetragBrutto())) {
+        pruefeVerteilt(festVerteilt(dokument, true), alterNetto, daten.getBetragNetto());
+        pruefeVerteilt(festVerteilt(dokument, false), alterBrutto, daten.getBetragBrutto());
+    }
+
+    /** @throws ResponseStatusException 409, wenn die fest verteilten Eurobeträge vorher gepasst haben und jetzt nicht mehr */
+    static void pruefeVerteilt(BigDecimal verteilt, BigDecimal alterBetrag, BigDecimal neuerBetrag) {
+        if (passtNichtMehr(verteilt, alterBetrag, neuerBetrag)) {
             throw konflikt("Der neue Betrag ist kleiner als die verteilten Kosten. Pass zuerst die Zuordnung unter "
                     + "Bestellungen an.");
         }

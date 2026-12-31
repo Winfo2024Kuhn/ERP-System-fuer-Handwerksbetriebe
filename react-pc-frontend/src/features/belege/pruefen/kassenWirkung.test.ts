@@ -9,10 +9,15 @@ describe('Wo die Buchung beim Speichern landet', () => {
         expect(kategorieBeimSpeichern(beleg({ belegKategorie: 'KASSE_EINNAHME' }), 'Bar')).toBe('KASSE_EINNAHME');
     });
 
-    it('behält die Kategorie bei Privatem, Umbuchungen und unbekannter Zahlungsart', () => {
+    it('behält die Kategorie bei Privatem, Umbuchungen und ohne Zahlungsart', () => {
         expect(kategorieBeimSpeichern(beleg({ belegKategorie: 'PRIVATEINLAGE' }), 'Überweisung')).toBe('PRIVATEINLAGE');
         expect(kategorieBeimSpeichern(beleg({ belegKategorie: 'KASSE_AUSGABE', istUmbuchung: true }), 'Überweisung')).toBe('KASSE_AUSGABE');
-        expect(kategorieBeimSpeichern(beleg({ belegKategorie: 'KASSE_AUSGABE' }), 'Gutschein')).toBe('KASSE_AUSGABE');
+        expect(kategorieBeimSpeichern(beleg({ belegKategorie: 'KASSE_AUSGABE' }), ' ')).toBe('KASSE_AUSGABE');
+    });
+
+    it('selbst angelegte Zahlungsarten sind nie bar', () => {
+        expect(kategorieBeimSpeichern(beleg({ belegKategorie: 'KASSE_AUSGABE' }), 'Gutschein')).toBe('SONSTIGER_BELEG');
+        expect(kategorieBeimSpeichern(beleg({ belegKategorie: 'BANK' }), 'Gutschein')).toBe('SONSTIGER_BELEG');
     });
 
     it.each([['KASSE_AUSGABE', true], ['KASSE_EINNAHME', true], ['PRIVATENTNAHME', true], ['PRIVATEINLAGE', true], ['BANK', false], ['KREDITKARTE', false], ['SONSTIGER_BELEG', false]] as const)(

@@ -1,10 +1,10 @@
 package org.example.kalkulationsprogramm.service.kasse;
 
+import org.example.kalkulationsprogramm.domain.EhegattengehaltZahlweg;
 import org.example.kalkulationsprogramm.domain.KasseEinstellung;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.MitarbeiterArt;
 import org.example.kalkulationsprogramm.domain.Sachkonto;
-import org.example.kalkulationsprogramm.repository.KasseEinstellungRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.repository.SachkontoRepository;
 import org.example.kalkulationsprogramm.service.kasse.EhegattengehaltKonfiguration.Hindernis;
@@ -20,6 +20,7 @@ import java.time.YearMonth;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -36,15 +37,13 @@ class EhegattengehaltKonfigurationTest {
     @Mock private MitarbeiterRepository mitarbeiterRepository;
     @Mock private MitarbeiterMonatslohn monatslohn;
     @Mock private SachkontoRepository sachkontoRepository;
-    @Mock private KasseEinstellungRepository kasseEinstellungRepository;
 
     private EhegattengehaltKonfiguration konfiguration;
     private Mitarbeiter erika;
 
     @BeforeEach
     void setUp() {
-        konfiguration = new EhegattengehaltKonfiguration(mitarbeiterRepository, monatslohn, sachkontoRepository,
-                kasseEinstellungRepository);
+        konfiguration = new EhegattengehaltKonfiguration(mitarbeiterRepository, monatslohn, sachkontoRepository);
         erika = new Mitarbeiter();
         erika.setId(5L);
         erika.setVorname("Erika");
@@ -133,17 +132,55 @@ class EhegattengehaltKonfigurationTest {
     }
 
     @Test
-    void speichernPrueftTagPrivateinlageUndLohnkonto() {
+    void speichernPrueftTagUndLohnkonto() {
         KasseEinstellung tag = aktiv();
         tag.setEhegattengehaltTag(29);
         assertThatThrownBy(() -> konfiguration.pruefeBeimSpeichern(tag)).hasMessageContaining("Tag");
 
-        KasseEinstellung ohneEinlage = aktiv();
-        ohneEinlage.setPrivateinlageSachkonto(null);
-        assertThatThrownBy(() -> konfiguration.pruefeBeimSpeichern(ohneEinlage)).hasMessageContaining("Privateinlage");
-
         when(sachkontoRepository.findByNummer("4120")).thenReturn(Optional.empty());
         assertThatThrownBy(() -> konfiguration.pruefeBeimSpeichern(aktiv())).hasMessageContaining("4120");
+    }
+
+    @Test
+    void kontoFuerPrivateinlageIstKeinePflicht() {
+        KasseEinstellung ohneEinlage = aktiv();
+        ohneEinlage.setPrivateinlageSachkonto(null);
+
+        assertThatCode(() -> konfiguration.pruefeBeimSpeichern(ohneEinlage)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void einschaltenErinnertAbDemLaufendenMonat_schonEingeschaltetBleibtDerBeginn() {
+        when(monatslohn.laufenderMonat()).thenReturn(NOVEMBER);
+        KasseEinstellung k = new KasseEinstellung();
+
+        konfiguration.schalte(k, true);
+        assertThat(k.isEhegattengehaltAktiv()).isTrue();
+        assertThat(k.getEhegattengehaltErinnerungAb()).isEqualTo("2026-11");
+
+        k.setEhegattengehaltErinnerungAb("2026-03");
+        konfiguration.schalte(k, true);
+        assertThat(k.getEhegattengehaltErinnerungAb()).isEqualTo("2026-03");
+
+        konfiguration.schalte(k, false);
+        konfiguration.schalte(k, true);
+        assertThat(k.getEhegattengehaltErinnerungAb()).isEqualTo("2026-11");
+    }
+
+    @Test
+    void zahlwegWaehlen() {
+        KasseEinstellung k = aktiv();
+        assertThat(k.getEhegattengehaltZahlweg()).isEqualTo(EhegattengehaltZahlweg.BAR);
+
+        konfiguration.waehleZahlweg(k, "UEBERWEISUNG");
+        konfiguration.waehleZahlweg(k, null);
+        assertThat(k.getEhegattengehaltZahlweg()).isEqualTo(EhegattengehaltZahlweg.UEBERWEISUNG);
+
+        for (String falsch : new String[] {"", "PAYPAL", "'; DROP TABLE beleg; --", "<script>alert(1)</script>"}) {
+            assertThatThrownBy(() -> konfiguration.waehleZahlweg(k, falsch))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Ehegattengehalt: Wähl aus, ob du bar zahlst oder überweist.");
+        }
     }
 
     @Test
@@ -202,29 +239,5 @@ class EhegattengehaltKonfigurationTest {
         assertThat(a.mitarbeiterId()).isNull();
         assertThat(a.name()).isNull();
         assertThat(a.betrag()).isNull();
-    }
-
-    @Test
-    void empfaengerIstDieGewaehltePersonNichtDerFreitext() {
-        when(kasseEinstellungRepository.findSingleton()).thenReturn(Optional.of(aktiv()));
-
-        assertThat(konfiguration.empfaengerName("Max Mustermann")).isEqualTo("Erika Musterfrau");
-    }
-
-    @Test
-    void ohneGewaehltePersonGiltDerFreitext() {
-        KasseEinstellung ohnePerson = aktiv();
-        ohnePerson.setEhegattengehaltMitarbeiter(null);
-        when(kasseEinstellungRepository.findSingleton()).thenReturn(Optional.of(ohnePerson));
-
-        assertThat(konfiguration.empfaengerName("Max Mustermann")).isEqualTo("Max Mustermann");
-    }
-
-    @Test
-    void ohneKassenEinstellungGiltDerFreitext() {
-        when(kasseEinstellungRepository.findSingleton()).thenReturn(Optional.empty());
-
-        assertThat(konfiguration.empfaengerName(null)).isNull();
-        assertThat(konfiguration.empfaengerName("Max Mustermann")).isEqualTo("Max Mustermann");
     }
 }

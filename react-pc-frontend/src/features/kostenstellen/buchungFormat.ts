@@ -46,7 +46,7 @@ export function ursprungLink(buchung: Buchung): { adresse: string; text: string 
         return { adresse: `/lieferanten?lieferantId=${encodeURIComponent(buchung.lieferantId)}&tab=dokumente`, text: 'Zum Lieferanten' };
     }
     if (buchung.belegId == null) return null;
-    return { adresse: `/belege-kasse?belegId=${encodeURIComponent(buchung.belegId)}`, text: 'Zum Beleg' };
+    return { adresse: `/belege?belegId=${encodeURIComponent(buchung.belegId)}`, text: 'Zum Beleg' };
 }
 
 /** „140 Buchungen · 12.345,67 €“ über der Liste. */

@@ -53,7 +53,7 @@ class LohnquittungAnhangTest {
                 "uuid_Lohnquittung-2026-11-02.pdf", "Lohnquittung-2026-11-02.pdf", "application/pdf", "a".repeat(64)));
         Beleg lohn = lohn();
 
-        anhang.haengeAn(lohn, "Erika Musterfrau", new Mitarbeiter());
+        anhang.haengeAn(lohn, YearMonth.of(2026, 10), "Erika Musterfrau", new Mitarbeiter());
 
         assertThat(lohn.getGespeicherterDateiname()).isEqualTo("uuid_Lohnquittung-2026-11-02.pdf");
         assertThat(lohn.getOriginalDateiname()).isEqualTo("Lohnquittung-2026-11-02.pdf");
@@ -63,7 +63,7 @@ class LohnquittungAnhangTest {
         ArgumentCaptor<LohnquittungDaten> daten = ArgumentCaptor.forClass(LohnquittungDaten.class);
         verify(pdfService).erzeugeLohnquittung(daten.capture());
         assertThat(daten.getValue().empfaenger()).isEqualTo("Erika Musterfrau");
-        assertThat(daten.getValue().lohnFuer()).isEqualTo(YearMonth.of(2026, 11));
+        assertThat(daten.getValue().lohnFuer()).isEqualTo(YearMonth.of(2026, 10));
         assertThat(daten.getValue().betrag()).isEqualByComparingTo("603.00");
     }
 
@@ -72,7 +72,7 @@ class LohnquittungAnhangTest {
         when(pdfService.erzeugeLohnquittung(any())).thenThrow(new RuntimeException("PDF kaputt"));
         Beleg lohn = lohn();
 
-        anhang.haengeAn(lohn, "Erika Musterfrau", null);
+        anhang.haengeAn(lohn, YearMonth.of(2026, 10), "Erika Musterfrau", null);
 
         assertThat(lohn.getGespeicherterDateiname()).isNull();
         assertThat(lohn.getQuelle()).isEqualTo(BelegQuelle.SCAN);
@@ -86,7 +86,7 @@ class LohnquittungAnhangTest {
                 "x_Lohnquittung.pdf", "Lohnquittung.pdf", "application/pdf", null));
         Beleg lohn = lohn();
 
-        anhang.haengeAn(lohn, "Erika Musterfrau", null);
+        anhang.haengeAn(lohn, YearMonth.of(2026, 10), "Erika Musterfrau", null);
 
         assertThat(lohn.getGespeicherterDateiname()).isNull();
         assertThat(datei).doesNotExist();

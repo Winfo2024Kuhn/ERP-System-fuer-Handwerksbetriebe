@@ -428,7 +428,9 @@ export async function keineUeberschneidungen(page: Page): Promise<void> {
         // Bei gestapelten Dialogen (z. B. Vorschau über einem Suchfenster) zählt nur
         // der oberste – Portale hängen in Öffnungsreihenfolge am body, also der letzte.
         const alleDialoge = Array.from(document.querySelectorAll('[role="dialog"]'));
-        const dialog = alleDialoge[alleDialoge.length - 1] ?? null;
+        // Ausnahme: Die Rückfrage (useConfirm) hängt im App-Baum davor und liegt per z-index 10001 obenauf.
+        const rueckfrage = alleDialoge.find(d => getComputedStyle(d.parentElement!).zIndex === '10001');
+        const dialog = rueckfrage ?? alleDialoge[alleDialoge.length - 1] ?? null;
 
         const istFestPositioniert = (el: HTMLElement): boolean => {
             for (let k: HTMLElement | null = el; k != null && k !== document.body; k = k.parentElement) {

@@ -95,14 +95,66 @@ public class BelegDto {
         private LocalDate kiBelegdatum;
         private BigDecimal kiBetragBrutto;
         private String kiKostenkontoHinweis;
+        /**
+         * Zahlstand der eigenen Eingangsrechnung. Hat der Beleg keine, steht hier, was im Prüf-Fenster gewählt wurde;
+         * null = dort wurde noch nichts gewählt. {@code eingangsrechnungId} ist dann null.
+         */
         private Boolean eingangsrechnungBezahlt;
         private LocalDate eingangsrechnungBezahltAm;
+        /** Vorbelegung für eine ungeprüfte Rechnung, die nicht bar ist; null, wenn offen, unbekannt oder schon gewählt. */
+        private ZahlstandVorschlag zahlstandVorschlag;
+        /** Papier, das es beim Lieferanten schon gab; null, wenn der Beleg kein Doppel ist, und in Listen. */
+        private VorhandenesDokument vorhandenesDokument;
         private VorschlagDto vorschlagSachkonto;
         /**
          * Nur in der Antwort auf das Speichern (PUT), sonst null: OFFENE_POSTEN, BESTELLUNGEN, SCHON_VORHANDEN oder
          * UNVERAENDERT, siehe {@code service/beleg/BelegUebernahme}.
          */
         private String uebernahme;
+        /** Auf welcher Seite der Beleg liegt: KASSE (bar) oder BELEGE. */
+        private String seite;
+        /** Wohin er nach dem Prüfen gehört bzw. wo er steht, siehe {@code service/beleg/BelegPlatz}. */
+        private String platz;
+        /** Projekt oder Kostenstelle, egal ob am Beleg oder an seinem Lieferanten-Dokument; null = nicht zugeordnet. */
+        private Zuordnung zuordnung;
+        /** Später dazugekommene Dateien (unterschriebene Quittung); in Listen leer. */
+        private List<Anhang> anhaenge;
+    }
+
+    /** @param anzahl Zahl der Anteile; bei mehr als einem sind die vier Felder davor {@code null} */
+    public record Zuordnung(Long projektId, String projektName, Long kostenstelleId, String kostenstelleName,
+                            int anzahl) {
+    }
+
+    /**
+     * @param dokumentTyp Name aus {@code LieferantDokumentTyp}
+     * @param bezahlt     Zahlstand dieses Dokuments; null bei Arten ohne Zahlung (z. B. Lieferschein)
+     * @param bezahltAm   sein Zahldatum; null, wenn offen, unbekannt oder ohne Zahlung
+     * @param offenWeil   warum es offen ist, obwohl der geprüfte Beleg bezahlt zeigt: BETRAG_WEICHT_AB, TEILS_PRIVAT
+     *                    oder WIEDER_GEOEFFNET; null, wenn das nicht zutrifft oder der Grund nicht sicher ist
+     */
+    public record VorhandenesDokument(String dokumentTyp, String dokumentNummer, Boolean bezahlt, LocalDate bezahltAm,
+                                      String offenWeil) {
+    }
+
+    /**
+     * Mit diesem Zahlstand entstünde die Rechnung beim Prüfen, wenn niemand etwas anderes wählt.
+     *
+     * @param grund VORAUSKASSE (Lieferant mit „Zahlung im Voraus“) oder LAUT_RECHNUNG (Zahlungsart oder „bereits
+     *              gezahlt“ auf der Rechnung)
+     */
+    public record ZahlstandVorschlag(boolean bezahlt, String grund) {
+    }
+
+    public record Anhang(Long id, String dateiname, String mimeType, LocalDateTime hochgeladenAm) {
+    }
+
+    /** Wie viele Belege noch zu prüfen sind; {@code bar} gehört zur Kasse, der Rest zu den Belegen. */
+    public record AnzahlEingang(long bar, BigDecimal barSumme, long rechnungen, long bons) {
+    }
+
+    /** Projekt oder Kostenstelle mit 100 %. Beides leer nimmt die Zuordnung weg. */
+    public record KostenZuordnung(Long projektId, Long kostenstelleId) {
     }
 
     /**
@@ -186,6 +238,7 @@ public class BelegDto {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class UpdateRequest {
+        // Zaehlt nur ohne zahlungsart: Sonst leitet der Server die Kategorie daraus ab.
         private String belegKategorie;
         private String status;
         private LocalDate belegDatum;
@@ -197,7 +250,8 @@ public class BelegDto {
         private String zahlungsart;
         // null = unveraendert, 0 oder negativ = Lieferant entfernen
         private Long lieferantId;
-        // RECHNUNG, GUTSCHRIFT, LIEFERSCHEIN, ANGEBOT, AUFTRAGSBESTAETIGUNG oder SONSTIG; null = unveraendert
+        // RECHNUNG, GUTSCHRIFT, LIEFERSCHEIN, ANGEBOT, AUFTRAGSBESTAETIGUNG, BELEG (Kassenbon) oder SONSTIG;
+        // null = unveraendert
         private String dokumentTyp;
         private Long sachkontoId;
         private String notiz;
@@ -209,6 +263,8 @@ public class BelegDto {
         // OFFEN braucht einen Lieferanten.
         private String zahlungsstatus;
         private LocalDate bezahltAm;
+        // Nur bei Barausgaben. null = unveraendert, leeres Objekt = Zuordnung entfernen.
+        private KostenZuordnung kostenZuordnung;
     }
 
     /**

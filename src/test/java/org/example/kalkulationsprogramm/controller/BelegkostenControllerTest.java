@@ -1,17 +1,21 @@
 package org.example.kalkulationsprogramm.controller;
 
 import org.example.kalkulationsprogramm.domain.Beleg;
+import org.example.kalkulationsprogramm.domain.BelegKostenstellenAnteil;
 import org.example.kalkulationsprogramm.domain.Kostenstelle;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
+import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.repository.BelegKostenstellenAnteilRepository;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
 import org.example.kalkulationsprogramm.repository.KostenstelleRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
+import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.dto.Bestellung.BelegZuordnungRequest;
 import org.example.kalkulationsprogramm.dto.Bestellung.ProjektAnteil;
 import org.example.kalkulationsprogramm.service.BelegAuditService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZuordnungService;
+import org.example.kalkulationsprogramm.service.beleg.BelegAnteilWunsch;
 import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.example.kalkulationsprogramm.service.beleg.BelegkostenZuordnung;
 import org.example.kalkulationsprogramm.service.beleg.DoppelSuche;
@@ -20,6 +24,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -38,11 +43,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/** „Belegkosten zuordnen“: Rechte, Prüfung der Anteile und was am Beleg gespeichert wird. */
+/** „Kosten zuordnen“: Rechte, Prüfung der Anteile und was am Beleg gespeichert wird. */
 class BelegkostenControllerTest {
 
     private LieferantDokumentRepository dokumentRepository;
     private KostenstelleRepository kostenstelleRepository;
+    private ProjektRepository projektRepository;
     private BelegRepository belegRepository;
     private BelegKostenstellenAnteilRepository belegKostenstellenAnteilRepository;
     private BelegZugriff belegService;
@@ -52,11 +58,13 @@ class BelegkostenControllerTest {
     void setUp() {
         dokumentRepository = mock(LieferantDokumentRepository.class);
         kostenstelleRepository = mock(KostenstelleRepository.class);
+        projektRepository = mock(ProjektRepository.class);
         belegRepository = mock(BelegRepository.class);
         belegKostenstellenAnteilRepository = mock(BelegKostenstellenAnteilRepository.class);
         belegService = mock(BelegZugriff.class);
         BelegkostenZuordnung belegkosten = new BelegkostenZuordnung(belegRepository, belegKostenstellenAnteilRepository,
-                kostenstelleRepository, dokumentRepository, mock(DoppelSuche.class), mock(BelegAuditService.class),
+                new BelegAnteilWunsch(projektRepository, kostenstelleRepository), dokumentRepository,
+                mock(DoppelSuche.class), mock(BelegAuditService.class),
                 mock(KostenstellenVorschlag.class));
         controller = new BelegkostenController(belegkosten, belegService,
                 mock(LieferantDokumentZuordnungService.class));
@@ -116,7 +124,7 @@ class BelegkostenControllerTest {
     }
 
     @Test
-    void projektZuordnungWirdImBelegPfadAbgelehntOhneAlteSplitsZuLoeschen() {
+    void projektUndKostenstelleZugleichWirdAbgelehntOhneAlteSplitsZuLoeschen() {
         autorisiereBearbeitung();
         Beleg beleg = beleg(14L);
         when(belegRepository.findByIdZumAendern(14L)).thenReturn(Optional.of(beleg));
@@ -129,6 +137,42 @@ class BelegkostenControllerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         verify(belegKostenstellenAnteilRepository, never()).deleteByBelegId(any());
         verify(belegRepository, never()).save(any());
+    }
+
+    @Test
+    void unbekanntesProjektLoeschtKeineBestehendenSplits() {
+        autorisiereBearbeitung();
+        when(belegRepository.findByIdZumAendern(14L)).thenReturn(Optional.of(beleg(14L)));
+
+        var response = controller.ordneZu(requestMitProjekt(14L, 77L), null, null);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody()).containsEntry("error", "Dieses Projekt gibt es nicht mehr. Wähl es neu aus.");
+        verify(belegKostenstellenAnteilRepository, never()).deleteByBelegId(any());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void projektBekommtEinenAnteilNachBrutto() {
+        autorisiereBearbeitung();
+        Beleg beleg = beleg(14L);
+        Projekt projekt = new Projekt();
+        projekt.setId(77L);
+        projekt.setBauvorhaben("Balkongeländer Mustermann");
+        when(belegRepository.findByIdZumAendern(14L)).thenReturn(Optional.of(beleg));
+        when(projektRepository.findById(77L)).thenReturn(Optional.of(projekt));
+
+        var response = controller.ordneZu(requestMitProjekt(14L, 77L), null, null);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(beleg.getKostenstelle()).isNull();
+        ArgumentCaptor<List<BelegKostenstellenAnteil>> gespeichert = ArgumentCaptor.forClass(List.class);
+        verify(belegKostenstellenAnteilRepository).saveAll(gespeichert.capture());
+        assertThat(gespeichert.getValue()).singleElement().satisfies(anteil -> {
+            assertThat(anteil.getProjekt()).isSameAs(projekt);
+            assertThat(anteil.getKostenstelle()).isNull();
+            assertThat(anteil.getBerechneterBetrag()).isEqualByComparingTo("119.00");
+        });
     }
 
     @Test
@@ -219,6 +263,12 @@ class BelegkostenControllerTest {
         kostenstelle.setId(id);
         kostenstelle.setBezeichnung("Werkstatt");
         return kostenstelle;
+    }
+
+    private BelegZuordnungRequest requestMitProjekt(Long belegId, Long projektId) {
+        BelegZuordnungRequest request = requestMitKostenstelle(belegId, null);
+        request.projektAnteile.get(0).projektId = projektId;
+        return request;
     }
 
     private BelegZuordnungRequest requestMitKostenstelle(Long belegId, Long kostenstelleId) {

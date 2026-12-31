@@ -41,20 +41,44 @@ record Zahlungswahl(boolean bezahlt, LocalDate bezahltAm) {
         LocalDate am = bezahlt ? zahldatum(beleg) : null;
         aenderungen.merke("Bezahlt am", rechnung.getBezahltAm(), am);
         if (bezahlt) {
+            boolean warOffen = !Boolean.TRUE.equals(rechnung.getBezahlt());
             rechnung.setzeBezahltVonHand(true);
             rechnung.setBezahltAm(am);
+            if (warOffen) {
+                trageGezahltEin(beleg, rechnung, am);
+            }
         } else {
             aenderungen.merke("Bereits gezahlt (KI)", Boolean.TRUE.equals(rechnung.getBereitsGezahlt()), false);
             rechnung.nimmBezahltZurueck();
         }
     }
 
-    /** Ohne Datum: Bar und Karte sind am Tag des Belegs gezahlt, alles andere gilt ab heute. */
-    private LocalDate zahldatum(Beleg beleg) {
+    /**
+     * Wie beim Bezahlen in den Offenen Posten gehört zum Haken der gezahlte Betrag, sonst zählte die Erfolgsanalyse bei
+     * Skonto zu viel. Bares und Kassenbons sind voll bezahlt. Sonst ist es ein Vorschlag zum Zahldatum; nennt die
+     * Rechnung Skonto, fragen die Offenen Posten nach.
+     */
+    private static void trageGezahltEin(Beleg beleg, LieferantGeschaeftsdokument rechnung, LocalDate am) {
+        if (rechnung.getTatsaechlichGezahlt() != null || rechnung.getBetragBrutto() == null || rechnung.istGutschrift()) {
+            return;
+        }
+        boolean voll = BelegZahlstand.istImmerBezahlt(beleg);
+        rechnung.aendereGezahlt(voll ? rechnung.getBetragBrutto() : rechnung.vorschlagGezahlt(am));
+        rechnung.setGezahltBestaetigen(!voll && rechnung.hatSkonto());
+    }
+
+    /** Die am Beleg festgehaltene Wahl, z. B. von vor dem Prüfen; {@code null}, wenn es keine gibt. */
+    static Zahlungswahl gespeichert(Beleg beleg) {
+        return beleg.getBezahlt() == null ? null : new Zahlungswahl(beleg.getBezahlt(), beleg.getBezahltAm());
+    }
+
+    /** Ohne Datum: Bar, Karte und jeder Kassenbon sind am Tag des Belegs gezahlt, alles andere gilt ab heute. */
+    LocalDate zahldatum(Beleg beleg) {
         if (bezahltAm != null) {
             return bezahltAm;
         }
         boolean sofort = beleg.getBelegKategorie() == BelegKategorie.KASSE_AUSGABE
+                || BelegPlatz.istKassenbon(beleg)
                 || ZahlungsartMapper.giltAlsBezahlt(beleg.getZahlungsart());
         return sofort && beleg.getBelegDatum() != null ? beleg.getBelegDatum() : LocalDate.now();
     }

@@ -21,7 +21,7 @@ describe('baueJournal', () => {
         ['  WERKZEUG  ', [2]],
         ['musterbaustoffe', [2]],
         ['Eigenes Geld eingelegt', [1]],
-        ['Kasse – Einnahme', [3, 4]],
+        ['Einnahme', [3, 4]],
         ['unbekannt', []],
     ])('sucht nach Beschreibung, Lieferant oder Kategorie: %s', (suche, ids) => {
         expect(baueJournal(bewegungen, suche).map(z => z.belegId)).toEqual(ids);

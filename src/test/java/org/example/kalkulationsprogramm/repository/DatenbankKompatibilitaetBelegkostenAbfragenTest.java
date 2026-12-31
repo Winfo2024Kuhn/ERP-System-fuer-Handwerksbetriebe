@@ -9,7 +9,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * Abfragen für „Belegkosten zuordnen“ gegen echtes PostgreSQL: optionale Suche mit LIKE-Escape, leere Datumswerte beim
+ * Abfragen für „Kosten zuordnen“ gegen echtes PostgreSQL: optionale Suche mit LIKE-Escape, leere Datumswerte beim
  * Sortieren, gekürzte Nummern beim Doppel-Vergleich. Dieselben Fälle wie auf H2, in zurückgerollten Transaktionen.
  */
 @DataJpaTest(showSql = false, properties = { "spring.jpa.hibernate.ddl-auto=validate",

@@ -45,10 +45,10 @@ describe('Zeiterfassungs-Seiten', () => {
 });
 
 describe('Seiten von „Finanzen & Controlling“', () => {
-    it('stammen genau aus der Menü-Gruppe', () => {
+    it('stammen aus der Menü-Gruppe, dazu die alte Adresse der Belege', () => {
         expect(FINANZEN_KATEGORIE).toBe('Finanzen & Controlling');
         expect([...FINANZEN_PFADE].sort()).toEqual(
-            ['/analyse', '/belege-kasse', '/kostenstellen', '/miete', '/offeneposten', '/rechnungsuebersicht'],
+            ['/analyse', '/belege', '/belege-kasse', '/kasse', '/kostenstellen', '/miete', '/offeneposten', '/rechnungsuebersicht'],
         );
     });
 

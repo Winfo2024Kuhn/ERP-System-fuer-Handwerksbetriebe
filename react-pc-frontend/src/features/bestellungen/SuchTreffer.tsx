@@ -6,6 +6,8 @@ import { MehrLadenLeiste } from '../../components/ui/mehr-laden-leiste';
 import type { NachladeListe } from '../../hooks/useNachladeListe';
 import { ladeStand } from './bestellungenNachladen';
 import { OFFENE_TABS, OFFENE_TAB_FOLGE } from './bestellungenTabs';
+import { BelegeOhneBestellung } from './belegkosten/BelegeOhneBestellung';
+import type { BelegeOhneBestellungStand } from './belegkosten/useBelegeOhneBestellung';
 import { AnsichtSchalter } from './AnsichtSchalter';
 import { BestellungenLaden, BestellungsAnsicht } from './BestellungsAnsicht';
 import { ListeLeer, ListenFehler } from './ListenHinweise';
@@ -33,12 +35,14 @@ interface Props {
     /** `null`: Der Nutzer darf keine Lieferungen sehen. */
     lieferungen: NachladeListe<LieferungsZeile> | null;
     onLieferung: (id: number) => void;
+    belege: BelegeOhneBestellungStand;
+    onBelegZugeordnet: () => void;
     umfeld: BestellungsUmfeld;
     onBeenden: () => void;
 }
 
-/** Treffer über alle Bestellungen: oben die offene Arbeit mit ihrem Tab, darunter Lieferungen und Vergangenes. */
-export function SuchTreffer({ suche, laufend, vergangene, lieferungen, onLieferung, umfeld, onBeenden }: Props) {
+/** Treffer über alle Bestellungen: oben die offene Arbeit mit ihrem Tab, darunter Lieferungen, Belege ohne Bestellung und Vergangenes. */
+export function SuchTreffer({ suche, laufend, vergangene, lieferungen, onLieferung, belege, onBelegZugeordnet, umfeld, onBeenden }: Props) {
     const { daten } = laufend;
     const { listeRef, merke } = useScrollAnker(laufend.laedtMehr, daten);
     const staende = daten ? OFFENE_TAB_FOLGE.map(tab => ladeStand(daten, OFFENE_TABS[tab].gruppe, umfeld.heute)) : [];
@@ -46,7 +50,8 @@ export function SuchTreffer({ suche, laufend, vergangene, lieferungen, onLieferu
     const karten = daten ? OFFENE_TAB_FOLGE.flatMap(ort => daten[OFFENE_TABS[ort].gruppe].map(kette => ({ kette, ort }))) : [];
     const vergangeneFertig = !vergangene.laedt && !vergangene.fehler;
     const keineLieferung = !lieferungen || (!lieferungen.laedt && !lieferungen.fehler && lieferungen.eintraege.length === 0);
-    const garNichts = daten !== null && gesamt === 0 && keineLieferung && vergangeneFertig && vergangene.eintraege.length === 0;
+    const keinBeleg = belege.keinRecht || (!belege.laedt && !belege.fehler && belege.eintraege.length === 0);
+    const garNichts = daten !== null && gesamt === 0 && keineLieferung && keinBeleg && vergangeneFertig && vergangene.eintraege.length === 0;
 
     return (
         <div className="space-y-6">
@@ -84,6 +89,7 @@ export function SuchTreffer({ suche, laufend, vergangene, lieferungen, onLieferu
                                         : <p className="text-sm text-slate-500">Keine Lieferung passt.</p>}
                         </Abschnitt>
                     )}
+                    {!keinBeleg && <BelegeOhneBestellung belege={belege} onGeaendert={onBelegZugeordnet} />}
                     <Abschnitt titel="Vergangene" anzahl={vergangeneFertig || vergangene.eintraege.length > 0 ? vergangene.gesamt : null}>
                         {vergangene.eintraege.length > 0 ? <VergangeneKarten liste={vergangene} umfeld={umfeld} />
                             : vergangene.laedt ? <BestellungenLaden ansicht={umfeld.ansicht} />

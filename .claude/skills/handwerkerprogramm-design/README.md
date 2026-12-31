@@ -101,7 +101,8 @@ Raw `.tsx` product source is deliberately **not** vendored here — it only runs
 | Leistung | Service line item |
 | Textbaustein / Textvorlage | Text snippet / template |
 | Offene Posten | Open receivables |
-| Belege & Kasse | Receipts & petty cash |
+| Kasse | Petty cash |
+| Belege | Receipts |
 | Kostenstelle | Cost centre |
 | Zahlungsziel | Payment term (an interactive chip in text templates) |
 | E-Mail Vorlage | Email template |
@@ -216,7 +217,7 @@ Five ribbon tabs, each with labelled subgroups. This is the current shape — ne
 | **Projektmanagement** | Aufträge (Projekte, Anfragen) · **Dokumente (Dokumente)** · Planung (Kalender) · Einkauf (Bestellungen, Bedarf) |
 | **Zeiterfassung** | Übersicht (Kalender) · Berichte (Auswertung, Steuerberater) · Einstellungen (Zeitkonten, Feiertage) · Urlaub (Anträge) |
 | **Kommunikation** | E-Mail (E-Mail Center, **E-Mail Vorlagen**) |
-| **Finanzen & Controlling** | Buchhaltung (Offene Posten, Rechnungen, **Belege & Kasse**, Mietabrechnung) · Auswertung (Erfolgsanalyse, **Kostenstellen**) · **Website (Neuigkeiten)** |
+| **Finanzen & Controlling** | Buchhaltung (Offene Posten, Rechnungen, **Kasse**, **Belege**, Mietabrechnung) · Auswertung (Erfolgsanalyse, **Kostenstellen**) · **Website (Neuigkeiten)** |
 
 Admin-only routes: `/abteilung-berechtigungen`, `/firma`, `/einstellungen`, `/benutzer`, `/website`.
 

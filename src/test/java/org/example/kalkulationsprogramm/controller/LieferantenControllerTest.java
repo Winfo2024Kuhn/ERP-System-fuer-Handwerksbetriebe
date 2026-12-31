@@ -77,6 +77,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class LieferantenControllerTest {
 
   @MockitoBean
+  private org.example.kalkulationsprogramm.service.beleg.DoppelSuche doppelSuche;
+
+  @MockitoBean
   private org.example.kalkulationsprogramm.repository.LieferantDokumentPositionRepository positionRepository;
 
   @Autowired

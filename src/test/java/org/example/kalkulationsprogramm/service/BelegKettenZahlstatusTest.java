@@ -17,7 +17,7 @@ class BelegKettenZahlstatusTest extends BelegKettenTestBasis {
 
     @ParameterizedTest
     @NullSource
-    @EnumSource(value = LieferantDokumentTyp.class, names = { "SONSTIG", "BELEG" })
+    @EnumSource(value = LieferantDokumentTyp.class, names = "SONSTIG")
     void ohneErkannteArt_dieAuswahlZaehlt(LieferantDokumentTyp art) {
         Long offen = rechnungsBeleg(b -> {
             b.setDokumentTyp(art);
@@ -58,7 +58,7 @@ class BelegKettenZahlstatusTest extends BelegKettenTestBasis {
     @ParameterizedTest
     @CsvSource(delimiter = ';', value = {
             "Bar;;BESTELLUNGEN", "EC-Karte;;BESTELLUNGEN", "Kreditkarte;;BESTELLUNGEN", "PayPal;;BESTELLUNGEN",
-            "Online-Zahlung;AMAZON_PAY;BESTELLUNGEN", "Überweisung;VORAUSKASSE;BESTELLUNGEN",
+            "Online-Zahlung;AMAZON_PAY;BESTELLUNGEN", "Online-Zahlung;;BESTELLUNGEN", "Überweisung;VORAUSKASSE;BESTELLUNGEN",
             "Überweisung;;OFFENE_POSTEN", "Lastschrift;;OFFENE_POSTEN", "Scheck;;OFFENE_POSTEN",
             "Rechnung;;OFFENE_POSTEN", ";;OFFENE_POSTEN", "Überweisung;BAR;OFFENE_POSTEN" })
     void ohneAuswahl_entscheidetDieZahlungsart(String amBeleg, String vonDerKi, String erwartet) {
@@ -74,7 +74,7 @@ class BelegKettenZahlstatusTest extends BelegKettenTestBasis {
     @ParameterizedTest
     @CsvSource({ "Bar,true", "EC-Karte,true", "Überweisung,false" })
     void bezahltOhneDatum_sofortBezahltesZaehltAmBelegdatum(String zahlungsart, boolean amBelegdatum) {
-        Long id = rechnungsBeleg(b -> { });
+        Long id = rechnungsBeleg(b -> b.setSachkonto(konto()));
 
         aendern(id, r -> {
             r.setLieferantId(lieferant("Muster GmbH"));
@@ -104,6 +104,7 @@ class BelegKettenZahlstatusTest extends BelegKettenTestBasis {
         Long id = rechnungsBeleg(b -> b.setZahlungsart("Bar"));
         aendern(id, r -> r.setLieferantId(lieferant("Muster GmbH")));
         assertThat(datenZu(id).getBezahltAm()).isEqualTo(LocalDate.of(2026, 6, 10));
+        nochUngeprueft(id);
 
         aendern(id, r -> {
             r.setBelegDatum(LocalDate.of(2026, 6, 1));

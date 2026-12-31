@@ -11,6 +11,7 @@ export interface LieferantSuchErgebnis {
     /** Fertiger Anzeigetext, z. B. „Max Mustermann +2“; null = keine Ansprechpartner. */
     ansprechpartnerHinweis?: string | null;
     istAktiv?: boolean | null;
+    vorauskasse?: boolean | null;
     kundenEmails?: string[] | null;
 }
 

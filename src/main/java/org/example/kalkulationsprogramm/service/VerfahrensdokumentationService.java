@@ -100,6 +100,9 @@ public class VerfahrensdokumentationService {
         s.append("   Nach Ablauf des Monats wird der Monat abgeschlossen. Dabei bekommt jeder\n");
         s.append("   geprüfte Beleg eine dauerhafte, lückenlose Nummer, und der Monat wird\n");
         s.append("   gesperrt. Anfangs- und Endbestand der Kasse werden festgehalten.\n\n");
+        s.append("Das Programm bucht nichts von selbst in die Kasse. Regelmäßige Barzahlungen wie\n");
+        s.append("das Ehegattengehalt meldet es nur; gebucht werden sie erst, wenn jemand die\n");
+        s.append("Übergabe des Geldes mit dem tatsächlichen Datum bestätigt.\n\n");
         s.append("Der Abschluss ist nur möglich, wenn kein Beleg des Monats mehr ungeprüft ist\n");
         s.append("und kein Beleg ohne Datum existiert. Monate müssen lückenlos aufeinander\n");
         s.append("folgen – man kann nicht den März abschließen, solange der Februar offen ist.\n\n");
@@ -110,10 +113,16 @@ public class VerfahrensdokumentationService {
         s.append("   Zahlungsart, Verwendungszweck, Belegnummer, Aufteilung Firma/Privat.\n");
         s.append("   Das sind genau die Angaben, die im Kassenbuch stehen.\n\n");
         s.append("Weiterhin änderbar, aber protokolliert:\n");
-        s.append("   Sachkonto, Kostenstelle und deren Aufteilung, Lieferant, interne Notiz.\n");
+        s.append("   Sachkonto, Projekt, Kostenstelle und deren Aufteilung, Lieferant, interne\n");
+        s.append("   Notiz.\n");
         s.append("   Das ist die Kontierung – sie ändert weder den Betrag noch den Kassenbestand.\n");
         s.append("   Jede solche Änderung wird mit Zeitpunkt, Bearbeiter sowie altem und neuem\n");
         s.append("   Wert festgehalten.\n\n");
+        s.append("Ergänzen:\n");
+        s.append("   Zu einem Beleg kann ein Foto oder PDF dazukommen, zum Beispiel die\n");
+        s.append("   unterschriebene Quittung. Es bekommt einen eigenen Fingerabdruck und einen\n");
+        s.append("   Eintrag im Protokoll, ersetzt die Belegdatei nicht und kann nicht gelöscht\n");
+        s.append("   werden.\n\n");
         s.append("Löschen:\n");
         s.append("   Ein festgeschriebener Beleg kann nicht gelöscht und nicht verworfen werden.\n");
         s.append("   Ein noch nicht festgeschriebener Beleg kann verworfen werden; die Bilddatei\n");
@@ -125,7 +134,9 @@ public class VerfahrensdokumentationService {
         s.append("   verweist auf ihre Gegenbuchung, die Gegenbuchung umgekehrt auf das Original.\n");
         s.append("   Anschließend wird der Vorgang richtig neu erfasst. Es wird also nie\n");
         s.append("   überschrieben, sondern immer nachvollziehbar berichtigt.\n\n");
-        s.append("In einen bereits abgeschlossenen Monat kann nichts mehr hineingebucht werden.\n\n");
+        s.append("In einen bereits abgeschlossenen Monat kann kein Bargeld mehr hineingebucht werden.\n");
+        s.append("Belege ohne Bargeld, die erst danach eintreffen, behalten ihr Belegdatum und\n");
+        s.append("werden mit dem nächsten Monatsabschluss nummeriert und festgeschrieben.\n\n");
 
         abschnitt(s, "4. DAS ÄNDERUNGSPROTOKOLL");
         s.append("Jeder Vorgang – Erfassen, Ändern, Prüfen, Verwerfen, Festschreiben,\n");

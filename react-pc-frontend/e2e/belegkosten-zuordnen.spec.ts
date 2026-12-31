@@ -2,13 +2,13 @@ import type { Page, Route } from '@playwright/test';
 import { stubbeFinanzenSichtbarkeit, stubbeOffeneBelege } from './hilfen/api';
 import { stubbeWareneingang } from './hilfen/wareneingang';
 import { belegBild } from './hilfen/belegBild';
-import { bestellungenAntwort } from './hilfen/bestellungen';
+import { bestellungenAntwort, vergangeneAntwort } from './hilfen/bestellungen';
 import { designPruefung } from './hilfen/design';
 import { expect, test } from './hilfen/test';
 
 /**
- * Bestellungen: Belege ohne Lieferant hinter „Belegkosten zuordnen“ und der gescannte Beleg
- * in der Kette, der sich wie ein Dokument aus einer E-Mail öffnen und zuordnen lässt.
+ * Bestellungen, Reiter „Kosten zuordnen“: Abschnitt „Belege ohne Bestellung“ und der gescannte
+ * Beleg in der Kette, der sich wie ein Dokument aus einer E-Mail öffnen und zuordnen lässt.
  */
 const HEUTE = new Date('2026-10-05T10:00:00');
 const VORSCHLAG = { id: 4, bezeichnung: 'Fuhrpark', quelle: 'KI', begruendung: 'Diesel getankt, Kennzeichen vom Firmenwagen' };
@@ -17,7 +17,7 @@ const TITEL = ['Tankquittung', 'Parkschein', 'Schrauben und Dübel'];
 const offeneBelege = () => Array.from({ length: 45 }, (_, i) => ({
     id: i + 1, belegNummer: i === 2 ? null : `B-${1000 + i}`, belegDatum: '2026-09-28', beschreibung: i === 1 ? 'Parkschein Parkhaus am Hauptbahnhof, Montage beim Kunden Mustermann mit sehr langem Zusatztext, der nicht in eine Zeile passt' : TITEL[i % 3],
     betragNetto: i === 3 ? null : 40 + i, betragBrutto: Math.round(119 * (40 + i)) / 100, lieferantName: null, originalDateiname: `scan-${i + 1}.png`, mimeType: 'image/png',
-    pdfUrl: `/api/buchhaltung/belege/${i + 1}/datei`, vorschlagKostenstelle: i === 0 ? VORSCHLAG : null,
+    pdfUrl: `/api/buchhaltung/belege/${i + 1}/datei`, vorschlagKostenstelle: i === 0 ? VORSCHLAG : null, dokumentTyp: 'BELEG', bar: i % 2 === 0, kassenbon: i % 2 === 1,
 }));
 
 const kette = {
@@ -49,6 +49,7 @@ async function oeffne(page: Page) {
         if (pfad === '/api/bestellungen-uebersicht/geschaeftsdaten/71') {
             return json(route, { id: 71, dokumentNummer: 'RE-71', dokumentDatum: '2026-09-28', betragNetto: 100, betragBrutto: 119, lieferantId: 8, lieferantName: 'Musterbaustoffe GmbH', vorschlagKostenstelle: VORSCHLAG });
         }
+        if (pfad === '/api/bestellungen-uebersicht/vergangene') return json(route, vergangeneAntwort([], url));
         if (/\/bestellungen-uebersicht\/positionen\//.test(pfad)) return json(route, {}, 404);
         if (request.method() === 'POST' && pfad.startsWith('/api/bestellungen-uebersicht/')) {
             const body = request.postDataJSON() as { belegId?: number };
@@ -56,56 +57,40 @@ async function oeffne(page: Page) {
             stand.belege = stand.belege.filter(b => b.id !== body.belegId);
             return json(route, { success: true });
         }
-        const einzelner = /^\/api\/buchhaltung\/belege\/(\d+)$/.exec(pfad);
-        if (einzelner) {
-            const b = offeneBelege()[Number(einzelner[1]) - 1];
-            return json(route, { ...b, belegKategorie: 'KASSE_AUSGABE', dokumentTyp: 'KASSENBON', istUmbuchung: false, status: 'NEU', kiAnalyseStatus: 'DONE', mwstSatz: 19, zahlungsart: 'Bar', lieferantId: null, sachkontoId: null, uploadDatum: '2026-09-28T08:00:00' });
-        }
-        if (pfad === '/api/buchhaltung/kasse/saldo') return json(route, { saldo: 200, mindestbestand: 0 });
+        if (pfad === '/api/projekte/simple') return json(route, [{ id: 11, bauvorhaben: 'Treppe Beispielweg', auftragsnummer: 'A-2026-0011', kunde: 'Max Mustermann' }]);
         return json(route, []);
     });
     await stubbeOffeneBelege(page, () => stand.belege);
     await stubbeWareneingang(page);
     await stubbeFinanzenSichtbarkeit(page);
     await page.goto('/bestellungen');
-    await expect(page.getByRole('button', { name: 'Belegkosten zuordnen (45)' })).toBeVisible();
+    await page.getByRole('tab', { name: /^Kosten zuordnen/ }).click();
+    await expect(page.getByRole('heading', { name: 'Belege ohne Bestellung (45)' })).toBeVisible();
     return stand;
 }
 
-async function oeffneDialog(page: Page) {
-    await page.getByRole('button', { name: /^Belegkosten zuordnen/ }).click();
-    const dialog = page.getByRole('dialog', { name: 'Belegkosten zuordnen' });
-    await expect(dialog.getByText('20 von 45')).toBeVisible();
-    return dialog;
-}
+const abschnitt = (page: Page) => page.getByRole('region', { name: 'Belege ohne Bestellung' });
 
-test('Belegkosten: nachladen und beim Server suchen', async ({ page }, info) => {
+test('Belege ohne Bestellung: der Zähler zählt mit, nachladen und mit der Suche der Seite finden', async ({ page }, info) => {
     await oeffne(page);
-    const dialog = await oeffneDialog(page);
+    // 1 Kette + 45 Belege
+    await expect(page.getByRole('tab', { name: /^Kosten zuordnen/ })).toContainText('46');
+    const belege = abschnitt(page);
+    await belege.scrollIntoViewIfNeeded();
     await designPruefung(page, info, 'belegkosten-liste');
-    await dialog.getByRole('button', { name: 'Mehr laden' }).click();
-    await expect(dialog.getByText('40 von 45')).toBeVisible();
-    const suche = dialog.getByRole('searchbox', { name: 'Belege durchsuchen' });
-    await suche.fill('B-1044');
-    await expect(dialog.getByText('1 von 1')).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'B-1044 zuordnen' })).toBeVisible();
-    await suche.fill('gibt es nicht');
-    await expect(dialog.getByText('Keine Treffer für „gibt es nicht“.')).toBeVisible();
-    await designPruefung(page, info, 'belegkosten-keine-treffer');
+    const mehr = belege.getByRole('button', { name: 'Mehr laden' });
+    const vorher = await belege.getByRole('listitem').count();
+    await mehr.click();
+    await expect.poll(() => belege.getByRole('listitem').count()).toBeGreaterThan(vorher);
+    await page.getByRole('searchbox').first().fill('B-1044');
+    await expect(abschnitt(page).getByRole('listitem')).toHaveCount(1);
+    await expect(abschnitt(page).getByText(/B-1044/)).toBeVisible();
+    await designPruefung(page, info, 'belegkosten-suche');
 });
 
-test('Belegkosten: Info-Knopf erklärt den Weg zum Projekt', async ({ page }, info) => {
-    await oeffne(page);
-    const dialog = await oeffneDialog(page);
-    await dialog.getByRole('button', { name: 'Mehr zu: Belegkosten zuordnen' }).click();
-    await expect(page.getByText('Soll ein Beleg auf ein Projekt, trag zuerst den Lieferanten ein. Dann steht er unten in der Liste.')).toBeVisible();
-    await designPruefung(page, info, 'belegkosten-info', { strengePruefungen: false });
-});
-
-test('Belegkosten: Vorschlag übernehmen, speichern, Zahl sinkt', async ({ page }, info) => {
+test('Belege ohne Bestellung: Vorschlag übernehmen, speichern, Zahl sinkt', async ({ page }, info) => {
     const stand = await oeffne(page);
-    const liste = await oeffneDialog(page);
-    await liste.getByRole('button', { name: 'B-1000 zuordnen' }).click();
+    await abschnitt(page).getByRole('listitem').first().getByRole('button').click();
     const zuordnung = page.getByRole('dialog', { name: 'Beleg B-1000' });
     await zuordnung.getByRole('button', { name: 'Kostenstelle übernehmen' }).click();
     await expect(zuordnung.getByText('übernommen')).toBeVisible();
@@ -113,26 +98,23 @@ test('Belegkosten: Vorschlag übernehmen, speichern, Zahl sinkt', async ({ page 
     const speichern = zuordnung.getByRole('button', { name: 'Speichern' });
     await designPruefung(page, info, 'belegkosten-vorschlag', { primaerAktion: speichern });
     await speichern.click();
-    await expect(page.getByText('Beleg zugeordnet.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Belegkosten zuordnen (44)' })).toBeVisible();
+    await expect(page.getByText('Kosten zugeordnet.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Belege ohne Bestellung (44)' })).toBeVisible();
     expect(stand.posts).toEqual([{ pfad: '/api/bestellungen-uebersicht/beleg-zuordnen', body: { belegId: 1, projektAnteile: [expect.objectContaining({ kostenstelleId: 4 })] } }]);
 });
 
-test('Belegkosten: „Lieferant eintragen“ öffnet das Prüf-Fenster über der Liste', async ({ page }, info) => {
+test('Belege ohne Bestellung: ohne Leserecht fehlt der Abschnitt ohne Fehlermeldung', async ({ page }) => {
     await oeffne(page);
-    const liste = await oeffneDialog(page);
-    await liste.getByRole('button', { name: 'Lieferant für B-1000 eintragen' }).click();
-    const pruefen = page.getByRole('dialog', { name: 'Beleg prüfen' });
-    await expect(pruefen.getByRole('heading', { name: 'Von wem war der Beleg?' })).toBeVisible();
-    await designPruefung(page, info, 'belegkosten-lieferant-eintragen');
-    await page.keyboard.press('Escape');
-    await expect(pruefen).toHaveCount(0);
-    await expect(liste).toBeVisible();
+    await page.route('**/api/bestellungen-uebersicht/belege-offen?*', (route) => json(route, { message: 'Kein Recht' }, 403));
+    await page.reload();
+    await expect(page.getByRole('tab', { name: /^Kosten zuordnen/ })).toContainText('1');
+    await expect(page.getByRole('button', { name: 'Projekten zuordnen' })).toBeVisible();
+    await expect(abschnitt(page)).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Meldungen' })).toBeHidden();
 });
 
 test('Gescannter Beleg in der Kette öffnet sich als Bild', async ({ page }, info) => {
     await oeffne(page);
-    await page.getByRole('tab', { name: /^Rechnung zuordnen/ }).click();
     await page.getByRole('button', { name: 'Rechnung RE-71 öffnen' }).click();
     const vorschau = page.getByRole('dialog', { name: 'RE-71' });
     await expect(vorschau.getByRole('img', { name: 'Dokument' })).toBeVisible();
@@ -141,7 +123,6 @@ test('Gescannter Beleg in der Kette öffnet sich als Bild', async ({ page }, inf
 
 test('Gescannter Beleg in der Kette lässt sich mit Vorschlag zuordnen', async ({ page }, info) => {
     const stand = await oeffne(page);
-    await page.getByRole('tab', { name: /^Rechnung zuordnen/ }).click();
     await page.getByRole('button', { name: 'Projekten zuordnen' }).click();
     const zuordnung = page.getByRole('dialog', { name: 'Rechnung RE-71' });
     await expect(zuordnung.getByRole('img', { name: 'Dokument' })).toBeVisible();

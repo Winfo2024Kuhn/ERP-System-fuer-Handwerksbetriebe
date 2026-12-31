@@ -16,6 +16,7 @@ import java.util.*;
 import java.util.zip.ZipInputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -62,6 +63,28 @@ class SteuerberaterExportServiceTest {
                 .containsExactly("Konto fehlt", "Zahlungsart fehlt");
         assertThat(result.isBeraternummerFehlt()).isFalse();
         assertThat(result.isMandantennummerFehlt()).isFalse();
+    }
+
+    /** Ein Konto gibt es nur bei Bargeld; dort fehlt es auch nur, wenn sich keins ableiten lässt. */
+    @Test
+    void vorpruefungVermisstDasKontoNurBeiBargeld() {
+        Beleg karte = ohneKonto(1L, BelegKategorie.BANK);
+        Beleg bar = ohneKonto(2L, BelegKategorie.KASSE_AUSGABE);
+        Beleg einnahme = ohneKonto(3L, BelegKategorie.KASSE_EINNAHME);
+        Beleg einlage = ohneKonto(4L, BelegKategorie.PRIVATEINLAGE);
+        Beleg zurBank = ohneKonto(5L, BelegKategorie.KASSE_AUSGABE);
+        zurBank.setQuelle(BelegQuelle.TRANSFER);
+
+        assertThat(service(List.of(karte, bar, einnahme, einlage, zurBank)).pruefe(2026, 9).getOffenePunkte())
+                .extracting(SteuerberaterPaketDto.OffenerPunkt::getBelegId, SteuerberaterPaketDto.OffenerPunkt::getWasFehlt)
+                .containsExactly(tuple(2L, "Konto fehlt"), tuple(3L, "Konto fehlt"));
+    }
+
+    private Beleg ohneKonto(long id, BelegKategorie kategorie) {
+        Beleg b = beleg(id, "a.pdf", "Musterbaustoffe GmbH");
+        b.setBelegKategorie(kategorie);
+        b.setSachkonto(null);
+        return b;
     }
 
     @Test

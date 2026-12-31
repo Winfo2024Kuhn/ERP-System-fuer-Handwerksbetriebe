@@ -7,7 +7,7 @@ Wer in seiner Abteilung mindestens eine Dokumentart scannen darf, fotografiert a
 1. `POST /api/scans` speichert die Datei als `Beleg` (derselbe Weg wie der Upload am PC, `BelegUpload`) und antwortet sofort. Der Scan steht auf „wird gelesen“.
 2. `BelegKiAnalyseService` liest das Papier aus. Während sie das Bild liest, ist der Beleg nicht gesperrt: Das Handy bekommt solange 409, das Büro kann ihn aber ändern. Speichert das Büro in dieser Zeit, scheitert die KI beim Schreiben am Versionszähler (`@Version`), und die Änderung des Büros bleibt. Die gelesenen Werte verfallen dann ganz, auch für leere Felder. In einer neuen Transaktion wird nur das Lesen beendet (`FAILED` mit Hinweis), sodass der Scan sofort von Hand ausfüllbar ist; die KI liest nicht noch einmal. Klappt auch das nicht, setzt `BelegRepository.beendeOffenesLesen` nur den Status. War das Papier eine nicht erlaubte Art, wird es in diesem Fall nicht automatisch abgelehnt, weil das Büro den Beleg schon bearbeitet. Gesperrt ist er, sobald die gelesenen Werte geschrieben werden. Das kann schon vor dem Konto-Vorschlag der KI passieren; speichert das Büro dann, wartet es, bis der Vorschlag fertig ist.
 3. `ScanAnnahme` legt die Art fest und prüft sie gegen die Rechte des Mitarbeiters **in diesem Moment**. Das passiert vor Lieferanten-Dokument und Kontierung.
-4. Darf er die Art scannen und ist ein Lieferant bekannt, legt `BelegKette` das Lieferanten-Dokument an ([LIEFERANTEN_DOKUMENTEN.md](LIEFERANTEN_DOKUMENTEN.md), Abschnitt 3.6).
+4. Darf er die Art scannen und ist ein Lieferant bekannt, legt `BelegKette` bei Lieferschein, Angebot, Auftragsbestätigung und Werkstoffzeugnis gleich das Lieferanten-Dokument an. Eine Rechnung oder Gutschrift bekommt es erst, wenn das Büro sie geprüft hat, ein Kassenbon nie ([LIEFERANTEN_DOKUMENTEN.md](LIEFERANTEN_DOKUMENTEN.md), Abschnitt 3.6).
 
 Zweimal dasselbe Papier (gleicher Mitarbeiter, gleicher Hash) ergibt keinen zweiten Beleg, sondern den vorhandenen Scan (war er nicht angenommen, siehe unten). Auch gleichzeitiges Senden ist abgesichert (Sperre auf dem Mitarbeiter, `MitarbeiterRepository.sperreFuerScan`).
 
@@ -29,7 +29,7 @@ In dieser Reihenfolge (`ScanAnnahme`):
 
 1. Die beim Hochladen mitgeschickte Art. Sie geht der KI vor, ebenso ein mitgeschickter Lieferant.
 2. Die Art, die die KI gelesen hat, mit zwei Ausnahmen:
-   - **Kassenbon:** Die KI kennt diese Art nicht und meldet eine Rechnung. Darf der Mitarbeiter Belege scannen, wurde bar oder mit EC-Karte bezahlt und gibt es zum gelesenen Namen weder einen Lieferanten noch einen Vorschlag, wird daraus `BELEG` („Kassenbon oder Beleg“). Sonst bliebe der Bon auf „Lieferant fehlt“ stehen. Das gilt auch für Uploads am PC; dort heißt die Art „Kassenbon oder Sonstiges“.
+   - **Kassenbon:** Die KI kennt diese Art nicht und meldet eine Rechnung. Darf der Mitarbeiter Belege scannen, wurde bar oder mit EC-Karte bezahlt und gibt es zum gelesenen Namen weder einen Lieferanten noch einen Vorschlag, wird daraus `BELEG` („Kassenbon oder Beleg“). Sonst bliebe der Bon auf „Lieferant fehlt“ stehen. Das gilt auch für Uploads am PC.
    - **Unlesbar:** Die KI meldet Unlesbares als `SONSTIG`. Fehlt dafür das Recht, bleibt die Art offen, statt den Scan abzulehnen.
 3. Ohne Antwort der KI (kein Schlüssel, Fehler): die einzige Art, die der Mitarbeiter scannen darf (nicht bei „Belege“).
 4. Sonst bleibt die Art offen. Es entsteht kein Lieferanten-Dokument, der Beleg wartet im Büro.
@@ -77,6 +77,8 @@ Hat inzwischen jemand anderes gespeichert, antwortet der Server ebenfalls mit 40
 
 Ist die Wareneingangskontrolle eingeschaltet, nennt `Scan.lieferungId` den Lieferschein, der noch zu kontrollieren ist, auch wenn die E-Mail schneller war und der Scan nur ein Doppel ist (`LieferungZuScan`). Nur dann speichert der Scan auch die Positionen des Lieferscheins. Ein kontrollierter Lieferschein behält seine Art und bleibt in den Bestellungen (409). Alles Weitere: [WARENEINGANG.md](WARENEINGANG.md).
 
-## Was steht im Büro unter „Neu“?
+## Was wartet im Büro auf die Prüfung?
 
-Ein Lieferschein mit Nummer, der beim Lieferanten schon steht (eigenes Dokument oder Doppel), braucht keine Prüfung. Er fehlt in „Neu“ und in der Zahl am Reiter, steht aber unter „Alle Belege“. Der Status bleibt `NEU`. Beim Monatsabschluss der Kasse zählt er nicht als ungeprüft, sonst würde er den Abschluss blockieren, ohne auffindbar zu sein. **Bar bezahlte Lieferscheine bleiben unter „Neu“**, weil sie ins Kassenbuch gehören. Bedingung: `BelegRepository.IM_EINGANG`, eine Quelle für Liste, Zahl und Abschluss.
+Bar Bezahltes wartet auf der Seite „Kasse“, alles andere unter „Belege“, „Noch zu prüfen“, getrennt nach Rechnungen und Bons ([KASSE_BUCHHALTUNG.md](KASSE_BUCHHALTUNG.md), Abschnitt 1).
+
+Ein Lieferschein mit Nummer, der beim Lieferanten schon steht (eigenes Dokument oder Doppel), braucht keine Prüfung. Er fehlt dort und in den Zahlen, steht aber unter Bestellungen. Der Status bleibt `NEU`. Beim Monatsabschluss der Kasse zählt er nicht als ungeprüft, sonst würde er den Abschluss blockieren, ohne auffindbar zu sein. **Bar bezahlte Lieferscheine warten trotzdem in der Kasse**, weil sie ins Kassenbuch gehören. Bedingung: `BelegRepository.IM_EINGANG`, eine Quelle für Listen, Zahlen und Abschluss.

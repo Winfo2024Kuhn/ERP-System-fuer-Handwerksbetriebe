@@ -40,7 +40,7 @@ class BelegKettenPruefFensterTest extends BelegKettenTestBasis {
     // ---------- Anlegen ----------
 
     @ParameterizedTest
-    @CsvSource(nullValues = "leer", value = {"leer, RECHNUNG", "SONSTIG, RECHNUNG", "BELEG, RECHNUNG",
+    @CsvSource(nullValues = "leer", value = {"leer, RECHNUNG", "SONSTIG, RECHNUNG",
             "RECHNUNG, RECHNUNG", "GUTSCHRIFT, GUTSCHRIFT", "LIEFERSCHEIN, LIEFERSCHEIN", "ANGEBOT, ANGEBOT",
             "AUFTRAGSBESTAETIGUNG, AUFTRAGSBESTAETIGUNG", "WERKSTOFFZEUGNIS, WERKSTOFFZEUGNIS"})
     void lieferantGesetzt_dokumentEntstehtMitDerPassendenArt(LieferantDokumentTyp erkannt, LieferantDokumentTyp erwartet) {
@@ -58,6 +58,20 @@ class BelegKettenPruefFensterTest extends BelegKettenTestBasis {
                     erwartet == LieferantDokumentTyp.GUTSCHRIFT ? "-119.00" : "119.00");
             assertThat(d.getGeschaeftsdaten().getMwstSatz()).isEqualByComparingTo("0.19");
         });
+    }
+
+    @Test
+    void kassenbonMitLieferant_wirdNieZumDokument() {
+        Long belegId = rechnungsBeleg(b -> b.setDokumentTyp(LieferantDokumentTyp.BELEG));
+
+        BelegDto.Response antwort = aendern(belegId, r -> {
+            r.setLieferantId(lieferant("Muster Tankstelle"));
+            r.setZahlungsart("EC-Karte");
+        });
+
+        assertThat(antwort.getUebernahme()).isNull();
+        assertThat(antwort.getPlatz()).hasToString("KASSENBONS");
+        assertThat(dokumentRepository.count()).isZero();
     }
 
     @ParameterizedTest
@@ -209,7 +223,7 @@ class BelegKettenPruefFensterTest extends BelegKettenTestBasis {
 
         assertThatThrownBy(() -> aendern(belegId, r -> r.setLieferantId(Long.MAX_VALUE)))
                 .isInstanceOf(IllegalArgumentException.class);
-        for (String art : List.of("QUATSCH", "WERKSTOFFZEUGNIS", "BELEG", "' OR 1=1 --", "")) {
+        for (String art : List.of("QUATSCH", "WERKSTOFFZEUGNIS", "' OR 1=1 --", "")) {
             assertThatThrownBy(() -> aendern(belegId, r -> r.setDokumentTyp(art)))
                     .isInstanceOf(IllegalArgumentException.class);
         }
@@ -251,6 +265,7 @@ class BelegKettenPruefFensterTest extends BelegKettenTestBasis {
     void bezahlt_beiDerErstenPruefungZaehltDieKorrektur_danachNicht() {
         Long belegId = rechnungsBeleg(b -> b.setKiZahlungsart("BAR"));
         aendern(belegId, r -> r.setLieferantId(lieferant("Muster GmbH")));
+        nochUngeprueft(belegId);
 
         BelegDto.Response erste = aendern(belegId, r -> {
             r.setStatus("VALIDIERT");
@@ -359,7 +374,7 @@ class BelegKettenPruefFensterTest extends BelegKettenTestBasis {
         tx.executeWithoutResult(s -> {
             Beleg b = belegRepository.findById(belegId).orElseThrow();
             assertThat(b.getLieferant()).isNotNull();
-            assertThat(b.getStatus()).isEqualTo(BelegStatus.NEU);
+            assertThat(b.getStatus()).isEqualTo(BelegStatus.VALIDIERT);
         });
         // Mit Zuordnung läuft eine Betragskorrektur weiter, der Prozentanteil rechnet neu.
         aendern(belegId, r -> r.setBetragNetto(new BigDecimal("50.00")));

@@ -259,7 +259,7 @@ it('lädt den Haken „Darf „Finanzen & Controlling“ sehen“, speichert ihn
 
     fireEvent.click(screen.getByRole('button', { name: 'Mehr zu: Darf „Finanzen & Controlling“ sehen' }));
     const info = await screen.findByRole('dialog', { name: 'Darf „Finanzen & Controlling“ sehen' });
-    expect(within(info).getByText(/verschwindet der ganze Bereich Finanzen & Controlling \(Offene Posten, Rechnungen, Belege & Kasse, Mietabrechnung, Erfolgsanalyse, Kostenstellen\)/)).toBeInTheDocument();
+    expect(within(info).getByText(/verschwindet der ganze Bereich Finanzen & Controlling \(Offene Posten, Rechnungen, Kasse, Belege, Mietabrechnung, Erfolgsanalyse, Kostenstellen\)/)).toBeInTheDocument();
     expect(within(info).getByText(/Lohnbeträge sehen trotzdem nur Admins, der Geschäftsführer und Abteilungen mit „Darf Löhne & Lohnabrechnungen sehen“\. Rechnungen im Projekt bleiben für alle sichtbar wie bisher\./)).toBeInTheDocument();
 
     fireEvent.click(haken);

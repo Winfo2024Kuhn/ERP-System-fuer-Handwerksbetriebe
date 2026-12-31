@@ -60,10 +60,10 @@ class BelegKasseMindestbestandTest {
 
     @BeforeEach
     void setUp() {
-        BelegMapper mapper = new BelegMapper(lieferantDokumentRepository, sachkontoRepository,
+        BelegMapper mapper = BelegTestBau.mapper(lieferantDokumentRepository, sachkontoRepository,
                 belegPositionRepository, new BelegVorschlagService(belegRepository, sachkontoRepository));
         bearbeitung = new BelegBearbeitung(belegRepository, lieferantenRepository, sachkontoRepository,
-                belegSplitService, kasseSaldoService, auditService, schreibschutz, kette, null, mapper);
+                belegSplitService, kasseSaldoService, auditService, schreibschutz, kette, null, null, mapper);
         umbuchung = new BelegUmbuchung(belegRepository, sachkontoRepository, kasseSaldoService, auditService, schreibschutz);
 
         org.mockito.Mockito.lenient()
@@ -75,6 +75,7 @@ class BelegKasseMindestbestandTest {
     @DisplayName("updateBeleg: Validierung einer KASSE_AUSGABE unter Mindestbestand -> KasseUnterdeckungException")
     void updateBeleg_kasseAusgabeUnterdeckung_wirftException() {
         Beleg vorher = bar(BelegStatus.NEU, BelegKategorie.KASSE_AUSGABE, "1000.00");
+        vorher.setSachkonto(new org.example.kalkulationsprogramm.domain.Sachkonto());
         given(belegRepository.findByIdZumAendern(1L)).willReturn(Optional.of(vorher));
         given(kasseSaldoService.projiziereSaldo(any(), any(), any(), any()))
                 .willReturn(new BigDecimal("-500.00"));

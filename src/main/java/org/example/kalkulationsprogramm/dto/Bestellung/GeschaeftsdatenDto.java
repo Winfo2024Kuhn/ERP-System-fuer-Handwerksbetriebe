@@ -23,4 +23,8 @@ public class GeschaeftsdatenDto {
     public Boolean istLagerbestellung;
     /** Vorschlag für die Kostenstelle, nur bei Belegen und Dokumenten aus einem Scan; wird nie von selbst gespeichert. */
     public BelegDto.VorschlagDto vorschlagKostenstelle;
+    /** Nur bei Belegen. Bar bezahlt: Der Beleg gehört in die Kasse, sonst unter „Belege“. */
+    public Boolean bar;
+    /** Nur bei Belegen. Kassenbon statt Rechnung: wird nie zum Lieferanten-Dokument. */
+    public Boolean kassenbon;
 }

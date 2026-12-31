@@ -42,7 +42,7 @@ public class SteuerberaterExportService {
         List<Beleg> belege = belege(jahr, monat);
         KasseEinstellung einstellung = einstellung();
         List<SteuerberaterPaketDto.OffenerPunkt> offen = belege.stream()
-                .map(this::offenerPunkt).flatMap(Optional::stream).toList();
+                .map(b -> offenerPunkt(b, einstellung)).flatMap(Optional::stream).toList();
         return SteuerberaterPaketDto.Vorpruefung.builder().anzahlBelege(belege.size()).offenePunkte(offen)
                 .beraternummerFehlt(fehlend(einstellung.getDatevBeraternummer()))
                 .mandantennummerFehlt(fehlend(einstellung.getDatevMandantennummer())).build();
@@ -82,8 +82,8 @@ public class SteuerberaterExportService {
 
     private List<Beleg> belege(int jahr, int monat) { YearMonth ym = YearMonth.of(jahr, monat); return belegRepository.findGeprueftImZeitraumNachNummer(ym.atDay(1), ym.atEndOfMonth()); }
     private KasseEinstellung einstellung() { return kasseEinstellungRepository.findSingleton().orElseGet(KasseEinstellung::new); }
-    private Optional<SteuerberaterPaketDto.OffenerPunkt> offenerPunkt(Beleg b) {
-        boolean konto = b.getSachkonto() == null;
+    private Optional<SteuerberaterPaketDto.OffenerPunkt> offenerPunkt(Beleg b, KasseEinstellung einstellung) {
+        boolean konto = KasseDatevExportService.fehltKonto(b, einstellung);
         boolean zahlungsart = fehlend(b.getZahlungsart())
                 && !Boolean.TRUE.equals(b.getIstUmbuchung())
                 && b.getBelegKategorie() != BelegKategorie.PRIVATEINLAGE

@@ -24,7 +24,7 @@ import lombok.extern.slf4j.Slf4j;
  * Findet die Datei auf der Platte, die zu einem {@link LieferantDokument} gehört.
  *
  * <p>Lieferanten-Dokumente liegen je nach Herkunft in verschiedenen Ordnern: E-Mail-Import,
- * Zuordnung zum Lieferanten, Rechnungs-Import, manueller Upload, „Belege &amp; Kasse“ und
+ * Zuordnung zum Lieferanten, Rechnungs-Import, manueller Upload, „Belege“, „Kasse“ und
  * Alt-Daten. Vorschau, Download, Gesamt-PDF und KI-Analyse suchen alle hier – so finden sie
  * dieselbe Datei.
  *

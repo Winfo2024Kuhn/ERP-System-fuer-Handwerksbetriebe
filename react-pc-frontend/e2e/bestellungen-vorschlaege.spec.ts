@@ -229,7 +229,7 @@ test.describe('Bestellungen – Vorschläge', () => {
 
     test('Gutschrift zuordnen: sicher mit einem Klick, bei mehreren erst wählen', async ({ page }, testInfo) => {
         const { mitschrift } = await oeffne(page);
-        await page.getByRole('tab', { name: /^Rechnung zuordnen/ }).click();
+        await page.getByRole('tab', { name: /^Kosten zuordnen/ }).click();
         const sicher = bestellung(page, 2041);
         await expect(sicher.getByRole('group', { name: 'Gutschrift GS-2041 zuordnen' })).toContainText('Gehört vermutlich zu RE-4711');
         await designPruefung(page, testInfo, 'vorschlaege-gutschrift-karten', { ganzeSeite: true });

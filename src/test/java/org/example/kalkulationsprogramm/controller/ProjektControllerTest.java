@@ -4,6 +4,8 @@ import java.util.List;
 
 import jakarta.servlet.ServletException;
 
+import org.example.kalkulationsprogramm.dto.Projekt.ProjektEingangsrechnungDto;
+import org.example.kalkulationsprogramm.service.beleg.ProjektBelegkosten;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.dto.Projekt.ProjektResponseDto;
 import org.example.kalkulationsprogramm.mapper.ProduktkategorieMapper;
@@ -118,6 +120,9 @@ class ProjektControllerTest {
 
         @MockitoBean
         private LieferantDokumentZugriffService lieferantDokumentZugriffService;
+
+        @MockitoBean
+        private ProjektBelegkosten projektBelegkosten;
 
         @MockitoBean
         private org.example.kalkulationsprogramm.service.erfolgsanalyse.ErfolgsanalyseAbfrage erfolgsanalyseAbfrage;
@@ -600,6 +605,19 @@ class ProjektControllerTest {
                                 .andExpect(jsonPath("$").isEmpty());
         }
 
+        /** Ein Kassenbon hat kein Lieferanten-Dokument und steht trotzdem in den Kosten des Projekts. */
+        @Test
+        void eingangsrechnungen_enthaltenAuchBelegeOhneDokument() throws Exception {
+                ProjektEingangsrechnungDto bon = new ProjektEingangsrechnungDto();
+                bon.belegId = 7L;
+                when(projektBelegkosten.zeilen(eq(99L), any(), any())).thenReturn(List.of(bon));
+
+                mockMvc.perform(get("/api/projekte/99/eingangsrechnungen"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$[0].belegId").value(7))
+                                .andExpect(jsonPath("$[0].dokumentId").isEmpty());
+        }
+
         @Test
         void eingangsrechnungen_dokumentenketteVerschweigtNichtSichtbareTypen() throws Exception {
                 var rechnung = anteilMitTyp(1L, org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.RECHNUNG);
@@ -929,6 +947,19 @@ class ProjektControllerTest {
                 mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                                 .delete("/api/projekte/42"))
                                 .andExpect(status().isConflict());
+        }
+
+        @Test
+        void loescheProjekt_MitBelegkostenGibt409MitGrund_undLoeschtNichts() throws Exception {
+                String grund = "An diesem Projekt hängen noch Kosten aus Belegen.";
+                doThrow(new ResponseStatusException(HttpStatus.CONFLICT, grund))
+                                .when(projektBelegkosten).pruefeLoeschbar(42L);
+
+                mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                                .delete("/api/projekte/42"))
+                                .andExpect(status().isConflict())
+                                .andExpect(jsonPath("$.message").value(grund));
+                org.mockito.Mockito.verify(projektManagementService, org.mockito.Mockito.never()).loescheProjekt(42L);
         }
 
         @Test

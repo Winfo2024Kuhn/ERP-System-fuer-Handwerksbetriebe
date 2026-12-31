@@ -27,14 +27,16 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
  * Bearbeiten eines Belegs: im Prüf-Dialog am PC ändern und prüfen, die Positionsauswahl Firma/Privat vom Handy
  * speichern und Fehlscans verwerfen. Festgeschriebene Belege ändern nur ihre Kontierung
- * ({@link FestgeschriebenerBeleg}), ein offener Beleg wandert nie in einen abgeschlossenen Monat, und die Kasse fällt
+ * ({@link FestgeschriebenerBeleg}), Bargeld kommt nie in einen abgeschlossenen Monat, und die Kasse fällt
  * nie unter den Mindestbestand. Jede echte Änderung steht im Beleg-Verlauf. Das Lieferanten-Dokument in der
  * Bestellkette zieht {@link BelegKette} in derselben Transaktion nach.
  */
@@ -46,7 +48,7 @@ public class BelegBearbeitung {
 
     /** Arten, die das Prüf-Fenster wählen lässt. */
     private static final Set<String> WAEHLBARE_ARTEN = Set.of("RECHNUNG", "GUTSCHRIFT", "LIEFERSCHEIN", "ANGEBOT",
-            "AUFTRAGSBESTAETIGUNG", "SONSTIG");
+            "AUFTRAGSBESTAETIGUNG", "BELEG", "SONSTIG");
 
     private final BelegRepository belegRepository;
     private final LieferantenRepository lieferantenRepository;
@@ -56,19 +58,26 @@ public class BelegBearbeitung {
     private final BelegAuditService auditService;
     private final KassenbuchSchreibschutz schreibschutz;
     private final BelegKette kette;
+    private final BarausgabeKosten kosten;
     private final BelegAbfrage abfrage;
     private final BelegMapper mapper;
 
     /**
-     * Übernimmt die gesendeten Felder (nicht gesendet = unverändert). Ungültige Art, Aufteilung oder Status lassen
-     * das Feld unverändert. Erste Prüfung (Status → VALIDIERT) setzt „geprüft am/von“ und bekommt einen eigenen
-     * Verlaufseintrag. Mit Lieferant steht der Beleg danach in der Bestellkette, ohne nicht mehr; was dort passiert
-     * ist, sagt {@code uebernahme} in der Antwort.
+     * Übernimmt die gesendeten Felder (nicht gesendet = unverändert). Ein leerer Text entfernt Belegnummer,
+     * Verwendungszweck oder Notiz, die ID 0 entfernt Lieferant oder Konto; eine leere Zahlungsart zählt als nicht
+     * gesendet. Ungültige Art, Aufteilung oder Status lassen das Feld unverändert.
+     *
+     * <p>Die Zahlungsart entscheidet, ob der Beleg zur Kasse gehört ({@link Zahlungsregeln}); verlässt er sie, ist er
+     * danach wieder ungeprüft. Erste Prüfung (Status → VALIDIERT) setzt „geprüft am/von“ und bekommt einen eigenen
+     * Verlaufseintrag. Eine geprüfte Rechnung vom Lieferanten steht danach in der Bestellkette; was dort passiert
+     * ist, sagt {@code uebernahme} in der Antwort, wo der Beleg jetzt steht, {@code platz}.
      *
      * @return der geänderte Beleg oder {@code null}, wenn es ihn nicht gibt
-     * @throws IllegalArgumentException    ungültiger Zahlungsstatus, unbekannte Art, unbekannter Lieferant oder „noch
-     *                                     nicht bezahlt“ ohne Lieferant (400)
-     * @throws KassenbuchGesperrtException gesperrtes Feld am festgeschriebenen Beleg oder abgeschlossener Monat (409)
+     * @throws IllegalArgumentException    ungültiger Zahlungsstatus, unbekannte Art, unbekannter Lieferant, Konto oder
+     *                                     Zahlstand passen nicht zur Zahlungsart, Projekt oder Kostenstelle passen
+     *                                     nicht zum Beleg (400)
+     * @throws KassenbuchGesperrtException gesperrtes Feld am festgeschriebenen Beleg oder Bargeld in einem
+     *                                     abgeschlossenen Monat (409)
      * @throws org.springframework.web.server.ResponseStatusException Sperre am Lieferanten-Dokument (409)
      */
     @Transactional
@@ -92,38 +101,48 @@ public class BelegBearbeitung {
         }
         Zahlungswahl zahlungswahl = Zahlungswahl.aus(req);
         Lieferanten lieferant = lieferantNachher(beleg, req);
-        if (zahlungswahl != null && !zahlungswahl.bezahlt() && lieferant == null) {
-            throw new IllegalArgumentException("Bitte wähle aus, von wem die Rechnung ist.");
-        }
         LieferantDokumentTyp art = artNachher(beleg, req, jedeArt);
+        BarausgabeKosten.Ziel kostenZiel = req.getKostenZuordnung() == null ? null
+                : kosten.pruefe(req.getKostenZuordnung().projektId(), req.getKostenZuordnung().kostenstelleId());
         // Erst die Sperren prüfen, bevor irgendein Feld angefasst ist.
         if (beleg.istFestgeschrieben()) {
             FestgeschriebenerBeleg.pruefeNurKontierungGeaendert(beleg, req);
-        }
-        // Ein offener Beleg darf nicht in einen abgeschlossenen Monat: Er würde nie festgeschrieben und nummeriert.
-        if (req.getBelegDatum() != null && !req.getBelegDatum().equals(beleg.getBelegDatum())) {
-            schreibschutz.assertMonatOffen(req.getBelegDatum());
         }
 
         // Stand vor der Änderung für die Mindestbestand-Prüfung (Erstprüfung oder Änderung eines geprüften Belegs).
         BelegStatus alterStatus = beleg.getStatus();
         BelegKategorie alteKategorie = beleg.getBelegKategorie();
         BigDecimal alterBrutto = beleg.getBetragBrutto();
+        LocalDate altesDatum = beleg.getBelegDatum();
+        boolean kontoFehlteVorher = Zahlungsregeln.fehltKonto(beleg);
         KettenStand vorher = KettenStand.von(beleg);
         BelegAenderungen aenderungen = new BelegAenderungen();
 
         uebernehmeArtUndStatus(beleg, req, validierer, aenderungen);
         uebernehmeBetraege(beleg, req, aenderungen);
         if (req.getNotiz() != null) {
-            aenderungen.merke("Notiz", beleg.getNotiz(), req.getNotiz());
-            beleg.setNotiz(req.getNotiz());
+            String notiz = leerAlsNull(req.getNotiz());
+            aenderungen.merke("Notiz", beleg.getNotiz(), notiz);
+            beleg.setNotiz(notiz);
         }
         uebernehmeKontierung(beleg, req, lieferant, art, aenderungen);
+        if (zahlungswahl != null && !zahlungswahl.bezahlt()) {
+            Zahlungsregeln.pruefeOffen(beleg);
+        }
+        Zahlungsregeln.pruefeKontoGewaehlt(beleg, kontoFehlteVorher);
 
+        pruefeMonatOffen(alterStatus, alteKategorie, altesDatum, beleg);
         pruefeMindestbestand(alterStatus, alteKategorie, alterBrutto, beleg);
         belegRepository.save(beleg);
 
         BelegUebernahme uebernahme = kette.gleicheAb(beleg, vorher, zahlungswahl, aenderungen);
+        if (kostenZiel != null) {
+            // Nach der Kette: Aus der Prüfung kann gerade erst das Dokument entstanden sein, an dem die Kosten zählen.
+            String zeile = kosten.ordneZu(beleg, kostenZiel, validierer);
+            if (zeile != null) {
+                aenderungen.vermerke(zeile);
+            }
+        }
 
         boolean wurdeGeprueft = alterStatus != BelegStatus.VALIDIERT && beleg.getStatus() == BelegStatus.VALIDIERT;
         if (!aenderungen.leer()) {
@@ -209,8 +228,12 @@ public class BelegBearbeitung {
 
     private void uebernehmeArtUndStatus(Beleg beleg, BelegDto.UpdateRequest req, Mitarbeiter validierer,
                                         BelegAenderungen aenderungen) {
-        BelegKategorie kategorie = alsEnum(BelegKategorie.class, req.getBelegKategorie());
+        boolean warBar = BelegPlatz.istBar(beleg);
+        BelegKategorie kategorie = Zahlungsregeln.zahlungsartEntscheidet(req)
+                ? Zahlungsregeln.kategorie(beleg, req.getZahlungsart())
+                : alsEnum(BelegKategorie.class, req.getBelegKategorie());
         if (kategorie != null) {
+            Zahlungsregeln.pruefeEinnahmeBleibtBar(beleg, kategorie);
             aenderungen.merke("Art der Buchung", beleg.getBelegKategorie(), kategorie);
             beleg.setBelegKategorie(kategorie);
         }
@@ -238,6 +261,13 @@ public class BelegBearbeitung {
                 beleg.setValidiertVon(validierer);
             }
         }
+        if (warBar && !BelegPlatz.istBar(beleg) && beleg.getStatus() != BelegStatus.VERWORFEN) {
+            // Unter „Belege“ schaut noch einmal jemand drauf: Dort gelten andere Fragen als in der Kasse.
+            beleg.setStatus(BelegStatus.NEU);
+            beleg.setValidiertAm(null);
+            beleg.setValidiertVon(null);
+            aenderungen.vermerke("Nicht mehr bar: aus der Kasse genommen, wartet unter Belege auf die Prüfung");
+        }
     }
 
     private static void uebernehmeBetraege(Beleg beleg, BelegDto.UpdateRequest req, BelegAenderungen aenderungen) {
@@ -246,12 +276,14 @@ public class BelegBearbeitung {
             beleg.setBelegDatum(req.getBelegDatum());
         }
         if (req.getBelegNummer() != null) {
-            aenderungen.merke("Belegnummer", beleg.getBelegNummer(), req.getBelegNummer());
-            beleg.setBelegNummer(req.getBelegNummer());
+            String nummer = leerAlsNull(req.getBelegNummer());
+            aenderungen.merke("Belegnummer", beleg.getBelegNummer(), nummer);
+            beleg.setBelegNummer(nummer);
         }
         if (req.getBeschreibung() != null) {
-            aenderungen.merke("Verwendungszweck", beleg.getBeschreibung(), req.getBeschreibung());
-            beleg.setBeschreibung(req.getBeschreibung());
+            String beschreibung = leerAlsNull(req.getBeschreibung());
+            aenderungen.merke("Verwendungszweck", beleg.getBeschreibung(), beschreibung);
+            beleg.setBeschreibung(beschreibung);
         }
         if (req.getBetragNetto() != null) {
             aenderungen.merke("Netto", beleg.getBetragNetto(), req.getBetragNetto());
@@ -267,7 +299,7 @@ public class BelegBearbeitung {
             aenderungen.merke("MwSt-Satz", beleg.getMwstSatz(), satz);
             beleg.setMwstSatz(satz);
         }
-        if (req.getZahlungsart() != null) {
+        if (Zahlungsregeln.zahlungsartEntscheidet(req)) {
             aenderungen.merke("Zahlungsart", beleg.getZahlungsart(), req.getZahlungsart());
             beleg.setZahlungsart(req.getZahlungsart());
         }
@@ -281,12 +313,20 @@ public class BelegBearbeitung {
         aenderungen.merke("Art des Belegs", beleg.getDokumentTyp(), art);
         beleg.setDokumentTyp(art);
         if (req.getSachkontoId() != null) {
-            Sachkonto sk = sachkontoRepository.findById(req.getSachkontoId()).orElse(null);
+            Zahlungsregeln.pruefeKontoErlaubt(beleg, req.getSachkontoId());
+            Sachkonto sk = req.getSachkontoId() <= 0 ? null : sachkontoRepository.findById(req.getSachkontoId())
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Dieses Konto gibt es nicht mehr. Wähl es neu aus."));
             aenderungen.merke("Sachkonto",
                     beleg.getSachkonto() != null ? beleg.getSachkonto().getNummer() : null,
                     sk != null ? sk.getNummer() : null);
             beleg.setSachkonto(sk);
         }
+    }
+
+    /** Ein leeres Feld heißt „entfernen“; gespeichert wird dann kein Wert statt eines leeren Texts. */
+    private static String leerAlsNull(String text) {
+        return text.isBlank() ? null : text;
     }
 
     /** Lieferant nach dem Speichern: nicht gesendet = wie bisher, 0 oder negativ = keiner. */
@@ -315,24 +355,38 @@ public class BelegBearbeitung {
     }
 
     /**
-     * Die Kasse darf nach der Änderung nicht unter den Mindestbestand fallen. Gilt nur, wenn der Beleg danach
-     * geprüft ist und eine Bar-Kategorie hat; Belege im Status NEU zählen erst beim Prüfen ins Kassenbuch. Der alte
-     * Beitrag wird nur abgezogen, wenn der Beleg vorher schon geprüft war.
+     * Bargeld kommt nicht mehr in einen abgeschlossenen Monat, sein Bestand steht fest: weder beim Prüfen noch durch
+     * den Wechsel auf bar oder ein neues Datum. Alles andere darf nachkommen (die Rechnung vom November im Dezember),
+     * der nächste Abschluss nimmt es mit ({@code BelegRepository.findFestzuschreibendeImZeitraum}).
+     */
+    private void pruefeMonatOffen(BelegStatus alterStatus, BelegKategorie alteKategorie, LocalDate altesDatum,
+                                  Beleg beleg) {
+        if (!BelegPlatz.istBar(beleg)) {
+            return;
+        }
+        boolean warBar = alteKategorie != null && alteKategorie.istKassenBewegung();
+        boolean wirdGeprueft = alterStatus != BelegStatus.VALIDIERT && beleg.getStatus() == BelegStatus.VALIDIERT;
+        if (!warBar || wirdGeprueft || !Objects.equals(altesDatum, beleg.getBelegDatum())) {
+            schreibschutz.assertMonatOffen(beleg.getBelegDatum());
+        }
+    }
+
+    /**
+     * Die Kasse darf nach der Änderung nicht unter den Mindestbestand fallen. Belege im Status NEU zählen erst beim
+     * Prüfen ins Kassenbuch. Verlässt eine geprüfte Einnahme die Kasse, fehlt ihr Geld dort und wird ebenso geprüft.
      */
     private void pruefeMindestbestand(BelegStatus alterStatus, BelegKategorie alteKategorie, BigDecimal alterBrutto,
                                       Beleg beleg) {
-        if (beleg.getStatus() != BelegStatus.VALIDIERT) {
-            return;
-        }
-        BelegKategorie neueKategorie = beleg.getBelegKategorie();
-        if (neueKategorie == null || !neueKategorie.istKassenBewegung()) {
-            // Wechsel weg von der Kasse kann den Saldo nur erhöhen.
-            return;
-        }
         boolean warGeprueft = alterStatus == BelegStatus.VALIDIERT;
+        boolean zaehltJetzt = beleg.getStatus() == BelegStatus.VALIDIERT && BelegPlatz.istBar(beleg);
+        boolean einnahmeFaelltWeg = warGeprueft && !zaehltJetzt
+                && (alteKategorie == BelegKategorie.KASSE_EINNAHME || alteKategorie == BelegKategorie.PRIVATEINLAGE);
+        if (!zaehltJetzt && !einnahmeFaelltWeg) {
+            return;
+        }
         BigDecimal projiziert = kasseSaldoService.projiziereSaldo(
                 warGeprueft ? alteKategorie : null, warGeprueft ? alterBrutto : null,
-                neueKategorie, beleg.getBetragBrutto());
+                zaehltJetzt ? beleg.getBelegKategorie() : null, zaehltJetzt ? beleg.getBetragBrutto() : null);
         kasseSaldoService.assertSaldoMindestensMindestbestand(projiziert);
     }
 

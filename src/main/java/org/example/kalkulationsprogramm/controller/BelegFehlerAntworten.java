@@ -14,8 +14,8 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * Fehlerantworten der Beleg-Endpunkte ({@link BelegController}, {@link BelegBuchhaltungController}) – dieselben
- * Bodys wie früher die try/catch-Blöcke in den Endpunkten:
+ * Fehlerantworten der Beleg-Endpunkte ({@link BelegController}, {@link BelegBuchhaltungController},
+ * {@link BelegAnhangController}) – dieselben Bodys wie früher die try/catch-Blöcke in den Endpunkten:
  * <ul>
  * <li>ungültige Eingabe → 400 {@code {message}}: nur über {@link #ungueltig} bzw. {@link #alsEingabefehler}, also
  * nur an den Endpunkten, die das schon vor #483 so beantwortet haben (Hochladen, Positionsauswahl, MwSt-Rechner,
@@ -29,7 +29,8 @@ import java.util.function.Supplier;
  * 403 und 404 laufen als {@code ResponseStatusException} über den allgemeinen {@code RestExceptionHandler}.
  * Läuft vor ihm, damit diese Bodys gelten.
  */
-@RestControllerAdvice(assignableTypes = {BelegController.class, BelegBuchhaltungController.class})
+@RestControllerAdvice(assignableTypes = {BelegController.class, BelegBuchhaltungController.class,
+        BelegAnhangController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 class BelegFehlerAntworten {
 

@@ -32,6 +32,17 @@ public class ScanDokumentEntfernung {
     }
 
     /**
+     * Die Rechnung war nur ein Kassenbon. Zugeordnete Kosten blockieren nicht, der Aufrufer hängt sie an den Beleg.
+     *
+     * @return {@code false}, wenn das Dokument auch per E-Mail kam und deshalb samt Kosten stehen bleibt
+     * @throws org.springframework.web.server.ResponseStatusException 409, siehe {@link ScanDokumentSperren}
+     */
+    boolean entferneAlsKassenbon(LieferantDokument dokument) {
+        sperren.pruefeWirdKassenbon(dokument);
+        return nimmHeraus(dokument, () -> wareneingang.pruefeEntfernen(dokument));
+    }
+
+    /**
      * Das Papier gibt es beim Lieferanten schon: Das vorhandene Dokument übernimmt eine Wareneingangskontrolle.
      *
      * @throws org.springframework.web.server.ResponseStatusException 409, siehe {@link ScanDokumentSperren}; auch,

@@ -89,6 +89,7 @@ class KassenbuchAbschlussServiceTest {
     void vorschauMeldetUngeprueft() {
         gibtKeinenFruererenAbschluss();
         given(belegRepository.countUngeprueftImZeitraum(any(), any())).willReturn(3L);
+        given(belegRepository.countUngeprueftBarImZeitraum(any(), any())).willReturn(1L);
         given(belegRepository.countOhneBelegdatum()).willReturn(0L);
         given(kasseSaldoService.berechneSaldoBis(any())).willReturn(BigDecimal.ZERO);
 
@@ -97,6 +98,8 @@ class KassenbuchAbschlussServiceTest {
 
         assertThat(v.isAbschlussMoeglich()).isFalse();
         assertThat(v.getAnzahlUngeprueft()).isEqualTo(3);
+        assertThat(v.getAnzahlUngeprueftBar()).isEqualTo(1);
+        assertThat(v.getAnzahlUngeprueftSonstige()).isEqualTo(2);
         assertThat(v.getHindernisse()).anyMatch(h -> h.contains("ungeprüfte Belege"));
     }
 
@@ -106,12 +109,15 @@ class KassenbuchAbschlussServiceTest {
         gibtKeinenFruererenAbschluss();
         given(belegRepository.countUngeprueftImZeitraum(any(), any())).willReturn(0L);
         given(belegRepository.countOhneBelegdatum()).willReturn(2L);
+        given(belegRepository.countOhneBelegdatumBar()).willReturn(1L);
         given(kasseSaldoService.berechneSaldoBis(any())).willReturn(BigDecimal.ZERO);
 
         KassenbuchAbschlussDto.Vorschau v = service.vorschau(
                 abgelaufenerMonat.getYear(), abgelaufenerMonat.getMonthValue());
 
         assertThat(v.isAbschlussMoeglich()).isFalse();
+        assertThat(v.getAnzahlOhneDatum()).isEqualTo(2);
+        assertThat(v.getAnzahlOhneDatumBar()).isEqualTo(1);
         assertThat(v.getHindernisse()).anyMatch(h -> h.contains("kein Datum"));
     }
 

@@ -3,6 +3,7 @@ package org.example.kalkulationsprogramm.service;
 import org.example.kalkulationsprogramm.domain.*;
 import org.example.kalkulationsprogramm.dto.KassenbuchungDto;
 import org.example.kalkulationsprogramm.repository.*;
+import org.example.kalkulationsprogramm.service.beleg.BarausgabeKosten;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -40,13 +41,14 @@ class KassenbuchungServiceTest {
     @Mock BelegPdfService pdf;
     @Mock KasseEinstellungRepository einstellungen;
     @Mock AusgangsGeschaeftsDokumentService ausgangsDokumente;
+    @Mock BarausgabeKosten kosten;
     @TempDir Path upload;
     KassenbuchungService service;
     Mitarbeiter ersteller;
 
     @BeforeEach void setup() {
         service = new KassenbuchungService(belege, konten, dokumente,
-                saldo, schutz, audit, pdf, einstellungen, ausgangsDokumente);
+                saldo, schutz, audit, pdf, einstellungen, ausgangsDokumente, kosten);
         ReflectionTestUtils.setField(service, "uploadPath", upload.toString());
         ersteller = new Mitarbeiter();
         ersteller.setId(42L);
@@ -145,7 +147,8 @@ class KassenbuchungServiceTest {
         assertThat(b.getMwstSatz()).isEqualByComparingTo("0");
         assertThat(b.getBetragNetto()).isEqualByComparingTo("119");
         assertThat(b.getQuelle()).isEqualTo(BelegQuelle.EIGENBELEG);
-        assertThat(b.getIstUmbuchung()).isTrue();
+        // Eine echte Ausgabe: Sie trägt Kosten und lässt sich einem Projekt zuordnen.
+        assertThat(b.getIstUmbuchung()).isFalse();
         var daten = ArgumentCaptor.forClass(BelegPdfService.EigenbelegDaten.class);
         verify(pdf).erzeugeEigenbeleg(daten.capture());
         assertThat(daten.getValue().grund()).isEqualTo("Beleg verloren");
@@ -454,4 +457,34 @@ class KassenbuchungServiceTest {
         assertThat(gespeichert.getAllValues().get(1).getSachkonto().getNummer()).isEqualTo("1890");
     }
 
+    @Test void geldAusgegebenFuerEinProjekt_ordnetDenBelegZuUndProtokolliertEs() throws Exception {
+        var req = request("GELD_AUSGEGEBEN");
+        req.setSachkontoId(4930L);
+        req.setProjektId(7L);
+        when(konten.findById(4930L)).thenReturn(Optional.of(konto("4930")));
+        var ziel = new BarausgabeKosten.Ziel(null, null);
+        when(kosten.pruefe(7L, null)).thenReturn(ziel);
+        when(kosten.ordneZu(any(), eq(ziel), eq(ersteller))).thenReturn("Kosten für: – → Muster-Geländer");
+        speichern();
+
+        Beleg b = service.buche(req, new MockMultipartFile("datei", "bon.pdf", "application/pdf", "x".getBytes()),
+                ersteller);
+
+        verify(audit).protokolliereAenderung(b, ersteller, "Kosten für: – → Muster-Geländer", null);
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"GELD_EINGENOMMEN", "VON_BANK_GEHOLT",
+            "ZUR_BANK_GEBRACHT", "EIGENES_GELD_EINGELEGT", "GELD_PRIVAT_ENTNOMMEN"})
+    void projektUndKostenstelleNurBeiAusgaben(String art) {
+        var mitProjekt = request(art);
+        mitProjekt.setProjektId(7L);
+        var mitKostenstelle = request(art);
+        mitKostenstelle.setKostenstelleId(3L);
+        for (var req : java.util.List.of(mitProjekt, mitKostenstelle)) {
+            assertThatThrownBy(() -> service.buche(req, null, ersteller)).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Projekt oder Kostenstelle gibt es nur bei Geld ausgegeben");
+        }
+        verifyNoInteractions(belege, kosten);
+    }
 }

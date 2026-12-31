@@ -119,9 +119,12 @@ describe('SearchableSelect', () => {
 
         const onChange = vi.fn();
         rerender(<SearchableSelect ariaLabel="Auswahl" value="a-1" onChange={onChange} options={OPTIONEN} leerenText="Leeren" />);
+        // Auch gefüllt bleibt erkennbar, dass sich eine Liste öffnet.
+        expect(screen.getByRole('button', { name: 'Auswahl' }).querySelector('.lucide-chevrons-up-down')).not.toBeNull();
         await user.click(screen.getByRole('button', { name: 'Leeren' }));
         expect(onChange).toHaveBeenCalledWith('');
         expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Auswahl' })).toHaveFocus();
     });
 
     it('sucht mit onSearch auf dem Server', async () => {

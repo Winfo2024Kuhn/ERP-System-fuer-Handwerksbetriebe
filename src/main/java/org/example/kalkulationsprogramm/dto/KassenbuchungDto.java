@@ -26,6 +26,9 @@ public class KassenbuchungDto {
         private Boolean keinBelegVorhanden;
         private String grundOhneBeleg;
         private String notiz;
+        // Höchstens eins davon, nur bei GELD_AUSGEGEBEN
+        private Long projektId;
+        private Long kostenstelleId;
     }
 
     @Data @Builder @NoArgsConstructor @AllArgsConstructor

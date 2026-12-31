@@ -29,7 +29,7 @@ Telefon, Software kommen meist schon als Eingangsrechnung ins Programm (Doppelz�
 | `/api/projekte/offene-posten/**`, `/api/projekte/dokumente/*/bezahlt` | |
 | `/api/projekte/umsatz/**` (Erfolgsanalyse) | |
 | `/api/rechnungsuebersicht/**` | |
-| `/api/buchhaltung/**` (Belege & Kasse, Sachkonten, Steuerberater-Paket) | `/api/buchhaltung/mobile/**` (Handy), `/api/buchhaltung/belege/*/datei` (Link aus der Bestellübersicht), `/api/buchhaltung/me/permissions`, `/api/buchhaltung/mwst-rechner` |
+| `/api/buchhaltung/**` (Kasse, Belege, Sachkonten, Steuerberater-Paket) | `/api/buchhaltung/mobile/**` (Handy), `/api/buchhaltung/belege/*/datei` (Link aus der Bestellübersicht), `/api/buchhaltung/me/permissions`, `/api/buchhaltung/mwst-rechner` |
 | `/api/miete/**` | |
 | `/api/firma/kostenstellen/**`, `/api/kostenstellen-auswertung/**`, `/api/bestellungen-uebersicht/kostenstellen/auswertung` | `/api/bestellungen-uebersicht/kostenstellen` (Kostenstellen-Auswahl in anderen Seiten) |
 

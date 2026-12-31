@@ -124,7 +124,7 @@ for (const ansicht of ['Karten', 'Liste']) {
     test(`${ansicht}: viele Belege je Art laufen nirgends über, zugeklappt gleich hoch wie ein Beleg`, async ({ page }, testInfo) => {
         await oeffne(page);
         await page.getByRole('radio', { name: ansicht }).click();
-        for (const [reiter, ketten] of [['Bestellt', BESTELLT], ['Rechnung zuordnen', ZUORDNEN]] as const) {
+        for (const [reiter, ketten] of [['Bestellt', BESTELLT], ['Kosten zuordnen', ZUORDNEN]] as const) {
             await page.getByRole('tab', { name: new RegExp(`^${reiter}`) }).click();
             await expect(page.locator('[data-kette-id]')).toHaveCount(ketten.length);
             const zu = await hoehen(page);
@@ -157,7 +157,7 @@ for (const ansicht of ['Karten', 'Liste']) {
             }
         }
         await zeigt(1000, '2.962.962,96 €', /2 weitere Termine/);
-        await page.getByRole('tab', { name: /^Rechnung zuordnen/ }).click();
+        await page.getByRole('tab', { name: /^Kosten zuordnen/ }).click();
         await zeigt(500, '2.058,00 €', 'laut 2 Rechnungen');
         await zeigt(600, '1.100,00 €', 'laut 2 Rechnungen, 1 Gutschrift');
         await zeigt(2000, '792.592,60 €', /1 Betrag fehlt/);

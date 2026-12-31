@@ -10,7 +10,9 @@ import java.util.function.Consumer;
 import jakarta.persistence.EntityManager;
 import tools.jackson.databind.json.JsonMapper;
 import org.example.kalkulationsprogramm.domain.Beleg;
+import org.example.kalkulationsprogramm.domain.BelegKategorie;
 import org.example.kalkulationsprogramm.domain.BelegKostenstellenAnteil;
+import org.example.kalkulationsprogramm.domain.BelegStatus;
 import org.example.kalkulationsprogramm.domain.Kostenstelle;
 import org.example.kalkulationsprogramm.domain.KostenstellenTyp;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
@@ -18,6 +20,8 @@ import org.example.kalkulationsprogramm.domain.LieferantDokumentProjektAnteil;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
+import org.example.kalkulationsprogramm.domain.Sachkonto;
+import org.example.kalkulationsprogramm.domain.SachkontoTyp;
 import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
@@ -60,8 +64,15 @@ import tools.jackson.databind.ObjectMapper;
         org.example.kalkulationsprogramm.service.beleg.ScanDokumentEntfernung.class,
         org.example.kalkulationsprogramm.service.beleg.ScanDokumentSperren.class,
         org.example.kalkulationsprogramm.service.beleg.DoppelSuche.class,
+        org.example.kalkulationsprogramm.service.beleg.DoppelZahlung.class,
         org.example.kalkulationsprogramm.service.beleg.BelegKostenUmzug.class,
         org.example.kalkulationsprogramm.service.beleg.BelegKettenNachlauf.class,
+        org.example.kalkulationsprogramm.service.beleg.ScanZahlstand.class,
+        org.example.kalkulationsprogramm.service.beleg.BarausgabeKosten.class,
+        org.example.kalkulationsprogramm.service.beleg.BelegDokumente.class,
+        org.example.kalkulationsprogramm.service.beleg.BelegKostenAnzeige.class,
+        org.example.kalkulationsprogramm.service.beleg.BelegZusatzLader.class,
+        LieferantDokumentZuordnungService.class,
         LieferantVorauskasseAutoAssigner.class,
         BelegPositionenLeser.class, org.example.kalkulationsprogramm.service.scan.ScanAnnahme.class,
         org.example.kalkulationsprogramm.service.scan.LieferantVorschlaege.class,
@@ -157,6 +168,8 @@ abstract class BelegKettenTestBasis {
             dokumentRepository.deleteAll();
             dokumentRepository.flush();
             em.createQuery("DELETE FROM LieferantBankverbindung").executeUpdate();
+            em.createQuery("DELETE FROM BelegAnhang").executeUpdate();
+            em.createQuery("DELETE FROM EhegattengehaltZahlung").executeUpdate();
             belegRepository.deleteAll();
             lieferantenRepository.deleteAll();
             kostenstellenRepository.deleteAll();
@@ -213,7 +226,21 @@ abstract class BelegKettenTestBasis {
                 .map(LieferantGeschaeftsdokument::getDokumentNummer).toList());
     }
 
+    /** Speichert wie „Geprüft“ im Prüf-Fenster: Erst danach steht eine Rechnung in der Kette. */
     protected BelegDto.Response aendern(Long belegId, Consumer<BelegDto.UpdateRequest> felder) {
+        return speichern(belegId, r -> {
+            r.setStatus("VALIDIERT");
+            felder.accept(r);
+        });
+    }
+
+    /** Altbestand: Früher stand eine Rechnung schon vor dem Prüfen in der Kette. */
+    protected void nochUngeprueft(Long belegId) {
+        tx.executeWithoutResult(s -> belegRepository.findById(belegId).orElseThrow().setStatus(BelegStatus.NEU));
+    }
+
+    /** Speichert nur die gesendeten Felder, ohne den Beleg zu prüfen. */
+    protected BelegDto.Response speichern(Long belegId, Consumer<BelegDto.UpdateRequest> felder) {
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
         felder.accept(req);
         return bearbeitung.aendern(belegId, req, null);
@@ -230,8 +257,24 @@ abstract class BelegKettenTestBasis {
             b.setBetragBrutto(new BigDecimal("119.00"));
             b.setMwstSatz(new BigDecimal("19"));
             anpassen.accept(b);
+            if (b.getBelegKategorie() == BelegKategorie.KASSE_AUSGABE && b.getSachkonto() == null) {
+                b.setSachkonto(konto());
+            }
         });
         return id;
+    }
+
+    /** Konto, das eine Barausgabe zum Prüfen braucht. Läuft in der Transaktion des Aufrufers. */
+    protected Sachkonto konto() {
+        return em.createQuery("SELECT s FROM Sachkonto s WHERE s.nummer = '4980'", Sachkonto.class).getResultStream()
+                .findFirst().orElseGet(() -> {
+                    Sachkonto neu = new Sachkonto();
+                    neu.setNummer("4980");
+                    neu.setBezeichnung("Werkzeug und Kleinmaterial");
+                    neu.setKontoTyp(SachkontoTyp.AUFWAND);
+                    em.persist(neu);
+                    return neu;
+                });
     }
 
     protected Long lieferant(String name) {

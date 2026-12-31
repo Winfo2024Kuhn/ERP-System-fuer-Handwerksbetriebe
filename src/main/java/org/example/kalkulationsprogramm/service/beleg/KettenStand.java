@@ -1,7 +1,6 @@
 package org.example.kalkulationsprogramm.service.beleg;
 
 import org.example.kalkulationsprogramm.domain.Beleg;
-import org.example.kalkulationsprogramm.domain.BelegKategorie;
 import org.example.kalkulationsprogramm.domain.BelegStatus;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
@@ -17,13 +16,15 @@ import java.time.LocalDate;
  * (beim Mischbon nur der Firmenanteil), bei einer Gutschrift wie beim E-Mail-Weg immer mit Minus. Der MwSt-Satz ist
  * wie am Lieferanten-Dokument ein Anteil.
  *
- * @param gehoertInKette Beleg mit Lieferant, der Kosten trägt und weder verworfen noch Kasseneinnahme noch Storno ist
+ * @param gehoertInKette Beleg mit Lieferant, der Kosten trägt ({@link #traegtKosten})
+ * @param kassenbon      bleibt am Beleg und wird nie zum Lieferanten-Dokument ({@link BelegPlatz#istKassenbon})
  * @param geprueft       der Beleg war zu diesem Zeitpunkt geprüft
  * @param bruttoVoll     Betrag des ganzen Papiers, auch wenn nur ein Teil davon auf die Firma geht
+ * @param zahlstand      was der Beleg selbst über die Zahlung sagt
  */
-record KettenStand(boolean gehoertInKette, boolean geprueft, LieferantDokumentTyp typ, Lieferanten lieferant,
-                   String nummer, LocalDate datum, BigDecimal netto, BigDecimal brutto, BigDecimal bruttoVoll,
-                   BigDecimal mwstAnteil, String zahlungsart) {
+record KettenStand(boolean gehoertInKette, boolean kassenbon, boolean geprueft, LieferantDokumentTyp typ,
+                   Lieferanten lieferant, String nummer, LocalDate datum, BigDecimal netto, BigDecimal brutto, BigDecimal bruttoVoll,
+                   BigDecimal mwstAnteil, String zahlungsart, BelegZahlstand zahlstand) {
 
     /** Spaltenbreite von Nummern am Lieferanten-Dokument (am Beleg 100). */
     static final int MAX_NUMMER = 50;
@@ -32,10 +33,19 @@ record KettenStand(boolean gehoertInKette, boolean geprueft, LieferantDokumentTy
         // Nicht getBuchungsbetragNetto(): Das fällt auf brutto zurück, und brutto stünde dann als Netto an der Rechnung.
         BigDecimal netto = beleg.istTeilweiseFirma() ? beleg.getBetragFirmaNetto() : beleg.getBetragNetto();
         LieferantDokumentTyp typ = art(beleg.getDokumentTyp());
-        return new KettenStand(gehoertInKette(beleg), beleg.getStatus() == BelegStatus.VALIDIERT,
+        return new KettenStand(gehoertInKette(beleg), BelegPlatz.istKassenbon(beleg), beleg.getStatus() == BelegStatus.VALIDIERT,
                 typ, beleg.getLieferant(), nummer(beleg.getBelegNummer()),
                 beleg.getBelegDatum(), mitVorzeichen(netto, typ), mitVorzeichen(beleg.getBuchungsbetragBrutto(), typ),
-                mitVorzeichen(beleg.getBetragBrutto(), typ), MwstSatz.alsAnteil(beleg.getMwstSatz()), beleg.getZahlungsart());
+                mitVorzeichen(beleg.getBetragBrutto(), typ), MwstSatz.alsAnteil(beleg.getMwstSatz()), beleg.getZahlungsart(),
+                BelegZahlstand.von(beleg));
+    }
+
+    /**
+     * Darf jetzt ein Lieferanten-Dokument entstehen? Rechnung und Gutschrift erst nach dem Prüfen; Lieferschein,
+     * Angebot, Auftragsbestätigung und Zeugnis sofort, am Lieferschein hängt der Wareneingang.
+     */
+    boolean darfEntstehen() {
+        return gehoertInKette && !kassenbon && (geprueft || !istZahlbar(typ));
     }
 
     private static BigDecimal mitVorzeichen(BigDecimal betrag, LieferantDokumentTyp typ) {
@@ -43,15 +53,21 @@ record KettenStand(boolean gehoertInKette, boolean geprueft, LieferantDokumentTy
     }
 
     private static boolean gehoertInKette(Beleg beleg) {
-        return beleg.getLieferant() != null
-                && beleg.istKostenrelevant()
+        return beleg.getLieferant() != null && traegtKosten(beleg);
+    }
+
+    /** Weder verworfen noch storniert noch ein Vorgang ohne Kosten (Einnahme, Umbuchung, Privates, Lohn). */
+    static boolean traegtKosten(Beleg beleg) {
+        return beleg.istKostenrelevant()
                 && beleg.getStatus() != BelegStatus.VERWORFEN
-                && beleg.getBelegKategorie() != BelegKategorie.KASSE_EINNAHME
                 && !beleg.istStorniert()
                 && beleg.getStornoFuerBelegId() == null;
     }
 
-    /** Ohne erkannte Art gilt der Beleg als Rechnung: Ein Kassenbon ist eine Kleinbetragsrechnung. */
+    /**
+     * Ohne erkannte Art gilt das Papier als Rechnung. Auch der Kassenbon: So findet die Doppel-Suche die Rechnung,
+     * die der Lieferant zusätzlich gemailt hat, und Dokumente aus alten Kassenbons bleiben, wie sie sind.
+     */
     static LieferantDokumentTyp art(LieferantDokumentTyp erkannt) {
         return erkannt == null || erkannt == LieferantDokumentTyp.SONSTIG || erkannt == LieferantDokumentTyp.BELEG
                 ? LieferantDokumentTyp.RECHNUNG : erkannt;

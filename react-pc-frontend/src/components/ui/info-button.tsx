@@ -114,6 +114,8 @@ export function InfoButton({ titel, children, className, variante = 'standard' }
                 onClick={() => (offen ? schliessen() : setOffen(true))}
                 className={cn(
                     'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full align-middle transition-colors',
+                    // Handy: Die Tippzone ist 32 px groß. Mehr ginge über die üblichen 4 bis 6 px Abstand hinaus und nähme Nachbarn den Tipp weg.
+                    'max-sm:relative max-sm:before:absolute max-sm:before:-inset-1 max-sm:before:content-[""]',
                     'focus-visible:outline-none focus-visible:ring-2',
                     'disabled:cursor-not-allowed disabled:opacity-50',
                     VARIANTEN[variante].ruhe,

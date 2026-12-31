@@ -75,7 +75,7 @@ Wird eine Rechnung **storniert**, wird ihr Offener Posten automatisch als bezahl
 
 ### 3.2 Rechnungen nacherfassen (derzeit ohne Oberfläche)
 
-Den Knopf „Manuell erfassen“ in den Offenen Posten gibt es seit Oktober 2026 nicht mehr – Rechnungen und Belege kommen über **Finanzen & Controlling › Buchhaltung › Belege & Kasse** ins Programm. Die Schnittstelle dafür besteht weiter (`/api/offene-posten/ausgang/analyze` und `/import`):
+Den Knopf „Manuell erfassen“ in den Offenen Posten gibt es seit Oktober 2026 nicht mehr – gescannte Rechnungen kommen über **Finanzen & Controlling › Buchhaltung › Belege** ins Programm und stehen nach dem Prüfen in den Offenen Posten, wenn sie noch nicht bezahlt sind. Die Schnittstelle dafür besteht weiter (`/api/offene-posten/ausgang/analyze` und `/import`):
 
 - Rechnungsnummer und Betrag (> 0) sind Pflicht; eine bereits vorhandene Rechnungsnummer wird abgelehnt.
 - Nacherfasste Rechnungen werden **nicht** automatisch gemahnt (`systemGeneriert = false`).

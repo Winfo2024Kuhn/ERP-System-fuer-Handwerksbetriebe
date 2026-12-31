@@ -3,7 +3,7 @@ import { stubbeFinanzenSichtbarkeit } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
 /**
- * Rechnungen kommen nur noch über „Belege & Kasse“ ins Programm. Die
+ * Rechnungen kommen nur noch über „Belege“ ins Programm. Die
  * Rechnungsübersicht bietet deshalb kein „Rechnung hochladen“ mehr an und die
  * Offenen Posten kein „Manuell erfassen“. Der Rest der Kopfzeile bleibt.
  *

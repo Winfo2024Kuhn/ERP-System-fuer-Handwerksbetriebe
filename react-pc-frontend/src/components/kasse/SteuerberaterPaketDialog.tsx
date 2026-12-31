@@ -245,7 +245,7 @@ export function SteuerberaterPaketDialog({
                       {offene.map((punkt) => (
                         <a
                           key={punkt.belegId}
-                          href={`/belege-kasse?belegId=${punkt.belegId}`}
+                          href={`/belege?belegId=${punkt.belegId}`}
                           className="block min-w-0 rounded border border-amber-200 bg-white px-3 py-2 hover:border-rose-300 hover:bg-rose-50"
                         >
                           <span className="font-medium">

@@ -1,13 +1,13 @@
-import type { Page, Route } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { test, expect } from './hilfen/test';
-import { listenSeite, stubbeFinanzenSichtbarkeit } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
+import { beleg, stubbeKasse } from './hilfen/kasse';
 import { inhalt } from './hilfen/seite';
 import { isoTag, stubbeTelefonApi, type Anruf, type Nachricht } from './hilfen/telefon';
 
 /**
  * Seitenweise Listen mit „Mehr laden“ (gemeinsamer Baustein useNachladeListe + holeSeite):
- * Anrufbeantworter (25 je Seite), Anrufe (50) und Belege & Kasse (50). Der Server
+ * Anrufbeantworter (25 je Seite), Anrufe (50) und Belege (50 je Gruppe). Der Server
  * antwortet überall mit { eintraege, gesamt, seite, seitenGroesse }. Nur Dummy-Daten.
  */
 
@@ -64,65 +64,35 @@ test.describe('Telefon – seitenweise', () => {
     });
 });
 
-const BELEGE = Array.from({ length: 60 }, (_, i) => ({
-    id: 500 + i, belegKategorie: i % 3 === 0 ? 'KASSE_AUSGABE' : 'BANK', status: 'NEU', kiAnalyseStatus: 'DONE',
-    belegDatum: '2026-09-12', belegNummer: `RE-MUSTER-${String(i + 1).padStart(3, '0')}`, beschreibung: 'Material Musterbaustelle',
-    betragBrutto: 100 + i, mwstSatz: 19, lieferantName: i % 2 === 0 ? 'Mustermann GmbH' : 'Beispiel Baustoffe KG',
-    uploadDatum: '2026-09-12T08:00:00', originalDateiname: `beleg-${i + 1}.jpg`,
-}));
-
-function json(route: Route, body: unknown, status = 200) {
-    return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-}
-
-async function stubbeBelege(page: Page) {
-    const abfragen: URL[] = [];
-    await page.route('**/api/**', (route) => {
-        const url = new URL(route.request().url());
-        const pfad = url.pathname;
-        if (pfad === '/api/auth/me') return json(route, { id: 1, username: 'max.mustermann', displayName: 'Max Mustermann', active: true, roles: ['ADMIN'], admin: true });
-        if (pfad === '/api/notifications/summary') return json(route, { totalCount: 0, categories: [], recentItems: [] });
-        if (pfad === '/api/buchhaltung/belege/anzahl-eingang') return json(route, { anzahl: 60 });
-        if (pfad === '/api/buchhaltung/belege') {
-            abfragen.push(url);
-            const suche = (url.searchParams.get('suche') ?? '').toLowerCase();
-            const treffer = suche ? BELEGE.filter((b) => b.lieferantName.toLowerCase().includes(suche)) : BELEGE;
-            return json(route, listenSeite(treffer, url));
-        }
-        return json(route, []);
-    });
-    return abfragen;
-}
-
-test.describe('Belege & Kasse – seitenweise', () => {
-    test('Eingang zeigt 50 Belege, „Mehr laden“ hängt an, Suche fragt den Server ab Seite 1', async ({ page }, info) => {
-        const abfragen = await stubbeBelege(page);
-        await stubbeFinanzenSichtbarkeit(page);
-        await page.goto('/belege-kasse');
-        const liste = inhalt(page).getByRole('list', { name: 'Belege' });
-        await expect(liste.getByRole('listitem')).toHaveCount(50);
-        await expect(inhalt(page).getByText('50 von 60 angezeigt')).toBeVisible();
-        await expect(inhalt(page).getByRole('tab', { name: /Eingang \(Validierung\)/ })).toContainText('60');
-        expect(abfragen[0].searchParams.get('ansicht')).toBe('eingang');
-        await designPruefung(page, info, 'belege-seite-1', { primaerAktion: page.getByRole('button', { name: 'Beleg hochladen' }) });
+test.describe('Belege: seitenweise', () => {
+    test('Gruppe zeigt 50 Belege, „Mehr laden“ hängt an, die Zahl am Reiter kommt vom Server', async ({ page }, info) => {
+        await stubbeKasse(page, { belege: Array.from({ length: 60 }, (_, i) => beleg({ id: 500 + i, zahlungsart: 'EC-Karte', belegKategorie: 'BANK', platz: 'KASSENBONS', seite: 'BELEGE', gegenpartei: `Tankstelle Beispiel ${i + 1}` })) });
+        await page.goto('/belege');
+        const zeilen = inhalt(page).getByRole('region', { name: 'Kassenbons und Quittungen' }).getByRole('listitem');
+        await expect(zeilen).toHaveCount(50);
+        await expect(inhalt(page).getByRole('tab', { name: /Noch zu prüfen/ })).toContainText('60');
         const mehr = inhalt(page).getByRole('button', { name: 'Mehr laden' });
         await mehr.scrollIntoViewIfNeeded();
         await designPruefung(page, info, 'belege-mehr-laden', { primaerAktion: mehr });
-
         const antwort = zweiteSeite(page, '/api/buchhaltung/belege');
         await mehr.click();
         await antwort;
-        await expect(liste.getByRole('listitem')).toHaveCount(60);
-        await expect(inhalt(page).getByText('60 von 60 angezeigt')).toBeVisible();
+        await expect(zeilen).toHaveCount(60);
+    });
 
-        await inhalt(page).getByRole('searchbox', { name: 'Belege durchsuchen' }).fill('Mustermann');
-        await expect(inhalt(page).getByText('30 von 30 angezeigt')).toBeVisible();
-        const letzte = abfragen.at(-1)!;
-        expect(letzte.searchParams.get('suche')).toBe('Mustermann');
-        expect(letzte.searchParams.get('seite')).toBe('0');
-
-        await inhalt(page).getByRole('searchbox', { name: 'Belege durchsuchen' }).fill('Nirgendwo');
-        await expect(inhalt(page).getByText('Keine Belege zu „Nirgendwo“ gefunden.')).toBeVisible();
+    test('Kassenbons: die Suche fragt den Server ab Seite 1', async ({ page }, info) => {
+        const abfragen: URL[] = [];
+        page.on('request', (r) => { const url = new URL(r.url()); if (url.pathname === '/api/buchhaltung/belege') abfragen.push(url); });
+        await stubbeKasse(page, { belege: Array.from({ length: 60 }, (_, i) => beleg({ id: 500 + i, status: 'VALIDIERT', zahlungsart: 'EC-Karte', belegKategorie: 'BANK', platz: 'KASSENBONS', seite: 'BELEGE', gegenpartei: i % 2 ? 'Tankstelle Beispiel' : 'Baumarkt Beispiel' })) });
+        await page.goto('/belege');
+        await inhalt(page).getByRole('tab', { name: /^Kassenbons/ }).click();
+        await expect(inhalt(page).getByText('50 von 60 angezeigt')).toBeVisible();
+        await inhalt(page).getByRole('searchbox', { name: 'Kassenbons durchsuchen' }).fill('Tankstelle');
+        await expect(inhalt(page).getByRole('listitem')).toHaveCount(30);
+        expect(abfragen.at(-1)!.searchParams.get('suche')).toBe('Tankstelle');
+        expect(abfragen.at(-1)!.searchParams.get('seite') ?? '0').toBe('0');
+        await inhalt(page).getByRole('searchbox', { name: 'Kassenbons durchsuchen' }).fill('Nirgendwo');
+        await expect(inhalt(page).getByText(/„Nirgendwo“/)).toBeVisible();
         await designPruefung(page, info, 'belege-suche-ohne-treffer');
     });
 });

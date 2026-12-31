@@ -8,7 +8,7 @@ import java.util.Set;
 /**
  * Bildet einen KI-erkannten Zahlungsart-Code (siehe
  * {@code DokumentAnalyseService.normalizeZahlungsart}) auf die
- * Stammdaten-Bezeichnung aus der {@code zahlungsart}-Tabelle (V308) ab, und
+ * Stammdaten-Bezeichnung aus der {@code zahlungsart}-Tabelle (V308, V491) ab, und
  * davon weiter auf die buchhalterische {@link BelegKategorie}.
  *
  * Reine, statische Utility-Klasse ohne Spring-Kontext: wird sowohl aus der
@@ -38,7 +38,8 @@ public final class ZahlungsartMapper {
             Map.entry("AMAZON_PAY", "Online-Zahlung"),
             Map.entry("VORAUSKASSE", "Überweisung"),
             Map.entry("RECHNUNG", "Rechnung"),
-            Map.entry("SCHECK", "Scheck")
+            Map.entry("SCHECK", "Scheck"),
+            Map.entry("PRIVAT_BEZAHLT", "Privat bezahlt")
     );
 
     /** Stammdaten-Bezeichnung -> Kategorie, fuer alle Bezeichnungen ausser "Bar" (die haengt von der Richtung ab). */
@@ -50,12 +51,18 @@ public final class ZahlungsartMapper {
             Map.entry("PayPal", BelegKategorie.BANK),
             Map.entry("Online-Zahlung", BelegKategorie.BANK),
             Map.entry("Rechnung", BelegKategorie.SONSTIGER_BELEG),
-            Map.entry("Scheck", BelegKategorie.BANK)
+            Map.entry("Scheck", BelegKategorie.BANK),
+            // Weder Kasse noch Firmenkonto: Der Inhaber hat ausgelegt.
+            Map.entry("Privat bezahlt", BelegKategorie.SONSTIGER_BELEG)
     );
 
-    /** KI-Codes, bei denen eine Eingangsrechnung mit dieser Zahlungsart bereits als bezahlt gilt. */
+    /**
+     * Zahlungsarten, bei denen eine Eingangsrechnung bereits als bezahlt gilt: KI-Codes und, wo er anders lautet, der
+     * Klartext aus den Stammdaten. {@code BelegRepository.OHNE_DATUM} nennt dieselben als Klartext.
+     */
     private static final Set<String> GILT_ALS_BEZAHLT = Set.of(
-            "BAR", "EC", "EC_KARTE", "GIROCARD", "KREDITKARTE", "PAYPAL", "AMAZON_PAY", "VORAUSKASSE"
+            "BAR", "EC", "EC_KARTE", "GIROCARD", "KREDITKARTE", "PAYPAL", "AMAZON_PAY", "ONLINE_ZAHLUNG",
+            "VORAUSKASSE", "PRIVAT_BEZAHLT"
     );
 
     /**

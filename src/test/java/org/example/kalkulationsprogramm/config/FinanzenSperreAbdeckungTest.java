@@ -5,10 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.example.kalkulationsprogramm.controller.BelegAnhangController;
 import org.example.kalkulationsprogramm.controller.BelegController;
 import org.example.kalkulationsprogramm.controller.BelegListeController;
 import org.example.kalkulationsprogramm.controller.FesteKostenController;
 import org.example.kalkulationsprogramm.controller.KasseShortcutController;
+import org.example.kalkulationsprogramm.controller.KasseUebersichtController;
 import org.example.kalkulationsprogramm.controller.KassenbuchController;
 import org.example.kalkulationsprogramm.controller.KassenbuchungController;
 import org.example.kalkulationsprogramm.controller.KostenstelleController;
@@ -39,8 +41,10 @@ class FinanzenSperreAbdeckungTest {
 
     private static final List<Class<?>> FINANZEN_CONTROLLER = List.of(
             OffenePostenController.class, SammelueberweisungController.class, RechnungsuebersichtController.class,
-            BelegController.class, BelegListeController.class, SachkontoController.class, ZahlungsartController.class,
-            KasseShortcutController.class, KassenbuchController.class, KassenbuchungController.class,
+            BelegController.class, BelegListeController.class, BelegAnhangController.class,
+            SachkontoController.class, ZahlungsartController.class,
+            KasseShortcutController.class, KasseUebersichtController.class,
+            KassenbuchController.class, KassenbuchungController.class,
             SteuerberaterExportController.class,
             MietobjektController.class, MietabrechnungController.class, KostenVerteilungController.class,
             RaumVerbrauchController.class,

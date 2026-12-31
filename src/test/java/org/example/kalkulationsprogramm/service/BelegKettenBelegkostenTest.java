@@ -9,22 +9,25 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import org.example.kalkulationsprogramm.domain.Beleg;
+import org.example.kalkulationsprogramm.domain.BelegKategorie;
 import org.example.kalkulationsprogramm.domain.BelegStatus;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.dto.Bestellung.ProjektAnteil;
 import org.example.kalkulationsprogramm.service.beleg.BelegkostenZuordnung;
 import org.example.kalkulationsprogramm.service.beleg.KostenstellenVorschlag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * „Belegkosten zuordnen“ mit einem Fenster, das schon länger offen ist: Hat sich der Beleg inzwischen geändert, darf
+ * „Kosten zuordnen“ mit einem Fenster, das schon länger offen ist: Hat sich der Beleg inzwischen geändert, darf
  * die Kostenstelle nicht mehr an ihn, sonst zählten die Kosten doppelt oder gar nicht.
  */
-@Import(BelegkostenZuordnung.class)
+@Import({BelegkostenZuordnung.class, org.example.kalkulationsprogramm.service.beleg.BelegAnteilWunsch.class})
 class BelegKettenBelegkostenTest extends BelegKettenTestBasis {
 
     @Autowired private BelegkostenZuordnung belegkosten;
@@ -72,6 +75,24 @@ class BelegKettenBelegkostenTest extends BelegKettenTestBasis {
         assertThat(belegkosten.ordneZu(belegId, alles(fuhrpark), null)).isEqualTo(1);
 
         assertThat(summe(fuhrpark, 2026)).isEqualByComparingTo("100.00");
+    }
+
+    /** Beim Prüfen entsteht erst das Lieferanten-Dokument; Kosten davor zählten mit derselben Mail doppelt. */
+    @ParameterizedTest
+    @CsvSource({"RECHNUNG, BANK, Prüf die Rechnung zuerst unter Belege.",
+            "GUTSCHRIFT, BANK, Prüf die Rechnung zuerst unter Belege.",
+            "RECHNUNG, KASSE_AUSGABE, Prüf die Rechnung zuerst in der Kasse."})
+    void ungepruefteRechnung_400(LieferantDokumentTyp art, BelegKategorie kategorie, String meldung) {
+        Long fuhrpark = kostenstelle("Fuhrpark");
+        Long belegId = rechnungsBeleg(b -> {
+            b.setDokumentTyp(art);
+            b.setBelegKategorie(kategorie);
+        });
+
+        assertThatThrownBy(() -> belegkosten.ordneZu(belegId, alles(fuhrpark), null))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage(meldung);
+
+        assertThat(summe(fuhrpark, 2026)).isEqualByComparingTo("0");
     }
 
     private void abgelehnt(Consumer<Beleg> anpassen, String meldung) {

@@ -1,6 +1,6 @@
 # Kostenstellen
 
-Unter **Finanzen & Controlling → Kostenstellen** steht, wofür der Betrieb Geld ausgibt: je Kostenstelle die Kosten aus Lieferantenrechnungen und aus „Belege & Kasse“, mit Vergleich zum Vorjahr. Die Seite wertet nur aus. Zugeordnet werden Rechnungen und Belege unter **Projektmanagement → Bestellungen**, siehe [Bestellungen](bestellungen.md).
+Unter **Finanzen & Controlling → Kostenstellen** steht, wofür der Betrieb Geld ausgibt: je Kostenstelle die Kosten aus Lieferantenrechnungen und aus Belegen und Kasse, mit Vergleich zum Vorjahr. Die Seite wertet nur aus. Zugeordnet werden Rechnungen und Belege unter **Projektmanagement → Bestellungen**, siehe [Bestellungen](bestellungen.md).
 
 ## Übersicht
 
@@ -29,8 +29,8 @@ Das geht nur mit dem Recht, Kostenstellen zu verwalten.
 
 ## Gut zu wissen
 
-- Es zählt der Nettobetrag. Bei aufgeteilten Rechnungen zählt nur der Anteil der Kostenstelle, bei Belegen mit Privatanteil nur der Firmenanteil.
+- Es zählt der Nettobetrag. Bei aufgeteilten Rechnungen zählt nur der Anteil der Kostenstelle, bei Belegen mit Privatanteil nur der Firmenanteil. Eingenommenes Bargeld zählt nicht, auch wenn es früher einmal zugeordnet wurde.
 - Kosten, die bei der Zuordnung auf mehrere Jahre verteilt wurden, erscheinen in jedem Jahr der Laufzeit mit ihrem Jahresanteil. In der Zeile steht dann „verteilt über … Jahre“ mit dem Rechnungsbetrag.
 - Buchungen ohne Datum fehlen in der Jahresansicht. Die Seite weist darauf hin, „Alle Jahre anzeigen“ zeigt sie.
-- Belege aus „Belege & Kasse“ sieht nur, wer Belege sehen darf. Die Summen können sich deshalb je Benutzer unterscheiden.
+- Buchungen aus Belegen und Kasse sieht nur, wer Belege sehen darf. Die Summen können sich deshalb je Benutzer unterscheiden.
 - Gutschriften zählen als Minusbetrag.

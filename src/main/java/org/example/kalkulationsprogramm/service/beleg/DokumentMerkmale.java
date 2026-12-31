@@ -12,7 +12,7 @@ import java.time.LocalDate;
  * deshalb reicht die Nummer allein nicht. Lieferant und Nummer sucht {@link DoppelSuche} in der Datenbank, der Rest
  * wird hier verglichen.
  *
- * <p>„Belegkosten zuordnen“ und der Nachlauf brauchen dieselbe Regel als Abfrage: {@code BelegRepository.DOPPEL}.
+ * <p>„Kosten zuordnen“ und der Nachlauf brauchen dieselbe Regel als Abfrage: {@code BelegRepository.DOPPEL}.
  * Wer hier etwas ändert, ändert es auch dort; {@code BelegKettenDoppelTest} prüft beide mit denselben Fällen.
  *
  * @param typ        ohne erkannte Art gilt das Papier als Rechnung ({@link KettenStand#art})

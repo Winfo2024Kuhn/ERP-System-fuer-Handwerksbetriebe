@@ -1,153 +1,98 @@
 import { test, expect } from './hilfen/test';
-import { listenSeite, stubbeFinanzenSichtbarkeit } from './hilfen/api';
 import { designPruefung, uebergaengeAusklingenLassen } from './hilfen/design';
-test('Finanzen: Kommawerte, Zahlpflicht, eigene Picker und Kassenmeldungen', async ({ page }, info) => {
-    await page.clock.install({ time: new Date('2026-10-09T09:00:00Z') });
-    const writes: {
-        path: string;
-        body: Record<string, unknown>;
-    }[] = [];
+import { beleg, stubbeKasse } from './hilfen/kasse';
+
+/** Kommawerte, eigene Picker und die Lage der Meldungen auf „Kasse“ und „Belege“. Nur Dummy-Daten. */
+
+test('Beleg prüfen: Kommawerte und eigener Kalender, nie Browser-Felder', async ({ page }, info) => {
     const native: string[] = [];
     page.on('dialog', async (d) => { native.push(d.type()); await d.dismiss(); });
-    const beleg = { id: 1, belegNummer: 'TEST-BELEG', belegKategorie: 'SONSTIGER_BELEG', status: 'NEU', kiAnalyseStatus: 'DONE', uploadDatum: '2026-09-09T10:00:00', belegDatum: '2026-09-09', betragBrutto: 0, betragNetto: 10, mwstSatz: 19, zahlungsart: 'Bar' };
-    await page.route('**/api/**', async (route) => {
-        const path = new URL(route.request().url()).pathname;
-        let body: unknown = [];
-        if (path === '/api/auth/me')
-            body = { id: 1, username: 'test', email: 'test@example.com', vorname: 'Max', nachname: 'Mustermann', admin: true, roles: ['ADMIN'], requiresInitialSetup: false };
-        if (path === '/api/buchhaltung/belege')
-            body = listenSeite([beleg], route.request().url());
-        if (path === '/api/buchhaltung/belege/1')
-            body = beleg;
-        if (path === '/api/buchhaltung/kasse/saldo')
-            body = { saldo: 400, mindestbestand: 0 };
-        if (path === '/api/buchhaltung/kassenbuch')
-            body = { saldoStart: 400, saldoEnde: 400, summeEinnahmen: 0, summeAusgaben: 0, summePrivatentnahmen: 0, summePrivateinlagen: 0, bewegungen: [], letzterAbschluss: null, offeneBewegungen: 1 };
-        if (path === '/api/buchhaltung/kasse/einstellung')
-            // Ehegattengehalt nach heutigem Vertrag: Person verknüpft, Betrag kommt von ihr.
-            body = { mindestbestand: 0, ehegattengehaltAktiv: true, ehegattengehaltBetrag: 603, ehegattengehaltTag: 1, ehegattengehaltMitarbeiterId: 7, ehegattengehaltMitarbeiterName: 'Erika Musterfrau' };
-        if (path === '/api/mitarbeiter')
-            body = [{ id: 7, vorname: 'Erika', nachname: 'Musterfrau', aktiv: true, monatslohnAktuell: 603 }];
-        if (path.includes('/zaehlungen'))
-            body = { rechnerischerBestand: 400 };
-        if (path === '/api/lieferanten')
-            body = { lieferanten: [{ id: 1, lieferantenname: 'Testlieferant' }], gesamt: 1, seite: 0, seitenGroesse: 1000 };
-        if (route.request().method() === 'PUT' || route.request().method() === 'POST') {
-            if (path === '/api/buchhaltung/kassenbuch/buchungen') {
-                const daten = route.request().postData() ?? '';
-                const json = daten.match(/\r?\n\r?\n({.*})\r?\n--/)?.[1] ?? '{}';
-                writes.push({ path, body: JSON.parse(json) });
-                body = beleg;
-            }
-            else {
-                writes.push({ path, body: route.request().postDataJSON() });
-                body = beleg;
-            }
-        }
-        await route.fulfill({ json: body });
-    });
-    await stubbeFinanzenSichtbarkeit(page);
-    await page.goto('/belege-kasse');
-    await page.getByRole('button', { name: /TEST-BELEG/ }).click();
-    const amount = page.getByRole('textbox', { name: 'Betrag (€)', exact: true });
-    await expect(amount).toHaveValue('0');
-    await amount.click();
-    await expect(amount).toHaveValue('');
-    const save = page.getByRole('button', { name: 'Prüfen & speichern' });
-    await save.click();
-    expect(writes).toHaveLength(0);
-    await amount.fill('12,');
-    await save.click();
-    expect(writes).toHaveLength(0);
-    await amount.fill('12,50');
-    await page.getByRole('button', { name: /Mehr Details/ }).click();
-    const netto = page.getByRole('textbox', { name: 'Netto (€)' });
-    await netto.focus();
-    await expect(netto).toHaveValue('10');
-    await page.getByRole('button', { name: 'Wählen', exact: true }).click();
-    await page.getByPlaceholder('Suche nach Name, Ort, Typ, Ansprechpartner …').fill('Testlieferant');
+    const s = await stubbeKasse(page, { belege: [beleg({ id: 1, zahlungsart: 'EC-Karte', belegKategorie: 'BANK', betragBrutto: 0, betragNetto: null, platz: 'KASSENBONS', seite: 'BELEGE' })] });
+    await page.goto('/belege?belegId=1');
+    const dialog = page.getByRole('dialog', { name: 'Belege prüfen' });
+    const speichern = dialog.getByRole('button', { name: 'Speichern', exact: true });
+    const betrag = dialog.getByRole('textbox', { name: 'Betrag', exact: true });
+    if (!await betrag.isVisible()) await dialog.getByRole('button', { name: 'Angaben bearbeiten' }).click();
+    await betrag.click();
+    await expect(betrag).toHaveValue('');
+    await expect(speichern).toBeDisabled();
+    await betrag.fill('12,');
+    await expect(speichern).toBeDisabled();
+    await betrag.fill('12,50');
+    await dialog.getByRole('button', { name: 'Datum auf dem Beleg' }).click();
+    await expect(page.getByRole('dialog', { name: 'Datum auf dem Beleg auswählen' })).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(amount).toHaveValue('12,50');
-    await page.getByRole('button', { name: 'Beleg-Datum' }).click();
-    await expect(page.getByRole('dialog', { name: 'Datum auswählen' })).toBeVisible();
-    await page.screenshot({ path: info.outputPath('beleg-datum-offen.png') });
-    await page.keyboard.press('Escape');
-    await designPruefung(page, info, 'task10-beleg', { primaerAktion: save });
-    await save.click();
-    await expect.poll(() => writes[0]?.body.betragBrutto).toBe(12.5);
-    // Kassenmeldungen bleiben während Layout-, Fokus- und Schließen-Prüfungen
-    // stabil. Sonst kann ihr Ablauf zwischen dem Zählen und dem Klick liegen.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-    await page.getByRole('tab', { name: 'Kassenbuch', exact: true }).click();
-    await page.getByRole('button', { name: 'Neue Buchung', exact: true }).click();
-    await page.getByRole('button', { name: /Eigenes Geld eingelegt/ }).click();
-    const cash = page.getByRole('textbox', { name: 'Betrag (€)', exact: true });
-    await cash.fill('12,501');
-    await page.getByRole('button', { name: /buchen/i }).last().click();
-    expect(writes).toHaveLength(1);
-    await cash.fill('12,50');
-    await designPruefung(page, info, 'task10-privateinlage');
-    await page.getByRole('button', { name: /buchen/i }).last().click();
-    await expect.poll(() => writes.length).toBe(2);
-    await page.getByRole('button', { name: 'Kasse zählen' }).click();
-    const count = page.getByRole('textbox', { name: 'Anzahl 200 €' });
-    await count.click();
-    await expect(count).toHaveValue('');
-    await count.fill('2');
-    await count.press('Tab');
-    await expect(page.getByRole('textbox', { name: 'Anzahl 100 €' })).toBeFocused();
-    await expect(page.getByRole('textbox', { name: 'Anzahl 100 €' })).toHaveValue('');
-    await page.getByRole('button', { name: 'Zählung festhalten' }).click();
-    expect(writes).toHaveLength(2);
-    await page.getByRole('textbox', { name: 'Anzahl 100 €' }).fill('0');
-    await designPruefung(page, info, 'task10-zaehlung');
-    await page.getByRole('button', { name: 'Zählung festhalten' }).click();
-    await expect.poll(() => writes.length).toBe(3);
-    await page.getByTitle('Mindestbestand & Automatik einstellen').click();
-    await uebergaengeAusklingenLassen(page);
-    const settingsBeforeNotices = await page.getByRole('dialog', { name: 'Kassen-Einstellungen' }).boundingBox();
-    const minimum = page.getByRole('textbox', { name: 'Mindestbestand (€)' });
-    await minimum.fill('0');
-    await page.getByRole('button', { name: 'Speichern', exact: true }).focus();
-    await minimum.click();
-    await expect(minimum).toHaveValue('');
-    await page.getByRole('button', { name: 'Speichern', exact: true }).click();
-    expect(writes).toHaveLength(3);
-    await minimum.fill('0');
-    const day = page.getByRole('textbox', { name: 'Tag des Monats (1–28)' });
-    await day.fill('1,5');
-    await page.getByRole('button', { name: 'Speichern', exact: true }).click();
-    expect(writes).toHaveLength(3);
-    await day.fill('28');
-    const notices = page.getByRole('region', { name: 'Meldungen' });
-    const settings = page.getByRole('dialog', { name: 'Kassen-Einstellungen' });
-    const noticeBounds = await notices.boundingBox();
-    const dialogBounds = await settings.boundingBox();
-    expect(noticeBounds!.y).toBe(16);
-    expect(noticeBounds!.x + noticeBounds!.width).toBe(page.viewportSize()!.width - 16);
-    expect(Math.abs(dialogBounds!.y - settingsBeforeNotices!.y)).toBeLessThanOrEqual(1);
-    expect(Math.abs(dialogBounds!.height - settingsBeforeNotices!.height)).toBeLessThanOrEqual(1);
-    expect(noticeBounds!.height).toBeLessThanOrEqual(Math.min(page.viewportSize()!.height * 0.25, 192));
-    expect(await notices.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
-    await settings.getByRole('button', { name: 'Fenster schließen', exact: true }).focus();
-    await page.keyboard.press('Tab'); await expect(notices).toBeFocused();
-    await notices.press('Home');
-    await day.focus(); await notices.focus(); await page.keyboard.press('Escape');
-    await expect(day).toBeFocused(); await expect(settings).toBeVisible();
-    await notices.evaluate(element => { element.scrollTop = 0; });
-    await expect(notices.getByRole('button', { name: 'Meldung schließen' }).first()).toBeInViewport();
-    await notices.getByRole('button', { name: 'Meldung schließen' }).first().click();
-    await expect(day).toHaveValue('28');
-    await designPruefung(page, info, 'task10-kasseneinstellung');
-    while (await notices.getByRole('button', { name: 'Meldung schließen' }).count()) {
-        await notices.getByRole('button', { name: 'Meldung schließen' }).last().click();
-    }
-    await expect(notices).toBeHidden();
-    await expect(day).toHaveValue('28');
-    await expect(minimum).toHaveValue('0');
-
-    await page.getByRole('button', { name: 'Speichern', exact: true }).click();
-    await expect.poll(() => writes.length).toBe(4);
-    expect(native).toEqual([]);
+    await expect(betrag).toHaveValue('12,50');
+    await designPruefung(page, info, 'task10-beleg', { primaerAktion: speichern });
     await expect(page.locator('input[type=number],input[type=date],select')).toHaveCount(0);
+    await speichern.click();
+    await expect.poll(() => s.gespeichert[0]?.body.betragBrutto).toBe(12.5);
+    expect(native).toEqual([]);
+});
+
+test('Kasse zählen: Tab springt weiter, Kommastellen bei Geld höchstens zwei', async ({ page }, info) => {
+    const s = await stubbeKasse(page, { bestand: 400 });
+    await page.goto('/kasse');
+    await page.getByRole('button', { name: 'Weitere' }).click();
+    await page.getByRole('menuitem', { name: 'Eigenes Geld eingelegt' }).click();
+    const einlage = page.getByRole('dialog', { name: 'Eigenes Geld eingelegt' });
+    await einlage.getByRole('textbox', { name: 'Betrag' }).fill('12,501');
+    await expect(einlage.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled();
+    await einlage.getByRole('textbox', { name: 'Betrag' }).fill('0,00');
+    await expect(einlage.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled();
+    await einlage.getByRole('textbox', { name: 'Betrag' }).fill('100');
+    await einlage.getByRole('button', { name: 'Speichern', exact: true }).click();
+    await expect(einlage).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Kasse zählen' }).click();
+    const zaehlung = page.getByRole('dialog', { name: 'Kasse zählen' });
+    const zweihundert = zaehlung.getByRole('textbox', { name: 'Anzahl 200 €' });
+    await zweihundert.fill('2');
+    await zaehlung.getByRole('textbox', { name: 'Anzahl 100 €' }).fill('1');
+    await expect(zaehlung.getByText('keiner')).toBeVisible();
+    await designPruefung(page, info, 'task10-zaehlung');
+    await zaehlung.getByRole('button', { name: 'Zählung speichern' }).click();
+    await expect(page.getByText('Zählung gespeichert. Die Kasse stimmt.')).toBeVisible();
+    expect(s.gespeichert.map((g) => g.pfad)).toEqual(['/api/buchhaltung/kassenbuch/buchungen', '/api/buchhaltung/kassenbuch/zaehlungen']);
+});
+
+test('Viele Meldungen verschieben das Fenster nicht, Eingaben bleiben stehen', async ({ page }, info) => {
+    await page.clock.install({ time: new Date('2026-12-10T09:00:00Z') });
+    await stubbeKasse(page, {
+        sonst: (route, pfad) => pfad === '/api/buchhaltung/kasse/einstellung' && route.request().method() === 'PUT'
+            ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'Das hat nicht geklappt. Versuch es gleich noch einmal.' }) }) : undefined,
+    });
+    await page.goto('/kasse');
+    await page.getByRole('button', { name: 'Weitere' }).click();
+    await page.getByRole('menuitem', { name: 'Kassen-Einstellungen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Kassen-Einstellungen' });
+    const minimum = dialog.getByRole('textbox', { name: 'Mindestbestand (€)' });
+    await minimum.fill('50');
+    await uebergaengeAusklingenLassen(page);
+    const vorher = (await dialog.boundingBox())!;
+    // Die Meldungen sollen waehrend der Messung nicht ablaufen.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    const meldungen = page.getByRole('region', { name: 'Meldungen' });
+    const schliessen = meldungen.getByRole('button', { name: 'Meldung schließen' });
+    for (let i = 1; i <= 4; i++) {
+        await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+        await expect(schliessen).toHaveCount(i);
+    }
+    const rahmen = (await meldungen.boundingBox())!;
+    const nachher = (await dialog.boundingBox())!;
+    expect(rahmen.y).toBe(16);
+    expect(rahmen.x + rahmen.width).toBe(page.viewportSize()!.width - 16);
+    expect(rahmen.height).toBeLessThanOrEqual(Math.min(page.viewportSize()!.height * 0.25, 192));
+    expect(await meldungen.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    expect(Math.abs(nachher.y - vorher.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(nachher.height - vorher.height)).toBeLessThanOrEqual(1);
+
+    await dialog.getByRole('button', { name: 'Fenster schließen', exact: true }).focus();
+    await page.keyboard.press('Tab');
+    await expect(meldungen).toBeFocused();
+    await designPruefung(page, info, 'task10-kasseneinstellung');
+    while (await schliessen.count()) await schliessen.last().click();
+    await expect(meldungen).toBeHidden();
+    await expect(minimum).toHaveValue('50');
+    await expect(dialog).toBeVisible();
 });

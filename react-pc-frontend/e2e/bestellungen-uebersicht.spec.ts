@@ -222,7 +222,7 @@ test.describe('Bestellungen – Übersicht', () => {
 
         await expect(page.getByRole('tab', { name: /^Angebote\s*1$/ })).toBeVisible(); // nur frische
         await expect(page.getByRole('tab', { name: /^Bestellt\s*3$/ })).toBeVisible();
-        await expect(page.getByRole('tab', { name: /^Rechnung zuordnen\s*2$/ })).toBeVisible();
+        await expect(page.getByRole('tab', { name: /^Kosten zuordnen\s*2$/ })).toBeVisible();
         await expect(page.getByRole('tab', { name: /^Vergangene$/ })).toBeVisible();
         await expect(page.getByText('Bestellt oder geliefert, die Rechnung fehlt noch.')).toBeVisible();
         await keinHorizontalerUeberlauf(page);
@@ -232,7 +232,7 @@ test.describe('Bestellungen – Übersicht', () => {
         // Die Karte liegt in einem anderen Tab; die Suche zeigt sie trotzdem und sagt, wo sie steht
         const laufend = page.getByRole('region', { name: 'Laufend' });
         await expect(laufend.getByRole('heading', { level: 2 })).toHaveText('Laufend (1)');
-        await expect(karteVon(laufend, 'Erika Musterfrau KG')).toContainText('Rechnung zuordnen');
+        await expect(karteVon(laufend, 'Erika Musterfrau KG')).toContainText('Kosten zuordnen');
         await expect(page.getByRole('region', { name: 'Vergangene' }).getByText('Keine vergangene Bestellung passt.')).toBeVisible();
         await designPruefung(page, testInfo, 'bestellungen-suche');
 
@@ -433,7 +433,7 @@ test.describe('Bestellungen – Übersicht', () => {
         const mitschrift = neu();
         await stubApi(page, mitschrift);
         await oeffne(page);
-        await page.getByRole('tab', { name: /^Rechnung zuordnen/ }).click();
+        await page.getByRole('tab', { name: /^Kosten zuordnen/ }).click();
 
         const karte = karteVon(page, 'Beispiel AG');
         const belege = karte.getByRole('group', { name: 'Belege der Bestellung' });
@@ -556,11 +556,11 @@ test.describe('Bestellungen – Übersicht', () => {
         await expect(page.getByRole('dialog')).toHaveCount(0);
     });
 
-    test('Dokument hinzufügen steht auch bei „Rechnung zuordnen“ und „Vergangene“, nicht bei Angeboten', async ({ page }) => {
+    test('Dokument hinzufügen steht auch bei „Kosten zuordnen“ und „Vergangene“, nicht bei Angeboten', async ({ page }) => {
         await stubApi(page, neu());
         await oeffne(page);
         const eintrag = page.getByRole('menuitem', { name: 'Dokument hinzufügen' });
-        for (const [tab, lieferant, anzahl] of [[/^Rechnung zuordnen/, 'Beispiel AG', 1], [/^Vergangene/, 'Muster Stahlhandel GmbH', 1], [/^Angebote/, 'Max Mustermann GmbH', 0]] as const) {
+        for (const [tab, lieferant, anzahl] of [[/^Kosten zuordnen/, 'Beispiel AG', 1], [/^Vergangene/, 'Muster Stahlhandel GmbH', 1], [/^Angebote/, 'Max Mustermann GmbH', 0]] as const) {
             await page.getByRole('tab', { name: tab }).click();
             await karteVon(page, lieferant).getByRole('button', { name: `Weitere Aktionen für ${lieferant}` }).click();
             await expect(page.getByRole('menu')).toBeVisible();

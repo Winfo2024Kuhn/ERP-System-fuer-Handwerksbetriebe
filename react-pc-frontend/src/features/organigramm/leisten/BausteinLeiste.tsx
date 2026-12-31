@@ -58,7 +58,7 @@ export const BausteinLeiste = memo(function BausteinLeiste({ bausteine, karten, 
         </button>
       </div>
       <div className="relative px-4 pb-2">
-        <Search className="pointer-events-none absolute left-7 top-2.5 h-4 w-4 text-slate-400" aria-hidden="true" />
+        <Search className="pointer-events-none absolute left-7 top-2.5 max-sm:top-3.5 h-4 w-4 text-slate-400" aria-hidden="true" />
         <Input type="search" value={suche} onChange={(e) => { setSuche(e.target.value); setBeiSucheZu([]); }} placeholder="Suchen" aria-label="Bausteine suchen" className="h-9 pl-9" />
       </div>
       <p className="px-4 pb-2 text-xs text-slate-500">Aufs Blatt ziehen oder anklicken.</p>

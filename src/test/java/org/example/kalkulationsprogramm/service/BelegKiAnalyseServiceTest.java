@@ -13,6 +13,7 @@ import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
 import org.example.kalkulationsprogramm.service.beleg.BelegKette;
+import org.example.kalkulationsprogramm.service.beleg.BelegTestBau;
 import org.example.kalkulationsprogramm.service.beleg.DoppelSuche;
 import org.example.kalkulationsprogramm.service.beleg.BelegKostenUmzug;
 import org.example.kalkulationsprogramm.service.beleg.ScanDokumentAnlage;
@@ -95,13 +96,16 @@ class BelegKiAnalyseServiceTest {
                 org.mockito.Mockito.mock(org.example.kalkulationsprogramm.service.scan.LieferantVorschlaege.class)));
         // Echte zentrale Zuordnung mit den Mocks: So prüfen die Tests weiter, was
         // beim Scannen tatsächlich gespeichert wird.
-        setField("belegKette", new BelegKette(lieferantDokumentRepository, new DoppelSuche(lieferantGeschaeftsdokumentRepository),
+        setField("belegKette", new BelegKette(lieferantDokumentRepository, new DoppelSuche(lieferantGeschaeftsdokumentRepository,
+                org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.BelegRepository.class)),
                 new ScanDokumentAnlage(lieferantDokumentRepository, lieferantGeschaeftsdokumentRepository,
                         org.mockito.Mockito.mock(LieferantVorauskasseAutoAssigner.class),
                         org.mockito.Mockito.mock(org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern.class),
-                        org.mockito.Mockito.mock(org.example.kalkulationsprogramm.service.wareneingang.LieferscheinPositionen.class), objectMapper),
+                        org.mockito.Mockito.mock(org.example.kalkulationsprogramm.service.wareneingang.LieferscheinPositionen.class), BelegTestBau.zahlstand()),
+                BelegTestBau.zahlstand(),
                 org.mockito.Mockito.mock(ScanDokumentEntfernung.class), org.mockito.Mockito.mock(ScanDokumentSperren.class),
                 org.mockito.Mockito.mock(BelegKostenUmzug.class),
+                org.mockito.Mockito.mock(org.example.kalkulationsprogramm.service.beleg.DoppelZahlung.class),
                 org.mockito.Mockito.mock(BelegZuordnungService.class), auditService));
     }
 
@@ -115,7 +119,7 @@ class BelegKiAnalyseServiceTest {
     @DisplayName("RECHNUNG + Lieferant gesetzt -> LD + LGD werden angelegt")
     void rechnungMitLieferant_erzeugtEingangsrechnung() {
         Lieferanten lief = lieferant(42L, "Aral Tankstelle");
-        Beleg beleg = beleg(7L, lief);
+        Beleg beleg = geprueft(beleg(7L, lief));
 
         given(belegRepository.findById(7L)).willReturn(Optional.of(beleg));
         given(dokumentAnalyseService.analyzeFile(any(), anyString()))
@@ -166,7 +170,7 @@ class BelegKiAnalyseServiceTest {
     @DisplayName("KASSENBON (SONSTIG) mit Lieferant -> steht als Rechnung in der Kette")
     void sonstig_wirdRechnung() {
         Lieferanten lief = lieferant(42L, "Aral Tankstelle");
-        Beleg beleg = beleg(7L, lief);
+        Beleg beleg = geprueft(beleg(7L, lief));
 
         given(belegRepository.findById(7L)).willReturn(Optional.of(beleg));
         given(dokumentAnalyseService.analyzeFile(any(), anyString()))
@@ -180,6 +184,21 @@ class BelegKiAnalyseServiceTest {
         assertThat(neu.getValue().getTyp()).isEqualTo(LieferantDokumentTyp.RECHNUNG);
         // Am Beleg bleibt stehen, was die KI erkannt hat.
         assertThat(beleg.getDokumentTyp()).isEqualTo(LieferantDokumentTyp.SONSTIG);
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(value = LieferantDokumentTyp.class,
+            names = {"RECHNUNG", "GUTSCHRIFT", "BELEG", "SONSTIG"})
+    @DisplayName("Ungeprüfte Rechnung oder Kassenbon mit Lieferant -> noch kein Lieferanten-Dokument")
+    void ungeprueft_nochKeinDokument(LieferantDokumentTyp art) {
+        Beleg beleg = beleg(7L, lieferant(42L, "Musterbetrieb GmbH"));
+        given(belegRepository.findById(7L)).willReturn(Optional.of(beleg));
+        given(dokumentAnalyseService.analyzeFile(any(), anyString())).willReturn(analyzeResponseTyp(art, "RE-1"));
+
+        service.analysiereBelegAsync(7L);
+
+        assertThat(beleg.getDokumentTyp()).isEqualTo(art);
+        verify(lieferantDokumentRepository, never()).save(any());
     }
 
     @Test
@@ -446,7 +465,7 @@ class BelegKiAnalyseServiceTest {
     })
     @DisplayName("Eingangsrechnung nutzt KI-Zahlungsart oder expliziten Bezahlt-Hinweis fuer den Zahlungsstatus")
     void eingangsrechnung_leitetBereitsGezahltAb(String kiCode, Boolean bezahltHinweis, boolean erwartet) {
-        Beleg beleg = beleg(7L, lieferant(42L, "Musterbetrieb GmbH"));
+        Beleg beleg = geprueft(beleg(7L, lieferant(42L, "Musterbetrieb GmbH")));
         given(lieferantDokumentRepository.save(any(LieferantDokument.class)))
                 .willAnswer(inv -> inv.getArgument(0));
         analysiere(beleg, LieferantDokumentDto.AnalyzeResponse.builder()
@@ -469,7 +488,7 @@ class BelegKiAnalyseServiceTest {
     @CsvSource({"0.19, 19", "0.07, 7", "0.107, 10.7", "19, 19", "0, 0"})
     @DisplayName("MwSt-Satz der KI (Anteil) steht am Beleg in Prozent, an der Eingangsrechnung als Anteil")
     void mwstSatz_amBelegInProzent(String kiSatz, String prozent) {
-        Beleg beleg = beleg(7L, lieferant(42L, "Musterbetrieb GmbH"));
+        Beleg beleg = geprueft(beleg(7L, lieferant(42L, "Musterbetrieb GmbH")));
         given(lieferantDokumentRepository.save(any(LieferantDokument.class)))
                 .willAnswer(inv -> inv.getArgument(0));
 
@@ -547,5 +566,11 @@ class BelegKiAnalyseServiceTest {
                 .betragBrutto(new BigDecimal("123.45"))
                 .aiConfidence(0.95)
                 .build();
+    }
+
+    /** Eine Rechnung kommt erst nach dem Prüfen in die Kette. */
+    private static Beleg geprueft(Beleg beleg) {
+        beleg.setStatus(org.example.kalkulationsprogramm.domain.BelegStatus.VALIDIERT);
+        return beleg;
     }
 }

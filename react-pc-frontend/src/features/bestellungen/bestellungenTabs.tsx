@@ -39,8 +39,8 @@ export const OFFENE_TABS: Record<OffenerTab, OffenerTabAngaben> = {
         erklaerung: 'Bestellt oder geliefert, die Rechnung fehlt noch.', info: <LieferterminInfo />, leer: 'Keine laufenden Bestellungen.',
     },
     zuordnen: {
-        label: 'Rechnung zuordnen', icon: <CheckCircle className="h-4 w-4" aria-hidden="true" />, gruppe: 'abgeschlossen', zaehler: 'abgeschlossen',
-        erklaerung: 'Rechnung oder Gutschrift ist da. Ordne sie einem Projekt oder einer Kostenstelle zu.', leer: 'Keine Rechnung zum Zuordnen.',
+        label: 'Kosten zuordnen', icon: <CheckCircle className="h-4 w-4" aria-hidden="true" />, gruppe: 'abgeschlossen', zaehler: 'abgeschlossen',
+        erklaerung: 'Die Rechnung oder der Bon ist da. Ordne die Kosten einem Projekt oder einer Kostenstelle zu.', leer: 'Keine Rechnung zu einer Bestellung wartet.',
     },
 };
 export const OFFENE_TAB_FOLGE = Object.keys(OFFENE_TABS) as OffenerTab[];
@@ -54,14 +54,15 @@ export const TAB_NAME: Record<KartenOrt, string> = {
 
 export const istBestellTab = (wert: string | null): wert is BestellTab => wert !== null && (wert === 'wareneingang' || Object.hasOwn(TAB_NAME, wert));
 
-/** Einträge der Tab-Leiste: links die Arbeit mit Zahl, rechts abgesetzt „Vergangene“ ohne Zahl. `lieferungen` zählt, was im Wareneingang zu tun ist. */
-export function tabLeiste(gesamt: GruppenGesamt | null, lieferungen: number | undefined): ReiterEintrag<BestellTab>[] {
+/** Einträge der Tab-Leiste: links die Arbeit mit Zahl, rechts abgesetzt „Vergangene“ ohne Zahl. `lieferungen` zählt, was im Wareneingang zu tun ist, `belege` kommt unter „Kosten zuordnen“ dazu. */
+export function tabLeiste(gesamt: GruppenGesamt | null, lieferungen: number | undefined, belege = 0): ReiterEintrag<BestellTab>[] {
     const offen = (id: OffenerTab): ReiterEintrag<BestellTab> => ({ id, label: OFFENE_TABS[id].label, icon: OFFENE_TABS[id].icon, anzahl: gesamt?.[OFFENE_TABS[id].zaehler] });
+    const zuordnen = offen('zuordnen');
     return [
         offen('angebote'),
         offen('bestellt'),
         { id: 'wareneingang', label: 'Wareneingang', icon: <Truck className="h-4 w-4" aria-hidden="true" />, anzahl: lieferungen },
-        offen('zuordnen'),
+        zuordnen.anzahl === undefined ? zuordnen : { ...zuordnen, anzahl: zuordnen.anzahl + belege },
         { id: 'vergangene', label: TAB_NAME.vergangene, icon: <Archive className="h-4 w-4" aria-hidden="true" />, rechts: true },
     ];
 }

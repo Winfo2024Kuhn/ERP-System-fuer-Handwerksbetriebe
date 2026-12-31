@@ -28,6 +28,7 @@ final class KostenstellenFuerExport {
     static Map<Long, List<BelegKostenstellenAnteil>> aufteilung(List<Beleg> belege,
             List<BelegKostenstellenAnteil> amBeleg, Map<Long, LieferantDokument> dokumente) {
         Map<Long, List<BelegKostenstellenAnteil>> ergebnis = new HashMap<>(amBeleg.stream()
+                .filter(a -> a.getKostenstelle() != null)
                 .collect(Collectors.groupingBy(a -> a.getBeleg().getId())));
         for (Beleg beleg : belege) {
             LieferantDokument dokument = dokumente.get(beleg.getId());

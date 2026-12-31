@@ -7,7 +7,7 @@ import org.example.kalkulationsprogramm.domain.BelegStatus;
 import org.example.kalkulationsprogramm.domain.FrontendUserProfile;
 import org.example.kalkulationsprogramm.domain.Kostenstelle;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
-import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
+import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.dto.Bestellung.BelegZuordnungDto;
 import org.example.kalkulationsprogramm.dto.Bestellung.GeschaeftsdatenDto;
@@ -16,10 +16,9 @@ import org.example.kalkulationsprogramm.dto.Bestellung.ZuordnungDto;
 import org.example.kalkulationsprogramm.dto.Seite;
 import org.example.kalkulationsprogramm.repository.BelegKostenstellenAnteilRepository;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
-import org.example.kalkulationsprogramm.repository.KostenstelleRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.service.BelegAuditService;
-import org.example.kalkulationsprogramm.service.LieferantDokumentZuordnungService;
+import org.example.kalkulationsprogramm.util.ProjektKennzeichen;
 import org.example.kalkulationsprogramm.util.MwstSatz;
 import org.example.kalkulationsprogramm.util.SeitenAnfrage;
 import org.springframework.data.domain.Page;
@@ -30,15 +29,15 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 /**
- * „Belegkosten zuordnen“: Belege ohne Lieferanten-Dokument (Parkschein, Porto) bekommen ihre Kostenstelle direkt am
- * Beleg. Belege mit Lieferant stehen in der Bestellkette ({@link BelegKette}) und werden dort zugeordnet.
+ * „Kosten zuordnen“ unter Bestellungen: Belege ohne Lieferanten-Dokument (Kassenbon, Parkschein) bekommen Projekte und
+ * Kostenstellen direkt am Beleg. Eine Rechnung kommt erst nach dem Prüfen dran ({@link BelegPlatz#istUngepruefteRechnung}):
+ * Dann steht sie in der Bestellkette ({@link BelegKette}) und wird dort zugeordnet. Was schon am Beleg stand, zieht mit
+ * um ({@link BelegKostenUmzug}).
  */
 @Service
 @RequiredArgsConstructor
@@ -48,7 +47,7 @@ public class BelegkostenZuordnung {
 
     private final BelegRepository belege;
     private final BelegKostenstellenAnteilRepository anteilRepository;
-    private final KostenstelleRepository kostenstellen;
+    private final BelegAnteilWunsch wuensche;
     private final LieferantDokumentRepository dokumente;
     private final DoppelSuche doppel;
     private final BelegAuditService auditService;
@@ -78,6 +77,8 @@ public class BelegkostenZuordnung {
                 dto.lieferantName = beleg.getLieferant().getLieferantenname();
             }
             dto.vorschlagKostenstelle = vorschlag.fuer(beleg);
+            dto.bar = BelegPlatz.istBar(beleg);
+            dto.kassenbon = BelegPlatz.istKassenbon(beleg);
             return dto;
         });
     }
@@ -103,11 +104,10 @@ public class BelegkostenZuordnung {
             throw konflikt("Dieser Beleg wurde verworfen und trägt keine Kosten mehr.");
         }
         Optional<LieferantDokument> dokument = dokumente.findByBelegId(beleg.getId());
-        if (dokument.isEmpty() && doppel.istDoppel(beleg)) {
+        if (dokument.isEmpty() && doppel.finde(beleg).filter(BelegDokumente::traegtKosten).isPresent()) {
             throw konflikt("Diese Rechnung gibt es bei diesem Lieferanten schon. Ordne sie unter Bestellungen zu.");
         }
-        // Ein Lieferschein aus dem Scanner trägt selbst keine Kosten, sie zählen weiter am Beleg.
-        if (dokument.filter(d -> d.getTyp() != LieferantDokumentTyp.LIEFERSCHEIN).isPresent()) {
+        if (dokument.filter(BelegDokumente::traegtKosten).isPresent()) {
             throw konflikt("Dieser Beleg steht inzwischen unter Bestellungen. Ordne ihn dort zu.");
         }
     }
@@ -117,7 +117,7 @@ public class BelegkostenZuordnung {
     }
 
     /**
-     * Ersetzt alle Kostenstellen des Belegs.
+     * Ersetzt alle Projekte und Kostenstellen des Belegs.
      *
      * @return Anzahl gespeicherter Zuordnungen
      * @throws IllegalArgumentException mit einer Meldung für den Nutzer
@@ -129,15 +129,19 @@ public class BelegkostenZuordnung {
         Beleg beleg = belege.findByIdZumAendern(belegId)
                 .orElseThrow(() -> new IllegalArgumentException("Beleg nicht gefunden"));
         if (!beleg.istKostenrelevant()) {
-            throw new IllegalArgumentException("Dieser Kassenvorgang kann keiner Kostenstelle zugeordnet werden");
+            throw new IllegalArgumentException("Dieser Kassenvorgang trägt keine Kosten.");
         }
         pruefeKostenZaehlenHier(beleg);
+        if (BelegPlatz.istUngepruefteRechnung(beleg)) {
+            throw new IllegalArgumentException(BelegPlatz.istBar(beleg) ? "Prüf die Rechnung zuerst in der Kasse."
+                    : "Prüf die Rechnung zuerst unter Belege.");
+        }
         BigDecimal netto = beleg.getBuchungsbetragNetto();
-        List<Anteil> anteile = geprueft(gewuenscht, netto);
+        List<BelegAnteilWunsch.Anteil> anteile = wuensche.geprueft(gewuenscht, beleg);
         anteilRepository.deleteByBelegId(beleg.getId());
 
-        Anteil erster = anteile.get(0);
-        if (anteile.size() == 1 && erster.istAlles(netto)) {
+        BelegAnteilWunsch.Anteil erster = anteile.get(0);
+        if (anteile.size() == 1 && erster.istAllesAufEinerKostenstelle(netto)) {
             beleg.setKostenstelle(erster.kostenstelle());
             belege.save(beleg);
             // Auch die Kostenstelle ist Kontierung und damit protokollpflichtig. Sie bleibt nach der
@@ -148,67 +152,13 @@ public class BelegkostenZuordnung {
         }
         beleg.setKostenstelle(null);
         belege.save(beleg);
-        int startJahr = (beleg.getBelegDatum() != null ? beleg.getBelegDatum() : LocalDate.now()).getYear();
         anteilRepository.saveAll(anteile.stream()
-                .map(a -> a.amBeleg(beleg, startJahr, zugeordnetVon)).toList());
+                .map(a -> a.amBeleg(beleg, zugeordnetVon)).toList());
         auditService.protokolliereAenderung(beleg, null,
-                "Kostenstellen-Aufteilung neu gesetzt (" + anteile.size() + " Anteile)", null);
+                anteile.size() == 1 && erster.projekt() != null
+                        ? "Projekt zugeordnet: " + erster.projekt().getBauvorhaben()
+                        : "Aufteilung der Kosten neu gesetzt (" + anteile.size() + " Anteile)", null);
         return anteile.size();
-    }
-
-    private List<Anteil> geprueft(List<ProjektAnteil> gewuenscht, BigDecimal netto) {
-        if (gewuenscht == null || gewuenscht.isEmpty()) {
-            throw new IllegalArgumentException("Keine Kostenstellen-Zuordnung angegeben");
-        }
-        List<Anteil> anteile = new ArrayList<>();
-        BigDecimal prozentSumme = BigDecimal.ZERO;
-        BigDecimal betragSumme = BigDecimal.ZERO;
-        for (ProjektAnteil wunsch : gewuenscht) {
-            Anteil anteil = geprueft(wunsch);
-            anteile.add(anteil);
-            if (anteil.prozent() != null) {
-                prozentSumme = prozentSumme.add(anteil.prozent());
-            } else {
-                betragSumme = betragSumme.add(anteil.betrag());
-            }
-        }
-        if (prozentSumme.compareTo(HUNDERT) > 0) {
-            throw new IllegalArgumentException("Summe der Prozent-Anteile darf 100% nicht überschreiten");
-        }
-        if (netto != null && betragSumme.compareTo(netto) > 0) {
-            throw new IllegalArgumentException("Summe der Beträge darf den Belegbetrag nicht überschreiten");
-        }
-        return anteile;
-    }
-
-    private Anteil geprueft(ProjektAnteil wunsch) {
-        if (wunsch == null || wunsch.projektId == null && wunsch.kostenstelleId == null) {
-            throw new IllegalArgumentException("Kostenstelle fehlt");
-        }
-        if (wunsch.projektId != null) {
-            throw new IllegalArgumentException(
-                    "Belege ohne E-Mail-Import können nur Kostenstellen zugeordnet werden");
-        }
-        Kostenstelle kostenstelle = kostenstellen.findById(wunsch.kostenstelleId).orElseThrow(
-                () -> new IllegalArgumentException("Kostenstelle nicht gefunden: " + wunsch.kostenstelleId));
-        if (wunsch.prozentanteil != null && wunsch.betrag != null) {
-            throw new IllegalArgumentException("Nur Prozent oder Betrag angeben");
-        }
-        if (wunsch.prozentanteil == null && wunsch.betrag == null) {
-            throw new IllegalArgumentException("Prozent oder Betrag fehlt");
-        }
-        if (wunsch.prozentanteil != null
-                && (wunsch.prozentanteil.signum() < 0 || wunsch.prozentanteil.compareTo(HUNDERT) > 0)) {
-            throw new IllegalArgumentException("Prozent muss zwischen 0 und 100 liegen");
-        }
-        if (wunsch.betrag != null && wunsch.betrag.signum() <= 0) {
-            throw new IllegalArgumentException("Betrag muss größer als 0 sein");
-        }
-        Integer jahre = LieferantDokumentZuordnungService.normalisiereStreckungJahre(wunsch.streckungJahre);
-        if (jahre == null) {
-            throw new IllegalArgumentException("Streckung darf höchstens 20 Jahre betragen");
-        }
-        return new Anteil(kostenstelle, wunsch.prozentanteil, wunsch.betrag, wunsch.beschreibung, jahre);
     }
 
     private static BelegZuordnungDto zeile(Beleg beleg, BelegDto.VorschlagDto vorschlag) {
@@ -224,11 +174,22 @@ public class BelegkostenZuordnung {
         dto.mimeType = beleg.getMimeType();
         dto.pdfUrl = "/api/buchhaltung/belege/" + beleg.getId() + "/datei";
         dto.vorschlagKostenstelle = vorschlag;
+        dto.bar = BelegPlatz.istBar(beleg);
+        dto.kassenbon = BelegPlatz.istKassenbon(beleg);
         return dto;
     }
 
     private static ZuordnungDto ausAnteil(BelegKostenstellenAnteil a) {
-        ZuordnungDto dto = ausBeleg(a.getBeleg(), a.getKostenstelle());
+        ZuordnungDto dto = ausBeleg(a.getBeleg());
+        Projekt projekt = a.getProjekt();
+        if (projekt != null) {
+            dto.projektId = projekt.getId();
+            dto.projektName = projekt.getBauvorhaben();
+            dto.projektAuftragsnummer = ProjektKennzeichen.auftragsnummer(projekt);
+            dto.projektKunde = ProjektKennzeichen.kunde(projekt);
+        } else {
+            setzeKostenstelle(dto, a.getKostenstelle());
+        }
         dto.id = a.getId();
         dto.quelle = "BELEG_SPLIT";
         dto.betrag = a.getBerechneterBetrag();
@@ -243,7 +204,8 @@ public class BelegkostenZuordnung {
     }
 
     private static ZuordnungDto ausDirekterKostenstelle(Beleg beleg) {
-        ZuordnungDto dto = ausBeleg(beleg, beleg.getKostenstelle());
+        ZuordnungDto dto = ausBeleg(beleg);
+        setzeKostenstelle(dto, beleg.getKostenstelle());
         dto.id = beleg.getId();
         dto.quelle = "BELEG_DIREKT";
         dto.betrag = beleg.getBuchungsbetragNetto();
@@ -256,45 +218,17 @@ public class BelegkostenZuordnung {
         return dto;
     }
 
-    private static ZuordnungDto ausBeleg(Beleg beleg, Kostenstelle kostenstelle) {
-        ZuordnungDto dto = new ZuordnungDto();
-        dto.belegId = beleg.getId();
+    private static void setzeKostenstelle(ZuordnungDto dto, Kostenstelle kostenstelle) {
         dto.kostenstelleId = kostenstelle.getId();
         dto.kostenstelleName = kostenstelle.getBezeichnung();
+    }
+
+    private static ZuordnungDto ausBeleg(Beleg beleg) {
+        ZuordnungDto dto = new ZuordnungDto();
+        dto.belegId = beleg.getId();
         dto.lieferantName = beleg.getLieferant() != null ? beleg.getLieferant().getLieferantenname() : null;
         dto.bestellnummer = beleg.getBelegNummer();
         dto.dokumentDatum = beleg.getBelegDatum();
         return dto;
-    }
-
-    /** Geprüfter Anteil: entweder Prozent oder Betrag. */
-    private record Anteil(Kostenstelle kostenstelle, BigDecimal prozent, BigDecimal betrag, String beschreibung,
-                          int streckungJahre) {
-
-        /**
-         * Trägt eine Kostenstelle den ganzen Beleg, steht sie direkt am Beleg. Eine Streckung über Jahre braucht
-         * einen eigenen Anteil.
-         */
-        boolean istAlles(BigDecimal netto) {
-            return streckungJahre <= 1 && (prozent != null ? prozent.compareTo(HUNDERT) == 0
-                    : netto != null && betrag.compareTo(netto) == 0);
-        }
-
-        BelegKostenstellenAnteil amBeleg(Beleg beleg, int startJahr, FrontendUserProfile zugeordnetVon) {
-            BelegKostenstellenAnteil anteil = new BelegKostenstellenAnteil();
-            anteil.setBeleg(beleg);
-            anteil.setKostenstelle(kostenstelle);
-            anteil.setBeschreibung(beschreibung);
-            anteil.setZugeordnetVon(zugeordnetVon);
-            anteil.setStreckungStartJahr(startJahr);
-            anteil.setStreckungJahre(streckungJahre);
-            if (prozent != null) {
-                anteil.setProzent(prozent.intValue());
-            } else {
-                anteil.setAbsoluterBetrag(betrag);
-            }
-            anteil.berechneAnteil(beleg.getBuchungsbetragNetto(), beleg.getBuchungsbetragBrutto());
-            return anteil;
-        }
     }
 }

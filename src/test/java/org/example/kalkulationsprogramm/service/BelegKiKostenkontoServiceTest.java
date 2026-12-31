@@ -277,7 +277,7 @@ class BelegKiKostenkontoServiceTest {
         BelegKiKostenkontoService svc = service();
         Sachkonto konto = sachkonto(7L, "Fahrzeugkosten", true);
         Mockito.when(sachkontoRepository.findById(7L)).thenReturn(Optional.of(konto));
-        Beleg beleg = new Beleg();
+        Beleg beleg = barBeleg();
         beleg.setKiKostenkontoHinweis("Veralteter Hinweis");
 
         svc.wendeErgebnisAn(beleg, new BelegKiKostenkontoService.AgentErgebnis(
@@ -436,7 +436,7 @@ class BelegKiKostenkontoServiceTest {
         Sachkonto konto = sachkonto(7L, "Fahrzeugkosten", true);
         Mockito.when(sachkontoRepository.findById(7L)).thenReturn(Optional.of(konto));
 
-        Beleg beleg = new Beleg();
+        Beleg beleg = barBeleg();
         svc.wendeErgebnisAn(beleg, new BelegKiKostenkontoService.AgentErgebnis(
                 null, 7L, new BigDecimal("0.97"), "Tankquittung an Esso"));
 
@@ -564,5 +564,26 @@ class BelegKiKostenkontoServiceTest {
         Mockito.verify(kostenstelleRepository, Mockito.never()).findByAktivTrueOrderBySortierungAsc();
         assertThat(beleg.getKiKostenkontoHinweis()).isNotEqualTo("Die KI konnte sich nicht entscheiden. Bitte von Hand wählen.");
         assertKeineZuordnung(beleg);
+    }
+
+    /** Ein Konto braucht nur, was ins Kassenbuch kommt; unter „Belege“ fragt niemand danach. */
+    @Test
+    void nichtBar_sachkontoBleibtNurVorschlag() {
+        BelegKiKostenkontoService svc = service();
+        Mockito.lenient().when(sachkontoRepository.findById(7L))
+                .thenReturn(Optional.of(sachkonto(7L, "Fahrzeugkosten", true)));
+        Beleg beleg = new Beleg();
+        beleg.setBelegKategorie(org.example.kalkulationsprogramm.domain.BelegKategorie.SONSTIGER_BELEG);
+
+        svc.wendeErgebnisAn(beleg, new BelegKiKostenkontoService.AgentErgebnis(
+                null, 7L, new BigDecimal("0.99"), "Tankquittung"));
+
+        assertThat(beleg.getSachkonto()).isNull();
+    }
+
+    private static Beleg barBeleg() {
+        Beleg beleg = new Beleg();
+        beleg.setBelegKategorie(org.example.kalkulationsprogramm.domain.BelegKategorie.KASSE_AUSGABE);
+        return beleg;
     }
 }

@@ -512,18 +512,21 @@ Belege für Kasse und Buchhaltung (Quittungen, Bons, per Handy gescannte Rechnun
 - `gespeicherterDateiname` muss für alle echten Belege gesetzt sein
 - Nur reine Umbuchungen (`istUmbuchung = true`) dürfen ohne Bilddatei existieren
 - Original-Dateien werden im konfigurierten Upload-Verzeichnis archiviert
+- Spätere Anhänge (`BelegAnhang`, z. B. das Foto der unterschriebenen Lohnquittung) kommen nur dazu, auch nach der Festschreibung: eigener Fingerabdruck, Eintrag im Protokoll, kein Löschen. Die Belegdatei selbst wird nie ersetzt
 
-Lieferantenrechnungen, Lieferscheine usw., die per E-Mail oder Upload eingehen, liegen als `LieferantDokument` mit der Originaldatei vor (siehe `DOKUMENTEN_LIFECYCLE.md`, Abschnitt 2). Hat ein gescannter Beleg einen Lieferanten, verweist das Lieferanten-Dokument auf den zugehörigen `Beleg`; der Beleg und seine Datei bleiben auch dann erhalten, wenn das Dokument wieder entfernt wird.
+**Keine Buchung ohne Vorgang.** Das Programm bucht nichts von selbst in die Kasse. An das Ehegattengehalt erinnert es nur; ins Kassenbuch kommt es erst, wenn jemand die Übergabe mit dem tatsächlichen Datum bestätigt (V491).
+
+Lieferantenrechnungen, Lieferscheine usw., die per E-Mail oder Upload eingehen, liegen als `LieferantDokument` mit der Originaldatei vor (siehe `DOKUMENTEN_LIFECYCLE.md`, Abschnitt 2). Aus einem gescannten Beleg mit Lieferant entsteht ein Lieferanten-Dokument, das auf ihn verweist (Rechnungen erst nach dem Prüfen, Kassenbons nie); der Beleg und seine Datei bleiben auch dann erhalten, wenn das Dokument wieder entfernt wird.
 
 ### 11.2 KI-gestützte Vorerfassung (Status: Vorsortierung, nicht Buchung)
 
-Belege durchlaufen nach dem Upload einen KI-Analyse-Workflow (`BelegKiAnalyseStatus`: PENDING, LAEUFT, DONE, FAILED), der Vorschläge für Lieferant, Art, Sachkonto und Kostenstelle liefert. Die Kostenstelle speichert nur ein Mensch, das Sachkonto trägt die KI bei hoher Sicherheit selbst ein. Lieferanten-Dokumente werden ebenso vorausgelesen (ZUGFeRD → XML → KI). **Wichtige Einordnung im Sinne der GoBD:**
+Belege durchlaufen nach dem Upload einen KI-Analyse-Workflow (`BelegKiAnalyseStatus`: PENDING, LAEUFT, DONE, FAILED), der Vorschläge für Lieferant, Art, Sachkonto und Kostenstelle liefert. Die Kostenstelle speichert nur ein Mensch, das Sachkonto trägt die KI bei hoher Sicherheit selbst ein, aber nur bei Bargeld. Lieferanten-Dokumente werden ebenso vorausgelesen (ZUGFeRD → XML → KI). **Wichtige Einordnung im Sinne der GoBD:**
 
 - Die KI-Klassifizierung ist eine **Vorsortierung als Komfort-Feature**, keine steuerliche Buchung.
 - Die endgültige Kontierung erfolgt beim Steuerberater in zertifizierter Buchhaltungssoftware.
 - Der Beleg selbst (Bild + Stammdaten) bleibt unverändert; nur Metadaten werden ergänzt.
 
-**Handy-Scans.** Scannt jemand eine Dokumentart, für die seine Abteilung kein Recht hat, wird der Beleg nicht angenommen: Status `VERWORFEN`, Kennzeichen `scan_ablehnung`. Datei und Beleg bleiben erhalten, das Verwerfen steht mit Grund im Protokoll (`BelegAudit`), ebenso ein späteres Wiederannehmen. Dass der Mitarbeiter die Meldung weggetippt hat, ist keine buchhalterische Änderung und wird nicht protokolliert. Lieferscheine, die mit Nummer beim Lieferanten abgelegt sind, erscheinen nicht in der Prüfliste „Neu“ und blockieren den Monatsabschluss nicht; bar bezahlte schon. Regeln: [DOKUMENTE_SCANNEN.md](DOKUMENTE_SCANNEN.md).
+**Handy-Scans.** Scannt jemand eine Dokumentart, für die seine Abteilung kein Recht hat, wird der Beleg nicht angenommen: Status `VERWORFEN`, Kennzeichen `scan_ablehnung`. Datei und Beleg bleiben erhalten, das Verwerfen steht mit Grund im Protokoll (`BelegAudit`), ebenso ein späteres Wiederannehmen. Dass der Mitarbeiter die Meldung weggetippt hat, ist keine buchhalterische Änderung und wird nicht protokolliert. Lieferscheine, die mit Nummer beim Lieferanten abgelegt sind, erscheinen nicht in den Prüflisten und blockieren den Monatsabschluss nicht; bar bezahlte schon. Regeln: [DOKUMENTE_SCANNEN.md](DOKUMENTE_SCANNEN.md).
 
 ### 11.3 Monatsexport für den Steuerberater
 

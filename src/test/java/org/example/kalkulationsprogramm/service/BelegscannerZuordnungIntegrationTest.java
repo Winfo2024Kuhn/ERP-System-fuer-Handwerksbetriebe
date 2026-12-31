@@ -28,6 +28,8 @@ class BelegscannerZuordnungIntegrationTest extends BelegKettenTestBasis {
         doReturn(kiRechnung()).when(analyseSpy).analyzeFile(any(), anyString());
 
         belegKiAnalyseService.analysiereBelegAsync(belegId);
+        assertThat(dokumentRepository.findByBelegId(belegId)).isEmpty();
+        aendern(belegId, r -> { });
 
         tx.executeWithoutResult(status -> {
             assertThat(belegRepository.findById(belegId).orElseThrow().getKiAnalyseStatus())
@@ -46,6 +48,8 @@ class BelegscannerZuordnungIntegrationTest extends BelegKettenTestBasis {
         doThrow(new IllegalStateException("Abgleich kaputt")).when(analyseSpy).performRelink(any());
 
         belegKiAnalyseService.analysiereBelegAsync(belegId);
+        assertThat(dokumentRepository.findByBelegId(belegId)).isEmpty();
+        aendern(belegId, r -> { });
 
         tx.executeWithoutResult(status -> {
             Beleg beleg = belegRepository.findById(belegId).orElseThrow();
@@ -75,6 +79,7 @@ class BelegscannerZuordnungIntegrationTest extends BelegKettenTestBasis {
         });
 
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
+        req.setStatus("VALIDIERT");
         req.setLieferantId(ids[0]);
         bearbeitung.aendern(belegId, req, null);
 
@@ -104,6 +109,7 @@ class BelegscannerZuordnungIntegrationTest extends BelegKettenTestBasis {
         satz.setMwstSatz(new BigDecimal("19"));
         bearbeitung.aendern(ohneLieferant, satz, null);
         BelegDto.UpdateRequest lieferant = new BelegDto.UpdateRequest();
+        lieferant.setStatus("VALIDIERT");
         lieferant.setLieferantId(ids[0]);
         bearbeitung.aendern(ohneLieferant, lieferant, null);
 
@@ -126,6 +132,7 @@ class BelegscannerZuordnungIntegrationTest extends BelegKettenTestBasis {
         belegKiAnalyseService.analysiereBelegAsync(belegId);
 
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();
+        req.setStatus("VALIDIERT");
         req.setLieferantId(ids[0]);
         req.setZahlungsstatus("OFFEN");
         bearbeitung.aendern(belegId, req, null);

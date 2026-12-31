@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import {
+    Eye,
     Briefcase,
     Calendar,
     Check,
@@ -87,7 +88,8 @@ import { AnfrageSearchModal } from '../components/AnfrageSearchModal';
 import { ArtikelSuche } from '../components/artikel/ArtikelSuche';
 import { artikelBezeichnung } from '../components/artikel/artikelBezeichnung';
 import { KettenLinie } from '../features/bestellungen/KettenLinie';
-import { alsKettenTyp, type KettenLinienDokument, type KettenVerbindung } from '../features/bestellungen/kettenLinieLogik';
+import { alsKettenTyp, type KettenLinienDokument } from '../features/bestellungen/kettenLinieLogik';
+import { bildTyp, istBeleg, zeilenSchluessel, type Eingangsrechnung } from '../features/projekt/eingangsrechnung';
 import { AnnahmeNachweisDetails } from '../features/freigabe/AnnahmeNachweisDetails';
 import { ladeFreigabeAudit, type FreigabeAuditDaten } from '../features/freigabe/freigabeAudit';
 
@@ -349,57 +351,10 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
     const [verlaufDokument, setVerlaufDokument] = useState<AusgangsGeschaeftsDokument | null>(null);
 
     // PDF Preview Modal State
-    const [pdfPreviewDoc, setPdfPreviewDoc] = useState<{ url: string; title: string } | null>(null);
+    const [pdfPreviewDoc, setPdfPreviewDoc] = useState<{ url: string; title: string; bild?: boolean; pdf?: boolean } | null>(null);
     const [zuordnungBearbeitenEr, setZuordnungBearbeitenEr] = useState<Eingangsrechnung | null>(null);
 
     // Eingangsrechnungen State
-    interface EingangsrechnungAnteil {
-        projektId?: number;
-        projektName?: string;
-        projektNummer?: string;
-        kostenstelleId?: number;
-        kostenstelleName?: string;
-        prozent?: number;
-        berechneterBetrag?: number;
-        beschreibung?: string;
-        zugeordnetVonName?: string;
-        zugeordnetAm?: string;
-    }
-    /** Ein Beleg der ganzen Lieferanten-Kette zur Eingangsrechnung (alle über Verknüpfungen erreichbaren). */
-    interface DokumentKetteRef {
-        id: number;
-        typ: string;
-        dokumentNummer?: string | null;
-        dokumentDatum?: string | null;
-        betragNetto?: number | null;
-        betragBrutto?: number | null;
-        /** Eingang im System – Ersatz, wenn kein Belegdatum erkannt wurde. */
-        eingangsDatum?: string | null;
-        dateiname?: string | null;
-        ausgeblendet?: boolean;
-        pdfUrl?: string | null;
-    }
-    interface Eingangsrechnung {
-        id: number;
-        dokumentId: number;
-        geschaeftsdokumentId: number;
-        dokumentNummer: string;
-        dateiname: string;
-        dokumentDatum: string;
-        gesamtbetrag: number;
-        prozent: number;
-        berechneterBetrag: number;
-        beschreibung: string;
-        lieferantId: number;
-        lieferantName: string;
-        pdfUrl: string;
-        zugeordnetVonName?: string;
-        zugeordnetAm?: string;
-        alleZuordnungen?: EingangsrechnungAnteil[];
-        dokumentenKette?: DokumentKetteRef[];
-        /** Verknüpfungen innerhalb der Kette (von = Nachfolger, zu = Vorgänger). */
-        dokumentenKetteVerbindungen?: KettenVerbindung[];
-    }
     const [eingangsrechnungen, setEingangsrechnungen] = useState<Eingangsrechnung[]>([]);
 
     // Eingangsrechnungen laden
@@ -1077,7 +1032,7 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
                 </DialogHeader>
                 <div className="space-y-4 py-4">
                     <div className="relative">
-                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-500" />
+                        <Search className="absolute left-2.5 top-2.5 max-sm:top-3.5 h-4 w-4 text-slate-500" />
                         <Input
                             placeholder="Suchen..."
                             className="pl-9"
@@ -2049,7 +2004,7 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
                                             ausgeblendet: kd.ausgeblendet === true,
                                             pdfUrl: kd.pdfUrl ?? null,
                                         }))
-                                        : er.pdfUrl
+                                        : er.pdfUrl && !istBeleg(er)
                                             ? [{ id: er.dokumentId ?? er.id, typ: 'RECHNUNG', dokumentNummer: er.dokumentNummer ?? null, dokumentDatum: er.dokumentDatum ?? null, betragBrutto: null, betragNetto: er.gesamtbetrag ?? null, dateiname: er.dateiname ?? null, pdfUrl: er.pdfUrl }]
                                             : [];
                                     const hasKette = ketteItems.length > 0;
@@ -2057,7 +2012,7 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
                                     const andereZuordnungen = alleZuordnungen.filter(z => z.projektId !== projekt.id);
                                     
                                     return (
-                                        <div key={er.id} className="bg-white rounded-xl border border-slate-200 hover:shadow-md transition-shadow overflow-hidden">
+                                        <div key={zeilenSchluessel(er)} className="bg-white rounded-xl border border-slate-200 hover:shadow-md transition-shadow overflow-hidden">
                                             {/* Dokumentenkette */}
                                             {hasKette && (
                                                 <div className="px-4 pt-3 pb-2 bg-slate-50 border-b border-slate-100">
@@ -2078,14 +2033,14 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
                                                     <div className="flex-1 min-w-0">
                                                         <div className="flex items-center gap-2 mb-1">
                                                             <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded border bg-emerald-50 text-emerald-700 border-emerald-200">
-                                                                EINGANGSRECHNUNG
+                                                                {istBeleg(er) ? 'BELEG' : 'EINGANGSRECHNUNG'}
                                                             </span>
                                                             {/* break-words statt truncate (Nacharbeit Abschnitt 4,
                                                                 Code-Review-Befund 4): der Lieferantenname aus der Spec
                                                                 ("Stahlhandel Beispiel GmbH und Co. KG") schnitt sonst ab,
                                                                 ohne title als Rueckfallweg. */}
                                                             <span className="font-semibold text-slate-900 break-words">
-                                                                {er.lieferantName || 'Unbekannter Lieferant'}
+                                                                {er.lieferantName || (istBeleg(er) ? 'Beleg ohne Lieferant' : 'Unbekannter Lieferant')}
                                                             </span>
                                                             {er.dokumentNummer && (
                                                                 <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded">
@@ -2104,7 +2059,7 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
                                                             {er.dokumentDatum && (
                                                                 <span>Datum: {new Date(er.dokumentDatum).toLocaleDateString('de-DE')}</span>
                                                             )}
-                                                            {er.prozent < 100 ? (
+                                                            {er.prozent != null && er.prozent < 100 ? (
                                                                 <span className="bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded">
                                                                     {er.prozent}% Anteil
                                                                 </span>
@@ -2119,13 +2074,22 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
                                                         <p className="text-lg font-bold text-slate-900">
                                                             {formatCurrency(er.berechneterBetrag)}
                                                         </p>
-                                                        {er.gesamtbetrag && er.prozent < 100 && (
+                                                        {er.gesamtbetrag != null && er.prozent != null && er.prozent < 100 && (
                                                             <p className="text-xs text-slate-400">
                                                                 von {formatCurrency(er.gesamtbetrag)}
                                                             </p>
                                                         )}
                                                         <div className="flex items-center gap-2 justify-end mt-2">
-                                                            {er.geschaeftsdokumentId && (
+                                                            {istBeleg(er) && er.pdfUrl && (
+                                                                <button
+                                                                    onClick={() => setPdfPreviewDoc({ url: er.pdfUrl!, title: er.dokumentNummer || er.dateiname || 'Beleg', bild: bildTyp(er.dateiname) != null, pdf: er.dateiname?.toLowerCase().endsWith('.pdf') })}
+                                                                    className="inline-flex items-center gap-1 text-xs text-rose-600 hover:text-rose-700"
+                                                                >
+                                                                    <Eye className="w-3 h-3" aria-hidden="true" />
+                                                                    Beleg ansehen
+                                                                </button>
+                                                            )}
+                                                            {(er.geschaeftsdokumentId || istBeleg(er)) && (
                                                                 <button
                                                                     onClick={() => setZuordnungBearbeitenEr(er)}
                                                                     className="inline-flex items-center gap-1 text-xs text-rose-600 hover:text-rose-700"
@@ -2841,9 +2805,11 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
             {/* DocumentEditor wird jetzt immer in neuem Tab geöffnet über /dokument-editor Route */}
 
             {/* PDF Preview Modal */}
-            {pdfPreviewDoc && (
+            {pdfPreviewDoc?.bild && <ImageViewer src={pdfPreviewDoc.url} alt={pdfPreviewDoc.title} onClose={() => setPdfPreviewDoc(null)} />}
+            {pdfPreviewDoc && !pdfPreviewDoc.bild && (
                 <DocumentPreviewModal
                     doc={pdfPreviewDoc}
+                    isPdf={pdfPreviewDoc.pdf}
                     onClose={() => setPdfPreviewDoc(null)}
                 />
             )}
@@ -2852,6 +2818,8 @@ const ProjektDetailView: React.FC<ProjektDetailViewProps> = ({ projekt, onBack, 
             {zuordnungBearbeitenEr && (
                 <ZuordnungModal
                     geschaeftsdokumentId={zuordnungBearbeitenEr.geschaeftsdokumentId}
+                    belegId={istBeleg(zuordnungBearbeitenEr) ? zuordnungBearbeitenEr.belegId : undefined}
+                    previewMimeType={bildTyp(zuordnungBearbeitenEr.dateiname)}
                     dokumentNummer={zuordnungBearbeitenEr.dokumentNummer}
                     lieferantName={zuordnungBearbeitenEr.lieferantName}
                     pdfUrl={zuordnungBearbeitenEr.pdfUrl}

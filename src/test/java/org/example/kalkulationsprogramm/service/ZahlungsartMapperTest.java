@@ -45,6 +45,12 @@ class ZahlungsartMapperTest {
         assertThat(ZahlungsartMapper.giltAlsBezahlt(kiCode)).isEqualTo(erwartetBezahlt);
     }
 
+    /** Von Hand gewählt steht der Klartext da, nicht der Code der KI. */
+    @Test
+    void onlineZahlungAlsKlartextGiltAlsBezahlt() {
+        assertThat(ZahlungsartMapper.giltAlsBezahlt("Online-Zahlung")).isTrue();
+    }
+
     @Test
     void nullLeerUndUnbekanntErgebenKeineZuordnungUndGeltenNichtAlsBezahlt() {
         for (String eingabe : new String[]{null, "", "   ", "SONSTIGE", "FANTASIEWAEHRUNG"}) {

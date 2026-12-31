@@ -84,8 +84,8 @@ public class LieferantDokument {
     @JoinColumn(name = "uploaded_by_id")
     private Mitarbeiter uploadedBy;
 
-    // Verknuepfung zum Scan: Hat ein Beleg aus "Belege & Kasse" einen
-    // Lieferanten, steht er als dieses Dokument in der Bestellkette (Regeln:
+    // Verknuepfung zum Scan: Ein Lieferschein oder eine geprüfte Rechnung mit
+    // Lieferant steht als dieses Dokument in der Bestellkette (Regeln:
     // service/beleg/BelegKette). Die Datei bleibt am Beleg.
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "beleg_id")

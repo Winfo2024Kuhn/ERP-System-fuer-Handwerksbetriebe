@@ -22,7 +22,7 @@ import lombok.extern.slf4j.Slf4j;
  * „Finanzen sehen“ ({@link FinanzenSichtbarkeitService}): HTTP 403 mit {@link #MELDUNG}.
  *
  * <p><b>Gesperrt</b> sind nur Endpunkte, die ausschließlich die Finanzen-Seiten benutzen
- * (Offene Posten, Rechnungsübersicht, Belege & Kasse, Mietabrechnung, Erfolgsanalyse, Kostenstellen,
+ * (Offene Posten, Rechnungsübersicht, Kasse, Belege, Mietabrechnung, Erfolgsanalyse, Kostenstellen,
  * feste Kosten) – ermittelt über die Aufrufe im PC-Frontend. <b>Frei</b> bleiben Endpunkte, die auch
  * andere Seiten oder die Handy-App brauchen: die Belegerfassung am Handy, die Beleg-Datei (Link aus
  * der Bestellübersicht), die Kostenstellen-Auswahl ({@code /api/bestellungen-uebersicht/kostenstellen}),

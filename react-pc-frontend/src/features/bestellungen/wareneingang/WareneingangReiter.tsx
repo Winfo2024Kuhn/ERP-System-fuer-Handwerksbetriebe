@@ -41,7 +41,7 @@ function Leer({ stand, filter, onFilter }: Pick<Props, 'stand' | 'filter' | 'onF
         );
     }
     if (filter.projektId !== undefined) {
-        return <ListeLeer titel="Noch keine Lieferung zu diesem Projekt." text="Lieferungen erscheinen hier, sobald ihre Rechnung diesem Projekt zugeordnet ist. Das geht unter „Bestellungen“ im Reiter „Rechnung zuordnen“." />;
+        return <ListeLeer titel="Noch keine Lieferung zu diesem Projekt." text="Lieferungen erscheinen hier, sobald ihre Rechnung diesem Projekt zugeordnet ist. Das geht unter „Bestellungen“ im Reiter „Kosten zuordnen“." />;
     }
     return <ListeLeer titel="Noch keine Lieferung." text="Die Werkstatt scannt den Lieferschein am Handy unter „Ware angekommen“. Danach steht die Lieferung hier." />;
 }

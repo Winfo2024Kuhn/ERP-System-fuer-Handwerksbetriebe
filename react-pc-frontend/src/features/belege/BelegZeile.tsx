@@ -1,87 +1,42 @@
-import { AlertCircle, ArrowRightLeft, BookOpen, CheckCircle2, FileText, Receipt, Truck } from 'lucide-react';
-import { KATEGORIE_FARBE, KATEGORIE_LABELS, KI_LABEL, formatDate } from '../../components/kasse/belegFormat';
-import { formatBetrag } from '../../lib/dezimalZahl';
+import { AlertTriangle, ArrowRight, CircleCheck, FileText, Loader2, Receipt } from 'lucide-react';
+import { StatusChip } from '../../components/ui/status-chip';
+import { formatDatum } from '../../lib/datum';
+import { formatEur } from '../../lib/dezimalZahl';
 import type { Beleg } from '../../types';
+import { belegBetrag, belegName, kiLiest } from './belegName';
+import { BELEGART_TEXT, belegartVon, istRechnung, PLATZ_TEXT } from './pruefen/platz';
 
-/** Eine Zeile der Belegliste: ganze Zeile ist ein Knopf, der den Prüfdialog öffnet. */
+/** Eine Zeile der Belegliste: wer, was, wann, wie viel und wohin der Beleg nach dem Prüfen kommt. */
 export function BelegZeile({ beleg, onClick }: { beleg: Beleg; onClick: () => void }) {
-    const ki = KI_LABEL[beleg.kiAnalyseStatus];
-    // Issue #58: Bei TEILWEISE-Belegen ist die relevante Buchhaltungs-Summe
-    // der Firma-Anteil — nicht der Gesamt-Brutto. Sonst sieht der Buchhalter
-    // bei einem Mischbeleg ueber 178,50 € am Listenrand 178,50 €, obwohl
-    // davon nur 30 € fuer die Firma gebucht werden.
-    const teilweise = beleg.aufteilungsModus === 'TEILWEISE' && beleg.betragFirmaBrutto != null;
-    const anzeigeBrutto = teilweise ? beleg.betragFirmaBrutto : beleg.betragBrutto;
+    const art = belegartVon(beleg.dokumentTyp, beleg.lieferantId);
+    const ungeprueft = beleg.status === 'NEU';
+    const betrag = belegBetrag(beleg);
+    const Symbol = art === 'BELEG' ? Receipt : FileText;
+    const bezahlt = beleg.platz === 'RECHNUNGEN_UND_OFFENE_POSTEN' ? 'Noch nicht bezahlt' : beleg.zahlungsart;
     return (
-        <button
-            type="button"
-            onClick={onClick}
-            className="w-full text-left bg-white border border-slate-200 rounded-xl p-4 hover:border-rose-200 hover:shadow-sm transition-[border-color,box-shadow] flex items-center gap-4"
-        >
-            <div className="w-12 h-12 rounded-lg bg-rose-50 flex items-center justify-center flex-shrink-0">
-                <Receipt className="w-6 h-6 text-rose-600" aria-hidden="true" />
-            </div>
-            <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-1 flex-wrap">
-                    <span className="font-semibold text-slate-900 truncate">
-                        {beleg.belegNummer || beleg.lieferantName || beleg.kiVorgeschlagenerLieferant || beleg.originalDateiname || `Beleg #${beleg.id}`}
-                    </span>
-                    <span className={`text-xs px-2 py-0.5 rounded-full ${KATEGORIE_FARBE[beleg.belegKategorie]}`}>
-                        {KATEGORIE_LABELS[beleg.belegKategorie]}
-                    </span>
-                    {teilweise && (
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 inline-flex items-center gap-1"
-                              title="Mischbeleg – nur ein Teil ist betrieblich">
-                            Mischbeleg
-                        </span>
-                    )}
-                    {beleg.status === 'NEU' && (
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 inline-flex items-center gap-1">
-                            <AlertCircle className="w-3 h-3" aria-hidden="true" /> Zu prüfen
-                        </span>
-                    )}
-                    {beleg.status === 'VALIDIERT' && (
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 inline-flex items-center gap-1">
-                            <CheckCircle2 className="w-3 h-3" aria-hidden="true" /> Validiert
-                        </span>
-                    )}
-                    {beleg.istUmbuchung && (
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 inline-flex items-center gap-1">
-                            <ArrowRightLeft className="w-3 h-3" aria-hidden="true" /> Umbuchung
-                        </span>
-                    )}
-                    {beleg.eingangsrechnungId != null && (
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 inline-flex items-center gap-1"
-                              title="Auch unter Eingangsrechnungen sichtbar">
-                            <FileText className="w-3 h-3" aria-hidden="true" /> Eingangsrechnung
-                        </span>
-                    )}
-                    {!beleg.istUmbuchung && (
-                        <span className={`text-xs px-2 py-0.5 rounded-full ${ki.cls}`}>{ki.label}</span>
-                    )}
-                </div>
-                <div className="text-sm text-slate-500 flex items-center gap-4 flex-wrap">
-                    <span>{formatDate(beleg.belegDatum)}</span>
-                    {beleg.lieferantName && <span className="inline-flex items-center gap-1"><Truck className="w-3 h-3" aria-hidden="true" />{beleg.lieferantName}</span>}
-                    {beleg.sachkontoBezeichnung && (
-                        <span className="inline-flex items-center gap-1 text-slate-600">
-                            <BookOpen className="w-3 h-3" aria-hidden="true" />
-                            {beleg.sachkontoNummer ? `${beleg.sachkontoNummer} ` : ''}{beleg.sachkontoBezeichnung}
-                        </span>
-                    )}
-                    {beleg.uploadedByName && <span>Hochgeladen von {beleg.uploadedByName}</span>}
-                </div>
-            </div>
-            <div className="text-right flex-shrink-0">
-                <div className="font-semibold text-slate-900 tabular-nums">{formatBetrag(anzeigeBrutto)} €</div>
-                {teilweise ? (
-                    <div className="text-xs text-rose-700">
-                        davon Firma · Gesamt {formatBetrag(beleg.betragBrutto)} €
-                    </div>
-                ) : beleg.mwstSatz != null && (
-                    <div className="text-xs text-slate-500">MwSt {beleg.mwstSatz}%</div>
-                )}
-            </div>
+        <button type="button" onClick={onClick}
+            className="flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-rose-500 sm:gap-4">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700"><Symbol className="h-5 w-5" aria-hidden="true" /></span>
+            <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="min-w-0 font-medium text-slate-900 [overflow-wrap:anywhere]">{belegName(beleg)}</span>
+                    {kiLiest(beleg) ? <span className="inline-flex items-center gap-1 text-xs text-slate-600"><Loader2 className="h-3.5 w-3.5 motion-safe:animate-spin" aria-hidden="true" />KI liest gerade</span>
+                    : ungeprueft && istRechnung(art) && !beleg.lieferantId ? <StatusChip art="achtung" symbol={AlertTriangle}>Lieferant fehlt</StatusChip>
+                    : beleg.storniertDurchBelegId != null ? <StatusChip art="neutral">Storniert</StatusChip>
+                    : !ungeprueft && <StatusChip art="gut" symbol={CircleCheck}>Geprüft</StatusChip>}
+                </span>
+                <span className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-slate-600">
+                    <span className="[overflow-wrap:anywhere]">{BELEGART_TEXT[art] ?? 'Beleg'}{beleg.belegNummer && ` ${beleg.belegNummer}`}</span>
+                    <span className="tabular-nums">{formatDatum(beleg.belegDatum) || 'Datum fehlt'}</span>
+                    {bezahlt && <span>{bezahlt}</span>}
+                </span>
+                {ungeprueft && beleg.platz && <span className="mt-1 flex items-center gap-1 text-sm text-slate-700"><ArrowRight className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />Danach in: {PLATZ_TEXT[beleg.platz]}</span>}
+            </span>
+            <span className="shrink-0 text-right">
+                <span className="block font-semibold tabular-nums text-slate-900">{betrag === null ? 'Betrag fehlt' : formatEur(betrag)}</span>
+                {beleg.aufteilungsModus === 'TEILWEISE' ? <span className="block text-xs text-slate-600">nur Firmenanteil</span>
+                    : beleg.mwstSatz != null && <span className="block text-xs text-slate-600">MwSt {beleg.mwstSatz} %</span>}
+            </span>
         </button>
     );
 }

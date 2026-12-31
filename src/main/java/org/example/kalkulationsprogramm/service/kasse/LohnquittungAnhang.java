@@ -35,11 +35,12 @@ public class LohnquittungAnhang {
     @Value("${upload.path:uploads}")
     private String uploadPath;
 
-    public void haengeAn(Beleg lohn, String empfaenger, Mitarbeiter ersteller) {
+    /** @param monat für welchen Monat der Lohn ist; übergeben wird er manchmal erst im nächsten */
+    public void haengeAn(Beleg lohn, YearMonth monat, String empfaenger, Mitarbeiter ersteller) {
         BelegPdfService.ErzeugtesPdf pdf;
         try {
             pdf = belegPdfService.erzeugeLohnquittung(new BelegPdfService.LohnquittungDaten(
-                    lohn.getBetragBrutto(), lohn.getBelegDatum(), YearMonth.from(lohn.getBelegDatum()),
+                    lohn.getBetragBrutto(), lohn.getBelegDatum(), monat,
                     empfaenger, ersteller));
         } catch (RuntimeException e) {
             log.warn("Lohnquittung zur Lohnbuchung vom {} konnte nicht erstellt werden ({}) - Buchung ohne Datei",

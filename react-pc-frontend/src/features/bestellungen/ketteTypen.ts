@@ -67,9 +67,9 @@ export interface DokumentenKette {
     verbindungen?: KettenVerbindung[];
     /** Nur bei „Bestellt“ gefüllt: die wahrscheinlichste Rechnung. */
     rechnungsVorschlag?: RechnungsVorschlag | null;
-    /** Bei „Bestellt“ und „Rechnung zuordnen“: mögliche neue Versionen, höchstens drei. */
+    /** Bei „Bestellt“ und „Kosten zuordnen“: mögliche neue Versionen, höchstens drei. */
     fassungsVorschlaege?: FassungsVorschlag[] | null;
-    /** Nur bei „Rechnung zuordnen“: je offener Gutschrift, wozu sie gehören könnte. */
+    /** Nur bei „Kosten zuordnen“: je offener Gutschrift, wozu sie gehören könnte. */
     gutschriftVorschlaege?: GutschriftVorschlag[] | null;
     /** Nur bei „Vergangene“ gefüllt. */
     abschluesse?: Abschluss[];

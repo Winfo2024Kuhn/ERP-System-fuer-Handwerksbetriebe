@@ -28,7 +28,7 @@ function Feld({ titel, children }: { titel: ReactNode; children: ReactNode }) {
 function TextMitSymbol({ symbol: Symbol, ...props }: { symbol: typeof Hash } & ComponentProps<typeof Input>) {
     return (
         <div className="relative">
-            <Symbol className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" aria-hidden="true" />
+            <Symbol className="absolute left-3 top-2.5 max-sm:top-3.5 h-4 w-4 text-slate-400" aria-hidden="true" />
             <Input {...props} className="pl-9" />
         </div>
     );

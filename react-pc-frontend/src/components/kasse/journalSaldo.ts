@@ -1,5 +1,15 @@
-import type { KassenBewegung } from '../../types';
-import { KATEGORIE_LABELS } from './belegFormat';
+import type { BelegKategorie, KassenBewegung } from '../../types';
+
+const KATEGORIE_LABELS: Record<BelegKategorie, string> = {
+    UNZUGEORDNET: 'Noch nicht zugeordnet',
+    KASSE_EINNAHME: 'Einnahme',
+    KASSE_AUSGABE: 'Ausgabe',
+    PRIVATENTNAHME: 'Privatentnahme',
+    PRIVATEINLAGE: 'Privateinlage',
+    BANK: 'Bank',
+    KREDITKARTE: 'Kreditkarte',
+    SONSTIGER_BELEG: 'Sonstiger Beleg',
+};
 
 export interface JournalZeile extends KassenBewegung {
     anzeigeNummer: number | null;

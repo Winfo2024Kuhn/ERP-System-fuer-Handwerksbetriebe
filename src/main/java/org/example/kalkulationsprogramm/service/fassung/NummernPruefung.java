@@ -19,7 +19,8 @@ import lombok.RequiredArgsConstructor;
 /**
  * Ein Dokument kommt per E-Mail oder Import: Hat der Lieferant genau dieses Papier schon geschickt? Gemeinsame Regel
  * beider Wege. {@link DoppelSuche#nummerVergeben} trennt verschiedene Papiere, {@link FassungsVergleich} lässt
- * geänderte Angebote und Auftragsbestätigungen mit gleicher Nummer durch.
+ * geänderte Angebote und Auftragsbestätigungen mit gleicher Nummer durch. Auch ein geprüfter Kassenbon zählt, er hat
+ * nur kein Lieferanten-Dokument ({@link DoppelSuche#istAlsKassenbonGebucht}).
  */
 @Component
 @RequiredArgsConstructor
@@ -27,14 +28,19 @@ public class NummernPruefung {
 
     private final LieferantGeschaeftsdokumentRepository geschaeftsdokumente;
     private final LieferantDokumentPositionRepository positionRepository;
+    private final DoppelSuche doppel;
 
     /**
      * @param neu das neue Dokument; die Art ist {@code null}, wenn sie unbekannt ist
      * @return {@code true} = Doppel, nicht noch einmal anlegen. Leere Nummern sind nie vergeben
      */
     public boolean istVergeben(Long lieferantId, String nummer, FassungsVergleich.Stand neu) {
-        if (!StringUtils.hasText(nummer)
-                || !geschaeftsdokumente.existsByLieferantIdAndDokumentNummer(lieferantId, nummer)) {
+        return StringUtils.hasText(nummer) && (hatDokument(lieferantId, nummer, neu)
+                || doppel.istAlsKassenbonGebucht(lieferantId, nummer, neu.typ(), neu.brutto()));
+    }
+
+    private boolean hatDokument(Long lieferantId, String nummer, FassungsVergleich.Stand neu) {
+        if (!geschaeftsdokumente.existsByLieferantIdAndDokumentNummer(lieferantId, nummer)) {
             return false;
         }
         List<LieferantGeschaeftsdokument> vorhandene = geschaeftsdokumente

@@ -21,6 +21,7 @@ import org.example.kalkulationsprogramm.domain.LieferantDokumentProjektAnteil;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
+import org.example.kalkulationsprogramm.domain.Projekt;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,7 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 import jakarta.persistence.EntityManager;
 
 /**
- * Abfragen rund um „Belegkosten zuordnen“, den Nachlauf und die Vorschläge. Dieselben Fälle laufen auf H2
+ * Abfragen rund um „Kosten zuordnen“, den Nachlauf und die Vorschläge. Dieselben Fälle laufen auf H2
  * ({@link BelegkostenAbfragenTest}) und gegen PostgreSQL ({@link DatenbankKompatibilitaetBelegkostenAbfragenTest}).
  * Jeder Lauf hat eine eigene Kennung in den Nummern, damit vorhandene Daten nicht stören.
  */
@@ -55,12 +56,19 @@ abstract class BelegkostenAbfragenTestfaelle {
         fuhrpark = kostenstelle("Fuhrpark", true);
     }
 
-    // ---------- Belegkosten zuordnen ----------
+    // ---------- Kosten zuordnen ----------
 
     @Test
     void offen_istNurWasKostenHatUndNirgendsZugeordnetIst() {
         beleg("OFFEN");
-        beleg("MIT-LIEFERANT").setLieferant(muster);
+        beleg("KARTENBON").setDokumentTyp(LieferantDokumentTyp.BELEG);
+        Beleg geprueft = beleg("MIT-LIEFERANT");
+        geprueft.setLieferant(muster);
+        geprueft.setStatus(BelegStatus.VALIDIERT);
+        // Eine ungeprüfte Rechnung bekommt ihre Kosten erst, wenn sie in der Kette steht.
+        beleg("UNGEPRUEFT").setLieferant(muster);
+        beleg("UNGEPRUEFTE-RECHNUNG").setDokumentTyp(LieferantDokumentTyp.RECHNUNG);
+        beleg("EINNAHME").setBelegKategorie(BelegKategorie.KASSE_EINNAHME);
         beleg("DIREKT").setKostenstelle(fuhrpark);
         anteil(beleg("AUFGETEILT"));
         dokument(beleg("ALS-LIEFERSCHEIN"), LieferantDokumentTyp.LIEFERSCHEIN, "LS-1");
@@ -70,7 +78,7 @@ abstract class BelegkostenAbfragenTestfaelle {
         beleg("STORNIERT").setStorniertDurchBelegId(1L);
         beleg("STORNO").setStornoFuerBelegId(1L);
 
-        assertThat(offen(kennung)).containsExactlyInAnyOrder("OFFEN", "MIT-LIEFERANT");
+        assertThat(offen(kennung)).containsExactlyInAnyOrder("OFFEN", "KARTENBON", "MIT-LIEFERANT");
     }
 
     @Test
@@ -81,15 +89,18 @@ abstract class BelegkostenAbfragenTestfaelle {
         Beleg doppel = beleg("RE-7");
         doppel.setBelegNummer(" " + (kennung + "-RE-7").toUpperCase() + " ");
         doppel.setLieferant(muster);
+        doppel.setStatus(BelegStatus.VALIDIERT);
         Beleg zuLang = beleg("LANG");
         zuLang.setBelegNummer(lang);
         zuLang.setLieferant(muster);
+        zuLang.setStatus(BelegStatus.VALIDIERT);
         // Dieselbe Nummer ohne oder bei einem anderen Lieferanten ist kein Doppel.
         beleg("RE-7");
         Beleg ohneNummer = beleg("OHNE");
         ohneNummer.setBelegNummer(null);
         ohneNummer.setBeschreibung(kennung + "-OHNE");
         ohneNummer.setLieferant(muster);
+        ohneNummer.setStatus(BelegStatus.VALIDIERT);
 
         assertThat(seite(kennung, 0, 20).getContent()).hasSize(2).doesNotContain(doppel, zuLang);
     }
@@ -181,13 +192,17 @@ abstract class BelegkostenAbfragenTestfaelle {
         einnahme.setBelegKategorie(BelegKategorie.KASSE_EINNAHME);
         Beleg zugeordnet = beleg("5");
         zugeordnet.setKostenstelle(fuhrpark);
-        List.of(erster, zweiter, laeuft, einnahme, zugeordnet).forEach(b -> b.setLieferant(muster));
+        Beleg bon = beleg("6");
+        bon.setDokumentTyp(LieferantDokumentTyp.BELEG);
+        Beleg ungeprueft = beleg("7");
+        List.of(erster, zweiter, laeuft, einnahme, zugeordnet, bon, ungeprueft).forEach(b -> b.setLieferant(muster));
+        List.of(erster, zweiter, laeuft, einnahme, zugeordnet, bon).forEach(b -> b.setStatus(BelegStatus.VALIDIERT));
         beleg("OHNE");
         em.flush();
 
         long vor = erster.getId() - 1;
         long bis = belege.findeHoechsteId();
-        assertThat(bis).isGreaterThan(zugeordnet.getId());
+        assertThat(bis).isGreaterThan(ungeprueft.getId());
         assertThat(belege.findIdsMitLieferantOhneDokument(vor, bis, PageRequest.of(0, 200)))
                 .containsExactly(erster.getId(), zweiter.getId());
         assertThat(belege.findIdsMitLieferantOhneDokument(vor, bis, PageRequest.of(0, 1)))
@@ -254,6 +269,99 @@ abstract class BelegkostenAbfragenTestfaelle {
 
     // ---------- Hilfen ----------
 
+    /** Vor dem Löschen eines Projekts: Umordnen lässt sich nur, was noch Kosten trägt. */
+    @Test
+    void belegeAmProjekt_gesamtUndMitKosten() {
+        Projekt projekt = projekt();
+        amProjekt(beleg("zaehlt"), projekt);
+        Beleg verworfen = beleg("verworfen");
+        verworfen.setStatus(BelegStatus.VERWORFEN);
+        amProjekt(verworfen, projekt);
+        Beleg einnahme = beleg("einnahme");
+        einnahme.setBelegKategorie(BelegKategorie.KASSE_EINNAHME);
+        amProjekt(einnahme, projekt);
+        em.flush();
+
+        assertThat(belegAnteile.zaehleBelegeAmProjekt(projekt.getId())).isEqualTo(3);
+        assertThat(belegAnteile.zaehleBelegeMitKostenAmProjekt(projekt.getId())).isEqualTo(1);
+    }
+
+    /** Erst nach dem Prüfen steht fest, was eine Rechnung kostet; Kassenbons zählen gleich. */
+    @Test
+    void kostenAmProjekt_ohneUngepruefteRechnungen() {
+        Projekt projekt = projekt();
+        Beleg bon = beleg("bon");
+        bon.setDokumentTyp(LieferantDokumentTyp.BELEG);
+        Beleg ohneArt = beleg("ohne-art");
+        Beleg geprueft = mitBetrag("geprueft", LieferantDokumentTyp.RECHNUNG);
+        Beleg lieferschein = beleg("lieferschein");
+        lieferschein.setDokumentTyp(LieferantDokumentTyp.LIEFERSCHEIN);
+        Beleg rechnung = beleg("rechnung");
+        rechnung.setDokumentTyp(LieferantDokumentTyp.RECHNUNG);
+        Beleg gutschrift = beleg("gutschrift");
+        gutschrift.setDokumentTyp(LieferantDokumentTyp.GUTSCHRIFT);
+        Beleg mitLieferant = beleg("mit-lieferant");
+        mitLieferant.setLieferant(muster);
+        for (Beleg b : List.of(bon, ohneArt, geprueft, lieferschein, rechnung, gutschrift, mitLieferant)) {
+            amProjekt(b, projekt);
+        }
+        em.flush();
+
+        Long[] zaehlen = {bon.getId(), ohneArt.getId(), geprueft.getId(), lieferschein.getId()};
+        assertThat(belegAnteile.findBeleganteileJeProjekt(List.of(projekt.getId())))
+                .extracting(LieferantenanteilZeile::belegId).containsExactlyInAnyOrder(zaehlen);
+        assertThat(belegAnteile.findZuProjekt(projekt.getId()))
+                .extracting(a -> a.getBeleg().getId()).containsExactlyInAnyOrder(zaehlen);
+        // Die Zuordnung selbst bleibt: Vor dem Löschen des Projekts muss auch sie weg.
+        assertThat(belegAnteile.zaehleBelegeMitKostenAmProjekt(projekt.getId())).isEqualTo(7);
+    }
+
+    // ---------- Monatsabschluss ----------
+
+    /** Eine Rechnung aus einem schon abgeschlossenen Monat nimmt der nächste Abschluss mit, Bargeld hält ihn auf. */
+    @Test
+    void abschluss_nimmtNachgereichtesMit_nurNichtBares() {
+        LocalDate von = LocalDate.of(2026, 7, 1);
+        LocalDate bis = LocalDate.of(2026, 7, 31);
+        long vorher = belege.countNichtFestgeschriebenVor(von);
+        Beleg nachgereicht = mitBetrag("nachgereicht", LieferantDokumentTyp.RECHNUNG);
+        nachgereicht.setBelegKategorie(BelegKategorie.BANK);
+        Beleg fest = mitBetrag("fest", LieferantDokumentTyp.RECHNUNG);
+        fest.setFestgeschrieben(true);
+        Beleg bar = mitBetrag("bar", LieferantDokumentTyp.BELEG);
+        bar.setBelegKategorie(BelegKategorie.KASSE_AUSGABE);
+        beleg("ungeprueft");
+        Beleg imJuli = mitBetrag("juli", LieferantDokumentTyp.BELEG);
+        imJuli.setBelegKategorie(BelegKategorie.KASSE_AUSGABE);
+        imJuli.setBelegDatum(von);
+        Beleg imAugust = mitBetrag("august", LieferantDokumentTyp.RECHNUNG);
+        imAugust.setBelegDatum(LocalDate.of(2026, 8, 1));
+        em.flush();
+
+        assertThat(belege.findFestzuschreibendeImZeitraum(von, bis)).filteredOn(b -> b.getBelegNummer()
+                .startsWith(kennung)).containsExactly(nachgereicht, imJuli);
+        assertThat(belege.countNichtFestgeschriebenVor(von)).isEqualTo(vorher + 1);
+    }
+
+    private Projekt projekt() {
+        Projekt projekt = new Projekt();
+        projekt.setBauvorhaben("Muster-Geländer");
+        projekt.setAuftragsnummer("T-" + kennung);
+        projekt.setAnlegedatum(LocalDate.of(2026, 6, 1));
+        projekt.setBruttoPreis(BigDecimal.TEN);
+        projekt.setBezahlt(false);
+        em.persist(projekt);
+        return projekt;
+    }
+
+    private void amProjekt(Beleg beleg, Projekt projekt) {
+        BelegKostenstellenAnteil a = new BelegKostenstellenAnteil();
+        a.setBeleg(beleg);
+        a.setProjekt(projekt);
+        a.setProzent(100);
+        em.persist(a);
+    }
+
     /** Nummern der Treffer ohne die Kennung. */
     private List<String> offen(String suche) {
         return seite(suche, 0, 50).getContent().stream().filter(b -> b.getBelegNummer().startsWith(kennung))
@@ -281,10 +389,11 @@ abstract class BelegkostenAbfragenTestfaelle {
         return b;
     }
 
-    /** Beleg beim Musterlieferanten über 119 Euro brutto. */
+    /** Geprüfter Beleg beim Musterlieferanten über 119 Euro brutto. */
     private Beleg mitBetrag(String nummer, LieferantDokumentTyp art) {
         Beleg b = beleg(nummer);
         b.setLieferant(muster);
+        b.setStatus(BelegStatus.VALIDIERT);
         b.setDokumentTyp(art);
         b.setBetragBrutto(new BigDecimal("119.00"));
         return b;

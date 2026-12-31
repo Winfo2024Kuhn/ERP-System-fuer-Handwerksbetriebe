@@ -59,7 +59,7 @@ export const ProjectSelectModal: React.FC<ProjectSelectModalProps> = ({ onSelect
                 </div>
                 <div className="p-4 border-b">
                     <div className="relative">
-                        <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                        <Search className="absolute left-3 top-2.5 max-sm:top-3.5 h-4 w-4 text-slate-400" />
                         <Input
                             placeholder="Suche nach Name, Kunde, Nr..."
                             value={searchTerm}

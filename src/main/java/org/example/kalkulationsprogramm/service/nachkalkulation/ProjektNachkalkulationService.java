@@ -6,10 +6,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.example.kalkulationsprogramm.domain.ArtikelInProjekt;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.repository.ArtikelInProjektRepository;
+import org.example.kalkulationsprogramm.repository.BelegKostenstellenAnteilRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentProjektAnteilRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenanteilZeile;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
@@ -31,6 +33,7 @@ public class ProjektNachkalkulationService {
     private final ProjektRepository projektRepository;
     private final ArtikelInProjektRepository artikelRepository;
     private final LieferantDokumentProjektAnteilRepository anteilRepository;
+    private final BelegKostenstellenAnteilRepository belegAnteilRepository;
     private final Nettopreise nettopreise;
 
     /** Leer, wenn es das Projekt nicht gibt. */
@@ -54,8 +57,10 @@ public class ProjektNachkalkulationService {
         ProjektNettopreise netto = nettopreise.fuerProjekte(ids);
         Map<Long, List<ArtikelInProjekt>> artikel = artikelRepository.findLagerartikelJeProjekt(ids).stream()
                 .collect(Collectors.groupingBy(a -> a.getProjekt().getId()));
-        Map<Long, List<LieferantenanteilZeile>> anteile = anteilRepository.findLieferantenanteileJeProjekt(ids)
-                .stream().collect(Collectors.groupingBy(LieferantenanteilZeile::projektId));
+        Map<Long, List<LieferantenanteilZeile>> anteile = Stream.concat(
+                        anteilRepository.findLieferantenanteileJeProjekt(ids).stream(),
+                        belegAnteilRepository.findBeleganteileJeProjekt(ids).stream())
+                .collect(Collectors.groupingBy(LieferantenanteilZeile::projektId));
 
         Map<Long, ProjektErgebnis> ergebnisse = new LinkedHashMap<>();
         jeId.forEach((id, projekt) -> ergebnisse.put(id, ProjektErgebnisRechnung.berechne(projekt,

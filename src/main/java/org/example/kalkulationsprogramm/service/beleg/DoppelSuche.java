@@ -5,6 +5,7 @@ import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
+import org.example.kalkulationsprogramm.repository.BelegRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.springframework.stereotype.Component;
 
@@ -24,6 +25,7 @@ import java.util.stream.Collectors;
 public class DoppelSuche {
 
     private final LieferantGeschaeftsdokumentRepository geschaeftsdaten;
+    private final BelegRepository belege;
 
     /**
      * @param eigenesDokument Dokument des Belegs selbst, zählt nicht als Doppel; darf {@code null} sein
@@ -81,8 +83,13 @@ public class DoppelSuche {
 
     /** Wiederholt der Beleg nur ein Dokument, das es beim Lieferanten schon gibt? Er selbst hat noch keins. */
     boolean istDoppel(Beleg belegOhneDokument) {
+        return finde(belegOhneDokument).isPresent();
+    }
+
+    /** Das Dokument, das der Beleg nur wiederholt; er selbst hat noch keins. */
+    Optional<LieferantDokument> finde(Beleg belegOhneDokument) {
         KettenStand stand = KettenStand.von(belegOhneDokument);
-        return stand.gehoertInKette() && finde(DokumentMerkmale.von(stand), null).isPresent();
+        return stand.gehoertInKette() ? finde(DokumentMerkmale.von(stand), null) : Optional.empty();
     }
 
     /**
@@ -106,12 +113,36 @@ public class DoppelSuche {
         if (dokument == null) {
             return false;
         }
-        if (typ != null && KettenStand.art(typ) != KettenStand.art(dokument.getTyp())) {
+        if (istAndereArt(typ, dokument.getTyp())) {
             return true;
         }
         return dokument.getBeleg() != null && brutto != null && vorhanden.getBetragBrutto() != null
                 && !DokumentMerkmale.gleicherBetrag(brutto, vorhanden.getBetragBrutto())
                 && !DokumentMerkmale.gleicherBetrag(brutto, dokument.getBeleg().getBetragBrutto());
+    }
+
+    private static boolean istAndereArt(LieferantDokumentTyp typ, LieferantDokumentTyp vorhanden) {
+        return typ != null && KettenStand.art(typ) != KettenStand.art(vorhanden);
+    }
+
+    /**
+     * Wie {@link #nummerVergeben} für Kassenbons: Sie haben kein Lieferanten-Dokument, ihre Kosten stehen am Beleg.
+     * Kommt dieselbe Rechnung danach per E-Mail oder Upload, darf sie nicht noch einmal entstehen, sonst zählten die
+     * Kosten doppelt und sie stünde als offen da. Ungeprüfte Bons zählen nicht: Dort meldet das Prüfen das Doppel.
+     *
+     * @param typ Art des neuen Dokuments, {@code null} = unbekannt
+     */
+    public boolean istAlsKassenbonGebucht(Long lieferantId, String nummer, LieferantDokumentTyp typ,
+                                          BigDecimal brutto) {
+        String gesucht = KettenStand.nummer(nummer);
+        if (gesucht == null || istAndereArt(typ, LieferantDokumentTyp.BELEG)) {
+            return false;
+        }
+        return belege.findeGepruefteKassenbons(lieferantId, klein(gesucht)).stream().map(KettenStand::von)
+                .filter(KettenStand::gehoertInKette)
+                .anyMatch(bon -> brutto == null || bon.brutto() == null
+                        || DokumentMerkmale.gleicherBetrag(brutto, bon.brutto())
+                        || DokumentMerkmale.gleicherBetrag(brutto, bon.bruttoVoll()));
     }
 
     /** Kosten sind schon verteilt oder bewusst als Lagerbestellung abgelegt. */

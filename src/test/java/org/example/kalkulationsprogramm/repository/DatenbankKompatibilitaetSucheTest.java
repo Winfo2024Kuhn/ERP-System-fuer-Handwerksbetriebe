@@ -6,7 +6,12 @@ import org.example.kalkulationsprogramm.domain.BelegStatus;
 import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.dto.Seite;
 import org.example.kalkulationsprogramm.mapper.BelegMapper;
+import org.example.kalkulationsprogramm.service.beleg.BelegDokumente;
+import org.example.kalkulationsprogramm.service.beleg.BelegKostenAnzeige;
 import org.example.kalkulationsprogramm.service.beleg.BelegListe;
+import org.example.kalkulationsprogramm.service.beleg.BelegZusatzLader;
+import org.example.kalkulationsprogramm.service.beleg.DoppelSuche;
+import org.example.kalkulationsprogramm.service.beleg.ScanZahlstand;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -448,6 +453,20 @@ class DatenbankKompatibilitaetSucheTest {
             if (geschaeftsdokumente.findByLieferantIdAndDokumentNummer(lieferant.getId(), andersGeschrieben).isEmpty()) {
                 nichtErkannt.add("findByLieferantIdAndDokumentNummer");
             }
+            Beleg bon = new Beleg();
+            bon.setLieferant(lieferant);
+            bon.setBelegNummer(" BON-" + kennung.toUpperCase(Locale.ROOT));
+            bon.setStatus(BelegStatus.VALIDIERT);
+            bon.setBelegKategorie(BelegKategorie.BANK);
+            bon.setDokumentTyp(LieferantDokumentTyp.BELEG);
+            bon.setGespeicherterDateiname("kompat-bon.pdf");
+            bon.setUploadDatum(LocalDateTime.of(2026, 3, 15, 9, 0));
+            em.persist(bon);
+            em.flush();
+            if (!bauen(DoppelSuche.class).istAlsKassenbonGebucht(lieferant.getId(), "bon-" + kennung,
+                    LieferantDokumentTyp.RECHNUNG, null)) {
+                nichtErkannt.add("istAlsKassenbonGebucht");
+            }
             return nichtErkannt.isEmpty() ? null : "nicht erkannt: " + nichtErkannt;
         });
         assertThat(fehler).isEmpty();
@@ -489,18 +508,19 @@ class DatenbankKompatibilitaetSucheTest {
     }
 
     // ------------------------------------------------------------------
-    // Belege & Kasse (GET /api/buchhaltung/belege?ansicht=eingang|alle&suche=&seite=&groesse=)
+    // Belege (GET /api/buchhaltung/belege?ansicht=bar|rechnungen|bons|kassenbons|ohnedatum&suche=&seite=&groesse=)
     // ------------------------------------------------------------------
 
     @Test
-    @DisplayName("Belege: Ansichten eingang/alle, Suche ueber alle Felder ohne Gross-/Kleinschreibung, %/_ woertlich, seitenweise")
+    @DisplayName("Belege: alle fuenf Ansichten, Suche ueber alle Felder ohne Gross-/Kleinschreibung, %/_ woertlich, seitenweise")
     void belegListe() {
         List<String> fehler = new ArrayList<>();
         String gross = kennung.toUpperCase(Locale.ROOT);
         String[][] faelle = {
-                {"eingang", null}, {"alle", null}, {"eingang", "RE-" + gross},
-                {"alle", "RE-" + gross}, {"alle", "BESCHREIBUNG " + gross}, {"alle", "STAHL " + gross},
-                {"alle", "KI " + gross}, {"alle", "DATEI_" + gross}, {"alle", "50% " + gross}};
+                {"bar", null}, {"rechnungen", null}, {"bons", null}, {"kassenbons", null}, {"ohnedatum", null}, {"bar", "RE-" + gross},
+                {"kassenbons", "RE-" + gross}, {"rechnungen", "RE-" + gross}, {"bons", "RE-" + gross}, {"ohnedatum", "RE-" + gross},
+                {"bar", "BESCHREIBUNG " + gross}, {"bar", "STAHL " + gross},
+                {"kassenbons", "KI " + gross}, {"bar", "DATEI_" + gross}, {"bar", "50% " + gross}};
         for (String[] fall : faelle) {
             pruefen(fehler, "Belege ansicht=" + fall[0] + " suche=" + fall[1], () -> {
                 Lieferanten lieferant = new Lieferanten();
@@ -513,8 +533,10 @@ class DatenbankKompatibilitaetSucheTest {
                 treffer.setOriginalDateiname("datei_" + kennung + ".pdf");
                 treffer.setLieferant(lieferant);
                 treffer.setGespeicherterDateiname("kompat-treffer.pdf");
-                treffer.setStatus(BelegStatus.NEU);
-                treffer.setBelegKategorie(BelegKategorie.KASSE_AUSGABE);
+                treffer.setStatus(fall[0].equals("kassenbons") ? BelegStatus.VALIDIERT : BelegStatus.NEU);
+                treffer.setBelegKategorie(fall[0].equals("bar") ? BelegKategorie.KASSE_AUSGABE : BelegKategorie.BANK);
+                treffer.setDokumentTyp(fall[0].equals("rechnungen") ? LieferantDokumentTyp.RECHNUNG
+                        : LieferantDokumentTyp.BELEG);
                 treffer.setUploadDatum(LocalDateTime.of(2026, 3, 15, 9, 0));
                 em.persist(treffer);
                 Beleg verworfen = new Beleg();
@@ -536,7 +558,10 @@ class DatenbankKompatibilitaetSucheTest {
                 when(belegService.toListenDto(org.mockito.ArgumentMatchers.any(Beleg.class),
                         org.mockito.ArgumentMatchers.any(org.example.kalkulationsprogramm.service.beleg.BelegListenZusatz.class)))
                         .thenAnswer(i -> BelegDto.Response.builder().id(i.getArgument(0, Beleg.class).getId()).build());
-                BelegListe liste = bauen(BelegListe.class, belegService);
+                BelegZusatzLader zusatz = bauen(BelegZusatzLader.class,
+                        bauen(BelegDokumente.class, bauen(DoppelSuche.class)), bauen(BelegKostenAnzeige.class),
+                        bauen(ScanZahlstand.class, tools.jackson.databind.json.JsonMapper.builder().build()));
+                BelegListe liste = bauen(BelegListe.class, belegService, zusatz);
                 Seite<BelegDto.Response> seite = liste.seite(fall[0], fall[1], 0, 1);
                 List<Long> ids = seite.eintraege().stream().map(BelegDto.Response::getId).toList();
                 if (fall[1] == null) {
@@ -549,7 +574,7 @@ class DatenbankKompatibilitaetSucheTest {
         }
         pruefen(fehler, "Belege anzahlEingang", () -> {
             BelegListe liste = bauen(BelegListe.class, mock(BelegMapper.class));
-            return liste.anzahlEingang() >= 0 ? null : "negativ";
+            return liste.anzahlEingang().barSumme() != null ? null : "ohne Summe";
         });
         assertThat(fehler).as("Belegsuchen, die auf dieser Datenbank scheitern oder anderes finden").isEmpty();
     }

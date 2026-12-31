@@ -138,7 +138,7 @@ export function DatePicker({ value, onChange, placeholder = 'Datum wählen', cla
         <button ref={triggerRef} id={inputId} type="button" aria-label={ariaLabel} disabled={disabled} aria-haspopup="dialog" aria-expanded={isOpen && !disabled}
             aria-controls={isOpen ? `${inputId}-calendar` : undefined} aria-required={required} aria-invalid={shownError ? true : undefined}
             aria-describedby={[describedBy, shownError ? `${inputId}-error` : undefined].filter(Boolean).join(' ') || undefined}
-            className="flex h-10 w-full items-center justify-between rounded-md border border-slate-200 bg-white px-3 py-2 text-left text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-50 hover:bg-slate-50"
+            className="flex h-10 w-full items-center justify-between max-sm:h-11 rounded-md border border-slate-200 bg-white px-3 py-2 text-left text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-50 hover:bg-slate-50"
             onClick={() => isOpen ? close() : open()}>
             <span className={cn('truncate', !selectedDate && 'text-slate-500')}>{selectedDate ? displayDate(selectedDate) : placeholder}</span>
             <Calendar aria-hidden="true" className="h-4 w-4 shrink-0 opacity-50" />
