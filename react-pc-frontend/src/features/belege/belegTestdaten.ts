@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import type { Beleg } from '../../types';
+import { KEIN_EINGANG, type EingangAnzahl } from './belegeApi';
 
 /** Dummy-Belege und ein Fetch-Stub für die Beleg-Tests (nur erfundene Namen). */
 
@@ -27,18 +28,18 @@ export function belegSeite(eintraege: Beleg[], gesamt = eintraege.length, seite 
 
 interface BelegStub {
     liste: (url: URL) => Response;
-    eingang?: number | (() => number);
+    eingang?: Partial<EingangAnzahl> | (() => Partial<EingangAnzahl>);
     /** Weitere Antworten (Detail, Sachkonten …); ohne Treffer leere Liste. */
     sonst?: (url: URL, init?: RequestInit) => Response | Promise<Response> | undefined;
 }
 
-/** Stubbt `fetch` für Belegliste, Eingang-Zahl und alles Übrige. */
-export function stubbeBelege({ liste, eingang = 0, sonst }: BelegStub) {
+/** Stubbt `fetch` für Belegliste, Zahlen der Stapel und alles Übrige. */
+export function stubbeBelege({ liste, eingang = {}, sonst }: BelegStub) {
     const mock = vi.fn(async (eingabe: RequestInfo | URL, init?: RequestInit) => {
         const url = new URL(String(eingabe), 'http://localhost');
         if (url.pathname === '/api/buchhaltung/belege' && (init?.method ?? 'GET') === 'GET') return liste(url);
         if (url.pathname === '/api/buchhaltung/belege/anzahl-eingang') {
-            return json({ anzahl: typeof eingang === 'function' ? eingang() : eingang });
+            return json({ ...KEIN_EINGANG, ...(typeof eingang === 'function' ? eingang() : eingang) });
         }
         return (await sonst?.(url, init)) ?? json([]);
     });

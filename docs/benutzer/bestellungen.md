@@ -9,7 +9,7 @@ Unter **Projektmanagement → Bestellungen** steht vorne nur, was noch zu tun is
 | **Angebote** | Angebote von Lieferanten, zu denen noch keine Bestellung kam. Ältere sind unten zugeklappt. |
 | **Bestellt** | Bestellt oder geliefert, die Rechnung fehlt noch. Was seit über 2 Monaten wartet, steht oben. |
 | **Wareneingang** | Was angekommen ist, wer es geprüft hat und was nicht gestimmt hat. Die Zahl zählt offene Reklamationen und ungeprüfte Lieferungen. |
-| **Rechnung zuordnen** | Die Rechnung oder Gutschrift ist da, gehört aber noch zu keinem Projekt und keiner Kostenstelle. |
+| **Kosten zuordnen** | Die Rechnung oder Gutschrift ist da, gehört aber noch zu keinem Projekt und keiner Kostenstelle. Darunter stehen Belege ohne Bestellung, zum Beispiel Tankquittungen. |
 | **Vergangene** (rechts) | Alles Erledigte und alles, was du abgelegt hast. |
 
 ## Karten oder Liste
@@ -63,7 +63,7 @@ Das Suchfeld oben durchsucht alle Bestellungen, auch die vergangenen, und alle L
 
 ## Vergangene Bestellungen
 
-Hier landen Bestellungen von selbst, wenn alle Rechnungen und Gutschriften einem Projekt, einer Kostenstelle oder dem Lager zugeordnet sind. Eine bezahlte Rechnung oder eine Gutschrift ohne Zuordnung bleibt vorne unter „Rechnung zuordnen“ stehen, bis du sie zuordnest oder ablegst. Du kannst nach Zeitraum, Lieferant und Abschluss filtern:
+Hier landen Bestellungen von selbst, wenn alle Rechnungen und Gutschriften einem Projekt, einer Kostenstelle oder dem Lager zugeordnet sind. Eine bezahlte Rechnung oder eine Gutschrift ohne Zuordnung bleibt vorne unter „Kosten zuordnen“ stehen, bis du sie zuordnest oder ablegst. Du kannst nach Zeitraum, Lieferant und Abschluss filtern:
 
 - **Bezahlt:** Alle Rechnungen sind als bezahlt markiert.
 - **Zugeordnet:** Alle Rechnungen hängen an einem Projekt, einer Kostenstelle oder am Lager.
@@ -77,17 +77,17 @@ Kommt zu einer Bestellung nichts mehr, legst du sie über die drei Punkte mit **
 
 Verklickt? In der Meldung steht „Rückgängig“. Später holst du die Bestellung unter „Vergangene“ mit **„Zurückholen“** wieder nach vorne. Den Knopf gibt es nur bei Bestellungen, die du selbst abgelegt hast und deren Rechnungen noch nicht alle zugeordnet sind.
 
-Kommt zu einer abgelegten Bestellung eine neue Rechnung dazu, steht sie von selbst wieder unter „Rechnung zuordnen“.
+Kommt zu einer abgelegten Bestellung eine neue Rechnung dazu, steht sie von selbst wieder unter „Kosten zuordnen“.
 
 ## Rechnung einem Projekt oder einer Kostenstelle zuordnen
 
-1. Reiter „Rechnung zuordnen“, an der Bestellung „Projekten zuordnen“ klicken.
+1. Reiter „Kosten zuordnen“, an der Bestellung „Projekten zuordnen“ klicken.
 2. Rechts Projekt oder Kostenstelle hinzufügen und bei Bedarf aufteilen. Bei gescannten Belegen schlägt die KI manchmal eine Kostenstelle vor. „Kostenstelle übernehmen“ setzt sie ein.
 3. „Speichern“. Vorher ist nichts zugeordnet.
 
 ## Gutschrift zuordnen
 
-Eine Gutschrift vom Lieferanten steht unter „Rechnung zuordnen“, bis ihr Betrag bei einem Projekt oder einer Kostenstelle abgezogen ist. Das Programm sucht die passende Rechnung und zeigt darunter, wo die Kosten sinken würden:
+Eine Gutschrift vom Lieferanten steht unter „Kosten zuordnen“, bis ihr Betrag bei einem Projekt oder einer Kostenstelle abgezogen ist. Das Programm sucht die passende Rechnung und zeigt darunter, wo die Kosten sinken würden:
 
 - **„Zuordnen“** übernimmt den Vorschlag. Erst dann sinken die Kosten. Zahlungen ändern sich nicht.
 - **„Gehört nicht dazu“** verwirft diese Rechnung.
@@ -98,12 +98,14 @@ Eine Gutschrift vom Lieferanten steht unter „Rechnung zuordnen“, bis ihr Bet
 
 Steht auf der Gutschrift eine einzelne Position, nimmt das Programm das Projekt dieser Position. Bei einem Nachlass auf die ganze Rechnung nimmt es dieselbe Aufteilung wie bei der Rechnung.
 
-## Belege ohne Lieferant zuordnen
+## Belege ohne Bestellung zuordnen
 
-Tankquittungen und andere Belege ohne Lieferant stehen oben rechts hinter **„Belegkosten zuordnen“**. Die Zahl am Knopf sagt, wie viele noch offen sind.
+Im Reiter „Kosten zuordnen“ steht unter den Bestellungen der Abschnitt **„Belege ohne Bestellung“**: Kassenbons, zum Beispiel vom Tanken, und geprüfte Rechnungen, die noch zu keinem Projekt und keiner Kostenstelle gehören. Gescannte Rechnungen und Gutschriften erscheinen erst nach der Prüfung, Bareinnahmen gar nicht. Die Zahl am Reiter zählt sie mit.
 
-- Die Liste zeigt zuerst 20 Belege, „Mehr laden“ holt die nächsten. Die Suche findet Belege nach Nummer, Beschreibung oder Dateiname und durchsucht immer alle.
-- Ein Klick auf einen Beleg öffnet die Zuordnung. Hier gehen nur Kostenstellen.
-- Soll der Beleg auf ein Projekt, trag zuerst den Lieferanten ein: Der Knopf „Lieferant eintragen“ öffnet den Beleg zum Prüfen. Nach dem Speichern steht er unten in der Liste. Den Knopf sieht nur, wer „Belege & Kasse“ benutzen darf.
+- Ein Klick auf einen Beleg öffnet die Zuordnung. Projekte und Kostenstellen gehen beide, auch gemischt.
+- Schlägt die KI eine Kostenstelle vor, steht sie an der Zeile. „Kostenstelle übernehmen“ trägt sie ein, gespeichert wird erst mit „Speichern“.
+- „Mehr laden“ holt die nächsten Belege. Die Suche oben auf der Seite findet sie auch.
+- Bei Barausgaben lässt sich das Projekt schon in der Kasse angeben. Dann stehen sie hier nicht mehr.
+- Den Abschnitt sieht nur, wer Belege sehen darf.
 
-Wie ein Beleg ins Programm kommt und geprüft wird, steht unter [Belege & Kasse](belege-und-kasse.md).
+Wie ein Beleg ins Programm kommt und geprüft wird, steht unter [Belege](belege.md).

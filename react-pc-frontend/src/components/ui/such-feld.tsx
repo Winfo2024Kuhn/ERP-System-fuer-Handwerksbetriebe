@@ -18,7 +18,7 @@ interface Props {
 }
 
 /**
- * Suchfeld für serverseitige Suche (Kostenstellen-Buchungen, Belege & Kasse): zeigt sofort, was getippt wird, meldet den Begriff aber entprellt.
+ * Suchfeld für serverseitige Suche (Kostenstellen-Buchungen, Kasse, Belege): zeigt sofort, was getippt wird, meldet den Begriff aber entprellt.
  * Ändert sich `wert` von außen (z. B. „Filter zurücksetzen“), übernimmt das Feld ihn.
  */
 export function SuchFeld({ wert, onSuche, beschriftung, platzhalter, maxLaenge, className }: Props) {

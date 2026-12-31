@@ -269,6 +269,35 @@ describe('PdfCanvasViewer', () => {
         expect(document.querySelector('iframe[title="PDF Vorschau"]')).toBeNull();
     });
 
+    it('meldet sich bereit, sobald etwas zu sehen ist: Seiten, Bild oder Fehlermeldung', async () => {
+        stubPdfjs();
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400);
+        dateien({ '/rechnung': pdfBlob('%PDF-1.4 test'), '/foto': foto(), '/kaputt': new Blob(['nichts']) });
+        for (const url of ['/rechnung', '/foto', '/kaputt']) {
+            const onBereit = vi.fn();
+            render(<PdfCanvasViewer url={url} onBereit={onBereit} />);
+            expect(onBereit).not.toHaveBeenCalled();
+            await waitFor(() => expect(onBereit).toHaveBeenCalled());
+            cleanup();
+        }
+    });
+
+    it('zeichnet die Seiten nach, wenn die Vorschau beim Laden noch verborgen war', async () => {
+        stubPdfjs();
+        let breite = 0;
+        let melde = () => { };
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => breite);
+        const original = window.ResizeObserver;
+        window.ResizeObserver = class { constructor(rueckruf: () => void) { melde = rueckruf; } observe() { } unobserve() { } disconnect() { } } as unknown as typeof ResizeObserver;
+        const { container } = render(<PdfCanvasViewer url="/rechnung" />);
+        await druckKnopf();
+        expect(container.querySelector('canvas')).toBeNull();
+        breite = 400;
+        melde();
+        await waitFor(() => expect(container.querySelector('canvas')).not.toBeNull());
+        window.ResizeObserver = original;
+    });
+
     it('zeigt beim Laden keinen Fehler und bei einem Ladefehler nur die Meldung, ohne Drucken-Knopf darüber', async () => {
         let antworten: (wert: unknown) => void = () => {};
         vi.stubGlobal('fetch', vi.fn(() => new Promise(r => { antworten = r; })));

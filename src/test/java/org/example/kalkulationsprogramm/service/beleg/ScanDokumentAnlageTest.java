@@ -43,12 +43,13 @@ class ScanDokumentAnlageTest {
     @Mock private BankverbindungNachBelegSpeichern bankverbindung;
 
     private final ObjectMapper objectMapper = JsonMapper.builderWithJackson2Defaults().findAndAddModules().build();
+    private final ScanZahlstand zahlstand = new ScanZahlstand(objectMapper);
     private ScanDokumentAnlage anlage;
 
     @BeforeEach
     void setUp() {
         anlage = new ScanDokumentAnlage(dokumente, geschaeftsdaten, vorauskasse, bankverbindung,
-                mock(LieferscheinPositionen.class), objectMapper);
+                mock(LieferscheinPositionen.class), zahlstand);
         lenient().when(dokumente.save(any(LieferantDokument.class))).thenAnswer(i -> i.getArgument(0));
     }
 
@@ -128,11 +129,11 @@ class ScanDokumentAnlageTest {
     @Test
     void gespeicherteAuslesung_unbekannteFelderEgal_kaputtesOderFehlendesIstLeer() throws Exception {
         Beleg beleg = beleg(LieferantDokumentTyp.RECHNUNG);
-        assertThat(anlage.gespeicherteKiAuslesung(beleg)).isNull();
+        assertThat(zahlstand.gespeicherteKiAuslesung(beleg)).isNull();
         beleg.setKiExtraktionJson("{kaputt");
-        assertThat(anlage.gespeicherteKiAuslesung(beleg)).isNull();
+        assertThat(zahlstand.gespeicherteKiAuslesung(beleg)).isNull();
         beleg.setKiExtraktionJson("{\"referenzNummer\":\"LS-31000555\",\"unbekanntesFeld\":1}");
-        assertThat(anlage.gespeicherteKiAuslesung(beleg).getReferenzNummer()).isEqualTo("LS-31000555");
+        assertThat(zahlstand.gespeicherteKiAuslesung(beleg).getReferenzNummer()).isEqualTo("LS-31000555");
     }
 
     @Test
@@ -141,7 +142,7 @@ class ScanDokumentAnlageTest {
         beleg.setKiExtraktionJson(objectMapper.writeValueAsString(LieferantDokumentDto.AnalyzeResponse.builder()
                 .bankkonto(new BankkontoDto("DE02120300000000202051", null, "Max Mustermann", "ZUGFERD")).build()));
 
-        LieferantDokument dokument = legeAn(beleg, anlage.gespeicherteKiAuslesung(beleg));
+        LieferantDokument dokument = legeAn(beleg, zahlstand.gespeicherteKiAuslesung(beleg));
 
         verify(bankverbindung).meldeAn(dokument, new GelesenesBankkonto(
                 "DE02120300000000202051", null, "Max Mustermann", BankverbindungQuelle.ZUGFERD));

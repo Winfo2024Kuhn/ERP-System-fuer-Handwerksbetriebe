@@ -42,7 +42,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** Anmeldung, CSRF, Rechte und Eingaben bei „Belegkosten zuordnen“. */
+/** Anmeldung, CSRF, Rechte und Eingaben bei „Kosten zuordnen“. */
 @WebMvcTest(controllers = BelegkostenController.class)
 @Import({ SecurityConfig.class, BelegkostenSecurityTest.EchteFilterBeans.class })
 class BelegkostenSecurityTest {

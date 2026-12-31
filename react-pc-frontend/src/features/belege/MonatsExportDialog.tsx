@@ -3,12 +3,8 @@ import { Calendar, FileDown, FileText } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { Select } from '../../components/ui/select-custom';
-import { Feld } from './Feld';
-
-const MONATE = [
-    'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
-    'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember',
-];
+import { MONATSNAMEN } from '../../lib/datum';
+import { FormFeld } from '../kasse/buchen/FormFeld';
 
 /**
  * Auswahl für den PDF-Monatsexport des Kassenbuchs: ein PDF pro Kalendermonat, gedacht für
@@ -32,27 +28,26 @@ export function MonatsExportDialog({ offen, onClose }: { offen: boolean; onClose
                 <DialogHeader>
                     <DialogTitle id={`${id}-titel`} className="flex items-center gap-2">
                         <FileDown className="w-5 h-5 text-rose-600" aria-hidden="true" />
-                        Kassenbuch-Export (Steuerberater)
+                        Monats-Export (PDF)
                     </DialogTitle>
-                    <DialogDescription>Kassen-Konto im T-Konto-Format für einen Kalendermonat</DialogDescription>
+                    <DialogDescription>Das Kassenbuch eines Monats als PDF</DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4">
-                    <div className="bg-rose-50/60 border border-rose-100 rounded-lg p-3 text-xs text-slate-600 flex items-start gap-2">
-                        <Calendar className="w-4 h-4 text-rose-600 flex-shrink-0 mt-0.5" aria-hidden="true" />
+                    <div className="rounded-lg bg-slate-100 p-3 text-sm text-slate-700 flex items-start gap-2">
+                        <Calendar className="w-4 h-4 text-slate-500 flex-shrink-0 mt-0.5" aria-hidden="true" />
                         <span>
-                            Das PDF zeigt das Kassen-Konto als T-Konto (Eingang | Ausgang) mit Anfangs- und
-                            Endsaldo. Gib es zusammen mit dem Ordner der Belegfotos an den Steuerberater.
+                            Im PDF stehen alle Einnahmen und Ausgaben des Monats, mit Bestand am Anfang und am Ende. Dein Steuerberater braucht es zusammen mit den Belegen.
                         </span>
                     </div>
                     <div className="grid grid-cols-2 gap-3">
-                        <Feld label="Monat">
+                        <FormFeld titel="Monat">
                             <Select aria-label="Monat" value={String(monat)} onChange={(v) => setMonat(Number(v))}
-                                options={MONATE.map((label, i) => ({ value: String(i + 1), label }))} />
-                        </Feld>
-                        <Feld label="Jahr">
+                                options={MONATSNAMEN.map((label, i) => ({ value: String(i + 1), label }))} />
+                        </FormFeld>
+                        <FormFeld titel="Jahr">
                             <Select aria-label="Jahr" value={String(jahr)} onChange={(v) => setJahr(Number(v))}
                                 options={jahre.map((j) => ({ value: String(j), label: String(j) }))} />
-                        </Feld>
+                        </FormFeld>
                     </div>
                 </div>
                 <DialogFooter>

@@ -48,7 +48,7 @@ Handwerksbetriebe kämpfen mit dezentralen Papierprozessen, fehlender Projektkos
 2. XML-Auswertung (XRechnung)
 3. Sonst: Gemini AI zum Auslesen – optional; ohne KI werden E-Rechnungen trotzdem gelesen, alles andere trägt man von Hand ein
 
-**Features:** Automatische Zuordnung zum Lieferanten über die E-Mail, Einordnung in die Dokumentenkette (Angebot → AB → Lieferschein → Rechnung, Gutschrift → Rechnung), Rechnungsvorschläge, Verteilung der Kosten auf Projekte und Kostenstellen, Genehmigung von Eingangsrechnungen. Gescannte Belege mit Lieferant laufen genauso, Belege ohne Lieferant bekommen ihre Kostenstelle über „Belegkosten zuordnen“
+**Features:** Automatische Zuordnung zum Lieferanten über die E-Mail, Einordnung in die Dokumentenkette (Angebot → AB → Lieferschein → Rechnung, Gutschrift → Rechnung), Rechnungsvorschläge, Verteilung der Kosten auf Projekte und Kostenstellen, Genehmigung von Eingangsrechnungen. Gescannte Rechnungen laufen nach dem Prüfen genauso, Kassenbons bekommen Projekt oder Kostenstelle unter „Kosten zuordnen“
 
 **Business Value:** Kein manuelles Abtippen von Lieferantenrechnungen mehr
 
@@ -147,12 +147,14 @@ Handwerksbetriebe kämpfen mit dezentralen Papierprozessen, fehlender Projektkos
 
 ---
 
-## 10. Belege & Kasse
+## 10. Kasse und Belege
 
 **Was:** Belege per Handy scannen und am PC prüfen, Bar-Kassenbuch mit Monatsabschluss
 
 **Features:**
-- Sechs einfache Buchungsarten (Geld eingenommen, Geld ausgegeben, Bank, Privat)
+- Zwei Seiten: „Kasse“ nur für Bargeld, „Belege“ für alles andere Gescannte
+- Sechs einfache Buchungsarten (Geld eingenommen, Geld ausgegeben, Bank, Privat), Ausgaben gleich einem Projekt oder einer Kostenstelle zuordnen
+- Erinnerung ans Ehegattengehalt; gebucht wird erst, wenn das Geld übergeben ist
 - Kasse zählen, Monat abschließen, Fehler per Storno korrigieren (GoBD)
 - Monatspaket für den Steuerberater: Kassenbuch-PDF, DATEV-Buchungsstapel, Eingangsrechnungen, Belegdateien
 

@@ -30,6 +30,7 @@ async function stub(
       return json(route, { darfFinanzenSehen: true });
     if (url.pathname === "/api/notifications/summary")
       return json(route, { totalCount: 0, categories: [], recentItems: [] });
+    if (/^\/api\/buchhaltung\/belege\/\d+$/.test(url.pathname)) return json(route, belege[0]);
     if (url.pathname === "/api/buchhaltung/belege") return json(route, listenSeite(belege, url));
     if (
       url.pathname === "/api/buchhaltung/sachkonten" ||
@@ -85,7 +86,7 @@ test("Steuerberater-Paket zeigt fertige Belege und versendet die ZIP mit kurzem 
       body: "{}",
     });
   });
-  await page.goto("/belege-kasse");
+  await page.goto("/belege");
   await page.getByRole("button", { name: "F체r den Steuerberater" }).click();
   const paketDialog = page.getByRole("dialog", {
     name: "F체r den Steuerberater",
@@ -129,13 +130,15 @@ test("Steuerberater-Paket erlaubt Export trotz offener Punkte", async ({
   const offenerBeleg = {
     id: 31,
     belegNummer: "KASSE-31",
-    belegKategorie: "KASSE_AUSGABE",
+    belegKategorie: "BANK",
+    seite: "BELEGE",
+    platz: "KASSENBONS",
     status: "NEU",
     kiAnalyseStatus: "DONE",
     belegDatum: "2026-08-02",
     uploadDatum: "2026-08-02T10:00:00",
     betragBrutto: 20,
-    zahlungsart: "Bar",
+    zahlungsart: "EC-Karte",
   };
   await stub(
     page,
@@ -170,7 +173,7 @@ test("Steuerberater-Paket erlaubt Export trotz offener Punkte", async ({
       body: "zip",
     });
   });
-  await page.goto("/belege-kasse");
+  await page.goto("/belege");
   await page.getByRole("button", { name: "F체r den Steuerberater" }).click();
   await expect(
     page.getByText("3 Belege sind noch nicht fertig gepr체ft."),
@@ -186,7 +189,7 @@ test("Steuerberater-Paket erlaubt Export trotz offener Punkte", async ({
   expect(urls[0]).toContain("trotzdem=true");
   await page.getByRole("link", { name: /Werkzeugkauf.*Konto fehlt/ }).click();
   await expect(
-    page.getByRole("heading", { name: "Beleg pr체fen & validieren" }),
+    page.getByRole("dialog", { name: "Belege pr체fen" }),
   ).toBeVisible();
 });
 
@@ -227,7 +230,7 @@ test("Steuerberater-Paket sperrt den Export, wenn die neue Vorpr체fung fehlschl�
       body: "zip",
     });
   });
-  await page.goto("/belege-kasse");
+  await page.goto("/belege");
   await page.getByRole("button", { name: "F체r den Steuerberater" }).click();
   const dialog = page.getByRole("dialog", { name: "F체r den Steuerberater" });
   await dialog.getByRole("combobox").nth(0).click();

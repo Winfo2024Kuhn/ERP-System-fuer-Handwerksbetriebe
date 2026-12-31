@@ -6,15 +6,18 @@ import type { Beleg, BelegKategorie } from '../../../types';
 const KASSENBUCHUNGEN: BelegKategorie[] = ['KASSE_EINNAHME', 'KASSE_AUSGABE', 'PRIVATENTNAHME', 'PRIVATEINLAGE'];
 const AUSGABEN: BelegKategorie[] = ['KASSE_AUSGABE', 'PRIVATENTNAHME'];
 
-/** Privates und Umbuchungen behalten ihre Kategorie, egal welche Zahlungsart gewählt ist. */
+/** Eingenommenes Bargeld bleibt bar; der Server lehnt alles andere ab. */
+export const istBareinnahme = (beleg: Beleg) => beleg.belegKategorie === 'KASSE_EINNAHME';
+
+/** Bareinnahmen, Privates und Umbuchungen behalten ihre Kategorie, egal welche Zahlungsart gewählt ist. */
 export function hatFesteKategorie(beleg: Beleg): boolean {
-    return beleg.istUmbuchung === true || beleg.belegKategorie === 'PRIVATEINLAGE' || beleg.belegKategorie === 'PRIVATENTNAHME';
+    return beleg.istUmbuchung === true || istBareinnahme(beleg) || beleg.belegKategorie === 'PRIVATEINLAGE' || beleg.belegKategorie === 'PRIVATENTNAHME';
 }
 
-/** Kategorie, mit der der Beleg gespeichert wird: Sie folgt der gewählten Zahlungsart. */
+/** Kategorie, mit der der Beleg gespeichert wird: Sie folgt der Zahlungsart. Selbst angelegte Zahlungsarten sind nie bar. */
 export function kategorieBeimSpeichern(beleg: Beleg, zahlungsart: string): BelegKategorie {
-    if (hatFesteKategorie(beleg)) return beleg.belegKategorie;
-    return kategorieAusZahlungsart(zahlungsart, beleg.belegKategorie !== 'KASSE_EINNAHME') ?? beleg.belegKategorie;
+    if (hatFesteKategorie(beleg) || !zahlungsart.trim()) return beleg.belegKategorie;
+    return kategorieAusZahlungsart(zahlungsart) ?? 'SONSTIGER_BELEG';
 }
 
 export function laeuftUeberKasse(kategorie: BelegKategorie): boolean {

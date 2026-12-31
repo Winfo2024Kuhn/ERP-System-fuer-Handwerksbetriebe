@@ -1,8 +1,8 @@
 package org.example.kalkulationsprogramm.service.beleg;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.domain.Beleg;
-import org.example.kalkulationsprogramm.domain.BelegKategorie;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
@@ -11,12 +11,9 @@ import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.service.LieferantVorauskasseAutoAssigner;
-import org.example.kalkulationsprogramm.service.ZahlungsartMapper;
 import org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern;
 import org.example.kalkulationsprogramm.service.wareneingang.LieferscheinPositionen;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.DeserializationFeature;
-import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -28,6 +25,7 @@ import java.time.LocalDateTime;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class ScanDokumentAnlage {
 
     private final LieferantDokumentRepository dokumente;
@@ -35,21 +33,7 @@ public class ScanDokumentAnlage {
     private final LieferantVorauskasseAutoAssigner vorauskasse;
     private final BankverbindungNachBelegSpeichern bankverbindung;
     private final LieferscheinPositionen lieferscheinPositionen;
-    private final ObjectMapper objectMapper;
-
-    public ScanDokumentAnlage(LieferantDokumentRepository dokumente,
-                              LieferantGeschaeftsdokumentRepository geschaeftsdaten,
-                              LieferantVorauskasseAutoAssigner vorauskasse,
-                              BankverbindungNachBelegSpeichern bankverbindung,
-                              LieferscheinPositionen lieferscheinPositionen, ObjectMapper objectMapper) {
-        this.dokumente = dokumente;
-        this.geschaeftsdaten = geschaeftsdaten;
-        this.vorauskasse = vorauskasse;
-        this.bankverbindung = bankverbindung;
-        this.lieferscheinPositionen = lieferscheinPositionen;
-        // Die gespeicherte KI-Antwort enthält Felder, die das DTO nicht kennt.
-        this.objectMapper = objectMapper.rebuild().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
-    }
+    private final ScanZahlstand zahlstand;
 
     /**
      * @param ki die KI-Auslesung; darf fehlen, dann zählen nur die Belegfelder
@@ -82,7 +66,7 @@ public class ScanDokumentAnlage {
         dokument.setGeschaeftsdaten(daten);
         if (KettenStand.istZahlbar(stand.typ())) {
             // Erst nach dem Skonto: Der gezahlte Betrag und „Betrag bestätigen“ hängen davon ab.
-            daten.markiereAutomatischBezahltWenn(istSchonBezahlt(beleg, ki), LocalDate.now());
+            daten.markiereAutomatischBezahltWenn(zahlstand.istSchonBezahlt(beleg, ki), LocalDate.now());
         }
         daten.setAnalysiertAm(LocalDateTime.now());
         geschaeftsdaten.save(daten);
@@ -98,7 +82,7 @@ public class ScanDokumentAnlage {
         LieferantGeschaeftsdokument daten = dokument.getGeschaeftsdaten();
         boolean imVoraus = dokument.getTyp() == LieferantDokumentTyp.RECHNUNG
                 && Boolean.TRUE.equals(dokument.getLieferant().getVorauskasse());
-        if (daten == null || !imVoraus && !istSchonBezahlt(beleg, gespeicherteKiAuslesung(beleg))) {
+        if (daten == null || !imVoraus && !zahlstand.istSchonBezahlt(beleg, zahlstand.gespeicherteKiAuslesung(beleg))) {
             return;
         }
         LocalDate heute = LocalDate.now();
@@ -113,23 +97,9 @@ public class ScanDokumentAnlage {
      * bzw. zählt wieder, wenn aus der Gutschrift eine Rechnung wurde.
      */
     void gleicheBankkontoErneutAb(Beleg beleg, LieferantDokument dokument) {
-        LieferantDokumentDto.AnalyzeResponse ki = gespeicherteKiAuslesung(beleg);
+        LieferantDokumentDto.AnalyzeResponse ki = zahlstand.gespeicherteKiAuslesung(beleg);
         if (ki != null) {
             bankverbindung.meldeAn(dokument, BankkontoDto.alsGelesen(ki.getBankkonto()));
-        }
-    }
-
-    /** Die beim Scannen gesicherte KI-Auslesung, falls lesbar. */
-    LieferantDokumentDto.AnalyzeResponse gespeicherteKiAuslesung(Beleg beleg) {
-        String json = beleg.getKiExtraktionJson();
-        if (json == null || json.isBlank()) {
-            return null;
-        }
-        try {
-            return objectMapper.readValue(json, LieferantDokumentDto.AnalyzeResponse.class);
-        } catch (RuntimeException e) {
-            log.debug("KI-Auslesung von Beleg {} nicht lesbar: {}", beleg.getId(), e.getClass().getSimpleName());
-            return null;
         }
     }
 
@@ -148,22 +118,6 @@ public class ScanDokumentAnlage {
     }
 
     /**
-     * Aus der Kasse bezahlt, mit einer Zahlungsart, die sofort zahlt, oder von der KI erkannt. Hat jemand die
-     * Zahlungsart am Beleg geändert, zählt die KI nicht mehr.
-     */
-    private static boolean istSchonBezahlt(Beleg beleg, LieferantDokumentDto.AnalyzeResponse ki) {
-        String zahlungsart = beleg.getZahlungsart();
-        if (beleg.getBelegKategorie() == BelegKategorie.KASSE_AUSGABE || ZahlungsartMapper.giltAlsBezahlt(zahlungsart)) {
-            return true;
-        }
-        String lautKi = ZahlungsartMapper.zuStammdaten(beleg.getKiZahlungsart());
-        boolean vonHandGeaendert = zahlungsart != null && !zahlungsart.isBlank()
-                && lautKi != null && !lautKi.equals(zahlungsart.trim());
-        return !vonHandGeaendert && (ZahlungsartMapper.giltAlsBezahlt(beleg.getKiZahlungsart())
-                || ki != null && Boolean.TRUE.equals(ki.getBereitsGezahlt()));
-    }
-
-    /**
      * Die rohe KI-Antwort enthält weitere Referenzen, Kommission und Artikel, die braucht der Abgleich. Fehlt sie,
      * das DTO selbst.
      */
@@ -171,10 +125,6 @@ public class ScanDokumentAnlage {
         if (ki.getAiRawJson() != null && !ki.getAiRawJson().isBlank()) {
             return ki.getAiRawJson();
         }
-        try {
-            return objectMapper.writeValueAsString(ki);
-        } catch (RuntimeException e) {
-            return null;
-        }
+        return zahlstand.alsText(ki);
     }
 }

@@ -5,13 +5,13 @@ import { zielSchluessel } from './positionen';
 import type { Zuordnung } from './useZuordnung';
 
 /** Die gewählten Projekte und Kostenstellen mit Anteil, darunter was noch offen ist. */
-export function AnteilListe({ zuordnung, istBeleg }: { zuordnung: Zuordnung; istBeleg: boolean }) {
+export function AnteilListe({ zuordnung }: { zuordnung: Zuordnung }) {
     const { anteile, summe, modus, daten, jahr } = zuordnung;
     if (anteile.length === 0) {
         return (
             <div className="rounded-xl border-2 border-dashed py-8 text-center text-slate-500">
                 <Plus className="mx-auto mb-2 h-8 w-8" aria-hidden="true" />
-                <p>Klick oben, um {istBeleg ? 'Kostenstellen' : 'Projekte oder Kostenstellen'} zuzuordnen</p>
+                <p>Klick oben, um Projekte oder Kostenstellen zuzuordnen</p>
             </div>
         );
     }

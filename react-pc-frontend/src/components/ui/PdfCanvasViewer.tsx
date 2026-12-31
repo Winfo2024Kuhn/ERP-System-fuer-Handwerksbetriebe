@@ -20,6 +20,8 @@ interface PdfCanvasViewerProps {
     showPrintButton?: boolean;
     /** Neben der Vorschau steht ein Knopf zum Herunterladen. Nur dann rät die Meldung dazu. */
     herunterladenVorhanden?: boolean;
+    /** Es ist etwas zu sehen: die Seiten, ein Bild oder die Fehlermeldung. */
+    onBereit?: () => void;
 }
 
 /** Was statt eines PDFs zu sehen ist: ein Bild, die Meldung zum iPhone-Foto oder der Ladefehler. */
@@ -63,7 +65,9 @@ function buildSafePdfIframeSrc(rawUrl?: string | null): string | undefined {
  *
  * Fallback auf iframe mit ausgeblendetem Toolbar falls PDF.js nicht verfügbar.
  */
-export function PdfCanvasViewer({ url, className, showZoomControls = true, showPrintButton = true, herunterladenVorhanden = false }: PdfCanvasViewerProps) {
+export function PdfCanvasViewer({ url, className, showZoomControls = true, showPrintButton = true, herunterladenVorhanden = false, onBereit }: PdfCanvasViewerProps) {
+    const bereitRef = useRef(onBereit);
+    useLayoutEffect(() => { bereitRef.current = onBereit; });
     const scrollContainerRef = useRef<HTMLDivElement>(null);
     const canvasContainerRef = useRef<HTMLDivElement>(null);
     const pdfDocRef = useRef<any>(null);
@@ -104,7 +108,8 @@ export function PdfCanvasViewer({ url, className, showZoomControls = true, showP
             if (!doc || !container || !scroller) return;
 
             const containerWidth = scroller.clientWidth;
-            if (containerWidth <= 0) return;
+            // Verborgen (Handy zeigt erst die Angaben): Gezeichnet wird, sobald die Fläche sichtbar ist.
+            if (containerWidth <= 0) { bereitRef.current?.(); return; }
 
             // Läuft schon ein Render? Dann nur vormerken – verhindert überlappende Renders bei schnellem Zoomen.
             if (renderingRef.current) { rerenderPendingRef.current = true; return; }
@@ -144,6 +149,7 @@ export function PdfCanvasViewer({ url, className, showZoomControls = true, showP
                     await page.render({ canvas, viewport, transform: dpr === 1 ? undefined : [dpr, 0, 0, dpr, 0, 0] }).promise;
                 }
                 container.replaceChildren(frag);
+                bereitRef.current?.();
             } catch {
                 // Ein inzwischen abgelöstes Dokument darf das neue nicht in den Ersatzmodus ziehen.
                 if (doc === pdfDocRef.current) setUseFallback(true);
@@ -269,6 +275,24 @@ export function PdfCanvasViewer({ url, className, showZoomControls = true, showP
         window.addEventListener('resize', onResize);
         return () => { clearTimeout(timer); window.removeEventListener('resize', onResize); };
     }, [renderPages, useFallback]);
+
+    // Beim Laden noch verborgen: nachzeichnen, sobald die Fläche eine Breite bekommt.
+    useEffect(() => {
+        const el = scrollContainerRef.current;
+        if (!el || useFallback || typeof ResizeObserver === 'undefined') return;
+        let verborgen = el.clientWidth <= 0;
+        const beobachter = new ResizeObserver(() => {
+            const jetztVerborgen = el.clientWidth <= 0;
+            if (verborgen && !jetztVerborgen) void renderPages();
+            verborgen = jetztVerborgen;
+        });
+        beobachter.observe(el);
+        return () => beobachter.disconnect();
+    }, [renderPages, useFallback]);
+
+    useEffect(() => {
+        if (ersatz || fallbackBlobUrl) bereitRef.current?.();
+    }, [ersatz, fallbackBlobUrl]);
 
     // Strg + Mausrad zoomt (native, nicht-passiver Listener wegen preventDefault).
     useEffect(() => {

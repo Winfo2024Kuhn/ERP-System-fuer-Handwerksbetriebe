@@ -33,14 +33,15 @@ class BelegZahlungsstatusTest {
 
     @BeforeEach
     void setUp() {
-        mapper = new BelegMapper(dokumentRepository, sachkontoRepository,
+        mapper = BelegTestBau.mapper(dokumentRepository, sachkontoRepository,
                 mock(BelegPositionRepository.class), new BelegVorschlagService(belegRepository, sachkontoRepository));
         BelegKette kette = new BelegKette(dokumentRepository, mock(DoppelSuche.class),
-                mock(ScanDokumentAnlage.class), mock(ScanDokumentEntfernung.class), mock(ScanDokumentSperren.class), mock(BelegKostenUmzug.class),
+                mock(ScanDokumentAnlage.class), BelegTestBau.zahlstand(), mock(ScanDokumentEntfernung.class), mock(ScanDokumentSperren.class), mock(BelegKostenUmzug.class), mock(DoppelZahlung.class),
                 mock(BelegZuordnungService.class), auditService);
         bearbeitung = new BelegBearbeitung(belegRepository, mock(LieferantenRepository.class), sachkontoRepository,
                 mock(BelegSplitService.class), mock(KasseSaldoService.class), auditService,
-                mock(KassenbuchSchreibschutz.class), kette, mock(BelegAbfrage.class), mapper);
+                mock(KassenbuchSchreibschutz.class), kette, mock(BarausgabeKosten.class),
+                mock(BelegAbfrage.class), mapper);
         beleg = new Beleg();
         beleg.setId(1L);
         beleg.setDokumentTyp(LieferantDokumentTyp.RECHNUNG);
@@ -135,13 +136,14 @@ class BelegZahlungsstatusTest {
         assertThat(rechnung.getBezahltAm()).isEqualTo(LocalDate.of(2026, 9, 12));
     }
 
+    /** Ohne Rechnung beim Lieferanten steht die Wahl nur am Beleg (V492). */
     @Test
     void ohneLieferantBleibtBezahltOhneFolgen() {
         beleg.setLieferant(null);
         when(belegRepository.findByIdZumAendern(1L)).thenReturn(Optional.of(beleg));
         var dto = bearbeitung.aendern(1L, zahlung("BEZAHLT", null), pruefer);
         assertThat(dto.getEingangsrechnungId()).isNull();
-        assertThat(dto.getEingangsrechnungBezahlt()).isNull();
+        assertThat(dto.getEingangsrechnungBezahlt()).isTrue();
         verifyNoInteractions(auditService);
     }
 
@@ -195,7 +197,8 @@ class BelegZahlungsstatusTest {
 
     @Test
     void listeLaedtKeineVorschlaegeNach() {
-        var dto = mapper.toListenDto(beleg, new BelegListenZusatz(Map.of(), Map.of()));
+        var dto = mapper.toListenDto(beleg, new BelegListenZusatz(Map.of(), Map.of(),
+                Map.of(1L, BelegPlatz.RECHNUNGEN), Map.of(), Map.of(), Map.of()));
         assertThat(dto.getVorschlagSachkonto()).isNull();
         verifyNoInteractions(belegRepository, sachkontoRepository);
     }
@@ -210,7 +213,8 @@ class BelegZahlungsstatusTest {
         beleg.setKiBelegdatum(LocalDate.of(2026, 9, 12));
         beleg.setKiBetragBrutto(new BigDecimal("24.99"));
         beleg.setKiKostenkontoHinweis("Bitte prüfen");
-        var dto = mapper.toListenDto(beleg, new BelegListenZusatz(Map.of(), Map.of()));
+        var dto = mapper.toListenDto(beleg, new BelegListenZusatz(Map.of(), Map.of(),
+                Map.of(1L, BelegPlatz.RECHNUNGEN), Map.of(), Map.of(), Map.of()));
         assertThat(dto.getQuelle()).isEqualTo("QUITTUNG");
         assertThat(dto.getGegenpartei()).isEqualTo("Max Mustermann");
         assertThat(dto.getAusgangsrechnungId()).isEqualTo(15L);

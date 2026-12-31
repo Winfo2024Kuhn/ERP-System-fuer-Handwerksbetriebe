@@ -87,6 +87,8 @@ public class KassenbuchAbschlussService {
 
         BigDecimal anfang = kasseSaldoService.berechneSaldoBis(von.minusDays(1));
         BigDecimal ende = kasseSaldoService.berechneSaldoBis(bis);
+        int ungeprueft = (int) belegRepository.countUngeprueftImZeitraum(von, bis);
+        int ungeprueftBar = (int) belegRepository.countUngeprueftBarImZeitraum(von, bis);
 
         return KassenbuchAbschlussDto.Vorschau.builder()
                 .jahr(jahr)
@@ -95,8 +97,11 @@ public class KassenbuchAbschlussService {
                 .zeitraumBis(bis)
                 .bereitsAbgeschlossen(abschlussRepository.existsByJahrAndMonat(jahr, monat))
                 .anzahlFestzuschreiben(festzuschreiben.size())
-                .anzahlUngeprueft((int) belegRepository.countUngeprueftImZeitraum(von, bis))
+                .anzahlUngeprueft(ungeprueft)
+                .anzahlUngeprueftBar(ungeprueftBar)
+                .anzahlUngeprueftSonstige(ungeprueft - ungeprueftBar)
                 .anzahlOhneDatum((int) belegRepository.countOhneBelegdatum())
+                .anzahlOhneDatumBar((int) belegRepository.countOhneBelegdatumBar())
                 .anfangsbestand(anfang)
                 .endbestand(ende)
                 .hindernisse(hindernisse)
@@ -266,7 +271,7 @@ public class KassenbuchAbschlussService {
                     "Die Stornobuchung muss in einen offenen Monat fallen.");
         }
 
-        // Vor der Gegenbuchung: Sie übernimmt die Kostenstelle des Originals.
+        // Die Kosten fallen am Original weg; die Gegenbuchung trägt deshalb auch keine.
         String ausDerKette = belegKette.nimmBeiStornoHeraus(original).orElse(null);
 
         Beleg storno = new Beleg();
@@ -288,7 +293,6 @@ public class KassenbuchAbschlussService {
         storno.setZahlungsart(original.getZahlungsart());
         storno.setMwstSatz(MwstSatz.alsProzent(original.getMwstSatz())); // Altbelege tragen 0.19
         storno.setSachkonto(original.getSachkonto());
-        storno.setKostenstelle(original.getKostenstelle());
         storno.setLieferant(original.getLieferant());
         storno.setBeschreibung(stornoBeschreibung(original, grund));
 
@@ -378,16 +382,15 @@ public class KassenbuchAbschlussService {
         if (ohneDatum > 0) {
             h.add(ohneDatum + " Belege haben kein Datum und gehören damit in keinen Monat.");
         }
-        // Belege, die vor dem Abschlusszeitraum liegen und trotzdem noch offen
-        // sind, wuerden von diesem und jedem folgenden Abschluss uebersehen.
-        // Sie muessen erst storniert oder verworfen werden, sonst bliebe ein
+        // Bargeld, das vor dem Abschlusszeitraum liegt und trotzdem noch offen
+        // ist, wuerde von diesem und jedem folgenden Abschluss uebersehen.
+        // Es muss erst ein neues Datum bekommen oder verworfen werden, sonst bliebe ein
         // Stueck Kassenbuch dauerhaft ausserhalb der Festschreibung.
         if (!von.isEqual(BEGINN_DER_ZEITEN)) {
             long waisen = belegRepository.countNichtFestgeschriebenVor(von);
             if (waisen > 0) {
-                h.add(waisen + " geprüfte Belege liegen vor diesem Zeitraum und sind noch nicht "
-                        + "fest gebucht. Sie würden von keinem Abschluss mehr erfasst – "
-                        + "bitte zuerst klären.");
+                h.add(waisen + " geprüfte Barbelege liegen vor diesem Zeitraum und sind noch nicht "
+                        + "fest gebucht. Gib ihnen ein Datum in diesem Zeitraum oder verwirf sie.");
             }
         }
         return h;

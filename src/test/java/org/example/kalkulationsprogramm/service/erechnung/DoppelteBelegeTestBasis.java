@@ -140,7 +140,8 @@ abstract class DoppelteBelegeTestBasis {
     NummernDoppelBereinigung nummernDoppel(FreigegebeneRechnungSperre freigabeSperre) {
         var fabrik = new ProxyFactory(new NummernDoppelBereinigung(geschaeftsdokumentRepository,
                 dokumentRepository, zusammenfuehrung(), freigabeSperre,
-                new NummernPruefung(geschaeftsdokumentRepository, positionRepository)));
+                new NummernPruefung(geschaeftsdokumentRepository, positionRepository,
+                        org.mockito.Mockito.mock(org.example.kalkulationsprogramm.service.beleg.DoppelSuche.class))));
         fabrik.setProxyTargetClass(true);
         fabrik.addAdvice(new TransactionInterceptor(transactionManager, new AnnotationTransactionAttributeSource()));
         return (NummernDoppelBereinigung) fabrik.getProxy();

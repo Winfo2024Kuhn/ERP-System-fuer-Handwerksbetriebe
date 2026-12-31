@@ -1,181 +1,125 @@
-import { useEffect, useState } from 'react';
-import { Loader2, WalletCards } from 'lucide-react';
-import { Button } from '../ui/button';
-import { Dialog, DialogHeader, DialogTitle } from '../ui/dialog';
-import { Select } from '../ui/select-custom';
-import { DecimalInput } from '../ui/decimal-input';
-import { formatDecimalInput } from '../../lib/numberInput';
-import { validateNumberDrafts } from '../../lib/numberDrafts';
-import type { KasseEinstellung, Sachkonto } from '../../types';
+import { useState, type ReactNode } from 'react';
 import { useAktiveMitarbeiter } from '../../features/mitarbeiter/aktiveMitarbeiter';
+import { BuchungsDialog } from '../../features/kasse/buchen/BuchungsDialog';
+import { FormFeld } from '../../features/kasse/buchen/FormFeld';
+import { ladeEinstellung, speichereEinstellung } from '../../features/kasse/kasseApi';
+import { useGeladeneDaten } from '../../hooks/useGeladeneDaten';
+import { fehlerText } from '../../lib/apiFehler';
+import { MONATSNAMEN } from '../../lib/datum';
+import { validateNumberDrafts } from '../../lib/numberDrafts';
+import { formatDecimalInput } from '../../lib/numberInput';
+import type { KasseEinstellung, Sachkonto } from '../../types';
+import { DecimalInput } from '../ui/decimal-input';
+import { Input } from '../ui/input';
+import { LadeAnzeige, VerbindungsHinweis } from '../ui/lade-anzeige';
+import { Select } from '../ui/select-custom';
+import { useToast } from '../ui/toast';
 import { EhegattengehaltAbschnitt } from './EhegattengehaltAbschnitt';
 import { pruefeEhegattengehalt } from './ehegattengehaltRegeln';
-import { modalInputCls } from './belegFormat';
-import { FieldRow, ModalFooter } from './NeueBuchungDialog';
 
-export function KasseEinstellungenDialog({ sachkonten, onClose, onSaved, onError, onPayOnce }: {
+interface Props {
     sachkonten: Sachkonto[];
     onClose: () => void;
     onSaved: () => void;
-    onError: (msg: string) => void;
-    onPayOnce?: () => void;
-}) {
-    const [einstellung, setEinstellung] = useState<KasseEinstellung | null>(null);
-    const [gespeichert, setGespeichert] = useState<KasseEinstellung | null>(null);
-    const [saving, setSaving] = useState(false);
-    const [drafts, setDrafts] = useState({ minimum: '0', tag: '' });
-    const personen = useAktiveMitarbeiter();
+}
 
-    useEffect(() => {
-        fetch('/api/buchhaltung/kasse/einstellung')
-            .then(r => r.ok ? r.json() : null)
-            .then((e: KasseEinstellung | null) => {
-                const value = e ?? defaultEinstellung(); setEinstellung(value); setGespeichert(value);
-                setDrafts({ minimum: formatDecimalInput(value.mindestbestand ?? 0), tag: value.ehegattengehaltTag == null ? '' : String(value.ehegattengehaltTag) });
-            })
-            .catch(() => { setEinstellung(defaultEinstellung()); setGespeichert(defaultEinstellung()); });
-    }, []);
-
-    if (!einstellung || !gespeichert) {
-        return (
-            <Dialog open onOpenChange={open => { if (!open) onClose(); }} aria-label="Kassen-Einstellungen" className="w-full max-w-xl h-[calc(100vh-2rem)] max-h-[calc(100vh-2rem)] overflow-hidden">
-                <DialogHeader><DialogTitle>Kassen-Einstellungen</DialogTitle></DialogHeader>
-                <div className="py-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-rose-500" /></div>
-            </Dialog>
-        );
-    }
-
-    const update = <K extends keyof KasseEinstellung>(k: K, v: KasseEinstellung[K]) =>
-        setEinstellung(e => e ? { ...e, [k]: v } : e);
-
-    const setKontonummer = (feld: 'kassenkontoNummer' | 'bankkontoNummer', wert: string) => {
-        update(feld, wert);
-    };
-
-    const privatSachkonten = sachkonten.filter(s => s.kontoTyp === 'PRIVAT').sort((a, b) => a.sortierung - b.sortierung);
-    const kontoUngueltig = (wert: string | null | undefined) => Boolean(wert && (!/^\d+$/.test(wert) || wert.length > 8));
-    const datevUngueltig = (wert: string | null | undefined, max: number) => Boolean(wert && (!/^\d+$/.test(wert) || wert.length > max));
-    const kassenkontoUngueltig = kontoUngueltig(einstellung.kassenkontoNummer);
-    const bankkontoUngueltig = kontoUngueltig(einstellung.bankkontoNummer);
-    const beraternummerUngueltig = datevUngueltig(einstellung.datevBeraternummer, 7);
-    const mandantennummerUngueltig = datevUngueltig(einstellung.datevMandantennummer, 5);
-
-    const submit = async () => {
-        const activeDrafts = einstellung.ehegattengehaltAktiv ? drafts : { ...drafts, tag: '' };
-        const result = validateNumberDrafts(activeDrafts, {
-            minimum: { label: 'Mindestbestand', required: true, min: 0, maxDecimalPlaces: 2 },
-            tag: { label: 'Tag des Monats', required: einstellung.ehegattengehaltAktiv, integer: true, min: 1, max: 28 },
-        });
-        if (!result.valid) { onError(result.message); return; }
-        if (kassenkontoUngueltig || bankkontoUngueltig || beraternummerUngueltig || mandantennummerUngueltig) return;
-        const personFehler = pruefeEhegattengehalt({ aktiv: einstellung.ehegattengehaltAktiv, mitarbeiterId: einstellung.ehegattengehaltMitarbeiterId ?? null, mitarbeiter: personen.mitarbeiter });
-        if (personFehler) { onError(personFehler); return; }
-        setSaving(true);
-        try {
-            const res = await fetch('/api/buchhaltung/kasse/einstellung', {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    mindestbestand: result.values.minimum,
-                    ehegattengehaltAktiv: einstellung.ehegattengehaltAktiv,
-                    ehegattengehaltTag: einstellung.ehegattengehaltAktiv ? result.values.tag : einstellung.ehegattengehaltTag ?? null,
-                    ehegattengehaltMitarbeiterId: einstellung.ehegattengehaltMitarbeiterId ?? null,
-                    privateinlageSachkontoId: einstellung.privateinlageSachkontoId ?? null,
-                    datevBeraternummer: einstellung.datevBeraternummer ?? null,
-                    datevMandantennummer: einstellung.datevMandantennummer ?? null,
-                    wirtschaftsjahrBeginnMonat: einstellung.wirtschaftsjahrBeginnMonat ?? 1,
-                    kassenkontoNummer: einstellung.kassenkontoNummer ?? '1000',
-                    bankkontoNummer: einstellung.bankkontoNummer ?? '1200',
-                }),
-            });
-            if (res.ok) {
-                onSaved();
-            } else {
-                const body = await res.json().catch(() => null);
-                onError(body?.message ?? 'Speichern fehlgeschlagen');
-            }
-        } catch (e) {
-            console.error(e);
-            onError('Netzwerkfehler');
-        } finally {
-            setSaving(false);
-        }
-    };
-
+/** Kassen-Einstellungen. Lässt sich der Stand nicht laden, gibt es nichts zu speichern. */
+export function KasseEinstellungenDialog(props: Props) {
+    const toast = useToast();
+    const { daten, fehler, neuLaden } = useGeladeneDaten('einstellung', ladeEinstellung, toast.error);
+    if (daten) return <Formular {...props} gespeichert={daten} />;
     return (
-            <Dialog open onOpenChange={open => { if (!open) onClose(); }} aria-label="Kassen-Einstellungen" className="w-full max-w-xl h-[calc(100vh-2rem)] max-h-[calc(100vh-2rem)] overflow-hidden">
-                <DialogHeader><DialogTitle>Kassen-Einstellungen</DialogTitle></DialogHeader>
-                <div className="min-h-0 flex-1 shrink overflow-y-auto overflow-x-hidden p-1 -mx-1 mt-2">
-            <h3 className="font-semibold text-slate-900 mb-2 text-sm">Mindestbestand der Kasse</h3>
-            <FieldRow label="Mindestbestand (€)">
-                <DecimalInput aria-label="Mindestbestand (€)" value={drafts.minimum} onChange={value => setDrafts(d => ({ ...d, minimum: value }))} className={modalInputCls} />
-            </FieldRow>
-            <p className="text-xs text-slate-500 mb-4">
-                Buchungen, die den Kassenstand unter diesen Wert fallen lassen würden, werden geblockt.
-                0 = keine Sperre.
-            </p>
-
-            <h3 className="font-semibold text-slate-900 mb-2 text-sm pt-2 border-t border-slate-200">Vorab-Sachkonto für Auto-Einlagen</h3>
-            <FieldRow label="Sachkonto Privateinlage">
-                <Select
-                    value={einstellung.privateinlageSachkontoId != null ? String(einstellung.privateinlageSachkontoId) : ''}
-                    onChange={(v: string) => update('privateinlageSachkontoId', v ? Number(v) : null)}
-                    placeholder="– kein Konto –"
-                    options={[
-                        { value: '', label: '– kein Konto –' },
-                        ...privatSachkonten.map(s => ({
-                            value: String(s.id),
-                            label: `${s.nummer ? s.nummer + ' ' : ''}${s.bezeichnung}`,
-                        })),
-                    ]}
-                />
-            </FieldRow>
-
-            <h3 className="font-semibold text-slate-900 mb-2 text-sm pt-2 border-t border-slate-200">Für den Steuerberater</h3>
-            <p className="text-xs text-slate-500 mb-3">Diese Angaben stehen in der DATEV-Datei, die dein Steuerberater bekommt. Wenn du sie nicht kennst, frag ihn — der Export geht auch ohne.</p>
-            <FieldRow label="Beraternummer">
-                <input aria-label="Beraternummer" type="text" maxLength={7} placeholder="z.B. 1234567" value={einstellung.datevBeraternummer ?? ''} onChange={e => update('datevBeraternummer', e.target.value)} className={modalInputCls} />
-                {beraternummerUngueltig && <p className="mt-1 text-xs text-amber-900">Bitte nur Ziffern, höchstens 7 Stellen.</p>}
-            </FieldRow>
-            <FieldRow label="Mandantennummer">
-                <input aria-label="Mandantennummer" type="text" maxLength={5} placeholder="z.B. 54321" value={einstellung.datevMandantennummer ?? ''} onChange={e => update('datevMandantennummer', e.target.value)} className={modalInputCls} />
-                {mandantennummerUngueltig && <p className="mt-1 text-xs text-amber-900">Bitte nur Ziffern, höchstens 5 Stellen.</p>}
-            </FieldRow>
-            <FieldRow label="Wirtschaftsjahr beginnt im">
-                <Select aria-label="Wirtschaftsjahr beginnt im" value={String(einstellung.wirtschaftsjahrBeginnMonat ?? 1)} onChange={v => update('wirtschaftsjahrBeginnMonat', Number(v))} options={MONATE.map((label, index) => ({ value: String(index + 1), label }))} />
-                <p className="mt-1 text-xs text-slate-500">Bei den meisten Betrieben ist das der Januar.</p>
-            </FieldRow>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <FieldRow label="Kassenkonto">
-                    <input aria-label="Kassenkonto" type="text" inputMode="numeric" maxLength={8} value={einstellung.kassenkontoNummer ?? '1000'} onChange={e => setKontonummer('kassenkontoNummer', e.target.value)} className={modalInputCls} />
-                    {kassenkontoUngueltig && <p className="mt-1 text-xs text-amber-900">Bitte nur Ziffern, höchstens 8 Stellen.</p>}
-                </FieldRow>
-                <FieldRow label="Bankkonto">
-                    <input aria-label="Bankkonto" type="text" inputMode="numeric" maxLength={8} value={einstellung.bankkontoNummer ?? '1200'} onChange={e => setKontonummer('bankkontoNummer', e.target.value)} className={modalInputCls} />
-                    {bankkontoUngueltig && <p className="mt-1 text-xs text-amber-900">Bitte nur Ziffern, höchstens 8 Stellen.</p>}
-                </FieldRow>
-            </div>
-            <p className="text-xs text-slate-500 mb-4">Standard im SKR03. Nur ändern, wenn dein Steuerberater andere Nummern nutzt.</p>
-
-            <EhegattengehaltAbschnitt
-                einstellung={einstellung}
-                gespeichert={gespeichert}
-                mitarbeiter={personen.mitarbeiter}
-                laedt={personen.laedt}
-                tag={drafts.tag}
-                onTag={tag => setDrafts(d => ({ ...d, tag }))}
-                onChange={teil => setEinstellung(e => e ? { ...e, ...teil } : e)}
-            />
-            {onPayOnce && <Button type="button" variant="outline" size="sm" onClick={onPayOnce} className="mb-1 border-rose-300 text-rose-700 hover:bg-rose-50"><WalletCards className="mr-2 h-4 w-4" />Jetzt einmalig auszahlen</Button>}
-                </div>
-
-                <ModalFooter onClose={onClose} onSubmit={submit} saving={saving} label="Speichern" />
-            </Dialog>
+        <BuchungsDialog titel="Kassen-Einstellungen" grund="Die Einstellungen sind noch nicht geladen." speichert={false} ungespeichert={false} onSpeichern={() => undefined} onClose={props.onClose}>
+            {fehler ? <VerbindungsHinweis text={fehler} onErneut={neuLaden} /> : <LadeAnzeige text="Einstellungen werden geladen" onErneut={neuLaden} />}
+        </BuchungsDialog>
     );
 }
 
-function defaultEinstellung(): KasseEinstellung {
-    return { mindestbestand: 0, ehegattengehaltAktiv: false, wirtschaftsjahrBeginnMonat: 1, kassenkontoNummer: '1000', bankkontoNummer: '1200' };
+const nurZiffern = (wert: string | null | undefined, max: number) => !wert || new RegExp(`^\\d{1,${max}}$`).test(wert);
+
+function Formular({ gespeichert, sachkonten, onClose, onSaved }: Props & { gespeichert: KasseEinstellung }) {
+    const toast = useToast();
+    const personen = useAktiveMitarbeiter();
+    const [e, setE] = useState(gespeichert);
+    const [minimum, setMinimum] = useState(formatDecimalInput(gespeichert.mindestbestand ?? 0));
+    const [tag, setTag] = useState(gespeichert.ehegattengehaltTag == null ? '' : String(gespeichert.ehegattengehaltTag));
+    const [start] = useState({ minimum, tag });
+    const [speichert, setSpeichert] = useState(false);
+    const update = (teil: Partial<KasseEinstellung>) => setE((alt) => ({ ...alt, ...teil }));
+
+    const zahlen = validateNumberDrafts({ minimum, tag: e.ehegattengehaltAktiv ? tag : '' }, {
+        minimum: { label: 'Mindestbestand', required: true, min: 0, maxDecimalPlaces: 2 },
+        tag: { label: 'Tag des Monats', required: e.ehegattengehaltAktiv, integer: true, min: 1, max: 28 },
+    });
+    const ziffern = (wert: string | null | undefined, max: number) => nurZiffern(wert, max) ? null : `Nur Ziffern, höchstens ${max} Stellen.`;
+    const falsch = { berater: ziffern(e.datevBeraternummer, 7), mandant: ziffern(e.datevMandantennummer, 5), kasse: ziffern(e.kassenkontoNummer, 8), bank: ziffern(e.bankkontoNummer, 8) };
+    const grund = !zahlen.valid ? zahlen.message
+        : Object.values(falsch).some(Boolean) ? 'Bei einer Nummer stimmt etwas nicht. Der Hinweis steht am Feld.'
+        : pruefeEhegattengehalt({ aktiv: e.ehegattengehaltAktiv, mitarbeiterId: e.ehegattengehaltMitarbeiterId ?? null, mitarbeiter: personen.mitarbeiter });
+
+    const speichern = () => {
+        if (!zahlen.valid) return;
+        setSpeichert(true);
+        speichereEinstellung({
+            mindestbestand: zahlen.values.minimum,
+            ehegattengehaltAktiv: e.ehegattengehaltAktiv,
+            ehegattengehaltTag: e.ehegattengehaltAktiv ? zahlen.values.tag : e.ehegattengehaltTag ?? null,
+            ehegattengehaltMitarbeiterId: e.ehegattengehaltMitarbeiterId ?? null,
+            ehegattengehaltZahlweg: e.ehegattengehaltZahlweg ?? 'BAR',
+            privateinlageSachkontoId: e.privateinlageSachkontoId ?? null,
+            datevBeraternummer: e.datevBeraternummer ?? null,
+            datevMandantennummer: e.datevMandantennummer ?? null,
+            wirtschaftsjahrBeginnMonat: e.wirtschaftsjahrBeginnMonat ?? 1,
+            kassenkontoNummer: e.kassenkontoNummer ?? '1000',
+            bankkontoNummer: e.bankkontoNummer ?? '1200',
+        }).then(
+            () => { toast.success('Kassen-Einstellungen gespeichert.'); onSaved(); },
+            (err: unknown) => { setSpeichert(false); toast.error(fehlerText(err, 'Die Kassen-Einstellungen konnten nicht gespeichert werden.')); },
+        );
+    };
+
+    const privatkonten = sachkonten.filter((s) => s.kontoTyp === 'PRIVAT').sort((a, b) => a.sortierung - b.sortierung);
+    const nummer = (titel: string, feld: 'datevBeraternummer' | 'datevMandantennummer' | 'kassenkontoNummer' | 'bankkontoNummer', max: number, hinweis: string | null, platzhalter?: string) => (
+        <FormFeld titel={titel} hinweis={hinweis}>
+            <Input aria-label={titel} inputMode="numeric" maxLength={max} placeholder={platzhalter} value={e[feld] ?? ''} aria-invalid={hinweis !== null} onChange={(ev) => update({ [feld]: ev.target.value })} />
+        </FormFeld>
+    );
+
+    return (
+        <BuchungsDialog titel="Kassen-Einstellungen" grund={grund} speichert={speichert} ungespeichert={e !== gespeichert || minimum !== start.minimum || tag !== start.tag} onSpeichern={speichern} onClose={onClose}>
+            <Abschnitt titel="Bargeld">
+                <FormFeld titel="Mindestbestand (€)" hinweis="So viel Bargeld soll immer in der Kasse bleiben. Buchungen darunter lässt das Programm nicht zu.">
+                    <DecimalInput nullBehalten aria-label="Mindestbestand (€)" value={minimum} onChange={setMinimum} />
+                </FormFeld>
+                <FormFeld titel="Konto für eigenes Geld" zusatz="freiwillig" hinweis="Darauf bucht das Programm, wenn du eigenes Geld in die Kasse legst.">
+                    <Select aria-label="Konto für eigenes Geld" value={e.privateinlageSachkontoId != null ? String(e.privateinlageSachkontoId) : ''} onChange={(v) => update({ privateinlageSachkontoId: v ? Number(v) : null })} placeholder="Kein Konto"
+                        options={[{ value: '', label: 'Kein Konto' }, ...privatkonten.map((s) => ({ value: String(s.id), label: `${s.nummer ? `${s.nummer} ` : ''}${s.bezeichnung}` }))]} />
+                </FormFeld>
+            </Abschnitt>
+            <EhegattengehaltAbschnitt einstellung={e} gespeichert={gespeichert} mitarbeiter={personen.mitarbeiter} laedt={personen.laedt} tag={tag} onTag={setTag} onChange={update} />
+            <Abschnitt titel="Für den Steuerberater" text="Diese Angaben stehen in der DATEV-Datei, die dein Steuerberater bekommt. Wenn du sie nicht kennst, frag ihn. Der Export geht auch ohne.">
+                <div className="grid gap-4 sm:grid-cols-2">
+                    {nummer('Beraternummer', 'datevBeraternummer', 7, falsch.berater, 'z. B. 1234567')}
+                    {nummer('Mandantennummer', 'datevMandantennummer', 5, falsch.mandant, 'z. B. 54321')}
+                </div>
+                <FormFeld titel="Wirtschaftsjahr beginnt im" hinweis="Bei den meisten Betrieben ist das der Januar.">
+                    <Select aria-label="Wirtschaftsjahr beginnt im" value={String(e.wirtschaftsjahrBeginnMonat ?? 1)} onChange={(v) => update({ wirtschaftsjahrBeginnMonat: Number(v) })} options={MONATSNAMEN.map((label, i) => ({ value: String(i + 1), label }))} />
+                </FormFeld>
+                <div className="grid gap-4 sm:grid-cols-2">
+                    {nummer('Kassenkonto', 'kassenkontoNummer', 8, falsch.kasse, '1000')}
+                    {nummer('Bankkonto', 'bankkontoNummer', 8, falsch.bank, '1200')}
+                </div>
+                <p className="text-sm text-slate-600">Üblich sind 1000 und 1200 (Kontenrahmen SKR03). Ändere sie nur, wenn dein Steuerberater andere Nummern nutzt.</p>
+            </Abschnitt>
+        </BuchungsDialog>
+    );
 }
 
-const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+function Abschnitt({ titel, text, children }: { titel: string; text?: string; children: ReactNode }) {
+    return (
+        <section className="space-y-4 border-t border-slate-200 pt-5 first:border-t-0 first:pt-0">
+            <div><h4 className="font-semibold text-slate-900">{titel}</h4>{text && <p className="mt-1 text-sm text-slate-600">{text}</p>}</div>
+            {children}
+        </section>
+    );
+}

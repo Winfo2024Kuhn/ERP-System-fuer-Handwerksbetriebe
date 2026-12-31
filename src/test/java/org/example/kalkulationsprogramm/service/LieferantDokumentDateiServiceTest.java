@@ -145,7 +145,7 @@ class LieferantDokumentDateiServiceTest {
     }
 
     @Test
-    @DisplayName("Beleg aus „Belege & Kasse“ (Name belege/<datei>) wird im Upload-Ordner gefunden")
+    @DisplayName("Gescannter Beleg (Name belege/<datei>) wird im Upload-Ordner gefunden")
     void findetBelegMitUnterordnerImNamen() throws Exception {
         Path beleg = pdf(uploadDir.resolve("belege").resolve("scan.pdf"));
 

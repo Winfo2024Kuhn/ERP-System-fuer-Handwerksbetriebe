@@ -525,7 +525,7 @@ export function LieferantDokumentImportModal({
                                         <div className="space-y-2">
                                             <label className="text-sm font-medium text-slate-700">Dokumentnummer</label>
                                             <div className="relative">
-                                                <Hash className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                                                <Hash className="absolute left-3 top-2.5 max-sm:top-3.5 h-4 w-4 text-slate-400" />
                                                 <Input
                                                     value={metadata.dokumentNummer}
                                                     onChange={(e) => setMetadata(prev => ({ ...prev, dokumentNummer: e.target.value }))}
@@ -549,7 +549,7 @@ export function LieferantDokumentImportModal({
                                         <div className="space-y-2">
                                             <label className="text-sm font-medium text-slate-700">Betrag Brutto</label>
                                             <div className="relative">
-                                                <Euro className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                                                <Euro className="absolute left-3 top-2.5 max-sm:top-3.5 h-4 w-4 text-slate-400" />
                                                 <Input
                                                     type="number"
                                                     step="0.01"
@@ -565,7 +565,7 @@ export function LieferantDokumentImportModal({
                                         <div className="space-y-2">
                                             <label className="text-sm font-medium text-slate-700">Betrag Netto</label>
                                             <div className="relative">
-                                                <Euro className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                                                <Euro className="absolute left-3 top-2.5 max-sm:top-3.5 h-4 w-4 text-slate-400" />
                                                 <Input
                                                     type="number"
                                                     step="0.01"

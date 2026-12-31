@@ -4,17 +4,16 @@ import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.BelegAufteilungsModus;
 import org.example.kalkulationsprogramm.domain.BelegPosition;
-import org.example.kalkulationsprogramm.domain.LieferantDokument;
-import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
-import org.example.kalkulationsprogramm.domain.Sachkonto;
 import org.example.kalkulationsprogramm.dto.BelegDto;
+import org.example.kalkulationsprogramm.repository.BelegAnhangRepository;
 import org.example.kalkulationsprogramm.repository.BelegPositionRepository;
-import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
-import org.example.kalkulationsprogramm.repository.SachkontoRepository;
 import org.example.kalkulationsprogramm.service.BelegVorschlagService;
+import org.example.kalkulationsprogramm.service.beleg.BelegAnhaenge;
 import org.example.kalkulationsprogramm.service.beleg.BelegListenZusatz;
+import org.example.kalkulationsprogramm.service.beleg.BelegPlatz;
+import org.example.kalkulationsprogramm.service.beleg.BelegZusatzLader;
 import org.springframework.stereotype.Component;
 
 import java.util.Collections;
@@ -25,8 +24,8 @@ import java.util.Map;
  * Beleg → {@link BelegDto.Response}. Zwei Sichten:
  * <ul>
  * <li><b>Einzelsicht</b> ({@link #toDto(Beleg)}): mit Positionen (bei Aufteilung Firma/Privat), Vorschlag fürs
- * Sachkonto und verknüpfter Eingangsrechnung – lädt dafür nach.</li>
- * <li><b>Liste</b> ({@link #toListenDto}): ohne Positionen und Vorschlag und ohne Abfrage je Zeile; was
+ * Sachkonto und Anhängen – lädt dafür nach.</li>
+ * <li><b>Liste</b> ({@link #toListenDto}): ohne Positionen, Vorschlag und Anhänge und ohne Abfrage je Zeile; was
  * die Zeile braucht, hat der Aufrufer für die ganze Seite gesammelt ({@link BelegListenZusatz}).</li>
  * </ul>
  * Muss in einer Lese-Transaktion laufen (verknüpfte Daten werden nachgeladen).
@@ -35,44 +34,30 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class BelegMapper {
 
-    private final LieferantDokumentRepository lieferantDokumentRepository;
-    private final SachkontoRepository sachkontoRepository;
     private final BelegPositionRepository belegPositionRepository;
     private final BelegVorschlagService vorschlagService;
+    private final BelegZusatzLader zusatzLader;
+    private final BelegAnhangRepository anhangRepository;
 
     /** Einzelsicht mit Positionen – für Detail-Ansichten und die Antwort direkt nach dem Hochladen. */
     public BelegDto.Response toDto(Beleg b) {
-        // Verknüpfte Eingangsrechnung per Abfrage auf lieferant_dokument(beleg_id).
-        LieferantGeschaeftsdokument eingangsrechnung = b.getLieferant() == null ? null
-                : lieferantDokumentRepository.findByBelegId(b.getId()).filter(BelegMapper::istEingangsrechnung)
-                        .map(LieferantDokument::getGeschaeftsdaten).orElse(null);
-        String kiSachkonto = b.getKiVorgeschlagenerSachkontoId() != null
-                ? sachkontoRepository.findById(b.getKiVorgeschlagenerSachkontoId())
-                        .map(Sachkonto::getBezeichnung).orElse(null)
-                : null;
-        return toDto(b, true, eingangsrechnung, kiSachkonto);
+        return toDto(b, true, zusatzLader.lade(List.of(b)));
     }
 
     /** Listenzeile ohne Abfrage je Zeile (siehe Klassenkommentar). */
     public BelegDto.Response toListenDto(Beleg b, BelegListenZusatz zusatz) {
-        return toDto(b, false, zusatz.eingangsrechnungen().get(b.getId()),
-                bezeichnung(zusatz.sachkonten(), b.getKiVorgeschlagenerSachkontoId()));
+        return toDto(b, false, zusatz);
     }
 
     private static String bezeichnung(Map<Long, String> bezeichnungen, Long id) {
         return id != null ? bezeichnungen.get(id) : null;
     }
 
-    /** Nur Rechnung und Gutschrift sind Eingangsrechnungen; es zählt die Art am Lieferanten-Dokument. */
-    public static boolean istEingangsrechnung(LieferantDokument dokument) {
-        return dokument.getTyp() == LieferantDokumentTyp.RECHNUNG
-                || dokument.getTyp() == LieferantDokumentTyp.GUTSCHRIFT;
-    }
-
-    private BelegDto.Response toDto(Beleg b, boolean mitPositionen, LieferantGeschaeftsdokument eingangsrechnung,
-            String kiSachkonto) {
+    private BelegDto.Response toDto(Beleg b, boolean einzeln, BelegListenZusatz zusatz) {
+        LieferantGeschaeftsdokument eingangsrechnung = zusatz.eingangsrechnungen().get(b.getId());
+        String kiSachkonto = bezeichnung(zusatz.sachkonten(), b.getKiVorgeschlagenerSachkontoId());
         // Vorschlag nur in der Einzelsicht: Lieferanten-Historie und Stammdaten-Abfragen wären in Listen N+1.
-        BelegVorschlagService.Vorschlag vorschlag = mitPositionen ? vorschlagService.sachkonto(b) : null;
+        BelegVorschlagService.Vorschlag vorschlag = einzeln ? vorschlagService.sachkonto(b) : null;
         return BelegDto.Response.builder()
                 .id(b.getId())
                 .quelle(b.getQuelle() != null ? b.getQuelle().name() : null)
@@ -120,13 +105,16 @@ public class BelegMapper {
                 .notiz(b.getNotiz())
                 .eingangsrechnungId(eingangsrechnung != null ? eingangsrechnung.getId() : null)
                 .eingangsrechnungBezahlt(eingangsrechnung != null
-                        ? Boolean.TRUE.equals(eingangsrechnung.getBezahlt()) : null)
-                .eingangsrechnungBezahltAm(eingangsrechnung != null ? eingangsrechnung.getBezahltAm() : null)
+                        ? Boolean.valueOf(Boolean.TRUE.equals(eingangsrechnung.getBezahlt())) : b.getBezahlt())
+                .eingangsrechnungBezahltAm(eingangsrechnung != null
+                        ? eingangsrechnung.getBezahltAm() : b.getBezahltAm())
+                .zahlstandVorschlag(zusatz.zahlstandVorschlaege().get(b.getId()))
+                .vorhandenesDokument(einzeln ? zusatz.vorhandene().get(b.getId()) : null)
                 .aufteilungsModus(b.getAufteilungsModus() != null ? b.getAufteilungsModus().name() : null)
                 .betragFirmaNetto(b.getBetragFirmaNetto())
                 .betragFirmaBrutto(b.getBetragFirmaBrutto())
                 .betragFirmaMwst(b.getBetragFirmaMwst())
-                .positionen(mitPositionen && b.getAufteilungsModus() == BelegAufteilungsModus.TEILWEISE
+                .positionen(einzeln && b.getAufteilungsModus() == BelegAufteilungsModus.TEILWEISE
                         ? toPositionResponse(belegPositionRepository.findByBelegIdOrderBySortierungAsc(b.getId()))
                         : Collections.emptyList())
                 .laufendeNummer(b.getLaufendeNummer())
@@ -137,6 +125,11 @@ public class BelegMapper {
                 .storniertAm(b.getStorniertAm())
                 .stornoGrund(b.getStornoGrund())
                 .dateiHash(b.getDateiHash())
+                .seite(BelegPlatz.Seite.von(b).name())
+                .platz(zusatz.plaetze().get(b.getId()).name())
+                .zuordnung(zusatz.zuordnungen().get(b.getId()))
+                .anhaenge(einzeln ? BelegAnhaenge.alsDto(anhangRepository.findByBelegIdOrderByIdAsc(b.getId()))
+                        : List.of())
                 .build();
     }
 

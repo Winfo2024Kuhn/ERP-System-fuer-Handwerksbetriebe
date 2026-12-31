@@ -93,12 +93,10 @@ export function ZuordnungModal({ geschaeftsdokumentId, belegId, dokumentTyp, dok
                                 <BelegDaten daten={daten} woerter={woerter} einzeilig={nachPositionen} />
                                 <ModusAuswahl modus={zuordnung.modus} onWechsel={zuordnung.wechsleModus} belegName={woerter.name} mitPositionen={!istBeleg && zuordnung.positionen.verfuegbar} />
                                 <div className="flex gap-2">
-                                    {!istBeleg && (
-                                        <Button variant="outline" onClick={() => setAuswahl('projekt')} className={auswahlKnopf}>
-                                            <Briefcase className="h-4 w-4" aria-hidden="true" />
-                                            Projekt hinzufügen...
-                                        </Button>
-                                    )}
+                                    <Button variant="outline" onClick={() => setAuswahl('projekt')} className={auswahlKnopf}>
+                                        <Briefcase className="h-4 w-4" aria-hidden="true" />
+                                        Projekt hinzufügen...
+                                    </Button>
                                     <Button variant="outline" onClick={() => setAuswahl('kostenstelle')} className={auswahlKnopf}>
                                         <Package className="h-4 w-4" aria-hidden="true" />
                                         Kostenstelle...
@@ -114,7 +112,7 @@ export function ZuordnungModal({ geschaeftsdokumentId, belegId, dokumentTyp, dok
                                 )}
                                 {nachPositionen
                                     ? <PositionsBereich zuordnung={zuordnung} onProjektHinzufuegen={() => setAuswahl('projekt')} />
-                                    : <AnteilListe zuordnung={zuordnung} istBeleg={istBeleg} />}
+                                    : <AnteilListe zuordnung={zuordnung} />}
                             </fieldset>
                         )}
                     </div>

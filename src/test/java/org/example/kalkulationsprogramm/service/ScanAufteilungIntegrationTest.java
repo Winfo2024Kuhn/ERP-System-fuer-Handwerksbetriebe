@@ -58,17 +58,17 @@ class ScanAufteilungIntegrationTest extends ScanAblaufTestBasis {
         kiLiestPositionen(null);
 
         scanBearbeitung.aendern(max, id, wahl(id, "RECHNUNG", lieferantVon(id), "TEILWEISE"));
-        betraegeVoll(id);
+        betraegeVoll(id, false);
         hintergrund();
 
         assertThat(abfrage.scan(max, id)).returns(ScanStand.POSITIONEN_OFFEN, ScanDto.Scan::stand)
                 .returns(true, ScanDto.Scan::aenderbar).returns(false, ScanDto.Scan::positionenGelesen);
-        betraegeVoll(id);
+        betraegeVoll(id, false);
 
         BelegDto.UpdateRequest geprueft = new BelegDto.UpdateRequest();
         geprueft.setStatus("VALIDIERT");
         bearbeitung.aendern(id, geprueft, null);
-        betraegeVoll(id);
+        betraegeVoll(id, true);
     }
 
     @Test
@@ -118,12 +118,16 @@ class ScanAufteilungIntegrationTest extends ScanAblaufTestBasis {
     }
 
     /** Beleg (Kasse, DATEV) und Dokument beim Lieferanten (KettenStand) rechnen mit dem ganzen Papier. */
-    private void betraegeVoll(Long id) {
+    private void betraegeVoll(Long id, boolean geprueft) {
         Beleg beleg = gespeichert(id);
         assertThat(beleg.getBetragFirmaBrutto()).isNull();
         assertThat(beleg.getBetragFirmaNetto()).isNull();
         assertThat(beleg.getBetragFirmaMwst()).isNull();
         assertThat(beleg.getBuchungsbetragBrutto()).isEqualByComparingTo(VOLL);
+        if (!geprueft) {
+            assertThat(dokumentRepository.findByBelegId(id)).isEmpty();
+            return;
+        }
         tx.executeWithoutResult(s -> {
             LieferantGeschaeftsdokument daten = dokumentRepository.findByBelegId(id).orElseThrow().getGeschaeftsdaten();
             assertThat(daten.getBetragBrutto()).isEqualByComparingTo(VOLL);

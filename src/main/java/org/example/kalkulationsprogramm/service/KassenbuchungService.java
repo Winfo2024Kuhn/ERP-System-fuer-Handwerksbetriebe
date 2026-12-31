@@ -18,6 +18,7 @@ import org.example.kalkulationsprogramm.repository.BelegRepository;
 import org.example.kalkulationsprogramm.repository.SachkontoRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.KasseEinstellungRepository;
+import org.example.kalkulationsprogramm.service.beleg.BarausgabeKosten;
 import org.example.kalkulationsprogramm.util.MwstSatz;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -60,6 +61,7 @@ public class KassenbuchungService {
     private final BelegPdfService belegPdfService;
     private final KasseEinstellungRepository kasseEinstellungRepository;
     private final AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService;
+    private final BarausgabeKosten barausgabeKosten;
 
     @Value("${upload.path:uploads}")
     private String uploadPath;
@@ -106,6 +108,8 @@ public class KassenbuchungService {
                 : legacy.getSachkontoId() == null ? null
                 : sachkontoRepository.findById(legacy.getSachkontoId()).orElse(null);
         ProjektGeschaeftsdokument rechnung = ladeRechnung(req);
+        BarausgabeKosten.Ziel kosten = req.getProjektId() == null && req.getKostenstelleId() == null ? null
+                : barausgabeKosten.pruefe(req.getProjektId(), req.getKostenstelleId());
 
         // Erst Eingaben, dann abgeschlossenen Monat, dann den Mindestbestand prüfen.
         schreibschutz.assertMonatOffen(req.getBelegDatum());
@@ -115,7 +119,8 @@ public class KassenbuchungService {
             kasseSaldoService.assertSaldoMindestensMindestbestand(projiziert);
         }
 
-        BigDecimal satz = ableitung.umbuchung() ? BigDecimal.ZERO
+        // Ohne Bon gibt es keine Vorsteuer.
+        BigDecimal satz = ableitung.umbuchung() || ableitung.quelle() == BelegQuelle.EIGENBELEG ? BigDecimal.ZERO
                 : req.getMwstSatz() == null ? BigDecimal.ZERO : req.getMwstSatz();
         Beleg beleg = new Beleg();
         beleg.setBelegKategorie(ableitung.kategorie());
@@ -178,6 +183,10 @@ public class KassenbuchungService {
                 ausgangsGeschaeftsDokumentService.setzeOffenenPostenBezahlt(rechnung, true);
             }
             auditService.protokolliereErfassung(gespeichert, ersteller, null);
+            if (kosten != null) {
+                auditService.protokolliereAenderung(gespeichert, ersteller,
+                        barausgabeKosten.ordneZu(gespeichert, kosten, ersteller), null);
+            }
             return gespeichert;
         } catch (IOException e) {
             loescheDatei(dateipfad);
@@ -207,6 +216,11 @@ public class KassenbuchungService {
         laenge(req.getGrundOhneBeleg(), 255, "Grund ohne Beleg");
         positiveId(req.getSachkontoId(), "Konto");
         positiveId(req.getAusgangsrechnungId(), "Rechnung");
+        positiveId(req.getProjektId(), "Projekt");
+        positiveId(req.getKostenstelleId(), "Kostenstelle");
+        if (art != Art.GELD_AUSGEGEBEN && (req.getProjektId() != null || req.getKostenstelleId() != null)) {
+            throw new IllegalArgumentException("Projekt oder Kostenstelle gibt es nur bei Geld ausgegeben");
+        }
         boolean ersatz = Boolean.TRUE.equals(req.getKeinBelegVorhanden());
         if (ersatz && art != Art.GELD_AUSGEGEBEN) {
             throw new IllegalArgumentException("Ein Ersatzbeleg ist nur bei Geld ausgegeben möglich");
@@ -233,7 +247,7 @@ public class KassenbuchungService {
     private Ableitung leiteAb(Art art, boolean ersatz) {
         return switch (art) {
             case GELD_EINGENOMMEN -> new Ableitung(BelegKategorie.KASSE_EINNAHME, BelegQuelle.QUITTUNG, "8400", false, "Geld eingenommen");
-            case GELD_AUSGEGEBEN -> new Ableitung(BelegKategorie.KASSE_AUSGABE, ersatz ? BelegQuelle.EIGENBELEG : BelegQuelle.SCAN, null, ersatz, "Geld ausgegeben");
+            case GELD_AUSGEGEBEN -> new Ableitung(BelegKategorie.KASSE_AUSGABE, ersatz ? BelegQuelle.EIGENBELEG : BelegQuelle.SCAN, null, false, "Geld ausgegeben");
             case VON_BANK_GEHOLT -> new Ableitung(BelegKategorie.KASSE_EINNAHME, BelegQuelle.TRANSFER, "1200", true, "Geld von der Bank geholt");
             case ZUR_BANK_GEBRACHT -> new Ableitung(BelegKategorie.KASSE_AUSGABE, BelegQuelle.TRANSFER, "1200", true, "Geld zur Bank gebracht");
             case EIGENES_GELD_EINGELEGT -> new Ableitung(BelegKategorie.PRIVATEINLAGE, BelegQuelle.TRANSFER, "1810", true, "Eigenes Geld eingelegt");

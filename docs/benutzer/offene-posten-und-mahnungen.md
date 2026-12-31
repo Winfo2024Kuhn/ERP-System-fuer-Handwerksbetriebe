@@ -29,7 +29,7 @@ Sind alle Rechnungen eines Projekts bezahlt und decken sie den Auftrag ab, zeigt
 
 ## Barzahlung über die Kasse buchen
 
-Zahlt ein Kunde bar, geht es auch über **Finanzen & Controlling → Belege & Kasse**, Reiter „Kassenbuch“ → „Neue Buchung“ → „Geld eingenommen“ („Kunde hat bar bezahlt“). Im Feld „Zu welcher Rechnung?“ die offene Rechnung auswählen und buchen. Die Rechnung wird dann automatisch als bezahlt markiert. Wird diese Kassenbuchung später storniert, ist die Rechnung wieder offen.
+Zahlt ein Kunde bar, geht es auch über **Finanzen & Controlling → Kasse** → „Geld eingenommen“. Dort die offene Rechnung auswählen und speichern. Die Rechnung wird dann automatisch als bezahlt markiert. Wird diese Kassenbuchung später storniert, ist die Rechnung wieder offen.
 
 ## Wie funktionieren Mahnungen?
 
@@ -75,7 +75,7 @@ Mit „Drucken“ lässt sich ein Brief später noch einmal drucken. Das Druckda
 
 ## Gescannte Rechnung in den Offenen Posten
 
-Eine gescannte Rechnung aus „Belege & Kasse“ steht im Reiter „Eingangsrechnungen“, sobald beim Prüfen ein Lieferant eingetragen und „noch nicht bezahlt“ gewählt ist. Ist sie schon bezahlt, taucht sie hier nicht auf. Mehr dazu unter [Belege & Kasse](belege-und-kasse.md).
+Eine gescannte Rechnung steht im Reiter „Eingangsrechnungen“, sobald sie unter „Belege“ geprüft ist, mit Lieferant und „Noch nicht“ bei „Schon bezahlt?“. Ist sie schon bezahlt, taucht sie hier nicht auf. Mehr dazu unter [Belege](belege.md).
 
 ## Lieferantenrechnung als bezahlt markieren
 

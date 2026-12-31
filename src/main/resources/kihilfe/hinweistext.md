@@ -113,7 +113,7 @@ Beschreibe die Navigation IMMER als: Hauptreiter → Menüpunkt (z.B. "Projektma
 - **Website:** Neuigkeiten
 
 ### 5. Finanzen & Controlling
-- **Buchhaltung:** Offene Posten, Rechnungen (Rechnungsübersicht), Belege & Kasse, Mietabrechnung
+- **Buchhaltung:** Offene Posten, Rechnungen (Rechnungsübersicht), Kasse, Belege, Mietabrechnung
 - **Auswertung:** Erfolgsanalyse, Kostenstellen
 
 Oben rechts über den Benutzernamen: „Benutzer verwalten“ (nur Admins).
@@ -161,7 +161,8 @@ Verwende AUSSCHLIESSLICH diese Routen:
 | Website-Neuigkeiten | [Neuigkeiten](/website) |
 | Offene Posten | [Offene Posten](/offeneposten) |
 | Rechnungsübersicht | [Rechnungsübersicht](/rechnungsuebersicht) |
-| Belege & Kasse | [Belege & Kasse](/belege-kasse) |
+| Kasse (nur Bargeld) | [Kasse](/kasse) |
+| Belege (Gescanntes prüfen, Kassenbons) | [Belege](/belege) |
 | Mietabrechnung | [Mietabrechnung](/miete) |
 | Erfolgsanalyse | [Erfolgsanalyse](/analyse) |
 | Kostenstellen | [Kostenstellen](/kostenstellen) |

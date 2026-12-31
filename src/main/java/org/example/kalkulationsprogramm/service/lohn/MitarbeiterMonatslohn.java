@@ -10,7 +10,7 @@ import java.time.YearMonth;
 import java.util.Optional;
 
 /**
- * Die eine Stelle für den wirksamen Monatslohn einer Person. Stundensatz-Rechner, Kassen-Automatik
+ * Die eine Stelle für den wirksamen Monatslohn einer Person. Stundensatz-Rechner, Kasse (Ehegattengehalt)
  * (Ehegattengehalt), Lohnquittung und Mitarbeiter-Antwort rechnen ihn nur hier – keine zweite Rechnung.
  *
  * <ul>

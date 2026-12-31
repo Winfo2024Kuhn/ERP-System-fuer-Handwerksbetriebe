@@ -464,6 +464,15 @@ abstract class KostenstellenBuchungenTestfaelle {
         alsLieferschein.setKostenstelle(ks);
         dokument(muster, LieferantDokumentTyp.LIEFERSCHEIN).setBeleg(alsLieferschein);
 
+        // Ungeprüfte Rechnung oder Gutschrift: Ihre Kosten bekommt erst das Dokument, das beim Prüfen entsteht.
+        for (LieferantDokumentTyp art : new LieferantDokumentTyp[] {null, LieferantDokumentTyp.SONSTIG,
+                LieferantDokumentTyp.RECHNUNG, LieferantDokumentTyp.GUTSCHRIFT}) {
+            ungeprueft(art, muster, "UNGEPRUEFT").setKostenstelle(ks);
+            split(ks, ungeprueft(art, muster, "UNGEPRUEFT-SPLIT"), "1.00", null, 1, null);
+        }
+        ungeprueft(null, null, "OHNE-ART").setKostenstelle(ks);
+        split(ks, ungeprueft(LieferantDokumentTyp.BELEG, muster, "BON"), "1.00", null, 1, null);
+
         // direkte Kostenstelle UND Aufteilung: nur die Aufteilung zählt
         Beleg beides = beleg(muster, LocalDate.of(2026, 1, 3), "BEIDES", "10.00");
         beides.setKostenstelle(ks);
@@ -471,7 +480,7 @@ abstract class KostenstellenBuchungenTestfaelle {
         fertig();
 
         List<Zeile> zeilen = repo.findeBuchungen(ALLES, alle(ks), Sortierung.DATUM_AB, 0, 50);
-        assertThat(zeilen).extracting(Zeile::nummer).containsExactly("BEIDES", "ALS-LIEFERSCHEIN");
+        assertThat(zeilen).extracting(Zeile::nummer).containsExactly("BEIDES", "ALS-LIEFERSCHEIN", "BON", "OHNE-ART");
         assertThat(zeilen.get(0).quelle()).isEqualTo("BELEG_SPLIT");
         assertThat(zeilen.get(0).betrag()).isEqualByComparingTo("6.00");
     }
@@ -642,7 +651,15 @@ abstract class KostenstellenBuchungenTestfaelle {
         b.setOriginalDateiname("beleg.pdf");
         b.setGespeicherterDateiname(UUID.randomUUID() + ".pdf");
         b.setMimeType("application/pdf");
+        b.setStatus(BelegStatus.VALIDIERT);
         em.persist(b);
+        return b;
+    }
+
+    private Beleg ungeprueft(LieferantDokumentTyp art, Lieferanten lieferant, String nummer) {
+        Beleg b = beleg(lieferant, LocalDate.of(2026, 1, "BON".equals(nummer) ? 2 : 1), nummer, "1.00");
+        b.setStatus(BelegStatus.NEU);
+        b.setDokumentTyp(art);
         return b;
     }
 

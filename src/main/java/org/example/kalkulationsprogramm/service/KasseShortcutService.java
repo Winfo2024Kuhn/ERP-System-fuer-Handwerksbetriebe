@@ -7,17 +7,13 @@ import org.example.kalkulationsprogramm.domain.BelegKategorie;
 import org.example.kalkulationsprogramm.domain.BelegKiAnalyseStatus;
 import org.example.kalkulationsprogramm.domain.BelegStatus;
 import org.example.kalkulationsprogramm.domain.KasseEinstellung;
-import org.example.kalkulationsprogramm.domain.Kostenstelle;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
-import org.example.kalkulationsprogramm.domain.Sachkonto;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
 import org.example.kalkulationsprogramm.repository.KasseEinstellungRepository;
-import org.example.kalkulationsprogramm.service.kasse.LohnquittungAnhang;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -25,20 +21,15 @@ import java.time.LocalDateTime;
  * Bequemlichkeits-Shortcuts fuer das Kassenbuch — vermeidet, dass der Handwerker
  * im Editor jedes Mal mehrere Konten und Kategorien zusammenstellen muss.
  *
- * Vier Shortcuts:
+ * Drei Shortcuts:
  *   - bankAbhebung()   : "Vater hebt Geld bei der Bank ab" -> Kassen-Eingang
  *                        (Aktivtausch Bank an Kasse; Bank-Seite wird im
  *                        Bank-Modul separat erfasst).
  *   - privatEinlage()  : Inhaber legt Bargeld in die Firma ein.
  *   - privatEntnahme() : Inhaber nimmt Bargeld aus der Firma heraus.
- *   - lohnZahlung()    : Bar-Lohnauszahlung mit Lohnquittung. Wenn die Kasse danach unter den
- *                        Mindestbestand fiele, wird AUTOMATISCH vorher eine
- *                        Privateinlage in genau passender Hoehe gebucht
- *                        (Ziel: am Monatsende so wenig Bar in der Kasse wie
- *                        noetig).
  *
  * Alle Shortcuts erzeugen sofort validierte Belege (istUmbuchung=true), ohne
- * Datei -- ausser dem Lohnbeleg, der die Lohnquittung bekommt.
+ * Datei. Das Ehegattengehalt laeuft ueber {@code service/kasse/EhegattengehaltAuszahlung}.
  *
  * Alle Shortcuts laufen ueber {@link #speichere}: dort wird geprueft, ob der
  * Monat des Belegdatums noch offen ist, und der Vorgang ins Kassenbuch-
@@ -65,7 +56,6 @@ public class KasseShortcutService {
     private final KasseSaldoService kasseSaldoService;
     private final KassenbuchSchreibschutz schreibschutz;
     private final BelegAuditService auditService;
-    private final LohnquittungAnhang lohnquittung;
 
     @Transactional
     public Beleg bankAbhebung(BigDecimal betrag, LocalDate datum, String belegNr,
@@ -108,53 +98,6 @@ public class KasseShortcutService {
         b.setBeschreibung(beschreibung != null && !beschreibung.isBlank()
                 ? beschreibung : "Privatentnahme");
         return speichere(b, ersteller);
-    }
-
-    /**
-     * Bar-Lohnauszahlung (heute nur fuer das Ehegattengehalt: Automatik und Dialog
-     * "Ehegattengehalt zahlen"). Wenn die Kasse danach unter den Mindestbestand fiele,
-     * wird vorher automatisch eine Privateinlage gebucht -- Differenz so, dass
-     * Saldo nach Lohn == Mindestbestand. Der Lohnbeleg bekommt die Lohnquittung als
-     * Belegdatei (Nachweis der puenktlichen Zahlung fuers Finanzamt).
-     */
-    @Transactional
-    public LohnZahlungResult lohnZahlung(LohnZahlungAuftrag auftrag, Mitarbeiter ersteller) {
-        BigDecimal betrag = auftrag.betrag();
-        LocalDate datum = auftrag.datum();
-        assertPositiv(betrag, "Betrag");
-        assertNichtNull(datum, "Datum");
-        if (auftrag.sachkonto() == null) {
-            throw new IllegalArgumentException("Sachkonto fuer Lohn-Buchung fehlt");
-        }
-        // Vor Einlage und Quittung: ein abgeschlossener Monat soll gar nichts anlegen.
-        schreibschutz.assertMonatOffen(datum);
-
-        BigDecimal mindestbestand = kasseSaldoService.getMindestbestand();
-        BigDecimal aktuellerSaldo = kasseSaldoService.berechneAktuellenSaldo();
-        BigDecimal saldoNachLohn = aktuellerSaldo.subtract(betrag);
-
-        Beleg einlage = null;
-        if (saldoNachLohn.compareTo(mindestbestand) < 0) {
-            BigDecimal benoetigteEinlage = mindestbestand.subtract(saldoNachLohn)
-                    .setScale(2, RoundingMode.HALF_UP);
-            einlage = privatEinlage(benoetigteEinlage, datum,
-                    "Auto-Privateinlage fuer Lohnzahlung", ersteller);
-        }
-
-        String name = auftrag.empfaengerName();
-        boolean mitName = name != null && !name.isBlank();
-        Beleg lohn = baseBeleg(BelegKategorie.KASSE_AUSGABE, datum, betrag, ersteller);
-        lohn.setBeschreibung("Lohn" + (auftrag.automatisch() ? " Auto:" : "")
-                + (mitName ? " " + name : auftrag.automatisch() ? " Ehegattengehalt" : ""));
-        lohn.setSachkonto(auftrag.sachkonto());
-        if (auftrag.kostenstelle() != null) {
-            lohn.setKostenstelle(auftrag.kostenstelle());
-        }
-        lohnquittung.haengeAn(lohn, name, ersteller);
-        Beleg lohnGespeichert = speichere(lohn, ersteller);
-
-        BigDecimal neuerSaldo = kasseSaldoService.berechneAktuellenSaldo();
-        return new LohnZahlungResult(einlage, lohnGespeichert, neuerSaldo);
     }
 
     /**
@@ -204,15 +147,4 @@ public class KasseShortcutService {
             throw new IllegalArgumentException(feld + " fehlt");
         }
     }
-
-    public record LohnZahlungResult(Beleg privateinlage, Beleg lohnBeleg, BigDecimal neuerSaldo) {}
-
-    /**
-     * Eine Bar-Lohnzahlung.
-     *
-     * @param empfaengerName "Vorname Nachname" -- steht in der Beschreibung und auf der Lohnquittung
-     * @param automatisch    {@code true} fuer die monatliche Automatik (Beschreibung "Lohn Auto: ...")
-     */
-    public record LohnZahlungAuftrag(BigDecimal betrag, LocalDate datum, String empfaengerName,
-                                     boolean automatisch, Sachkonto sachkonto, Kostenstelle kostenstelle) {}
 }

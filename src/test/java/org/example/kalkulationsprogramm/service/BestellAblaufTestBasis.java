@@ -17,6 +17,7 @@ import org.example.kalkulationsprogramm.domain.PositionsArt;
 import org.example.kalkulationsprogramm.dto.Bestellung.BestellungsUebersichtDto;
 import org.example.kalkulationsprogramm.dto.Bestellung.DokumentRef;
 import org.example.kalkulationsprogramm.dto.Bestellung.DokumentenKette;
+import org.example.kalkulationsprogramm.service.beleg.DoppelSuche;
 import org.example.kalkulationsprogramm.service.bestelluebersicht.KettenHinweise;
 import org.example.kalkulationsprogramm.service.bestelluebersicht.PositionenZaehler;
 import org.example.kalkulationsprogramm.service.bestelluebersicht.VergangeneBestellungenService;
@@ -46,7 +47,7 @@ public abstract class BestellAblaufTestBasis {
     @TestConfiguration
     @ComponentScan({ "org.example.kalkulationsprogramm.service.fassung",
             "org.example.kalkulationsprogramm.service.gutschrift" })
-    @Import(KettenHinweise.class)
+    @Import({ KettenHinweise.class, DoppelSuche.class })
     public static class Vorschlaege {
     }
 

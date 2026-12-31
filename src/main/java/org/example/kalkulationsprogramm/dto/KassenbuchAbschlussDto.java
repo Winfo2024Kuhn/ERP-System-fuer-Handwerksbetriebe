@@ -36,7 +36,16 @@ public class KassenbuchAbschlussDto {
         private boolean bereitsAbgeschlossen;
         private int anzahlFestzuschreiben;
         private int anzahlUngeprueft;
+        /** Davon bar, zu prüfen in der Kasse; der Rest steht unter Belege. */
+        private int anzahlUngeprueftBar;
+        private int anzahlUngeprueftSonstige;
+        /**
+         * Ungeprüfte Belege und geprüfte mit Geldwirkung, die kein Datum haben; dieselben wie
+         * {@code GET /belege?ansicht=ohnedatum}. Geprüfte Lieferscheine, Angebote usw. zählen nicht.
+         */
         private int anzahlOhneDatum;
+        /** Davon bar. */
+        private int anzahlOhneDatumBar;
         private BigDecimal anfangsbestand;
         private BigDecimal endbestand;
         /** Klartext-Gruende, warum es (noch) nicht geht. Leer = alles bereit. */

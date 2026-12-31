@@ -19,6 +19,7 @@ import org.example.kalkulationsprogramm.domain.ArtikelInProjekt;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.repository.ArtikelInProjektRepository;
+import org.example.kalkulationsprogramm.repository.BelegKostenstellenAnteilRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentProjektAnteilRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
@@ -36,12 +37,14 @@ class ProjektNachkalkulationServiceTest {
     @Mock private ProjektRepository projekte;
     @Mock private ArtikelInProjektRepository artikel;
     @Mock private LieferantDokumentProjektAnteilRepository anteile;
+    @Mock private BelegKostenstellenAnteilRepository belegAnteile;
 
     private ProjektNachkalkulationService service;
 
     @BeforeEach
     void setUp() {
-        service = new ProjektNachkalkulationService(projekte, artikel, anteile, TestSteuer.nettopreise(Steuerart.REGEL));
+        service = new ProjektNachkalkulationService(projekte, artikel, anteile, belegAnteile,
+                TestSteuer.nettopreise(Steuerart.REGEL));
     }
 
     private static Projekt projekt(Long id, String brutto) {
@@ -94,5 +97,20 @@ class ProjektNachkalkulationServiceTest {
         assertThat(service.fuerProjekt(1L)).get().extracting(ProjektErgebnis::netto)
                 .isEqualTo(new BigDecimal("1000.00"));
         assertThat(service.fuerProjekt(9L)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Kosten direkt am Beleg zählen dazu, auch wenn Beleg und Dokument dieselbe Nummer tragen")
+    void belegkostenZaehlenMit() {
+        when(projekte.findById(1L)).thenReturn(Optional.of(projekt(1L, "1190.00")));
+        when(artikel.findLagerartikelJeProjekt(List.of(1L))).thenReturn(List.of());
+        when(anteile.findLieferantenanteileJeProjekt(List.of(1L)))
+                .thenReturn(List.of(anteil(1, 5, 100, null, "300.00")));
+        when(belegAnteile.findBeleganteileJeProjekt(List.of(1L))).thenReturn(List.of(
+                new org.example.kalkulationsprogramm.repository.LieferantenanteilZeile(1L, null, 50,
+                        new BigDecimal("59.50"), new BigDecimal("100.00"), null, 5L)));
+
+        assertThat(service.fuerProjekt(1L)).get().extracting(ProjektErgebnis::ergebnis)
+                .isEqualTo(new BigDecimal("650.00"));
     }
 }

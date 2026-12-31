@@ -157,7 +157,7 @@ const Dialog = React.forwardRef<
                     <button
                         type="button"
                         title="Schließen"
-                        className="absolute right-4 top-4 p-1.5 rounded-full bg-slate-100 opacity-70 transition-[color,background-color,opacity] hover:opacity-100 hover:bg-rose-100 hover:text-rose-600 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                        className="absolute right-4 top-4 p-1.5 rounded-full bg-slate-100 opacity-70 transition-[color,background-color,opacity] hover:opacity-100 hover:bg-rose-100 hover:text-rose-600 focus:outline-none focus:ring-2 focus:ring-rose-500 max-sm:right-1 max-sm:top-1 max-sm:p-3.5"
                         onClick={() => onOpenChange?.(false)}
                     >
                         <X aria-hidden="true" className="h-4 w-4" />

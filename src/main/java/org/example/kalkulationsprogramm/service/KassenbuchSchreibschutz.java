@@ -48,7 +48,8 @@ public class KassenbuchSchreibschutz {
         if (abschlussRepository.existsByJahrAndMonat(datum.getYear(), datum.getMonthValue())) {
             throw new KassenbuchGesperrtException(
                     "Der Monat dieses Datums ist bereits abgeschlossen.",
-                    "Buche stattdessen im laufenden Monat – abgeschlossene Monate bleiben unverändert.");
+                    "Nimm als Datum einen Tag im laufenden Monat und schreib dir das echte Datum dazu. "
+                            + "Abgeschlossene Monate bleiben unverändert.");
         }
     }
 

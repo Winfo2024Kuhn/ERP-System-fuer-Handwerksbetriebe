@@ -3,9 +3,9 @@ package org.example.kalkulationsprogramm.controller;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.domain.Beleg;
+import org.example.kalkulationsprogramm.domain.EhegattengehaltZahlweg;
 import org.example.kalkulationsprogramm.domain.KasseEinstellung;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
-import org.example.kalkulationsprogramm.domain.Sachkonto;
 import org.example.kalkulationsprogramm.repository.KasseEinstellungRepository;
 import org.example.kalkulationsprogramm.repository.SachkontoRepository;
 import org.example.kalkulationsprogramm.mapper.BelegMapper;
@@ -21,7 +21,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -30,7 +29,6 @@ import java.util.Map;
  *   POST /api/buchhaltung/kasse/bank-abhebung
  *   POST /api/buchhaltung/kasse/privateinlage
  *   POST /api/buchhaltung/kasse/privatentnahme
- *   POST /api/buchhaltung/kasse/lohn-zahlung
  *   GET  /api/buchhaltung/kasse/saldo
  *   GET  /api/buchhaltung/kasse/einstellung
  *   PUT  /api/buchhaltung/kasse/einstellung
@@ -110,42 +108,6 @@ public class KasseShortcutController {
         }
     }
 
-    @PostMapping("/lohn-zahlung")
-    public ResponseEntity<?> lohnZahlung(
-            @RequestBody LohnZahlungRequest req,
-            @RequestParam(value = "token", required = false) String token,
-            Authentication auth) {
-        Mitarbeiter caller = belegZugriff.aufrufer(token, auth);
-        if (caller == null || !belegZugriff.darfScannen(caller)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-        // Buchungskonto ist hart "4120 Loehne & Gehaelter" — Ehegattengehalt
-        // ist rein buchhalterisch, der Handwerker soll kein Konto auswaehlen
-        // muessen. Keine Kostenstelle.
-        Sachkonto sk = sachkontoRepository.findByNummer(EhegattengehaltKonfiguration.LOHN_SACHKONTO_NUMMER)
-                .orElse(null);
-        if (sk == null) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
-                    "message", "Lohn-Sachkonto " + EhegattengehaltKonfiguration.LOHN_SACHKONTO_NUMMER
-                            + " (Loehne & Gehaelter) fehlt — bitte in Sachkonten anlegen"));
-        }
-        String empfaenger = ehegattengehalt.empfaengerName(req.empfaengerName());
-        try {
-            KasseShortcutService.LohnZahlungResult result = kasseShortcutService.lohnZahlung(
-                    new KasseShortcutService.LohnZahlungAuftrag(req.betrag(), req.datum(), empfaenger, false, sk, null),
-                    caller);
-            // Map.of verbietet null-Werte; ohne Privateinlage (Kasse reicht) ist das Feld aber leer.
-            Map<String, Object> antwort = new LinkedHashMap<>();
-            antwort.put("privateinlage",
-                    result.privateinlage() != null ? belegMapper.toDto(result.privateinlage()) : null);
-            antwort.put("lohnBeleg", belegMapper.toDto(result.lohnBeleg()));
-            antwort.put("neuerSaldo", result.neuerSaldo());
-            return ResponseEntity.ok(antwort);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
-        }
-    }
-
     @GetMapping("/saldo")
     public ResponseEntity<?> getSaldo(
             @RequestParam(value = "token", required = false) String token,
@@ -171,7 +133,7 @@ public class KasseShortcutController {
                 .map(this::toEinstellungDto)
                 .orElseGet(() -> new EinstellungResponse(
                         null, BigDecimal.ZERO, false, null, null, null, null, null,
-                        null, null, 1, "1000", "1200")));
+                        null, null, 1, "1000", "1200", EhegattengehaltZahlweg.BAR)));
     }
 
     @PutMapping("/einstellung")
@@ -190,7 +152,8 @@ public class KasseShortcutController {
                     .orElseThrow(() -> new IllegalStateException(
                             "Kasse-Einstellung-Singleton fehlt — Migration V319 nicht ausgefuehrt?"));
             if (req.mindestbestand() != null) k.setMindestbestand(req.mindestbestand());
-            k.setEhegattengehaltAktiv(Boolean.TRUE.equals(req.ehegattengehaltAktiv()));
+            ehegattengehalt.schalte(k, Boolean.TRUE.equals(req.ehegattengehaltAktiv()));
+            ehegattengehalt.waehleZahlweg(k, req.ehegattengehaltZahlweg());
             k.setEhegattengehaltTag(req.ehegattengehaltTag());
             ehegattengehalt.waehlePerson(k, req.ehegattengehaltMitarbeiterId());
             if (req.privateinlageSachkontoId() != null) {
@@ -259,7 +222,8 @@ public class KasseShortcutController {
                 k.getDatevMandantennummer(),
                 k.getWirtschaftsjahrBeginnMonat(),
                 k.getKassenkontoNummer(),
-                k.getBankkontoNummer());
+                k.getBankkontoNummer(),
+                k.getEhegattengehaltZahlweg());
     }
 
     // ===================== Request / Response DTOs =====================
@@ -268,9 +232,11 @@ public class KasseShortcutController {
 
     public record EinfacheKasseRequest(BigDecimal betrag, LocalDate datum, String beschreibung) {}
 
-    public record LohnZahlungRequest(BigDecimal betrag, LocalDate datum, String empfaengerName) {}
-
-    /** Den Betrag gibt es hier nicht mehr: er steht am Mitarbeiter (Lohnart). */
+    /**
+     * Den Betrag gibt es hier nicht: Er steht am Mitarbeiter (Lohnart).
+     *
+     * @param ehegattengehaltZahlweg BAR oder UEBERWEISUNG; nicht gesendet = unverändert
+     */
     public record EinstellungRequest(
             BigDecimal mindestbestand,
             Boolean ehegattengehaltAktiv,
@@ -281,11 +247,12 @@ public class KasseShortcutController {
             String datevMandantennummer,
             Integer wirtschaftsjahrBeginnMonat,
             String kassenkontoNummer,
-            String bankkontoNummer) {}
+            String bankkontoNummer,
+            String ehegattengehaltZahlweg) {}
 
     /**
-     * @param ehegattengehaltBetrag nur lesend: Monatslohn der gewaehlten Person im laufenden Monat
-     *                              (fuellt den Dialog "Ehegattengehalt zahlen" vor), sonst null
+     * @param ehegattengehaltBetrag nur lesend: Monatslohn der gewaehlten Person im laufenden Monat,
+     *                              sonst null
      */
     public record EinstellungResponse(
             Long id,
@@ -300,5 +267,6 @@ public class KasseShortcutController {
             String datevMandantennummer,
             Integer wirtschaftsjahrBeginnMonat,
             String kassenkontoNummer,
-            String bankkontoNummer) {}
+            String bankkontoNummer,
+            EhegattengehaltZahlweg ehegattengehaltZahlweg) {}
 }

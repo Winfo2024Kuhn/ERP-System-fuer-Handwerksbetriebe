@@ -301,7 +301,7 @@ export function listenSeite<T>(alle: T[], url: URL | string): { eintraege: T[]; 
 }
 
 /**
- * Knopf „Belegkosten zuordnen“ auf der Seite Bestellungen: Belege ohne Lieferant, Standard keine.
+ * Abschnitt „Belege ohne Bestellung“ auf der Seite Bestellungen, Standard: keine.
  * Ein Auffangnetz mit `[]` ergäbe sonst einen Fehler-Toast. Gesucht wird wie beim Server in
  * Nummer, Beschreibung und Dateiname. NACH dem Auffangnetz aufrufen.
  */

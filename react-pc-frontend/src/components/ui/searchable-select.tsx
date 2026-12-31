@@ -208,6 +208,8 @@ export function SearchableSelect({
         e.stopPropagation();
         onChange('');
         setSearchTerm('');
+        // Der Knopf verschwindet mit dem Wert, der Fokus bleibt am Feld.
+        triggerRef.current?.focus();
     };
 
     const handleSuchTaste = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -238,54 +240,55 @@ export function SearchableSelect({
         schliessen();
     };
 
+    const leerbarJetzt = Boolean(value) && leerbar && !disabled;
     const optionId = (index: number) => `${listId}-option-${index}`;
 
     return (
         <div className={cn("relative", className)} ref={wrapperRef} onKeyDown={handleWrapperTaste}>
-            {/* Trigger Button */}
-            <button
-                ref={triggerRef}
-                id={id}
-                type="button"
-                disabled={disabled}
-                aria-label={ariaLabel}
-                aria-haspopup="listbox"
-                aria-expanded={isOpen}
-                onClick={() => oeffnen(!isOpen)}
-                className={cn(
-                    "w-full flex items-center justify-between gap-2 px-3 py-2 text-left",
-                    "bg-white border border-slate-300 rounded-md",
-                    "hover:border-slate-400 transition-colors",
-                    "focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-rose-500",
-                    "disabled:cursor-not-allowed disabled:bg-slate-50 disabled:opacity-60",
-                    isOpen && "ring-2 ring-rose-200 border-rose-300"
-                )}
-            >
-                <div className="flex items-center gap-2 flex-1 min-w-0">
+            {/* Der Rahmen umschließt Auswahl- und Leeren-Knopf nebeneinander: Ein Knopf im Knopf
+                ist für Tastatur und Vorleseprogramme nicht erreichbar. */}
+            <div className={cn(
+                "flex w-full items-stretch bg-white border border-slate-300 rounded-md",
+                "hover:border-slate-400 transition-colors",
+                "focus-within:ring-2 focus-within:ring-rose-500 focus-within:border-rose-500",
+                disabled && "bg-slate-50 opacity-60",
+                isOpen && "ring-2 ring-rose-200 border-rose-300"
+            )}>
+                <button
+                    ref={triggerRef}
+                    id={id}
+                    type="button"
+                    disabled={disabled}
+                    aria-label={ariaLabel}
+                    aria-haspopup="listbox"
+                    aria-expanded={isOpen}
+                    onClick={() => oeffnen(!isOpen)}
+                    className={cn(
+                        "flex min-w-0 flex-1 items-center gap-2 py-2 pl-3 max-sm:min-h-11 text-left focus:outline-none disabled:cursor-not-allowed",
+                        leerbarJetzt ? "pr-1" : "pr-3"
+                    )}
+                >
                     {icon && <span className="text-slate-400 shrink-0">{icon}</span>}
                     <span className={cn(
-                        "truncate text-sm",
+                        "flex-1 truncate text-sm",
                         displayLabel ? "text-slate-900" : "text-slate-400"
                     )}>
                         {displayLabel || placeholder}
                     </span>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                    {value && leerbar && !disabled && (
-                        <span
-                            role="button"
-                            tabIndex={-1}
-                            aria-label={leerenText}
-                            title={leerenText}
-                            onClick={handleClear}
-                            className="p-0.5 hover:bg-slate-100 rounded transition-colors"
-                        >
-                            <X className="w-3 h-3 text-slate-400 hover:text-slate-600" />
-                        </span>
-                    )}
-                    <ChevronsUpDown className="w-4 h-4 text-slate-400" />
-                </div>
-            </button>
+                    <ChevronsUpDown className="w-4 h-4 shrink-0 text-slate-400" aria-hidden="true" />
+                </button>
+                {leerbarJetzt && (
+                    <button
+                        type="button"
+                        aria-label={leerenText}
+                        title={leerenText}
+                        onClick={handleClear}
+                        className="flex shrink-0 items-center rounded-r-md px-2.5 max-sm:px-3.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-rose-500"
+                    >
+                        <X className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                )}
+            </div>
 
             {/* Dropdown */}
             {isOpen && (

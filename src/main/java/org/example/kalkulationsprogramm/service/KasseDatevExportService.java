@@ -50,7 +50,7 @@ public class KasseDatevExportService {
         for (Beleg b : belege) {
             var konten = BuchungssatzAbleitung.ableitenKonten(b, p.einstellung());
             String text = b.getBeschreibung();
-            if (p.trotzLueckenExportieren() && (konten.sollKontoNr() == null || konten.habenKontoNr() == null || istMwstSatzUnklar(b))) {
+            if (p.trotzLueckenExportieren() && (fehltKonto(b, p.einstellung()) || istMwstSatzUnklar(b))) {
                 text = "PRÜFEN: " + (text == null ? "" : text);
             }
             BigDecimal brutto = geld(b.getBetragBrutto());
@@ -140,6 +140,15 @@ public class KasseDatevExportService {
         f[36] = kostenstelle == null ? "" : text(kostenstelle.getBezeichnung(), 36);
         f[113] = b.istFestgeschrieben() ? "1" : "0";
         return String.join(";", f) + "\r\n";
+    }
+
+    /** Ein Konto gibt es nur bei Bargeld. Es fehlt, wenn sich eine Seite der Buchung nicht ableiten lässt. */
+    static boolean fehltKonto(Beleg b, KasseEinstellung einstellung) {
+        if (b.getBelegKategorie() == null || !b.getBelegKategorie().istKassenBewegung()) {
+            return false;
+        }
+        var konten = BuchungssatzAbleitung.ableitenKonten(b, einstellung);
+        return konten.sollKontoNr() == null || konten.habenKontoNr() == null;
     }
 
     /**

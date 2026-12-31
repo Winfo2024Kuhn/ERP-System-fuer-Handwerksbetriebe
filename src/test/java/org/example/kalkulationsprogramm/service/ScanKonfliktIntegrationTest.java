@@ -94,7 +94,7 @@ class ScanKonfliktIntegrationTest extends ScanAblaufTestBasis {
         buero.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         Long[] id = new Long[1];
         doAnswer(aufruf -> {
-            buero.executeWithoutResult(s -> aendern(id[0], felder));
+            buero.executeWithoutResult(s -> speichern(id[0], felder));
             return LieferantDokumentDto.AnalyzeResponse.builder().dokumentTyp(LieferantDokumentTyp.RECHNUNG)
                     .dokumentNummer("KI-1").betragNetto(new BigDecimal("100.00")).betragBrutto(new BigDecimal("119.00"))
                     .lieferantName("Holzhandel Muster").build();

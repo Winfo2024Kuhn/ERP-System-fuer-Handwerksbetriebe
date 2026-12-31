@@ -67,8 +67,7 @@ public class BelegUpload {
     /**
      * @param lieferantId      optional vom Handy-Scanner vorausgewählter Lieferant; eine unbekannte ID wird ignoriert,
      *                         damit ein veralteter Client den Upload nicht zerstört. Die KI sucht dann keinen Lieferanten
-     *                         mehr per Name; ist der Beleg später Rechnung/Gutschrift, entsteht das Lieferanten-Dokument
-     *                         automatisch ({@link BelegKiAnalyseService})
+     *                         mehr per Name; das Lieferanten-Dokument entsteht nach {@link BelegKette}
      * @param aufteilungsModus {@code null} = {@code VOLLSTAENDIG}
      * @throws IllegalArgumentException leere, zu große, unerlaubte Datei oder Dateiname mit Pfadteilen (Controller: 400)
      */
@@ -121,7 +120,17 @@ public class BelegUpload {
 
     /** Ort der Belegdatei unter {@code uploads/belege}. */
     public Path dateiPfad(Beleg beleg) {
-        return Path.of(uploadPath, "belege", beleg.getGespeicherterDateiname());
+        return dateiPfad(beleg.getGespeicherterDateiname());
+    }
+
+    /** Wie {@link #dateiPfad(Beleg)}, für eine Datei mit diesem gespeicherten Namen; führt nie aus dem Ordner heraus. */
+    Path dateiPfad(String gespeicherterDateiname) {
+        Path ordner = Path.of(uploadPath, "belege").toAbsolutePath().normalize();
+        Path datei = ordner.resolve(gespeicherterDateiname).normalize();
+        if (!datei.startsWith(ordner)) {
+            throw new IllegalStateException("Ungültiger gespeicherter Dateiname");
+        }
+        return datei;
     }
 
     /**
@@ -129,7 +138,7 @@ public class BelegUpload {
      *
      * @return der bereinigte Originalname
      */
-    private static String pruefeDatei(MultipartFile datei) {
+    static String pruefeDatei(MultipartFile datei) {
         if (datei == null || datei.isEmpty()) {
             throw new IllegalArgumentException("Datei fehlt");
         }

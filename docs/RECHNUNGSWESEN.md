@@ -469,7 +469,7 @@ Menü: Finanzen & Controlling → Buchhaltung → **„Rechnungen“** (`/rechnu
 
 Als **Ausgangsrechnungen** erscheinen nur Rechnungen, Teil-, Abschlags- und Schlussrechnungen, Gutschriften und Stornorechnungen, die **gebucht, versendet oder storniert** sind – Entwürfe nicht. Diese Regel steht einmal in `service/rechnung/GestellteRechnungen`; die Erfolgsanalyse rechnet ihren Umsatz (netto) aus genau derselben Menge. Jede Zeile nennt netto und brutto mit dem gespeicherten Vorzeichen (Gutschrift und Storno einer Rechnung negativ); die Schlussrechnung steht nur mit dem Rest nach Abzug der übrigen Rechnungen. **Eingangsrechnungen** zeigen die Lieferantenrechnungen, die der angemeldete Benutzer laut Abteilungsrechten sehen darf.
 
-Einen eigenen Upload hat diese Seite nicht: Eingangsrechnungen kommen per E-Mail, über Lieferanten → Dokumente oder über „Belege & Kasse“. Bei einer XML-E-Rechnung zeigt die Zeile das PDF (PDF des Lieferanten oder die erzeugte Lesefassung) und bietet die Original-XML zum Herunterladen an.
+Einen eigenen Upload hat diese Seite nicht: Eingangsrechnungen kommen per E-Mail, über Lieferanten → Dokumente oder über „Belege“ (dort erst nach dem Prüfen). Bei einer XML-E-Rechnung zeigt die Zeile das PDF (PDF des Lieferanten oder die erzeugte Lesefassung) und bietet die Original-XML zum Herunterladen an.
 
 ### 11.2 API-Endpoints
 

@@ -1,10 +1,10 @@
 package org.example.kalkulationsprogramm.service.kasse;
 
 import lombok.RequiredArgsConstructor;
+import org.example.kalkulationsprogramm.domain.EhegattengehaltZahlweg;
 import org.example.kalkulationsprogramm.domain.KasseEinstellung;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.MitarbeiterArt;
-import org.example.kalkulationsprogramm.repository.KasseEinstellungRepository;
 import org.example.kalkulationsprogramm.repository.MitarbeiterRepository;
 import org.example.kalkulationsprogramm.repository.SachkontoRepository;
 import org.example.kalkulationsprogramm.service.lohn.MitarbeiterMonatslohn;
@@ -16,7 +16,7 @@ import java.util.Optional;
 
 /**
  * Ehegattengehalt in den Kassen-Einstellungen: Person wählen, Einstellung prüfen und anzeigen,
- * und für einen Monat sagen, ob (und mit welchem Betrag) die Automatik buchen kann.
+ * und für einen Monat sagen, ob (und mit welchem Betrag) sich das Gehalt auszahlen lässt.
  *
  * <p>Der Betrag kommt immer vom Mitarbeiter ({@link MitarbeiterMonatslohn}), nie aus der
  * Kassen-Einstellung. Die Person wird für jede Prüfung frisch per ID geladen: Die Einstellung
@@ -34,9 +34,8 @@ public class EhegattengehaltKonfiguration {
     private final MitarbeiterRepository mitarbeiterRepository;
     private final MitarbeiterMonatslohn mitarbeiterMonatslohn;
     private final SachkontoRepository sachkontoRepository;
-    private final KasseEinstellungRepository kasseEinstellungRepository;
 
-    /** Warum die Automatik in einem Monat nicht buchen kann. */
+    /** Warum sich das Gehalt eines Monats nicht buchen lässt. */
     public enum Hindernis {
         KEINE_PERSON,
         PERSON_INAKTIV,
@@ -57,7 +56,7 @@ public class EhegattengehaltKonfiguration {
 
     /**
      * Übernimmt die gewählte Person. Gibt es sie nicht (oder ist es ein Systemeintrag), ist das bei
-     * eingeschalteter Automatik ein Fehler, sonst bleibt die Person leer.
+     * eingeschaltetem Ehegattengehalt ein Fehler, sonst bleibt die Person leer.
      */
     public void waehlePerson(KasseEinstellung einstellung, Long mitarbeiterId) {
         if (mitarbeiterId == null) {
@@ -71,6 +70,29 @@ public class EhegattengehaltKonfiguration {
         einstellung.setEhegattengehaltMitarbeiter(person.orElse(null));
     }
 
+    /**
+     * Schaltet die Erinnerung ein oder aus. Beim Einschalten beginnt sie mit dem laufenden Monat: Nach älteren fragt
+     * das Programm nicht.
+     */
+    public void schalte(KasseEinstellung einstellung, boolean aktiv) {
+        if (aktiv && (!einstellung.isEhegattengehaltAktiv() || einstellung.getEhegattengehaltErinnerungAb() == null)) {
+            einstellung.setEhegattengehaltErinnerungAb(mitarbeiterMonatslohn.laufenderMonat().toString());
+        }
+        einstellung.setEhegattengehaltAktiv(aktiv);
+    }
+
+    /** {@code null} lässt den Zahlweg, wie er ist. */
+    public void waehleZahlweg(KasseEinstellung einstellung, String zahlweg) {
+        if (zahlweg == null) {
+            return;
+        }
+        try {
+            einstellung.setEhegattengehaltZahlweg(EhegattengehaltZahlweg.valueOf(zahlweg));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Ehegattengehalt: Wähl aus, ob du bar zahlst oder überweist.");
+        }
+    }
+
     /** Prüfung beim Speichern; wirft {@link IllegalArgumentException} mit Text für den Nutzer. */
     public void pruefeBeimSpeichern(KasseEinstellung einstellung) {
         if (!einstellung.isEhegattengehaltAktiv()) {
@@ -80,16 +102,13 @@ public class EhegattengehaltKonfiguration {
         if (tag == null || tag < 1 || tag > 28) {
             throw new IllegalArgumentException("Ehegattengehalt: Tag muss zwischen 1 und 28 liegen");
         }
-        if (einstellung.getPrivateinlageSachkonto() == null) {
-            throw new IllegalArgumentException("Ehegattengehalt: Privateinlage-Sachkonto fehlt (fuer Auto-Auffuellen)");
-        }
         Pruefung pruefung = pruefe(einstellung, mitarbeiterMonatslohn.laufenderMonat());
         if (!pruefung.kannBuchen()) {
             throw new IllegalArgumentException(text(pruefung));
         }
     }
 
-    /** Kann die Automatik für diesen Monat buchen, und mit welchem Betrag? */
+    /** Lässt sich das Gehalt dieses Monats buchen, und mit welchem Betrag? */
     public Pruefung pruefe(KasseEinstellung einstellung, YearMonth monat) {
         if (einstellung.getEhegattengehaltMitarbeiter() == null) {
             return new Pruefung(Hindernis.KEINE_PERSON, null, null);
@@ -119,7 +138,7 @@ public class EhegattengehaltKonfiguration {
             case KEIN_MONATSLOHN -> "Ehegattengehalt: Bei " + name(pruefung.person())
                     + " ist kein fester Monatslohn hinterlegt. Bitte unter Mitarbeiter → Lohn eintragen.";
             case LOHNKONTO_FEHLT -> "Ehegattengehalt: Sachkonto " + LOHN_SACHKONTO_NUMMER
-                    + " (Loehne & Gehaelter) fehlt in den Sachkonten";
+                    + " (Löhne & Gehälter) fehlt in den Sachkonten";
         };
     }
 
@@ -130,18 +149,6 @@ public class EhegattengehaltKonfiguration {
             return Optional.empty();
         }
         return ladeMensch(verknuepft.getId());
-    }
-
-    /**
-     * Empfänger einer Lohnzahlung aus der Kasse (Lohnquittung, Beschreibung): die in den
-     * Kassen-Einstellungen gewählte Person; der Freitext aus dem Dialog nur, wenn (noch) keine
-     * Person gewählt ist.
-     */
-    public String empfaengerName(String freitext) {
-        return kasseEinstellungRepository.findSingleton()
-                .flatMap(this::person)
-                .map(EhegattengehaltKonfiguration::name)
-                .orElse(freitext);
     }
 
     public Ansicht ansicht(KasseEinstellung einstellung) {

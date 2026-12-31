@@ -10,21 +10,13 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
- * Singleton-Konfiguration des Kassenbuchs (max. 1 Zeile).
+ * Einstellungen der Kasse (höchstens eine Zeile): Mindestbestand, Ehegattengehalt und die Angaben für den
+ * Steuerberater-Export.
  *
- * Steuert:
- *   - Kassen-Mindestbestand: KasseSaldoService verhindert Buchungen, die den Saldo
- *     unter diesen Wert fallen lassen wuerden. Default 0 EUR.
- *   - Ehegattengehalt-Automatik: Monatlicher Scheduler bucht am konfigurierten
- *     Tag den Monatslohn der gewaehlten Person (ehegattengehaltMitarbeiter) als
- *     Kassenausgabe, mit Lohnquittung als Belegdatei. Das Buchungskonto ist hart "4120 Loehne
- *     & Gehaelter" (siehe V307) — Ehegattengehalt ist rein buchhalterisch, der
- *     Handwerker soll kein Konto auswaehlen muessen. Keine Kostenstelle.
- *     Wenn der Bar-Saldo nicht reicht, wird vorher automatisch eine Privatein-
- *     lage in genau passender Hoehe gebucht (Privateinlage-Sachkonto unten).
- *
- * letzteBuchungJahrmonat ist die Idempotenz-Sperre: pro YYYY-MM nur einmal
- * buchen, auch wenn der Scheduler mehrfach laeuft.
+ * <p>Das Ehegattengehalt bucht niemand von selbst: Ist es eingeschaltet, erinnert das Programm ab
+ * {@link #ehegattengehaltErinnerungAb} jeden Monat ({@code service/kasse/EhegattengehaltFaelligkeit}). Gebucht wird
+ * erst, wenn jemand bestätigt, dass das Geld übergeben ist. Welche Monate erledigt sind, steht in
+ * {@link EhegattengehaltZahlung}.
  */
 @Getter
 @Setter
@@ -63,8 +55,14 @@ public class KasseEinstellung {
     @JoinColumn(name = "privateinlage_sachkonto_id")
     private Sachkonto privateinlageSachkonto;
 
-    @Column(name = "letzte_buchung_jahrmonat", length = 7)
-    private String letzteBuchungJahrmonat;
+    /** Bar aus der Kasse oder per Überweisung (steht dann nicht im Kassenbuch). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "ehegattengehalt_zahlweg", nullable = false, length = 20)
+    private EhegattengehaltZahlweg ehegattengehaltZahlweg = EhegattengehaltZahlweg.BAR;
+
+    /** Erster Monat (JJJJ-MM), an den das Programm erinnert; gesetzt beim Einschalten. */
+    @Column(name = "ehegattengehalt_erinnerung_ab", length = 7)
+    private String ehegattengehaltErinnerungAb;
 
     @Column(name = "aktualisiert_am")
     private LocalDateTime aktualisiertAm;

@@ -320,11 +320,11 @@ Antworten mit einem Projekt tragen neben `bruttoPreis` auch `nettoPreis`; beim K
 | `PATCH` | `/{projektID}/produktkategorien/{kategorieID}` | Produktkategorie im Projekt ändern |
 | `DELETE` | `/{projektID}/produktkategorien/{kategorieID}` | Produktkategorie aus dem Projekt entfernen |
 | `GET` | `/{projektID}/produktkategorien/{ppkId}/referenziert` | Hängen Zeitbuchungen an dieser Projekt-Kategorie? |
-| `DELETE` | `/{projektID}` | Projekt löschen |
+| `DELETE` | `/{projektID}` | Projekt löschen; 409 `{message}`, solange Belege daran hängen. Zählen ihre Kosten noch, nennt die Meldung die Anzahl zum Umordnen; sind nur noch verworfene, stornierte oder Bareinnahmen übrig, sagt sie, dass das Projekt bleibt |
 | `POST` | `/{projektID}/dokumente` | Dokumente zum Projekt hochladen (optional `staende=true`: frühere Stände aufheben) |
 | `GET` | `/{projektID}/dokumente` | Dokumente des Projekts |
 | `GET` | `/{projektID}/rechnungen` | Rechnungen des Projekts |
-| `GET` | `/{projektID}/eingangsrechnungen` | Zugeordnete Lieferanten-Rechnungen (Nachkalkulation „Materialkosten“) |
+| `GET` | `/{projektID}/eingangsrechnungen` | Zugeordnete Lieferanten-Rechnungen (Nachkalkulation „Materialkosten“) und Belege ohne Dokument (Kassenbon, Ersatzbeleg). Bei Belegen ist `dokumentId` leer und `belegId` gesetzt; `pdfUrl` steht dort nur mit dem Recht „Belege sehen“ |
 | `GET` | `/{projektID}/nachkalkulation` | Ergebnis laut Nachkalkulation: `{netto, arbeitskosten, material, ergebnis}`, netto mit zwei Nachkommastellen. Rechte wie `/eingangsrechnungen` (ohne Anmeldung 401, für die Handy-App nicht freigegeben). Ohne Recht auf Lieferantenrechnungen sind `material` und `ergebnis` `null`, sonst immer die volle Summe. Unbekanntes Projekt 404. Regeln: `docs/erfolgsanalyse-finanzen-api.md` |
 | `GET` | `/{projektID}/email-dokumente` | Versendbare Dokumente für den Mail-Dialog |
 | `GET` | `/offene-posten` | Offene Geschäftsdokumente aller Projekte; Mahnungen mit `perPost` (ohne E-Mail, zum Drucken) und `gedrucktAm` |
@@ -916,10 +916,10 @@ Belegketten (Bestellung, AB, Lieferschein, Rechnung), Kostenstellen und Projektz
 | `POST` | `/einblenden` | Abgelegte Kette zurückholen (`ausgeblendet = false`); sie wird danach neu eingeordnet |
 | `GET` | `/geschaeftsdaten/{dokId}` | Geschäftsdaten eines Dokuments für das Zuordnungs-Fenster, mit `dokumentTyp`, bei einem Scan mit `vorschlagKostenstelle`, sonst `null`; Beträge wie gespeichert, bei Gutschriften negativ (ändern: `PUT /api/lieferant-dokumente/{dokumentId}`) |
 | `GET` | `/kostenstellen` | Aktive Kostenstellen |
-| `GET` | `/belege-offen` | „Belegkosten zuordnen“: Belege mit Kosten, ohne Kostenstelle und ohne Lieferanten-Dokument, seitenweise (siehe unten) |
+| `GET` | `/belege-offen` | „Kosten zuordnen“: Belege mit Kosten, ohne Projekt oder Kostenstelle und ohne Lieferanten-Dokument, seitenweise (siehe unten) |
 | `GET` | `/belegdaten/{belegId}` | Daten eines Belegs für die Zuordnung, mit `vorschlagKostenstelle` |
-| `GET` | `/beleg-zuordnungen/{belegId}` | Kostenstellen-Zuordnungen eines Belegs |
-| `POST` | `/beleg-zuordnen` | Beleg Kostenstellen zuordnen |
+| `GET` | `/beleg-zuordnungen/{belegId}` | Zuordnungen eines Belegs, je Zeile `projektId`/`projektName` oder `kostenstelleId`/`kostenstelleName` |
+| `POST` | `/beleg-zuordnen` | Beleg auf Projekte und Kostenstellen verteilen (je Anteil `projektId` oder `kostenstelleId`) |
 | `POST` | `/zuordnen` | Rechnung oder Gutschrift anteilig Projekten und Kostenstellen zuordnen. Beträge immer positiv, auch bei Gutschriften (gespeichert wird dort negativ); 0 oder negativ: 400. Die Summe darf den Betrag des Dokuments nicht übersteigen |
 | `POST` | `/lagerbestellung/{dokId}` | Rechnung als Lagerbestellung markieren (keine Projektzuordnung nötig) |
 | `DELETE` | `/zuordnung/{dokId}` | Projektzuordnungen einer Rechnung aufheben |
@@ -963,7 +963,7 @@ Die Auswertung der Kostenstellen (`/kostenstellen/auswertung`) und die Buchungen
 
 Beide Controller: ohne Anmeldung 401, nicht sichtbares oder fehlendes Dokument 404, Fehler als `{message}`.
 
-**„Belegkosten zuordnen“ (`BelegkostenController`, gleiche Basis-URL):** Lesen mit dem Recht „Belege sehen“, `/beleg-zuordnen` mit dem Recht zum Erfassen; ohne Recht 403, ohne Anmeldung 401. `GET /belege-offen?seite=0&groesse=20&suche=` antwortet mit `Seite` (höchstens 100 je Seite, neueste zuerst; `suche` über Nummer, Beschreibung und Dateiname, höchstens 100 Zeichen, sonst 400). Es fehlen Verworfenes, Stornos, Privates und Umbuchungen, Belege mit Lieferanten-Dokument und Doppel (gibt es bei dem Lieferanten schon mit gleicher Nummer, Art und gleichem Bruttobetrag, beim Mischbon Firmenanteil oder voller Betrag; ohne Betrag zählt das gleiche Datum). `POST /beleg-zuordnen` antwortet mit 409 `{message}`, wenn der Beleg inzwischen storniert oder verworfen ist, unter Bestellungen steht (außer als Lieferschein) oder ein Doppel ist; die übrigen Eingabefehler bleiben 400 `{error}`. `vorschlagKostenstelle` ist `{id, bezeichnung, quelle, begruendung}` oder `null`, `quelle` ist `KI`, `LIEFERANT_STANDARD` oder `HISTORIE`; gespeichert wird der Vorschlag nie von selbst.
+**Belege unter „Kosten zuordnen“ (`BelegkostenController`, gleiche Basis-URL):** Lesen mit dem Recht „Belege sehen“, `/beleg-zuordnen` mit dem Recht zum Erfassen; ohne Recht 403, ohne Anmeldung 401. `GET /belege-offen?seite=0&groesse=20&suche=` antwortet mit `Seite` (höchstens 100 je Seite, neueste zuerst; `suche` über Nummer, Beschreibung und Dateiname, höchstens 100 Zeichen, sonst 400). Kassenbons sind schon vor dem Prüfen dabei, Rechnungen und Gutschriften erst danach. Jede Zeile und `GET /belegdaten/{belegId}` nennen `bar` und `kassenbon` (boolean, [KASSE_BUCHHALTUNG.md](KASSE_BUCHHALTUNG.md), Abschnitt 1). Es fehlen Verworfenes, Stornos, Bareinnahmen, Privates und Umbuchungen, ungeprüfte Rechnungen und Gutschriften, Belege mit Lieferanten-Dokument und Doppel (gibt es bei dem Lieferanten schon mit gleicher Nummer, Art und gleichem Bruttobetrag, beim Mischbon Firmenanteil oder voller Betrag; ohne Betrag zählt das gleiche Datum). `POST /beleg-zuordnen` antwortet mit 409 `{message}`, wenn der Beleg inzwischen storniert oder verworfen ist, unter Bestellungen steht (außer als Lieferschein) oder ein Doppel ist; die übrigen Eingabefehler bleiben 400 `{error}`, darunter eine noch ungeprüfte Rechnung oder Gutschrift („Prüf die Rechnung zuerst unter Belege.“, bar „… in der Kasse.“) und dasselbe Projekt oder dieselbe Kostenstelle zweimal (400 `{error}`: „Fuhrpark“ steht zweimal in der Liste. Fass die Anteile zusammen.). `vorschlagKostenstelle` ist `{id, bezeichnung, quelle, begruendung}` oder `null`, `quelle` ist `KI`, `LIEFERANT_STANDARD` oder `HISTORIE`; gespeichert wird der Vorschlag nie von selbst.
 
 ### KostenstellenAuswertungController
 
@@ -2230,6 +2230,36 @@ Einzelne Belege. Was jemand darf, regeln die Beleg-Rechte der Abteilung (sehen, 
 | `GET` | `/mobile/belege/{id}` | Einzelner Beleg (Handy-App) |
 | `GET` | `/belege/{id}` | Einzelner Beleg |
 | `GET` | `/belege/{id}/datei` | Belegdatei herunterladen |
+| `PUT` | `/belege/{id}` | Beleg prüfen oder ändern (siehe unten) |
+| `DELETE` | `/belege/{id}` | Beleg verwerfen (bleibt erhalten, Status `VERWORFEN`) |
+
+**Antwort `BelegDto.Response` (seit #597 zusätzlich):** `seite` (`KASSE` oder `BELEGE`), `platz` (`KASSE`, `KASSE_UND_RECHNUNGEN`, `RECHNUNGEN`, `RECHNUNGEN_UND_OFFENE_POSTEN`, `KASSENBONS`, `BESTELLUNGEN`), `zuordnung` (`null` oder `{projektId, projektName, kostenstelleId, kostenstelleName, anzahl}`; bei `anzahl` über 1 sind die vier Felder `null`), `anhaenge` (`[{id, dateiname, mimeType, hochgeladenAm}]`, in Listen leer). Bedeutung: [KASSE_BUCHHALTUNG.md](KASSE_BUCHHALTUNG.md), Abschnitt 1.
+
+**`PUT /belege/{id}`:** Nicht gesendete Felder (`null`) bleiben. Leerer Text bei `belegNummer`, `beschreibung` oder `notiz` entfernt den Wert, `sachkontoId: 0` das Konto; eine leere `zahlungsart` zählt als nicht gesendet. Wird `zahlungsart` gesendet, leitet der Server die Kategorie daraus ab, `belegKategorie` zählt dann nicht. `dokumentTyp` nimmt auch `BELEG` (Kassenbon). `kostenZuordnung` `{projektId}` oder `{kostenstelleId}` ordnet eine Barausgabe zu 100 % zu, `{}` entfernt die Zuordnung. Die Antwort enthält zusätzlich `uebernahme`. 400 `{message}`:
+
+- Konto bei nicht bar: „Ein Konto gibt es nur bei Bargeld.“ (dasselbe Konto wie gespeichert ist erlaubt)
+- geprüfte Barausgabe ohne Konto: „Bar bezahlt: Wähl noch aus, wofür das war.“ Das gilt beim ersten Prüfen, wenn ein geprüfter Beleg erst jetzt bar wird und wenn `sachkontoId: 0` das Konto entfernen soll. Alte geprüfte Barausgaben, die nie ein Konto hatten, bleiben änderbar
+- unbekannte `sachkontoId`: „Dieses Konto gibt es nicht mehr. Wähl es neu aus.“
+- `zahlungsstatus=OFFEN` bei Bargeld oder Kassenbon: „Ein Kassenbon ist immer schon bezahlt. Wähl aus, womit.“
+- `kostenZuordnung` bei nicht bar, mit Projekt und Kostenstelle zugleich, mit unbekanntem Projekt oder inaktiver Kostenstelle
+- Bareinnahme auf eine andere Zahlungsart oder nicht bare Kategorie: „Eine Bareinnahme bleibt in der Kasse. War es kein Bargeld, verwirf die Buchung.“ (fest gebuchte: 409 wie jedes gesperrte Feld, dann stornieren)
+
+409 `{message, hinweis}`: „Der Monat dieses Datums ist bereits abgeschlossen.“, wenn Bargeld in einen abgeschlossenen Monat käme: beim Prüfen, beim Wechsel auf bar oder durch ein neues `belegDatum`. Der `hinweis` nennt den Ausweg (Tag im laufenden Monat). Belege, die nicht bar sind, dürfen ein solches Datum haben.
+
+409 `{message}` bei `kostenZuordnung`, wenn die Kosten unter Bestellungen festgelegt sind: Rechnung als Lagerbestellung markiert, oder der Beleg wiederholt nur eine schon zugeordnete Rechnung. Dieselbe Wahl noch einmal zu senden ist erlaubt; `{}` lässt in beiden Fällen alles, wie es ist.
+
+Wechselt die Zahlungsart von bar auf nicht bar, steht der Beleg danach immer auf `NEU`.
+
+### BelegAnhangController
+
+**Basis-URL:** `/api/buchhaltung/belege/{id}/anhaenge`
+
+Dateien, die später zu einem Beleg dazukommen (unterschriebene Quittung), auch nach dem Monatsabschluss. Löschen gibt es nicht. Rechte: anhängen mit dem Recht zum Erfassen, ansehen mit dem Leserecht (sonst 403).
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `POST` | `/` (ohne Zusatz) | Datei anhängen (multipart `datei`, Typen und 25 MB wie beim Beleg); antwortet mit `{id, dateiname, mimeType, hochgeladenAm}`. 400 bei falscher Datei, 404 ohne Beleg, 409 ab der elften Datei |
+| `GET` | `/{anhangId}` | Datei ausliefern; 404, wenn sie nicht zu diesem Beleg gehört |
 | `PUT` | `/belege/{id}` | Beleg ändern (Felder siehe unten) |
 | `DELETE` | `/belege/{id}` | Beleg verwerfen, nur solange sein Monat offen ist; 409 `{message}`, wenn seine Rechnung schon genehmigt, reklamiert oder zugeordnet ist |
 
@@ -2247,9 +2277,25 @@ Einzelne Belege. Was jemand darf, regeln die Beleg-Rechte der Abteilung (sehen, 
 |---|---|
 | `OFFENE_POSTEN` | Rechnung oder Gutschrift ist offen und steht in Offene Posten |
 | `BESTELLUNGEN` | steht in den Bestellungen, nichts offen |
-| `SCHON_VORHANDEN` | Gibt es bei dem Lieferanten schon (gleiche Nummer, Art und gleicher Bruttobetrag; ohne Betrag gleiches Datum), nichts Zweites angelegt. Kostenstellen des Belegs gehen an das vorhandene Dokument oder fallen weg, wenn es schon zugeordnet ist |
+| `SCHON_VORHANDEN` | Gibt es bei dem Lieferanten schon (gleiche Nummer, Art und gleicher Bruttobetrag; ohne Betrag gleiches Datum), nichts Zweites angelegt. Kostenstellen des Belegs gehen an das vorhandene Dokument oder fallen weg, wenn es schon zugeordnet ist. Ist der Beleg geprüft und bezahlt und stimmt der volle Betrag, gilt auch die vorhandene Rechnung als bezahlt, selbst wenn sie genehmigt ist. Ihren Stand danach nennt `vorhandenesDokument` |
 | `UNVERAENDERT` | Rechnung ist genehmigt oder bezahlt, Betrag, Datum, Nummer, MwSt oder Zahlungsart wurden dort nicht übernommen (Lieferant und Art gehen immer mit) |
 | `null` | kein Lieferant oder keine Kosten |
+
+**Zahlstand in `GET` und `PUT /belege/{id}`:**
+
+- `eingangsrechnungBezahlt`, `eingangsrechnungBezahltAm`: Zahlstand der eigenen Eingangsrechnung. Hat der Beleg keine (`eingangsrechnungId` ist `null`), steht hier die gespeicherte Auswahl aus dem Prüf-Fenster; `null` = dort wurde nichts gewählt, dann zählt die Zahlungsart.
+- `zahlstandVorschlag` `{bezahlt, grund}` (auch in Listen): Vorbelegung für eine ungeprüfte Rechnung oder Gutschrift, die nicht bar ist. Genau so entstünde sie beim Prüfen ohne `zahlungsstatus`. `grund`: `VORAUSKASSE` (Lieferant mit „Zahlung im Voraus“, nur Rechnungen) oder `LAUT_RECHNUNG` (Zahlungsart, die sofort zahlt, oder „bereits gezahlt“ laut KI). `null`, wenn sie offen entstünde, der Beleg geprüft oder bar ist, schon ein eigenes Dokument hat oder eine Wahl gespeichert ist (dann zählt `eingangsrechnungBezahlt`). Ein gesendeter `zahlungsstatus` gilt immer, auch `OFFEN`.
+- `vorhandenesDokument`: das Papier, das es beim Lieferanten schon gab und das der Beleg nur wiederholt; `null`, wenn er kein Doppel ist, und in Listen.
+
+| Feld | Bedeutung |
+|---|---|
+| `dokumentTyp` | Art, wie sie am Dokument steht |
+| `dokumentNummer` | Nummer oder `null` |
+| `bezahlt` | tatsächlicher Stand dieses Dokuments; `null` bei Arten ohne Zahlung (z. B. Lieferschein) |
+| `bezahltAm` | sein Zahldatum; `null`, wenn offen, unbekannt oder ohne Zahlung |
+| `offenWeil` | warum es offen ist, obwohl der geprüfte Beleg bezahlt zeigt: `BETRAG_WEICHT_AB`, `TEILS_PRIVAT`, `WIEDER_GEOEFFNET` (jemand hat den Haken von Hand herausgenommen); sonst `null`, auch wenn der Grund nicht sicher ist |
+
+`PUT` antwortet 409 `{message: "Die Rechnung wird gerade gespeichert. Bitte versuche es gleich noch einmal."}`, wenn im selben Moment jemand anderes die vorhandene Rechnung ändert.
 
 ### ScanController
 
@@ -2332,12 +2378,12 @@ Buchhaltung rund um Belege; seit #483 aus dem `BelegController` ausgelagert, Pfa
 
 **Basis-URL:** `/api/buchhaltung`
 
-Belegliste der Seite „Belege & Kasse“. Teilt sich die Basis-URL mit `BelegController` und `BelegBuchhaltungController` und prüft dieselben Rechte (`BelegZugriff`: Aufrufer per Token oder Sitzung, Recht „Belege sehen“). Ohne Recht 403 `{message: "Für Belege fehlt die Berechtigung."}`.
+Beleglisten der Seiten „Kasse“ und „Belege“. Teilt sich die Basis-URL mit `BelegController` und `BelegBuchhaltungController` und prüft dieselben Rechte (`BelegZugriff`: Aufrufer per Token oder Sitzung, Recht „Belege sehen“). Ohne Recht 403 `{message: "Für Belege fehlt die Berechtigung."}`.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `GET` | `/belege` | Belege seitenweise, neueste zuerst (`ansicht` = `eingang` (neu, ohne beim Lieferanten abgelegte Lieferscheine) \| `alle` (ohne verworfene), Standard `alle`, sonst 400 `{message: "Unbekannte Ansicht. Erlaubt sind eingang und alle."}`; `suche` über Belegnummer, Beschreibung, Lieferant, KI-Lieferant und Dateiname, höchstens 100 Zeichen, sonst 400; `seite`, `groesse` Standard 50, höchstens 100); Antwort `Seite` (siehe Legende) |
-| `GET` | `/belege/anzahl-eingang` | Anzahl der Belege in der Ansicht `eingang`: `{"anzahl": n}` |
+| `GET` | `/belege` | Belege seitenweise, neueste zuerst (`ansicht` ist Pflicht, fehlend oder unbekannt 400 `{message}`. Noch zu prüfen: `bar` \| `rechnungen` (nicht bar, kein Kassenbon) \| `bons` (nicht bar, Kassenbon), jeweils ohne beim Lieferanten abgelegte Lieferscheine. Geprüft: `kassenbons` (weder bar noch als Lieferanten-Dokument abgelegt), nach Belegdatum. Beides, auch bar: `ohnedatum`, was dem Monatsabschluss mangels Datum fehlt, genau die Belege aus `anzahlOhneDatum`; `seite` am Beleg sagt, wo er liegt. `suche` über Belegnummer, Beschreibung, Lieferant, KI-Lieferant und Dateiname, höchstens 100 Zeichen, sonst 400; `seite`, `groesse` Standard 50, höchstens 100); Antwort `Seite` (siehe Legende) |
+| `GET` | `/belege/anzahl-eingang` | Wie viele Belege je Ansicht zu prüfen sind: `{"bar": n, "barSumme": 12.34, "rechnungen": n, "bons": n}` |
 
 ### KassenbuchController
 
@@ -2345,7 +2391,7 @@ Belegliste der Seite „Belege & Kasse“. Teilt sich die Basis-URL mit `BelegCo
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `GET` | `/abschluss/vorschau` | Was ein Monatsabschluss bewirken würde und was ihn noch blockiert |
+| `GET` | `/abschluss/vorschau` | Was ein Monatsabschluss bewirken würde und was ihn noch blockiert; `anzahlUngeprueft` aufgeteilt in `anzahlUngeprueftBar` und `anzahlUngeprueftSonstige`, beide blockieren. `anzahlFestzuschreiben` enthält auch nicht bare Belege aus schon abgeschlossenen Monaten. Ebenso blockiert `anzahlOhneDatum` (davon bar: `anzahlOhneDatumBar`): ungeprüfte Belege und geprüfte mit Geldwirkung ohne Datum, auch ein mit Karte bezahlter Lieferschein, Liste unter `GET /api/buchhaltung/belege?ansicht=ohnedatum` |
 | `GET` | `/abschluesse` | Bisherige Monatsabschlüsse |
 | `POST` | `/abschluss` | Monat abschließen: vergibt laufende Nummern, nicht umkehrbar |
 | `POST` | `/belege/{id}/storno` | Festgeschriebenen Beleg per Gegenbuchung stornieren; sein Dokument in den Bestellungen geht samt Zuordnung heraus. 409 `{message}`, wenn die Rechnung genehmigt oder der Lieferschein reklamiert ist |
@@ -2364,7 +2410,7 @@ Teilt sich die Basis-URL mit dem `KassenbuchController`.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `POST` | `/buchungen` | Kassenbuchung erfassen (multipart, optional mit Beleg); ohne Kostenstelle, die gibt es unter Bestellungen |
+| `POST` | `/buchungen` | Kassenbuchung erfassen (multipart, optional mit Beleg); bei `GELD_AUSGEGEBEN` optional `projektId` oder `kostenstelleId`, bei anderen Arten oder beidem zugleich 400 |
 | `GET` | `/offene-ausgangsrechnungen` | Offene Ausgangsrechnungen (Auswahl beim Buchen) |
 
 ### KasseShortcutController
@@ -2378,10 +2424,21 @@ Schnellbuchungen für die Kasse.
 | `POST` | `/bank-abhebung` | Bankabhebung in die Kasse |
 | `POST` | `/privateinlage` | Privateinlage |
 | `POST` | `/privatentnahme` | Privatentnahme |
-| `POST` | `/lohn-zahlung` | Lohn bar auszahlen |
 | `GET` | `/saldo` | Aktueller Kassenstand |
 | `GET` | `/einstellung` | Kassen-Einstellungen |
-| `PUT` | `/einstellung` | Kassen-Einstellungen ändern |
+| `PUT` | `/einstellung` | Kassen-Einstellungen ändern; `ehegattengehaltZahlweg` ist `BAR` oder `UEBERWEISUNG` |
+
+### KasseUebersichtController
+
+**Basis-URL:** `/api/buchhaltung/kasse`
+
+Teilt sich die Basis-URL mit dem `KasseShortcutController`. Lesen mit dem Leserecht für Belege, auszahlen mit dem Recht zum Erfassen (sonst 403). Fachregeln: [KASSE_BUCHHALTUNG.md](KASSE_BUCHHALTUNG.md), Abschnitt 3.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/uebersicht` | `bestand`, `mindestbestand`, `mindestbestandUnterschritten`, `letzteZaehlung` `{am, differenz}` oder `null`, `barOffen` `{anzahl, summe}`, `ehegattengehalt` (ältester offener Monat: `monat`, `name`, `betrag`, `faelligAm`, `zahlweg`, `fehlbetrag`, `hindernis`, `weitereOffen`) oder `null` |
+| `POST` | `/ehegattengehalt/uebergabe` | `{monat, datum, fehlbetragQuelle}` (`null`, `EIGENES_GELD` oder `VON_DER_BANK`) bucht das übergebene Geld → `{lohnBeleg, ausgleichBeleg, neuerBestand}`. 409 `{message, fehlbetrag}`, wenn Geld fehlt und keine Quelle gewählt ist; 409, wenn der Monat erledigt oder der Monat des Datums abgeschlossen ist; 400 bei Datum in der Zukunft oder nicht fälligem Monat |
+| `POST` | `/ehegattengehalt/ueberweisung` | `{monat, datum}` vermerkt die Überweisung, ohne Buchung im Kassenbuch; 409, wenn der Monat erledigt ist |
 
 ### SachkontoController
 
@@ -2394,7 +2451,6 @@ Teilt sich die Basis-URL `/api/buchhaltung` mit dem `BelegController`.
 | `GET` | `/sachkonten` | Sachkonten (optional nur aktive) |
 | `POST` | `/sachkonten` | Sachkonto anlegen |
 | `PUT` | `/sachkonten/{id}` | Sachkonto ändern |
-| `GET` | `/auswertung` | Auswertung nach Sachkonten für einen Zeitraum |
 | `GET` | `/auswertung/monat/pdf` | Monats-PDF für den Steuerberater (Belege und Sachkonto-Auswertung) |
 
 ### ZahlungsartController

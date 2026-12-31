@@ -15,19 +15,17 @@ const listenAbfragen = (mock: ReturnType<typeof stubbeBelege>) => mock.mock.call
     .filter((url) => url.pathname === '/api/buchhaltung/belege');
 
 describe('useBelegListe', () => {
-    it('lädt die erste Seite der Ansicht, die Eingang-Zahl und hängt beim Nachladen an', async () => {
+    it('lädt die erste Seite der Ansicht und hängt beim Nachladen an', async () => {
         const fetchMock = stubbeBelege({
             liste: (url) => (url.searchParams.get('seite') === '1'
                 ? belegSeite([beleg({ id: 51 })], 51, 1)
                 : belegSeite(Array.from({ length: 50 }, (_, i) => beleg({ id: i + 1 })), 51, 0)),
-            eingang: 7,
         });
-        const { result } = renderHook(() => useBelegListe('eingang', ''), { wrapper: huelle });
+        const { result } = renderHook(() => useBelegListe('rechnungen', ''), { wrapper: huelle });
         await waitFor(() => expect(result.current.eintraege).toHaveLength(50));
         expect(result.current.gesamt).toBe(51);
-        await waitFor(() => expect(result.current.eingangAnzahl).toBe(7));
         const erste = listenAbfragen(fetchMock)[0].searchParams;
-        expect(erste.get('ansicht')).toBe('eingang');
+        expect(erste.get('ansicht')).toBe('rechnungen');
         expect(erste.get('seite')).toBe('0');
         expect(erste.get('groesse')).toBe('50');
         expect(erste.has('suche')).toBe(false);
@@ -39,27 +37,26 @@ describe('useBelegListe', () => {
 
     it('springt bei anderem Reiter oder anderer Suche auf Seite 1 und fragt den Server', async () => {
         const fetchMock = stubbeBelege({ liste: () => belegSeite([beleg({ id: 1 })], 80) });
-        const { result, rerender } = renderHook(({ ansicht, suche }: { ansicht: 'eingang' | 'alle'; suche: string }) => useBelegListe(ansicht, suche),
-            { wrapper: huelle, initialProps: { ansicht: 'eingang', suche: '' } });
+        const { result, rerender } = renderHook(({ ansicht, suche }: { ansicht: 'rechnungen' | 'kassenbons'; suche: string }) => useBelegListe(ansicht, suche),
+            { wrapper: huelle, initialProps: { ansicht: 'rechnungen', suche: '' } });
         await waitFor(() => expect(result.current.eintraege).toHaveLength(1));
         act(() => result.current.mehrLaden());
         await waitFor(() => expect(listenAbfragen(fetchMock)).toHaveLength(2));
 
-        rerender({ ansicht: 'alle', suche: '' });
+        rerender({ ansicht: 'kassenbons', suche: '' });
         await waitFor(() => expect(listenAbfragen(fetchMock)).toHaveLength(3));
-        expect(listenAbfragen(fetchMock)[2].searchParams.get('ansicht')).toBe('alle');
+        expect(listenAbfragen(fetchMock)[2].searchParams.get('ansicht')).toBe('kassenbons');
         expect(listenAbfragen(fetchMock)[2].searchParams.get('seite')).toBe('0');
 
-        rerender({ ansicht: 'alle', suche: 'Mustermann' });
+        rerender({ ansicht: 'kassenbons', suche: 'Mustermann' });
         await waitFor(() => expect(listenAbfragen(fetchMock)).toHaveLength(4));
         expect(listenAbfragen(fetchMock)[3].searchParams.get('suche')).toBe('Mustermann');
         expect(listenAbfragen(fetchMock)[3].searchParams.get('seite')).toBe('0');
     });
 
-    it('lädt ohne Ansicht (Kassenbuch, Auswertung) keine Liste, aber die Eingang-Zahl', async () => {
-        const fetchMock = stubbeBelege({ liste: () => belegSeite([]), eingang: 2 });
+    it('lädt ohne Ansicht (anderer Reiter offen) nichts', () => {
+        const fetchMock = stubbeBelege({ liste: () => belegSeite([]) });
         const { result } = renderHook(() => useBelegListe(null, ''), { wrapper: huelle });
-        await waitFor(() => expect(result.current.eingangAnzahl).toBe(2));
         expect(listenAbfragen(fetchMock)).toHaveLength(0);
         expect(result.current.laedt).toBe(false);
     });
@@ -67,7 +64,7 @@ describe('useBelegListe', () => {
     it('meldet fehlendes Recht als eigenen Zustand, ohne zusätzlichen Fehler-Toast', async () => {
         stubbeBelege({ liste: () => new Response(JSON.stringify({ message: 'Keine Berechtigung für Belege' }), { status: 403, headers: { 'Content-Type': 'application/json' } }) });
         function Probe() {
-            const liste = useBelegListe('alle', '');
+            const liste = useBelegListe('kassenbons', '');
             return <span>{liste.keinRecht ? 'kein Recht' : 'lädt'}</span>;
         }
         render(<ToastProvider><Probe /></ToastProvider>);
@@ -79,7 +76,7 @@ describe('useBelegListe', () => {
     it('meldet andere Ladefehler weiter als Toast', async () => {
         stubbeBelege({ liste: () => new Response(JSON.stringify({ message: 'Suche ist zu lang.' }), { status: 400, headers: { 'Content-Type': 'application/json' } }) });
         function Probe() {
-            useBelegListe('alle', 'x');
+            useBelegListe('kassenbons', 'x');
             return null;
         }
         render(<ToastProvider><Probe /></ToastProvider>);
@@ -98,7 +95,7 @@ describe('useBelegListe', () => {
                 return new Response(JSON.stringify(beleg({ id: Number(treffer[1]), kiAnalyseStatus: 'LAEUFT' })), { status: 200, headers: { 'Content-Type': 'application/json' } });
             },
         });
-        renderHook(() => useBelegListe('eingang', ''), { wrapper: huelle });
+        renderHook(() => useBelegListe('rechnungen', ''), { wrapper: huelle });
         await waitFor(() => expect(aufrufe.length).toBeGreaterThanOrEqual(30), { timeout: 18000 });
         // Takte trennen: zwischen zwei Takten liegen rund 4 s, innerhalb eines Takts kaum Zeit.
         const takte: number[][] = [];
@@ -112,17 +109,6 @@ describe('useBelegListe', () => {
         expect(listenAbfragen(fetchMock)).toHaveLength(1);
     }, 25000);
 
-    it('lädt nach „aktualisieren“ die erste Seite und die Eingang-Zahl neu', async () => {
-        let eingang = 3;
-        const fetchMock = stubbeBelege({ liste: () => belegSeite([beleg({ id: 1 })]), eingang: () => eingang });
-        const { result } = renderHook(() => useBelegListe('eingang', ''), { wrapper: huelle });
-        await waitFor(() => expect(result.current.eingangAnzahl).toBe(3));
-        eingang = 2;
-        act(() => result.current.aktualisieren());
-        await waitFor(() => expect(result.current.eingangAnzahl).toBe(2));
-        expect(listenAbfragen(fetchMock)).toHaveLength(2);
-    });
-
     it('aktualisiert bei laufender KI nur diese Belege an Ort und Stelle, angehängte Seiten bleiben', async () => {
         let status: Beleg['kiAnalyseStatus'] = 'LAEUFT';
         const seite0 = Array.from({ length: 50 }, (_, i) => beleg({ id: i + 1 }));
@@ -133,7 +119,7 @@ describe('useBelegListe', () => {
                 ? new Response(JSON.stringify(beleg({ id: 55, kiAnalyseStatus: status })), { status: 200, headers: { 'Content-Type': 'application/json' } })
                 : undefined),
         });
-        const { result } = renderHook(() => useBelegListe('eingang', ''), { wrapper: huelle });
+        const { result } = renderHook(() => useBelegListe('rechnungen', ''), { wrapper: huelle });
         await waitFor(() => expect(result.current.eintraege).toHaveLength(50));
         act(() => result.current.mehrLaden());
         await waitFor(() => expect(result.current.eintraege).toHaveLength(60));

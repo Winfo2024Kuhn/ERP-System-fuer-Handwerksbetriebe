@@ -1,4 +1,4 @@
-import { BarChart3, Briefcase, Building2, Calendar, CalendarDays, Clock, Euro, FileChartColumn, FileCheck, FileJson, FileText, FolderOpen, Globe, Home, Layers, List, Mail, MailPlus, Package, Phone, Plane, Receipt, Settings, Settings2, ShoppingCart, Stethoscope, Truck, User, Voicemail, Wallet } from 'lucide-react';
+import { BarChart3, Briefcase, Building2, Calendar, CalendarDays, Clock, Coins, Euro, FileChartColumn, FileCheck, FileJson, FileText, FolderOpen, Globe, Home, Layers, List, Mail, MailPlus, Package, Phone, Plane, Receipt, Settings, Settings2, ShoppingCart, Stethoscope, Truck, User, Voicemail, Wallet } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { BESTELLBEDARF_PFAD } from '../../lib/freigaben';
 
@@ -155,7 +155,8 @@ export const NAVIGATION: NavCategory[] = [
                 items: [
                     { name: 'Offene Posten', href: '/offeneposten', icon: Euro },
                     { name: 'Rechnungen', href: '/rechnungsuebersicht', icon: FileText },
-                    { name: 'Belege & Kasse', href: '/belege-kasse', icon: Receipt },
+                    { name: 'Kasse', href: '/kasse', icon: Coins },
+                    { name: 'Belege', href: '/belege', icon: Receipt },
                     { name: 'Mietabrechnung', href: '/miete', icon: Home },
                 ]
             },
@@ -210,8 +211,11 @@ export function istZeiterfassungPfad(pfad: string): boolean {
 /** Name der Menü-Gruppe, die nur mit dem Abteilungs-Recht „Darf „Finanzen & Controlling“ sehen“ erscheint. */
 export const FINANZEN_KATEGORIE = 'Finanzen & Controlling';
 
-/** Alle Seiten dieser Gruppe (Offene Posten, Rechnungen, Belege & Kasse, Mietabrechnung, Erfolgsanalyse, Kostenstellen). */
-export const FINANZEN_PFADE = pfadeDerKategorie(FINANZEN_KATEGORIE);
+/** Bis Dezember 2026 eine gemeinsame Seite; die Adresse leitet nur noch weiter (Lesezeichen, alte Links). */
+export const ALTE_BELEGE_ADRESSE = '/belege-kasse';
+
+/** Alle Seiten dieser Gruppe (Offene Posten, Rechnungen, Kasse, Belege, Mietabrechnung, Erfolgsanalyse, Kostenstellen). */
+export const FINANZEN_PFADE: ReadonlySet<string> = new Set([...pfadeDerKategorie(FINANZEN_KATEGORIE), ALTE_BELEGE_ADRESSE]);
 
 /** Gehört dieser Pfad (oder eine Unterseite davon) zu „Finanzen & Controlling“? */
 export function istFinanzenPfad(pfad: string): boolean {

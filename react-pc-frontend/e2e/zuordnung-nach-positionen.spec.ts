@@ -183,7 +183,7 @@ async function oeffneZuordnung(page: Page) {
     await stubbeWareneingang(page);
     await page.goto('/bestellungen');
     await expect(page.getByRole('heading', { name: 'BESTELLUNGEN' })).toBeVisible();
-    await page.getByRole('tab', { name: /^Rechnung zuordnen/ }).click();
+    await page.getByRole('tab', { name: /^Kosten zuordnen/ }).click();
     await page.getByRole('button', { name: 'Projekten zuordnen' }).click();
     const dialog = page.getByRole('dialog', { name: 'Rechnung RE-2026-0815' });
     await expect(dialog.getByText('Verteilungsmodus:')).toBeVisible();
@@ -441,7 +441,7 @@ test.describe('Rechnung nach Positionen auf Projekte aufteilen', () => {
         await stubbeWareneingang(page);
         await page.goto('/bestellungen');
         await expect(page.getByRole('heading', { name: 'BESTELLUNGEN' })).toBeVisible();
-        await page.getByRole('tab', { name: /^Rechnung zuordnen/ }).click();
+        await page.getByRole('tab', { name: /^Kosten zuordnen/ }).click();
         await page.getByRole('button', { name: 'Projekten zuordnen' }).click();
 
         const erste = page.getByRole('dialog', { name: 'Rechnung RE-2026-0815' });

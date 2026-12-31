@@ -117,7 +117,7 @@ describe('BestellungenUebersicht – Tabs', () => {
     it('zeigt links die Arbeit mit Zahlen, rechts „Vergangene“ ohne Zahl, und lädt Vergangenes erst beim Öffnen', async () => {
         zeige();
         await screen.findByText('Max Mustermann GmbH');
-        expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Angebote0', 'Bestellt1', 'Wareneingang0', 'Rechnung zuordnen1', 'Vergangene']);
+        expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Angebote0', 'Bestellt1', 'Wareneingang0', 'Kosten zuordnen1', 'Vergangene']);
         expect(vergangeneAufrufe()).toHaveLength(0);
 
         await userEvent.click(tab(/Vergangene/));
@@ -265,7 +265,7 @@ describe('BestellungenUebersicht – Tabs', () => {
     it('„Projekten zuordnen“ nennt die offenen Belege und öffnet die erste offene mit Leiste', async () => {
         zeige();
         await screen.findByText('Max Mustermann GmbH');
-        await userEvent.click(tab(/Rechnung zuordnen/));
+        await userEvent.click(tab(/Kosten zuordnen/));
         await userEvent.click(await screen.findByRole('button', { name: 'Projekten zuordnen' }));
         expect(await screen.findByRole('heading', { name: 'Rechnung RE-4712' })).toBeInTheDocument();
         const leiste = screen.getByRole('group', { name: 'Rechnungen und Gutschriften dieser Bestellung' });
@@ -599,7 +599,7 @@ describe('BestellungenUebersicht – Suche über alles', () => {
         expect(await within(laufend).findByText('Max Mustermann GmbH')).toBeInTheDocument();
         expect(within(laufend).getByRole('heading', { level: 2 })).toHaveTextContent('Laufend (2)');
         expect(within(laufend).getByText('Bestellt', { selector: '[data-fundort]' })).toBeInTheDocument();
-        expect(within(laufend).getByText('Rechnung zuordnen', { selector: '[data-fundort]' })).toBeInTheDocument();
+        expect(within(laufend).getByText('Kosten zuordnen', { selector: '[data-fundort]' })).toBeInTheDocument();
         const vergangene = screen.getByRole('region', { name: 'Vergangene' });
         expect(await within(vergangene).findByText('Erika Musterfrau KG')).toBeInTheDocument();
         expect(within(vergangene).getByRole('heading', { level: 2 })).toHaveTextContent('Vergangene (1)');
@@ -630,7 +630,7 @@ describe('BestellungenUebersicht – Suche über alles', () => {
         expect(tab(/Bestellt/)).toHaveAttribute('aria-selected', 'true');
         await userEvent.type(suchfeld(), 'Muster');
         await screen.findByRole('region', { name: 'Laufend' });
-        await userEvent.click(tab(/Rechnung zuordnen/));
+        await userEvent.click(tab(/Kosten zuordnen/));
         expect(suchfeld()).toHaveValue('');
         expect(screen.getByRole('button', { name: 'Projekten zuordnen' })).toBeInTheDocument();
     });

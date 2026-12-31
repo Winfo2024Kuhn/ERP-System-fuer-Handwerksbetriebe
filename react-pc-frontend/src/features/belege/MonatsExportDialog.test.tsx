@@ -9,7 +9,7 @@ describe('MonatsExportDialog', () => {
         const oeffne = vi.spyOn(window, 'open').mockReturnValue(null);
         const onClose = vi.fn();
         render(<MonatsExportDialog offen onClose={onClose} />);
-        expect(screen.getByRole('dialog', { name: 'Kassenbuch-Export (Steuerberater)' })).toBeInTheDocument();
+        expect(screen.getByRole('dialog', { name: 'Monats-Export (PDF)' })).toBeInTheDocument();
         expect(screen.getByRole('combobox', { name: 'Monat' })).toBeInTheDocument();
         expect(screen.getByRole('combobox', { name: 'Jahr' })).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'PDF erstellen' }));

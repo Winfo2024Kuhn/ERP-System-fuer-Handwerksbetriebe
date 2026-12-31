@@ -70,7 +70,7 @@ public class Abteilung {
 
     /**
      * Mitarbeiter dieser Abteilung sehen am PC den ganzen Reiter „Finanzen & Controlling“
-     * (Offene Posten, Rechnungen, Belege & Kasse, Mietabrechnung, Erfolgsanalyse, Kostenstellen,
+     * (Offene Posten, Rechnungen, Kasse, Belege, Mietabrechnung, Erfolgsanalyse, Kostenstellen,
      * feste Kosten). Administratoren und die Geschäftsführung sehen ihn immer. Das Backend sperrt
      * die Daten ohne dieses Recht ({@code config.FinanzenZugriffInterceptor}). Standard: aus.
      */

@@ -81,7 +81,7 @@ class BelegKettenKostenTest extends BelegKettenTestBasis {
         Long fuhrpark = kostenstelle("Fuhrpark");
         Long belegId = geprueft(b -> b.setDokumentTyp(LieferantDokumentTyp.LIEFERSCHEIN));
         aendern(belegId, r -> r.setLieferantId(lieferant("Muster GmbH")));
-        // „Belegkosten zuordnen“ erlaubt Kosten am Beleg, solange er nur ein Lieferschein ist.
+        // „Kosten zuordnen“ erlaubt Kosten am Beleg, solange er nur ein Lieferschein ist.
         tx.executeWithoutResult(s -> em.persist(
                 anteil(belegRepository.findById(belegId).orElseThrow(), fuhrpark, 100, null, 1)));
         assertThat(summe(fuhrpark, 2026)).isEqualByComparingTo("100.00");

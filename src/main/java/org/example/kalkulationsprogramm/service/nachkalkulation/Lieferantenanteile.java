@@ -19,6 +19,10 @@ public final class Lieferantenanteile {
 
     private static final BigDecimal HUNDERT = BigDecimal.valueOf(100);
 
+    /** Dokumente und Belege haben getrennte Nummernkreise. */
+    private record Papier(Long dokumentId, Long belegId) {
+    }
+
     private Lieferantenanteile() {
     }
 
@@ -35,16 +39,16 @@ public final class Lieferantenanteile {
     }
 
     /**
-     * Summe der Anteile eines Projekts. Steht ein Dokument mehrfach am selben Projekt, zählt die letzte
+     * Summe der Anteile eines Projekts. Steht ein Dokument oder Beleg mehrfach am selben Projekt, zählt die letzte
      * Zuordnung – so zeigt es auch die Liste am Projekt.
      */
     static BigDecimal summe(Collection<LieferantenanteilZeile> anteile) {
         if (anteile == null) {
             return BigDecimal.ZERO;
         }
-        Map<Long, BigDecimal> jeDokument = new HashMap<>();
-        anteile.forEach(a -> jeDokument.put(a.dokumentId(),
+        Map<Papier, BigDecimal> jePapier = new HashMap<>();
+        anteile.forEach(a -> jePapier.put(new Papier(a.dokumentId(), a.belegId()),
                 betrag(a.typ(), a.betragNetto(), a.prozent(), a.gespeicherterBetrag())));
-        return jeDokument.values().stream().filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return jePapier.values().stream().filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }

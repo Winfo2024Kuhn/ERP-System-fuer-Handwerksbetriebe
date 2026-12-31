@@ -6,7 +6,8 @@ import { Button } from '../components/ui/button';
 import { Reiter, ReiterPanel } from '../components/ui/reiter';
 import { SuchFeld } from '../components/ui/such-feld';
 import { useToast } from '../components/ui/toast';
-import { BelegkostenKnopf } from '../features/bestellungen/belegkosten/BelegkostenKnopf';
+import { BelegeOhneBestellung } from '../features/bestellungen/belegkosten/BelegeOhneBestellung';
+import { useBelegeOhneBestellung } from '../features/bestellungen/belegkosten/useBelegeOhneBestellung';
 import { SUCHE_MAX_LAENGE, SUCHE_MIN_LAENGE, gesamtJeGruppe, wirksameSuche } from '../features/bestellungen/bestellungenNachladen';
 import { istBestellTab, OFFENE_TABS, tabLeiste, type BestellTab } from '../features/bestellungen/bestellungenTabs';
 import { DokumentSuchenDialog } from '../features/bestellungen/DokumentSuchenDialog';
@@ -48,8 +49,6 @@ export default function BestellungenUebersicht() {
     const [suchtext, setSuchtext] = useState('');
     const [filter, setFilter] = useState<VergangeneFilter>(KEIN_FILTER);
     const [lieferFilter, setLieferFilter] = useState<LieferungsFilter>(ALLE_LIEFERUNGEN);
-    /** Zählt hoch, wenn der Knopf „Belegkosten zuordnen“ seine Zahl frisch holen soll. */
-    const [belegeStand, setBelegeStand] = useState(0);
     const [vorschau, setVorschau] = useState<{ url: string; title: string } | null>(null);
     const [dokumentSuche, setDokumentSuche] = useState<{ kette: DokumentenKette; startTyp: VorschlagsTyp | null } | null>(null);
     const [zuordnung, setZuordnung] = useState<{ kette: DokumentenKette; startId?: number } | null>(null);
@@ -71,11 +70,13 @@ export default function BestellungenUebersicht() {
     const lieferungen = useLieferungen(darfLieferungen && zeigtLieferungen, lieferFilter, toast.error);
     const lieferungsTreffer = useLieferungen(darfLieferungen && suche !== '', { ...ALLE_LIEFERUNGEN, suche }, toast.error);
     const lieferung = useOffeneLieferung();
+    const belege = useBelegeOhneBestellung(suche !== '' || tab === 'zuordnen', suche, toast.error);
 
     const ladeAlles = () => {
         erneuere();
         offen.neuLaden();
         wareneingang.neuLaden();
+        belege.neuLaden();
         if (suche) {
             treffer.neuLaden();
             vergangeneTreffer.aktualisiere();
@@ -147,7 +148,7 @@ export default function BestellungenUebersicht() {
                 <div>
                     <p className="text-sm font-semibold uppercase tracking-wide text-rose-600">Einkauf</p>
                     <h1 className="text-3xl font-bold text-slate-900">BESTELLUNGEN</h1>
-                    <p className="mt-1 text-slate-500">Vorne steht, was noch zu tun ist: angefragt, bestellt, angekommen, Rechnung zuordnen.</p>
+                    <p className="mt-1 text-slate-500">Vorne steht, was noch zu tun ist: angefragt, bestellt, angekommen, Kosten zuordnen.</p>
                 </div>
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:flex-1 lg:justify-end">
                     <div ref={suchzeile} className="relative sm:min-w-64 sm:max-w-sm sm:flex-1">
@@ -155,8 +156,7 @@ export default function BestellungenUebersicht() {
                             platzhalter="Lieferant, Nummer, Betrag, Datum …" />
                         {zuKurz && <p role="status" className="mt-1 text-xs text-slate-500 sm:absolute sm:left-0 sm:top-full">Bitte mindestens {SUCHE_MIN_LAENGE} Zeichen eingeben.</p>}
                     </div>
-                    <BelegkostenKnopf stand={belegeStand} onGeaendert={neuLaden} />
-                    <Button variant="outline" size="sm" disabled={offen.laedt} onClick={() => { setBelegeStand(s => s + 1); neuLaden(); }}>
+                    <Button variant="outline" size="sm" disabled={offen.laedt} onClick={neuLaden}>
                         <RefreshCw className={offen.laedt ? 'h-4 w-4 motion-safe:animate-spin' : 'h-4 w-4'} aria-hidden="true" />
                         Neu laden
                     </Button>
@@ -164,7 +164,7 @@ export default function BestellungenUebersicht() {
             </div>
 
             <Reiter
-                reiter={tabLeiste(offen.daten && gesamtJeGruppe(offen.daten, heute), wareneingang.zuTun)}
+                reiter={tabLeiste(offen.daten && gesamtJeGruppe(offen.daten, heute), wareneingang.zuTun, belege.anzahl)}
                 aktiv={suche ? null : tab}
                 onWechsel={neu => { setAdresse({ tab: neu }, { replace: true }); setSuchtext(''); }}
                 ariaLabel="Bestellstatus"
@@ -173,7 +173,7 @@ export default function BestellungenUebersicht() {
             {suche ? (
                 <div ref={inhalt} role="region" aria-label="Suchergebnisse">
                     <SuchTreffer suche={suche} laufend={treffer} vergangene={vergangeneTreffer} umfeld={umfeld}
-                        lieferungen={wareneingang.keinRecht ? null : lieferungsTreffer} onLieferung={lieferung.oeffne}
+                        lieferungen={wareneingang.keinRecht ? null : lieferungsTreffer} onLieferung={lieferung.oeffne} belege={belege} onBelegZugeordnet={neuLaden}
                         onBeenden={() => { setSuchtext(''); suchEingabe()?.focus(); }} />
                 </div>
             ) : (
@@ -192,6 +192,7 @@ export default function BestellungenUebersicht() {
                                 <AnsichtSchalter umfeld={umfeld} />
                             </div>
                             <OffeneListe key={tab} tab={tab} uebersicht={offen} umfeld={umfeld} sammelLaeuft={sammelLaeuft} onAlleAblegen={sammelAblegen} />
+                            {tab === 'zuordnen' && <BelegeOhneBestellung belege={belege} onGeaendert={neuLaden} />}
                         </>
                     )}
                 </ReiterPanel>

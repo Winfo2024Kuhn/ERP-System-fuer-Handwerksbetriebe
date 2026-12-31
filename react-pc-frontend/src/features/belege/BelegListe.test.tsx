@@ -4,36 +4,28 @@ import { BelegListe, type BelegListeProps } from './BelegListe';
 import { beleg } from './belegTestdaten';
 
 const grund: BelegListeProps = {
-    ansicht: 'eingang', suche: '', eintraege: [], gesamt: 0, laedt: false, laedtMehr: false, fehler: null, keinRecht: false,
+    titel: 'Kassenbons', eintraege: [], gesamt: 0, laedt: false, laedtMehr: false, fehler: null, leer: <p>Nichts da</p>,
     onMehrLaden: vi.fn(), onNeuLaden: vi.fn(), onOeffne: vi.fn(),
 };
 
 describe('BelegListe', () => {
-    it('zeigt beim ersten Laden Platzhalter statt einer leeren Fläche', () => {
-        render(<BelegListe {...grund} laedt />);
-        expect(screen.getByRole('status', { name: 'Belege werden geladen' })).toBeInTheDocument();
-    });
-
-    it('unterscheidet „noch keine Belege“ von „nichts gefunden“', () => {
-        const { rerender } = render(<BelegListe {...grund} />);
-        expect(screen.getByText('Keine offenen Belege zur Prüfung')).toBeInTheDocument();
-        rerender(<BelegListe {...grund} ansicht="alle" />);
-        expect(screen.getByText('Noch keine Belege')).toBeInTheDocument();
-        rerender(<BelegListe {...grund} ansicht="alle" suche="Mustermann" />);
-        expect(screen.getByText('Keine Belege zu „Mustermann“ gefunden.')).toBeInTheDocument();
-    });
-
-    it('zeigt fehlendes Recht und Ladefehler mit „Erneut laden“', () => {
+    it('zeigt Laden, leer und Fehler verschieden', () => {
         const onNeuLaden = vi.fn();
-        const { rerender } = render(<BelegListe {...grund} keinRecht fehler="x" />);
-        expect(screen.getByText('Keine Berechtigung für Belege')).toBeInTheDocument();
+        const { rerender } = render(<BelegListe {...grund} laedt />);
+        expect(screen.getByRole('status', { name: 'Belege werden geladen' })).toBeInTheDocument();
+        rerender(<BelegListe {...grund} />);
+        expect(screen.getByText('Nichts da')).toBeInTheDocument();
         rerender(<BelegListe {...grund} fehler="Die Belege konnten nicht geladen werden." onNeuLaden={onNeuLaden} />);
-        expect(screen.getByText('Die Belege konnten nicht geladen werden.')).toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: 'Erneut laden' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
         expect(onNeuLaden).toHaveBeenCalled();
     });
 
-    it('listet Belege mit Zähler, öffnet per Klick und lädt mehr', () => {
+    it('blendet eine leere Gruppe ganz aus', () => {
+        render(<BelegListe {...grund} leer={null} />);
+        expect(screen.queryByRole('region')).toBeNull();
+    });
+
+    it('öffnet per Klick und lädt mehr', () => {
         const onOeffne = vi.fn();
         const onMehrLaden = vi.fn();
         const liste = [beleg({ id: 1, belegNummer: 'RE-1' }), beleg({ id: 2, belegNummer: 'RE-2' })];

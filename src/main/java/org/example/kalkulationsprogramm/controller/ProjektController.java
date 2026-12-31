@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.controller;
 
 import org.example.kalkulationsprogramm.config.MobilePrincipal;
+import org.example.kalkulationsprogramm.service.beleg.ProjektBelegkosten;
 import org.example.kalkulationsprogramm.service.MobileObjectAccessService;
 
 import java.math.BigDecimal;
@@ -29,9 +30,9 @@ import org.example.kalkulationsprogramm.domain.ProjektDokument;
 import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.ProjektNotiz;
 import org.example.kalkulationsprogramm.domain.ProjektNotizBild;
+import org.example.kalkulationsprogramm.dto.Projekt.ProjektEingangsrechnungDto;
 import org.example.kalkulationsprogramm.dto.Artikel.ArtikelInProjektUpdateDto;
 import org.example.kalkulationsprogramm.dto.Artikel.ArtikelMengeDto;
-import org.example.kalkulationsprogramm.dto.Bestellung.Verbindung;
 import org.example.kalkulationsprogramm.dto.Freigabe.FreigabeStatusKurzDto;
 import org.example.kalkulationsprogramm.dto.Materialkosten.MaterialkostenErfassenDto;
 import org.example.kalkulationsprogramm.dto.Projekt.LieferantPerformanceDto;
@@ -111,6 +112,7 @@ public class ProjektController {
     private final AngemeldeterMitarbeiterService angemeldeterMitarbeiter;
     private final LieferantenRepository lieferantenRepository;
     private final LieferantDokumentProjektAnteilRepository lieferantDokumentProjektAnteilRepository;
+    private final ProjektBelegkosten projektBelegkosten;
     private final LieferantGeschaeftsdokumentRepository lieferantGeschaeftsdokumentRepository;
     private final org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService lieferantDokumentZugriffService;
     private final ProjektNotizRepository projektNotizRepository;
@@ -368,6 +370,7 @@ public class ProjektController {
 
     @DeleteMapping("/{projektID}")
     public ResponseEntity<Void> loescheProjekt(@PathVariable Long projektID) {
+        projektBelegkosten.pruefeLoeschbar(projektID);
         this.projektManagementService.loescheProjekt(projektID);
         return ResponseEntity.noContent().build();
     }
@@ -487,7 +490,7 @@ public class ProjektController {
      */
     @GetMapping("/{projektID}/eingangsrechnungen")
     @Transactional(readOnly = true)
-    public ResponseEntity<List<EingangsrechnungDto>> listeEingangsrechnungen(@PathVariable Long projektID,
+    public ResponseEntity<List<ProjektEingangsrechnungDto>> listeEingangsrechnungen(@PathVariable Long projektID,
             @RequestParam(value = "token", required = false) String token,
             Authentication authentication) {
         // Der Pfad liegt in der offenen Zeiterfassungs-Chain: ohne Token/Session gibt es nichts.
@@ -504,11 +507,11 @@ public class ProjektController {
                 .filter(a -> a.getDokument() != null && sichtbar.contains(a.getDokument().getTyp()))
                 .toList();
         
-        Map<Long, EingangsrechnungDto> dtoMap = new HashMap<>();
+        Map<Long, ProjektEingangsrechnungDto> dtoMap = new HashMap<>();
 
         // Map Anteile first (Priorität)
         for (LieferantDokumentProjektAnteil anteil : anteile) {
-            EingangsrechnungDto dto = new EingangsrechnungDto();
+            ProjektEingangsrechnungDto dto = new ProjektEingangsrechnungDto();
             dto.id = anteil.getId();
             dto.prozent = anteil.getProzent();
             dto.berechneterBetrag = anteil.getWirksamerBetrag();
@@ -560,7 +563,7 @@ public class ProjektController {
                 List<LieferantDokumentProjektAnteil> alleDokAnteile = lieferantDokumentProjektAnteilRepository
                         .findByDokumentIdEager(dok.getId());
                 dto.alleZuordnungen = alleDokAnteile.stream().map(a -> {
-                    AnteilDto ad = new AnteilDto();
+                    ProjektEingangsrechnungDto.AnteilDto ad = new ProjektEingangsrechnungDto.AnteilDto();
                     if (a.getProjekt() != null) {
                         ad.projektId = a.getProjekt().getId();
                         ad.projektName = a.getProjekt().getBauvorhaben();
@@ -600,11 +603,13 @@ public class ProjektController {
             }
         }
 
-        return ResponseEntity.ok(new java.util.ArrayList<>(dtoMap.values()));
+        List<ProjektEingangsrechnungDto> zeilen = new java.util.ArrayList<>(dtoMap.values());
+        zeilen.addAll(projektBelegkosten.zeilen(projektID, token, authentication));
+        return ResponseEntity.ok(zeilen);
     }
 
-    private static DokumentKetteRefDto toKetteRef(LieferantDokument chainDoc) {
-        DokumentKetteRefDto ref = new DokumentKetteRefDto();
+    private static ProjektEingangsrechnungDto.DokumentKetteRefDto toKetteRef(LieferantDokument chainDoc) {
+        ProjektEingangsrechnungDto.DokumentKetteRefDto ref = new ProjektEingangsrechnungDto.DokumentKetteRefDto();
         ref.id = chainDoc.getId();
         ref.typ = chainDoc.getTyp().name();
         ref.dateiname = chainDoc.getEffektiverDateiname();
@@ -625,56 +630,6 @@ public class ProjektController {
             ref.pdfUrl = "/api/lieferant-dokumente/" + chainDoc.getId() + "/download";
         }
         return ref;
-    }
-
-    public static class EingangsrechnungDto {
-        public Long id;
-        public Long dokumentId;
-        public Long geschaeftsdokumentId; // Für Zuordnung aufheben
-        public String dokumentNummer;
-        public String dateiname;
-        public LocalDate dokumentDatum;
-        public BigDecimal gesamtbetrag;
-        public Integer prozent;
-        public BigDecimal berechneterBetrag;
-        public String beschreibung;
-        public Long lieferantId;
-        public String lieferantName;
-        public String pdfUrl;
-        public String zugeordnetVonName;
-        public LocalDateTime zugeordnetAm;
-        // Alle Zuordnungen dieses Dokuments (Projektanteile + Kostenstellen)
-        public List<AnteilDto> alleZuordnungen;
-        // Dokumentenkette (ganze Kette, leer wenn nur die Rechnung selbst)
-        public List<DokumentKetteRefDto> dokumentenKette;
-        // Verknüpfungen innerhalb der Kette (von = Nachfolger, zu = Vorgänger)
-        public List<Verbindung> dokumentenKetteVerbindungen = new java.util.ArrayList<>();
-    }
-
-    public static class AnteilDto {
-        public Long projektId;
-        public String projektName;
-        public String projektNummer;
-        public Long kostenstelleId;
-        public String kostenstelleName;
-        public Integer prozent;
-        public BigDecimal berechneterBetrag;
-        public String beschreibung;
-        public String zugeordnetVonName;
-        public LocalDateTime zugeordnetAm;
-    }
-
-    public static class DokumentKetteRefDto {
-        public Long id;
-        public String typ;
-        public String dokumentNummer;
-        public LocalDate dokumentDatum;
-        public BigDecimal betragNetto;
-        public BigDecimal betragBrutto;
-        public LocalDate eingangsDatum;
-        public String dateiname;
-        public boolean ausgeblendet;
-        public String pdfUrl;
     }
 
     // Sendbare Dokumente (Rechnung/Anfrage/Auftragsbestätigung/Zeichnung) für

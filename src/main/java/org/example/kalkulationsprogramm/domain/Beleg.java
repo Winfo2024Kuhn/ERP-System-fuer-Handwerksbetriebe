@@ -150,6 +150,25 @@ public class Beleg {
     @Column(length = 40)
     private String zahlungsart;
 
+    // ===================== Zahlstand ohne eigenes Lieferanten-Dokument (V492) =====================
+
+    /**
+     * „Bezahlt“ oder „noch nicht“ aus dem Prüf-Fenster; {@code null} = nichts gewählt. Nur gesetzt, solange der Beleg
+     * kein eigenes Lieferanten-Dokument hat, sonst zählt allein dessen Zahlstand.
+     */
+    private Boolean bezahlt;
+
+    /** Zahldatum zu {@link #bezahlt}. */
+    @Column(name = "bezahlt_am")
+    private LocalDate bezahltAm;
+
+    /**
+     * Schon vorhandenes Lieferanten-Dokument, das zuletzt durch diesen Beleg als bezahlt galt. Steht es wieder auf
+     * offen, hat es jemand von Hand geöffnet. Nur ein Merker, deshalb ohne Fremdschlüssel.
+     */
+    @Column(name = "bezahlt_dokument_id")
+    private Long bezahltDokumentId;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "lieferant_id")
     private Lieferanten lieferant;
@@ -224,12 +243,13 @@ public class Beleg {
     private Boolean istUmbuchung = false;
 
     /**
-     * Umbuchungen und private Einlagen/Entnahmen bilden zwar den tatsaechlichen
+     * Bareinnahmen, Umbuchungen und private Einlagen/Entnahmen bilden zwar den tatsaechlichen
      * Bargeldfluss im Kassenbuch ab, sind aber keine betrieblichen Kosten.
      */
     @Transient
     public boolean istKostenrelevant() {
         return !Boolean.TRUE.equals(istUmbuchung)
+                && belegKategorie != BelegKategorie.KASSE_EINNAHME
                 && belegKategorie != BelegKategorie.PRIVATEINLAGE
                 && belegKategorie != BelegKategorie.PRIVATENTNAHME
                 && !(belegKategorie == BelegKategorie.KASSE_AUSGABE

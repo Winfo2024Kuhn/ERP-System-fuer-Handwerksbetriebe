@@ -25,8 +25,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * „Belegkosten zuordnen“ in Bestellungen: Belege ohne Lieferanten-Dokument bekommen hier ihre Kostenstelle. Lesen darf,
- * wer Belege sehen darf, zuordnen, wer sie erfassen darf (sonst 403). Fachlogik: {@link BelegkostenZuordnung}.
+ * „Kosten zuordnen“ in Bestellungen: Belege ohne Lieferanten-Dokument bekommen hier Projekt oder Kostenstelle. Lesen
+ * darf, wer Belege sehen darf, zuordnen, wer sie erfassen darf (sonst 403). Fachlogik: {@link BelegkostenZuordnung}.
  */
 @RestController
 @RequestMapping("/api/bestellungen-uebersicht")
@@ -75,7 +75,7 @@ public class BelegkostenController {
         return ResponseEntity.ok(belegkosten.zuordnungen(belegId));
     }
 
-    /** Ersetzt die Kostenstellen des Belegs. Projekte sind hier nicht erlaubt. */
+    /** Ersetzt Projekte und Kostenstellen des Belegs. */
     @PostMapping("/beleg-zuordnen")
     public ResponseEntity<Map<String, Object>> ordneZu(@RequestBody(required = false) BelegZuordnungRequest request,
             @RequestParam(value = "token", required = false) String token, Authentication auth) {

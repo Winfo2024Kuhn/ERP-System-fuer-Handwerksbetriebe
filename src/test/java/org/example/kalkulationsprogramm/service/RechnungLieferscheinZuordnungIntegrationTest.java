@@ -59,9 +59,11 @@ import jakarta.persistence.EntityManager;
         BelegZuordnungService.class, BelegKiAnalyseService.class, SystemSettingsService.class,
         org.example.kalkulationsprogramm.service.beleg.BelegKette.class,
         org.example.kalkulationsprogramm.service.beleg.ScanDokumentAnlage.class,
+        org.example.kalkulationsprogramm.service.beleg.ScanZahlstand.class,
         org.example.kalkulationsprogramm.service.beleg.ScanDokumentEntfernung.class,
         org.example.kalkulationsprogramm.service.beleg.ScanDokumentSperren.class,
         org.example.kalkulationsprogramm.service.beleg.DoppelSuche.class,
+        org.example.kalkulationsprogramm.service.beleg.DoppelZahlung.class,
         org.example.kalkulationsprogramm.service.beleg.BelegKostenUmzug.class,
         org.example.kalkulationsprogramm.service.beleg.KostenstellenVorschlag.class,
         LieferantDokumentPositionNachtrag.class,
@@ -434,6 +436,8 @@ class RechnungLieferscheinZuordnungIntegrationTest {
     @Test
     void scansMitLieferantStehenInDerBestelluebersicht_jeNachArt() {
         Beleg rechnung = beleg(lieferant);
+        rechnung.setStatus(org.example.kalkulationsprogramm.domain.BelegStatus.VALIDIERT);
+        belegRepository.saveAndFlush(rechnung);
         doReturn(kiRechnung("Muster GmbH")).when(analyseSpy).analyzeFile(any(), anyString());
         belegKiAnalyseService.analysiereBelegAsync(rechnung.getId());
         Beleg angebot = beleg(lieferant);

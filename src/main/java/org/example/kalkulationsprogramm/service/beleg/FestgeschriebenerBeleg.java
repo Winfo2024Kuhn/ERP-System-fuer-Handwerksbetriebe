@@ -36,11 +36,13 @@ final class FestgeschriebenerBeleg {
         if (betragWeichtAb(req.getMwstSatz(), beleg.getMwstSatz())) {
             gesperrt.add("MwSt-Satz");
         }
-        if (textWeichtAb(req.getBelegKategorie(),
+        // Mit Zahlungsart zählt die gesendete Kategorie nicht (Zahlungsregeln), dann entscheidet deren Vergleich.
+        if (!Zahlungsregeln.zahlungsartEntscheidet(req) && textWeichtAb(req.getBelegKategorie(),
                 beleg.getBelegKategorie() != null ? beleg.getBelegKategorie().name() : null)) {
             gesperrt.add("Art der Buchung");
         }
-        if (textWeichtAb(req.getZahlungsart(), beleg.getZahlungsart())) {
+        if (Zahlungsregeln.zahlungsartEntscheidet(req)
+                && textWeichtAb(req.getZahlungsart(), beleg.getZahlungsart())) {
             gesperrt.add("Zahlungsart");
         }
         if (textWeichtAb(req.getBeschreibung(), beleg.getBeschreibung())) {
@@ -77,8 +79,8 @@ final class FestgeschriebenerBeleg {
         return alt == null || neu.compareTo(alt) != 0;
     }
 
-    /** true, wenn ein Text gesendet wurde und er sich vom gespeicherten unterscheidet. */
+    /** true, wenn ein Text gesendet wurde und er sich vom gespeicherten unterscheidet; leer ist wie nicht vorhanden. */
     private static boolean textWeichtAb(String neu, String alt) {
-        return neu != null && !neu.equals(alt);
+        return neu != null && !neu.equals(alt) && !(neu.isBlank() && (alt == null || alt.isBlank()));
     }
 }

@@ -43,7 +43,7 @@ export function SegmentAuswahl({ optionen, wert, onChange, beschriftung, classNa
                         key={o.wert}
                         {...radio(index)}
                         className={cn(
-                            'flex min-w-0 flex-col items-start rounded-md px-3 py-1.5 text-left text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500',
+                            'flex min-w-0 flex-col items-start justify-center rounded-md px-3 py-1.5 max-sm:min-h-11 text-left text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500',
                             aktiv ? 'bg-rose-50 font-semibold text-rose-700 ring-1 ring-rose-200' : 'text-slate-700 hover:bg-slate-50',
                             o.gesperrt && 'cursor-not-allowed text-slate-400 hover:bg-transparent',
                         )}

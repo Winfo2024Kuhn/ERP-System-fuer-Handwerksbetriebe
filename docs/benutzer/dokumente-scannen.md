@@ -22,7 +22,7 @@ Ist im Betrieb die erweiterte Wareneingangskontrolle eingeschaltet, steht an ein
 
 - **„Gespeichert, wird gelesen …“:** Das Programm liest den Scan gerade.
 - **„Liegt beim Lieferanten“:** Alles erkannt, fertig. Im Büro steht der Beleg beim Lieferanten.
-- **„Fertig, liegt im Büro“** oder **„Liegt im Büro“:** Den Rest macht das Büro unter „Belege & Kasse“.
+- **„Fertig, liegt im Büro“** oder **„Liegt im Büro“:** Den Rest macht das Büro unter „Belege“, bei bar bezahlten Bons unter „Kasse“.
 - **Gelb:** Es fehlt etwas, zum Beispiel der Lieferant. Du kannst es ergänzen oder liegen lassen, dann ergänzt es das Büro.
 - **Rot, „Nicht angenommen“:** Diese Art darfst du nicht scannen.
 - **„Vom Büro geprüft“:** Der Beleg ist erledigt und am Handy nicht mehr änderbar.

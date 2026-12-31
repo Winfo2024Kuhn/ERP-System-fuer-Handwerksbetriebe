@@ -25,7 +25,7 @@ interface Props {
     onAlleAblegen: (ketten: DokumentenKette[], text: SammelText) => void;
 }
 
-/** Inhalt von „Angebote“, „Bestellt“ und „Rechnung zuordnen“: Karten, altes abgesetzt, „Mehr laden“. */
+/** Inhalt von „Angebote“, „Bestellt“ und „Kosten zuordnen“: Karten, altes abgesetzt, „Mehr laden“. */
 export function OffeneListe({ tab, uebersicht, umfeld, sammelLaeuft, onAlleAblegen }: Props) {
     const [aeltereOffen, setAeltereOffen] = useState(false);
     const { daten, laedt, laedtMehr, fehler, neuLaden } = uebersicht;

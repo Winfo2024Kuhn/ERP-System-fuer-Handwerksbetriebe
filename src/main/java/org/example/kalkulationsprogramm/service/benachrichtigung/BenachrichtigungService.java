@@ -392,7 +392,7 @@ public class BenachrichtigungService {
         quellen.add(new QuellenAufruf("RECHNUNGEN", () -> finanzBenachrichtigungen.neueLieferantenrechnungen(heute)));
         // Ehegattengehalt (Lohn des Ehepartners) – Sache des Inhabers, nur für Admins.
         if (betriebsstatusService.darfSehen(authentication)) {
-            quellen.add(new QuellenAufruf("EHEGATTENGEHALT_FEHLT", ehegattengehaltBenachrichtigungen::fehlendeBuchung));
+            quellen.add(new QuellenAufruf("EHEGATTENGEHALT_FEHLT", ehegattengehaltBenachrichtigungen::faelligeMonate));
         }
         quellen.add(new QuellenAufruf("TERMINE", () -> termine(mitarbeiterId, heute)));
         quellen.add(new QuellenAufruf("LIEFERSCHEINE", lieferantenBenachrichtigungen::lieferscheine));

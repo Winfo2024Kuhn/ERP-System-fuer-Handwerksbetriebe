@@ -8,7 +8,7 @@ vi.mock('../components/layout/PageLayout', () => ({ PageLayout: ({ children, act
         actions: ReactNode;
     }) => <div>{actions}{children}</div> }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
-it('bietet kein Hochladen von Rechnungen mehr an – das läuft über Belege & Kasse', async () => {
+it('bietet kein Hochladen von Rechnungen mehr an – das läuft über die Seite Belege', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => [] })));
     render(<ToastProvider><RechnungsuebersichtEditor /></ToastProvider>);
     expect(await screen.findByRole('button', { name: /neu laden/i })).toBeInTheDocument();

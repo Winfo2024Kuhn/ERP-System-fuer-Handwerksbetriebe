@@ -18,6 +18,7 @@ import org.example.kalkulationsprogramm.domain.PositionsArt;
 import org.example.kalkulationsprogramm.dto.GespeichertePosition;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentPositionRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
+import org.example.kalkulationsprogramm.service.beleg.DoppelSuche;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -34,6 +35,8 @@ class NummernPruefungTest {
     LieferantGeschaeftsdokumentRepository geschaeftsdokumente;
     @Mock
     LieferantDokumentPositionRepository positionen;
+    @Mock
+    DoppelSuche doppel;
     @InjectMocks
     NummernPruefung pruefung;
 

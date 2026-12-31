@@ -4,6 +4,7 @@ import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.BelegKategorie;
 import org.example.kalkulationsprogramm.domain.BelegStatus;
 import org.example.kalkulationsprogramm.domain.ScanAblehnung;
+import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -23,16 +24,10 @@ import java.util.Optional;
 
 public interface BelegRepository extends JpaRepository<Beleg, Long> {
 
-    /** Gibt es im Zeitraum einen Beleg dieser Kategorie auf dem Sachkonto (z. B. Lohn aus der Kasse)? */
-    boolean existsByBelegKategorieAndSachkonto_NummerAndBelegDatumBetween(BelegKategorie kategorie, String sachkontoNummer,
-            LocalDate von, LocalDate bis);
-
-    List<Beleg> findByStatusOrderByUploadDatumDesc(BelegStatus status);
-
     /**
-     * Eine Seite der Liste „Belege &amp; Kasse“ ({@code service/beleg/BelegListe}), neueste Uploads zuerst,
-     * bei gleicher Zeit nach ID (stabil über Seiten). Schalter je Ansicht: {@code nurNeue} (Eingang),
-     * {@code ohneVerworfene} (Alle).
+     * Eine Seite der Belege, die noch zu prüfen sind ({@code service/beleg/BelegListe}), neueste Uploads zuerst, bei
+     * gleicher Zeit nach ID (stabil über Seiten): {@code bar} für die Kasse, sonst mit {@code kassenbon} die Bons
+     * oder die Rechnungen und Papiere vom Lieferanten.
      * {@code muster} ist {@code null} (keine Suche) oder ein {@code LikeMuster.enthaelt}-Muster in
      * Kleinbuchstaben; gesucht wird in Belegnummer, Beschreibung, Lieferantenname, KI-Lieferant und
      * Dateiname. Alle FETCH-Joins sind To-one, deshalb schneidet die Datenbank die Seite; die
@@ -43,21 +38,52 @@ public interface BelegRepository extends JpaRepository<Beleg, Long> {
             + "LEFT JOIN FETCH b.sachkonto "
             + "LEFT JOIN FETCH b.uploadedBy "
             + "LEFT JOIN FETCH b.validiertVon "
-            + LISTEN_FILTER
+            + UNGEPRUEFT_FILTER
             + "ORDER BY b.uploadDatum DESC, b.id DESC",
-            countQuery = "SELECT count(b) FROM Beleg b LEFT JOIN b.lieferant l " + LISTEN_FILTER)
-    Page<Beleg> findeListe(@Param("nurNeue") boolean nurNeue,
-                           @Param("ohneVerworfene") boolean ohneVerworfene,
-                           @Param("muster") String muster,
-                           Pageable seite);
-
-    /** Zahl am Reiter „Neu“, dieselbe Bedingung wie die Liste. */
-    @Query("SELECT count(b) FROM Beleg b LEFT JOIN b.lieferant l WHERE " + IM_EINGANG)
-    long zaehleEingang();
+            countQuery = "SELECT count(b) FROM Beleg b LEFT JOIN b.lieferant l " + UNGEPRUEFT_FILTER)
+    Page<Beleg> findeUngeprueft(@Param("bar") boolean bar, @Param("kassenbon") boolean kassenbon,
+                                @Param("muster") String muster, Pageable seite);
 
     /**
-     * Eine Seite von „Belegkosten zuordnen“: Belege, die Kosten tragen, noch keine Kostenstelle haben und nicht als
-     * Lieferanten-Dokument in der Bestellkette stehen. Neueste zuerst. {@code muster} wie bei {@link #findeListe}.
+     * Eine Seite geprüfter Belege, die weder in der Kasse noch bei den Rechnungen stehen. Neueste zuerst nach
+     * Belegdatum. {@code muster} wie bei {@link #findeUngeprueft}.
+     */
+    @Query(value = "SELECT b FROM Beleg b "
+            + "LEFT JOIN FETCH b.lieferant l "
+            + "LEFT JOIN FETCH b.sachkonto "
+            + "LEFT JOIN FETCH b.uploadedBy "
+            + "LEFT JOIN FETCH b.validiertVon "
+            + KASSENBON_FILTER
+            + "ORDER BY b.belegDatum DESC NULLS LAST, b.id DESC",
+            countQuery = "SELECT count(b) FROM Beleg b LEFT JOIN b.lieferant l " + KASSENBON_FILTER)
+    Page<Beleg> findeKassenbons(@Param("muster") String muster, Pageable seite);
+
+    /**
+     * Eine Seite der Belege, die dem Monatsabschluss fehlen, weil sie kein Datum haben, geprüft oder nicht; dieselben,
+     * die {@link #countOhneBelegdatum} zählt. Neueste Uploads zuerst. {@code muster} wie bei {@link #findeUngeprueft}.
+     */
+    @Query(value = "SELECT b FROM Beleg b "
+            + "LEFT JOIN FETCH b.lieferant l "
+            + "LEFT JOIN FETCH b.sachkonto "
+            + "LEFT JOIN FETCH b.uploadedBy "
+            + "LEFT JOIN FETCH b.validiertVon "
+            + "WHERE " + OHNE_DATUM + SUCHE
+            + "ORDER BY b.uploadDatum DESC, b.id DESC",
+            countQuery = "SELECT count(b) FROM Beleg b LEFT JOIN b.lieferant l WHERE " + OHNE_DATUM + SUCHE)
+    Page<Beleg> findeOhneDatum(@Param("muster") String muster, Pageable seite);
+
+    /** Was noch zu prüfen ist, je Ansicht gezählt; dieselben Bedingungen wie {@link #findeUngeprueft}. */
+    @Query("SELECT new org.example.kalkulationsprogramm.dto.BelegDto$AnzahlEingang("
+            + "COALESCE(SUM(CASE WHEN " + BAR + " THEN 1 ELSE 0 END), 0), "
+            + "COALESCE(SUM(CASE WHEN " + BAR + " THEN b.betragBrutto ELSE 0 END), 0), "
+            + "COALESCE(SUM(CASE WHEN NOT " + BAR + " AND NOT " + KASSENBON + " THEN 1 ELSE 0 END), 0), "
+            + "COALESCE(SUM(CASE WHEN NOT " + BAR + " AND " + KASSENBON + " THEN 1 ELSE 0 END), 0)) "
+            + "FROM Beleg b LEFT JOIN b.lieferant l WHERE " + IM_EINGANG)
+    BelegDto.AnzahlEingang zaehleUngeprueft();
+
+    /**
+     * Eine Seite von „Kosten zuordnen“: Belege, die Kosten tragen, noch nirgends zugeordnet sind und nicht als
+     * Lieferanten-Dokument in der Bestellkette stehen. Neueste zuerst. {@code muster} wie bei {@link #findeUngeprueft}.
      */
     @Query(value = "SELECT b FROM Beleg b LEFT JOIN FETCH b.lieferant l LEFT JOIN FETCH l.standardKostenstelle "
             + "LEFT JOIN b.sachkonto sk " + BELEGKOSTEN_FILTER
@@ -70,12 +96,33 @@ public interface BelegRepository extends JpaRepository<Beleg, Long> {
     String KOSTENRELEVANT = "b.status <> org.example.kalkulationsprogramm.domain.BelegStatus.VERWORFEN "
             + "AND b.storniertDurchBelegId IS NULL AND b.stornoFuerBelegId IS NULL "
             + "AND (b.istUmbuchung = false OR b.istUmbuchung IS NULL) "
-            + "AND b.belegKategorie NOT IN (org.example.kalkulationsprogramm.domain.BelegKategorie.PRIVATEINLAGE, "
+            + "AND b.belegKategorie NOT IN (org.example.kalkulationsprogramm.domain.BelegKategorie.KASSE_EINNAHME, "
+            + "  org.example.kalkulationsprogramm.domain.BelegKategorie.PRIVATEINLAGE, "
             + "  org.example.kalkulationsprogramm.domain.BelegKategorie.PRIVATENTNAHME) "
             + "AND (b.belegKategorie <> org.example.kalkulationsprogramm.domain.BelegKategorie.KASSE_AUSGABE "
             + "  OR sk.id IS NULL OR sk.nummer <> '4120') ";
 
-    /** Ohne Kostenstelle (auch ohne Anteile) und ohne Lieferanten-Dokument, egal welcher Art. */
+    /** Bewegt Bargeld, wie {@code BelegPlatz.istBar}; {@code BelegPlatzAbfrageTest} prüft beide mit denselben Fällen. */
+    String BAR = "(b.belegKategorie IN (org.example.kalkulationsprogramm.domain.BelegKategorie.KASSE_EINNAHME, "
+            + "org.example.kalkulationsprogramm.domain.BelegKategorie.KASSE_AUSGABE, "
+            + "org.example.kalkulationsprogramm.domain.BelegKategorie.PRIVATEINLAGE, "
+            + "org.example.kalkulationsprogramm.domain.BelegKategorie.PRIVATENTNAHME))";
+
+    /** Kassenbon, wie {@code BelegPlatz.istKassenbon}. Ergibt nie {@code NULL}, darf also verneint werden. */
+    String KASSENBON = "((b.dokumentTyp IS NOT NULL "
+            + "AND b.dokumentTyp = org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.BELEG) "
+            + "OR ((b.dokumentTyp IS NULL "
+            + "  OR b.dokumentTyp = org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.SONSTIG) "
+            + "  AND b.lieferant IS NULL))";
+
+    /** Rechnung oder Gutschrift vor dem Prüfen, wie {@code BelegPlatz.istUngepruefteRechnung}. Ergibt nie {@code NULL}. */
+    String UNGEPRUEFTE_RECHNUNG = "(b.status = org.example.kalkulationsprogramm.domain.BelegStatus.NEU "
+            + "AND NOT " + KASSENBON + " AND (b.dokumentTyp IS NULL OR b.dokumentTyp IN ("
+            + "org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.RECHNUNG, "
+            + "org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.GUTSCHRIFT, "
+            + "org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.SONSTIG)))";
+
+    /** Ohne Kostenstelle und Projekt (auch ohne Anteile) und ohne Lieferanten-Dokument, egal welcher Art. */
     String OHNE_ZUORDNUNG = "AND b.kostenstelle IS NULL "
             + "AND NOT EXISTS (SELECT a.id FROM BelegKostenstellenAnteil a WHERE a.beleg = b) "
             + "AND NOT EXISTS (SELECT d.id FROM LieferantDokument d WHERE d.beleg = b) ";
@@ -90,20 +137,33 @@ public interface BelegRepository extends JpaRepository<Beleg, Long> {
             + "org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.SONSTIG, "
             + "org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.BELEG)";
 
-    /**
-     * Dasselbe Papier gibt es beim Lieferanten schon: gleiche Nummer (dort höchstens 50 Zeichen), gleiche Art, gleicher
-     * Bruttobetrag ohne Vorzeichen (beim Mischbon Firmenanteil oder voller Betrag); fehlt ein Betrag, zählt das gleiche Datum. Dieselbe Regel steht in Java in
-     * {@code service/beleg/DokumentMerkmale}, {@code BelegKettenDoppelTest} prüft beide mit denselben Fällen.
-     */
-    String DOPPEL = "EXISTS (SELECT g.id FROM LieferantGeschaeftsdokument g JOIN g.dokument gd "
-            + "  WHERE gd.lieferant = l AND trim(b.belegNummer) <> '' "
+    /** Verglichen werden Beleg {@code b} mit Lieferant {@code l} und Dokument {@code gd} mit Daten {@code g}. */
+    String GLEICHES_PAPIER = "gd.lieferant = l AND trim(b.belegNummer) <> '' "
             + "    AND lower(g.dokumentNummer) = lower(substring(trim(b.belegNummer), 1, 50)) "
             + "    AND (gd.typ = b.dokumentTyp OR (gd.typ IS NULL OR gd.typ" + IST_RECHNUNG + ") "
             + "      AND (b.dokumentTyp IS NULL OR b.dokumentTyp" + IST_RECHNUNG + ")) "
             + "    AND (abs(g.betragBrutto) = abs(" + BUCHUNGSBETRAG_BRUTTO + ") "
             + "      OR abs(g.betragBrutto) = abs(b.betragBrutto) "
             + "      OR (g.betragBrutto IS NULL OR " + BUCHUNGSBETRAG_BRUTTO + " IS NULL) "
-            + "        AND g.dokumentDatum = b.belegDatum)) ";
+            + "        AND g.dokumentDatum = b.belegDatum) ";
+
+    /**
+     * Dasselbe Papier gibt es beim Lieferanten schon: gleiche Nummer (dort höchstens 50 Zeichen), gleiche Art, gleicher
+     * Bruttobetrag ohne Vorzeichen (beim Mischbon Firmenanteil oder voller Betrag); fehlt ein Betrag, zählt das
+     * gleiche Datum. Dieselbe Regel steht in Java in {@code service/beleg/DokumentMerkmale},
+     * {@code BelegKettenDoppelTest} prüft beide mit denselben Fällen.
+     */
+    String DOPPEL = "EXISTS (SELECT g.id FROM LieferantGeschaeftsdokument g JOIN g.dokument gd WHERE "
+            + GLEICHES_PAPIER + ") ";
+
+    /**
+     * Ungeprüfter Beleg, dessen Kosten schon am vorhandenen {@link #DOPPEL} stehen: Der Bon war vor der E-Mail
+     * zugeordnet, die Rechnung danach. Bis jemand den Beleg prüft, zählen sie nur dort.
+     */
+    String ZAEHLT_SCHON_AM_DOPPEL = "(b.status = org.example.kalkulationsprogramm.domain.BelegStatus.NEU "
+            + "AND EXISTS (SELECT g.id FROM LieferantGeschaeftsdokument g JOIN g.dokument gd WHERE " + GLEICHES_PAPIER
+            + "    AND gd.typ <> org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.LIEFERSCHEIN "
+            + "    AND EXISTS (SELECT pa.id FROM LieferantDokumentProjektAnteil pa WHERE pa.dokument = gd))) ";
 
     /**
      * Lieferschein mit Nummer, der beim Lieferanten schon steht (eigenes Dokument oder {@link #DOPPEL}): Daran gibt es
@@ -117,23 +177,58 @@ public interface BelegRepository extends JpaRepository<Beleg, Long> {
             + "  org.example.kalkulationsprogramm.domain.BelegKategorie.KASSE_EINNAHME) "
             + "AND (EXISTS (SELECT ab.id FROM LieferantDokument ab WHERE ab.beleg = b) OR " + DOPPEL + ")) ";
 
-    /** Ansicht „Neu“: ungeprüft und nicht schon als Lieferschein beim Lieferanten abgelegt. */
+    /** Noch zu prüfen: ungeprüft und nicht schon als Lieferschein beim Lieferanten abgelegt. */
     String IM_EINGANG = "(b.status = org.example.kalkulationsprogramm.domain.BelegStatus.NEU "
             + "AND NOT " + ABGELEGTER_LIEFERSCHEIN + ")";
 
-    /** Bedingungen von {@link #findeListe}, gemeinsam für Liste und Zählabfrage. */
-    String LISTEN_FILTER = "WHERE (:nurNeue = false OR " + IM_EINGANG + ") "
-            + "AND (:ohneVerworfene = false OR b.status <> org.example.kalkulationsprogramm.domain.BelegStatus.VERWORFEN) "
-            + "AND (:muster IS NULL "
+    /**
+     * Ohne Belegdatum gehört ein Beleg in keinen Monat, jeder Abschluss würde ihn übergehen. Darum zählt alles noch
+     * Ungeprüfte und alles Geprüfte, das Geld bewegt. Geprüfte Lieferscheine, Angebote, Auftragsbestätigungen und
+     * Zeugnisse werden nie gebucht und brauchen kein Datum, außer sie sind schon bezahlt: bar oder mit einer Zahlungsart,
+     * die sofort zahlt ({@code ZahlungsartMapper.giltAlsBezahlt}, {@code BelegListeTest} prüft beide gegeneinander). Mit
+     * Datum stünden sie im Paket für den Steuerberater, ohne fehlten sie dort.
+     */
+    String OHNE_DATUM = "(b.belegDatum IS NULL AND (" + IM_EINGANG
+            + " OR b.status = org.example.kalkulationsprogramm.domain.BelegStatus.VALIDIERT AND (" + BAR
+            + "   OR b.zahlungsart IN ('EC-Karte', 'Kreditkarte', 'PayPal', 'Online-Zahlung', 'Privat bezahlt') "
+            + "   OR b.dokumentTyp IS NULL OR b.dokumentTyp NOT IN ("
+            + "     org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.LIEFERSCHEIN, "
+            + "     org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.ANGEBOT, "
+            + "     org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG, "
+            + "     org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.WERKSTOFFZEUGNIS)))) ";
+
+    /** Suche der Beleglisten; erwartet {@code l} = Lieferant des Belegs. */
+    String SUCHE = "AND (:muster IS NULL "
             + "     OR lower(b.belegNummer) LIKE :muster ESCAPE '\\' "
             + "     OR lower(b.beschreibung) LIKE :muster ESCAPE '\\' "
             + "     OR lower(l.lieferantenname) LIKE :muster ESCAPE '\\' "
             + "     OR lower(b.kiVorgeschlagenerLieferant) LIKE :muster ESCAPE '\\' "
             + "     OR lower(b.originalDateiname) LIKE :muster ESCAPE '\\') ";
 
-    /** Bedingungen von {@link #findeOhneKostenzuordnung}. Doppel fehlen: Ihre Kosten stehen am vorhandenen Dokument. */
+    /** Bedingungen von {@link #findeUngeprueft}, gemeinsam für Liste und Zählabfrage. */
+    String UNGEPRUEFT_FILTER = "WHERE " + IM_EINGANG + " "
+            + "AND ((:bar = true AND " + BAR + ") "
+            + "  OR (:bar = false AND NOT " + BAR + " "
+            + "    AND ((:kassenbon = true AND " + KASSENBON + ") OR (:kassenbon = false AND NOT " + KASSENBON + ")))) "
+            + SUCHE;
+
+    /**
+     * Bedingungen von {@link #findeKassenbons}: jeder geprüfte Beleg, der weder bar ist noch als Lieferanten-Dokument
+     * oder Doppel in den Rechnungen steht. So bleibt jeder auffindbar, auch alte ohne Lieferant.
+     */
+    String KASSENBON_FILTER = "WHERE b.status = org.example.kalkulationsprogramm.domain.BelegStatus.VALIDIERT "
+            + "AND NOT " + BAR + " "
+            + "AND ((b.dokumentTyp IS NOT NULL "
+            + "    AND b.dokumentTyp = org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.BELEG) "
+            + "  OR (NOT EXISTS (SELECT kd.id FROM LieferantDokument kd WHERE kd.beleg = b) AND NOT " + DOPPEL + ")) "
+            + SUCHE;
+
+    /**
+     * Bedingungen von {@link #findeOhneKostenzuordnung}. Doppel fehlen: Ihre Kosten stehen am vorhandenen Dokument.
+     * Ungeprüfte Rechnungen ebenso: Ihre Kosten bekommt erst das Dokument, das beim Prüfen entsteht.
+     */
     String BELEGKOSTEN_FILTER = "WHERE " + KOSTENRELEVANT + OHNE_ZUORDNUNG
-            + "AND NOT " + DOPPEL
+            + "AND NOT " + UNGEPRUEFTE_RECHNUNG + " AND NOT " + DOPPEL
             + "AND (:muster IS NULL "
             + "     OR lower(b.belegNummer) LIKE :muster ESCAPE '\\' "
             + "     OR lower(b.beschreibung) LIKE :muster ESCAPE '\\' "
@@ -141,12 +236,12 @@ public interface BelegRepository extends JpaRepository<Beleg, Long> {
 
     /**
      * Alte Belege mit Lieferant, die noch weder zugeordnet noch in der Bestellkette sind, blockweise nach ID. Belege,
-     * die gerade ausgelesen werden, fehlen: Die ordnet das Auslesen selbst ein.
+     * die gerade ausgelesen werden, fehlen: Die ordnet das Auslesen selbst ein. Kassenbons und ungeprüfte Rechnungen
+     * kommen nicht in die Kette und fehlen deshalb auch.
      */
     @Query("SELECT b.id FROM Beleg b LEFT JOIN b.sachkonto sk WHERE " + KOSTENRELEVANT + OHNE_ZUORDNUNG
-            + "AND b.lieferant IS NOT NULL "
-            + "AND b.belegKategorie <> org.example.kalkulationsprogramm.domain.BelegKategorie.KASSE_EINNAHME "
-            + "AND b.kiAnalyseStatus NOT IN (org.example.kalkulationsprogramm.domain.BelegKiAnalyseStatus.PENDING, "
+            + "AND b.lieferant IS NOT NULL AND NOT " + KASSENBON + " AND NOT " + UNGEPRUEFTE_RECHNUNG
+            + " AND b.kiAnalyseStatus NOT IN (org.example.kalkulationsprogramm.domain.BelegKiAnalyseStatus.PENDING, "
             + "  org.example.kalkulationsprogramm.domain.BelegKiAnalyseStatus.LAEUFT) "
             + "AND b.id > :nachId AND b.id <= :bisId ORDER BY b.id")
     List<Long> findIdsMitLieferantOhneDokument(@Param("nachId") long nachId, @Param("bisId") long bisId,
@@ -171,6 +266,18 @@ public interface BelegRepository extends JpaRepository<Beleg, Long> {
             + "AND b.kiAnalyseStatus IN (org.example.kalkulationsprogramm.domain.BelegKiAnalyseStatus.PENDING, "
             + "  org.example.kalkulationsprogramm.domain.BelegKiAnalyseStatus.LAEUFT)")
     int beendeOffenesLesen(@Param("id") Long id, @Param("grund") String grund);
+
+    /**
+     * Geprüfte Kassenbons des Lieferanten mit dieser Nummer. Sie haben kein Lieferanten-Dokument, sind aber schon
+     * gebucht; ob es dasselbe Papier ist, entscheidet {@code service/beleg/DoppelSuche}.
+     *
+     * @param nummer kleingeschrieben, ohne Leerzeichen am Rand, höchstens 50 Zeichen
+     */
+    @Query("SELECT b FROM Beleg b LEFT JOIN FETCH b.sachkonto WHERE b.lieferant.id = :lieferantId "
+            + "AND b.status = org.example.kalkulationsprogramm.domain.BelegStatus.VALIDIERT "
+            + "AND b.dokumentTyp = org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.BELEG "
+            + "AND lower(substring(trim(b.belegNummer), 1, 50)) = :nummer")
+    List<Beleg> findeGepruefteKassenbons(@Param("lieferantId") Long lieferantId, @Param("nummer") String nummer);
 
     @Query("SELECT COALESCE(MAX(b.id), 0) FROM Beleg b")
     long findeHoechsteId();
@@ -234,7 +341,8 @@ public interface BelegRepository extends JpaRepository<Beleg, Long> {
     @Query("SELECT b FROM Beleg b JOIN FETCH b.kostenstelle ks LEFT JOIN b.sachkonto sk " +
            "WHERE b.status = org.example.kalkulationsprogramm.domain.BelegStatus.VALIDIERT " +
            "  AND (b.istUmbuchung = false OR b.istUmbuchung IS NULL) " +
-           "  AND b.belegKategorie NOT IN (org.example.kalkulationsprogramm.domain.BelegKategorie.PRIVATEINLAGE, org.example.kalkulationsprogramm.domain.BelegKategorie.PRIVATENTNAHME) " +
+           "  AND b.belegKategorie NOT IN (org.example.kalkulationsprogramm.domain.BelegKategorie.KASSE_EINNAHME, " +
+           "    org.example.kalkulationsprogramm.domain.BelegKategorie.PRIVATEINLAGE, org.example.kalkulationsprogramm.domain.BelegKategorie.PRIVATENTNAHME) " +
            "  AND (b.belegKategorie <> org.example.kalkulationsprogramm.domain.BelegKategorie.KASSE_AUSGABE OR sk.id IS NULL OR sk.nummer <> '4120') " +
            "  AND ks.istFixkosten = true " +
            "  AND b.belegDatum BETWEEN :von AND :bis " +
@@ -299,13 +407,17 @@ public interface BelegRepository extends JpaRepository<Beleg, Long> {
      *
      * VERWORFENE bleiben draussen: sie sind buchhalterisch wirkungslos und
      * wuerden nur Nummern verbrauchen.
+     *
+     * Was nicht bar ist, kommt auch mit aelterem Datum noch dazu: Die Rechnung vom November, die erst nach dessen
+     * Abschluss eintrifft, bekommt ihre Nummer mit dem naechsten Monat. Bargeld nicht, siehe
+     * {@link #countNichtFestgeschriebenVor}.
      */
     @Query("SELECT b FROM Beleg b " +
            "LEFT JOIN FETCH b.lieferant " +
            "LEFT JOIN FETCH b.sachkonto " +
            "WHERE b.status = org.example.kalkulationsprogramm.domain.BelegStatus.VALIDIERT " +
            "  AND b.festgeschrieben = false " +
-           "  AND b.belegDatum BETWEEN :von AND :bis " +
+           "  AND (b.belegDatum BETWEEN :von AND :bis OR b.belegDatum < :von AND NOT " + BAR + ") " +
            "ORDER BY b.belegDatum ASC NULLS FIRST, b.id ASC")
     List<Beleg> findFestzuschreibendeImZeitraum(@Param("von") LocalDate von,
                                                 @Param("bis") LocalDate bis);
@@ -322,31 +434,35 @@ public interface BelegRepository extends JpaRepository<Beleg, Long> {
            "  AND b.belegDatum BETWEEN :von AND :bis")
     long countUngeprueftImZeitraum(@Param("von") LocalDate von, @Param("bis") LocalDate bis);
 
-    /**
-     * Belege ohne Belegdatum. Die haengen in keinem Monat und wuerden von
-     * jedem Abschluss uebersehen -- der Buchhalter muss sie zuerst datieren.
-     * Ohne abgelegte Lieferscheine (wie {@link #countUngeprueftImZeitraum}).
-     */
+    /** Wie {@link #countUngeprueftImZeitraum}, nur Bargeld: Die warten in der Kasse, der Rest unter „Belege“. */
     @Query("SELECT COUNT(b) FROM Beleg b LEFT JOIN b.lieferant l " +
-           "WHERE b.belegDatum IS NULL " +
-           "  AND (" + IM_EINGANG +
-           "    OR b.status = org.example.kalkulationsprogramm.domain.BelegStatus.VALIDIERT)")
+           "WHERE " + IM_EINGANG + " AND " + BAR +
+           "  AND b.belegDatum BETWEEN :von AND :bis")
+    long countUngeprueftBarImZeitraum(@Param("von") LocalDate von, @Param("bis") LocalDate bis);
+
+    /** Belege {@link #OHNE_DATUM}; sie halten jeden Abschluss auf. Zu finden über {@link #findeOhneDatum}. */
+    @Query("SELECT COUNT(b) FROM Beleg b LEFT JOIN b.lieferant l WHERE " + OHNE_DATUM)
     long countOhneBelegdatum();
+
+    /** Wie {@link #countOhneBelegdatum}, nur Bargeld. */
+    @Query("SELECT COUNT(b) FROM Beleg b LEFT JOIN b.lieferant l WHERE " + OHNE_DATUM + " AND " + BAR)
+    long countOhneBelegdatumBar();
 
     /**
      * Geprueft, aber nicht festgeschrieben und aelter als der Abschluss-
      * zeitraum -- also zwischen die Stuehle gefallen.
      *
-     * <p>Der Abschluss beginnt beim Tag nach dem letzten Abschluss. Ein Beleg
+     * <p>Der Abschluss beginnt beim Tag nach dem letzten Abschluss. Bargeld
      * mit noch aelterem Datum wuerde von keinem kuenftigen Abschluss mehr
      * erfasst: nie nummeriert, nie festgeschrieben, dauerhaft frei aenderbar.
-     * Deshalb blockiert er den Abschluss, statt still liegen zu bleiben.</p>
+     * Deshalb blockiert es den Abschluss, statt still liegen zu bleiben.
+     * Alles andere nimmt {@link #findFestzuschreibendeImZeitraum} mit.</p>
      */
     @Query("SELECT COUNT(b) FROM Beleg b " +
            "WHERE b.status = org.example.kalkulationsprogramm.domain.BelegStatus.VALIDIERT " +
            "  AND b.festgeschrieben = false " +
            "  AND b.belegDatum IS NOT NULL " +
-           "  AND b.belegDatum < :grenze")
+           "  AND b.belegDatum < :grenze AND " + BAR)
     long countNichtFestgeschriebenVor(@Param("grenze") LocalDate grenze);
 
     /**

@@ -57,6 +57,7 @@ class MobileBelegSecurityTest {
     @MockitoBean private LieferantenRepository lieferanten;
     @MockitoBean private SachkontoRepository sachkonten;
     @MockitoBean private BelegKette kette;
+    @MockitoBean private org.example.kalkulationsprogramm.service.beleg.BarausgabeKosten kosten;
     @MockitoBean private KasseSaldoService kasseSaldo;
     @MockitoBean private BelegAuditService audit;
     @MockitoBean private KassenbuchSchreibschutz schreibschutz;

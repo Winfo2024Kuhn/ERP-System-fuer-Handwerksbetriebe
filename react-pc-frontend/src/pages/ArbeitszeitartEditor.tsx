@@ -195,7 +195,7 @@ export default function ArbeitszeitartEditor() {
       {/* Suchleiste */}
       <Card className="p-4 border-0 shadow-sm rounded-xl">
         <div className="relative">
-          <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+          <Search className="absolute left-3 top-2.5 max-sm:top-3.5 w-4 h-4 text-slate-400" />
           <Input
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}

@@ -9,18 +9,12 @@ import java.math.RoundingMode;
 import java.time.LocalDateTime;
 
 /**
- * Verteilung des betrieblichen Beleg-Anteils auf mehrere Kostenstellen.
+ * Wohin die Kosten eines Belegs gehen, der kein Lieferanten-Dokument hat (Kassenbon, Ersatzbeleg, Parkschein): je Zeile
+ * ein Projekt oder eine Kostenstelle, nie beides. Trägt eine einzige Kostenstelle den ganzen Beleg, steht sie statt
+ * dessen direkt am Beleg ({@link Beleg#getKostenstelle()}) und es gibt keine Zeile.
  *
- * Bisher kannte der Beleg genau eine Kostenstelle (Beleg.kostenstelle). Bei
- * Bar-Einkaeufen, die sich auf z.B. Werkstatt (60%) und Gemeinkosten (40%)
- * aufteilen, wird stattdessen pro Beleg eine Liste BelegKostenstellenAnteil
- * gepflegt. Wenn die Liste leer ist, gilt weiterhin die Einzel-Kostenstelle
- * (rueckwaertskompatibel).
- *
- * Unterstuetzt zusaetzlich Kostenstreckung: z.B. eine Zertifizierungsgebuehr
- * von 4.000 EUR mit streckungJahre=4 wird in den Auswertungen 4 Jahre lang
- * mit jeweils 1.000 EUR/Jahr verrechnet — analog zu
- * {@link LieferantDokumentProjektAnteil}.
+ * <p>Gerechnet wird wie an {@link LieferantDokumentProjektAnteil}: Projekt brutto, Kostenstelle netto. Mit
+ * {@code streckungJahre} verteilen sich Kosten auf mehrere Jahre, z. B. eine Zertifizierung über 4 Jahre.
  */
 @Getter
 @Setter
@@ -37,7 +31,11 @@ public class BelegKostenstellenAnteil {
     private Beleg beleg;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "kostenstelle_id", nullable = false)
+    @JoinColumn(name = "projekt_id")
+    private Projekt projekt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "kostenstelle_id")
     private Kostenstelle kostenstelle;
 
     /**
@@ -83,6 +81,10 @@ public class BelegKostenstellenAnteil {
         if (streckungJahre == null) {
             streckungJahre = 1;
         }
+        if ((projekt == null) == (kostenstelle == null)) {
+            throw new IllegalStateException(
+                    "BelegKostenstellenAnteil: genau eines von projekt oder kostenstelle muss gesetzt sein");
+        }
         // Genau EINES der beiden Felder muss gesetzt sein — andernfalls hat der
         // Split keinen ableitbaren Betrag und ist ein stiller Datenmuell-Eintrag.
         if (prozent == null && absoluterBetrag == null) {
@@ -100,9 +102,8 @@ public class BelegKostenstellenAnteil {
     }
 
     /**
-     * Kostenstellen werden netto verrechnet — der Vorsteuerabzug landet beim
-     * Finanzamt, nicht in den Gemeinkosten. Wenn netto null ist, faellt die
-     * Berechnung auf brutto zurueck.
+     * Kostenstellen werden netto verrechnet (die Vorsteuer gibt es vom Finanzamt zurück), Projekte brutto. Fehlt der
+     * Nettobetrag, zählt auch bei der Kostenstelle brutto.
      */
     public void berechneAnteil(BigDecimal nettoBetrag, BigDecimal bruttoBetrag) {
         if (absoluterBetrag != null) {
@@ -112,7 +113,7 @@ public class BelegKostenstellenAnteil {
         if (prozent == null) {
             return;
         }
-        BigDecimal basis = nettoBetrag != null ? nettoBetrag : bruttoBetrag;
+        BigDecimal basis = kostenstelle != null && nettoBetrag != null ? nettoBetrag : bruttoBetrag;
         if (basis == null) {
             return;
         }

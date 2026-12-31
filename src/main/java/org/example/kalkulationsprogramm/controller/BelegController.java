@@ -12,9 +12,6 @@ import org.example.kalkulationsprogramm.service.beleg.BelegBearbeitung;
 import org.example.kalkulationsprogramm.service.beleg.BelegUpload;
 import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.springframework.core.io.Resource;
-import org.springframework.core.io.UrlResource;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -32,11 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Locale;
-import java.util.Set;
 
 /**
  * Einzelne Belege: hochladen (PC), ansehen, Datei laden, prüfen/ändern, Positionsauswahl Firma/Privat und verwerfen.
@@ -59,10 +52,6 @@ public class BelegController {
     static final String NICHT_ANGEMELDET = "Nicht angemeldet";
     /** Meldung, wenn das Scan-Recht fürs Hochladen fehlt (403). */
     static final String KEIN_SCANRECHT = "Keine Berechtigung zum Scannen von Belegen";
-
-    /** Inline nur für sichere Formate; SVG fehlt bewusst (kann Skripte enthalten → Stored XSS). */
-    private static final Set<String> INLINE_SICHER = Set.of(
-            "image/jpeg", "image/jpg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf");
 
     private final BelegZugriff zugriff;
     private final BelegUpload upload;
@@ -157,10 +146,7 @@ public class BelegController {
         return r == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(r);
     }
 
-    /**
-     * Die Originaldatei. Bilder und PDF inline, alles andere als Download mit {@code nosniff}; der Dateiname wird
-     * nach RFC 5987 kodiert (kein CR/LF-Einschleusen).
-     */
+    /** Die Originaldatei ({@link BelegDateiAntwort}). */
     @GetMapping("/belege/{id}/datei")
     public ResponseEntity<Resource> downloadDatei(
             @PathVariable Long id,
@@ -169,28 +155,8 @@ public class BelegController {
         zugriff.mitLeserecht(token, auth);
         Beleg beleg = abfrage.sichtbarerBeleg(id);
         if (beleg == null) return ResponseEntity.notFound().build();
-        try {
-            Path p = upload.dateiPfad(beleg);
-            if (!Files.exists(p)) return ResponseEntity.notFound().build();
-            UrlResource res = new UrlResource(p.toUri());
-
-            String storedMime = beleg.getMimeType() != null ? beleg.getMimeType().toLowerCase(Locale.ROOT) : null;
-            boolean inlineSicher = storedMime != null && INLINE_SICHER.contains(storedMime);
-            String contentType = inlineSicher ? storedMime : "application/octet-stream";
-            String filename = beleg.getOriginalDateiname() != null ? beleg.getOriginalDateiname() : ("beleg-" + id);
-            ContentDisposition cd = (inlineSicher ? ContentDisposition.inline() : ContentDisposition.attachment())
-                    .filename(filename, StandardCharsets.UTF_8)
-                    .build();
-
-            return ResponseEntity.ok()
-                    .header(HttpHeaders.CONTENT_TYPE, contentType)
-                    .header(HttpHeaders.CONTENT_DISPOSITION, cd.toString())
-                    .header("X-Content-Type-Options", "nosniff")
-                    .body(res);
-        } catch (Exception e) {
-            log.error("Beleg-Download fehlgeschlagen", e);
-            return ResponseEntity.internalServerError().build();
-        }
+        return BelegDateiAntwort.von(upload.dateiPfad(beleg), beleg.getMimeType(),
+                beleg.getOriginalDateiname() != null ? beleg.getOriginalDateiname() : "beleg-" + id);
     }
 
     // ===================== Prüfen / Verwerfen =====================

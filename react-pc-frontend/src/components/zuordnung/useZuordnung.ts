@@ -5,7 +5,7 @@ import { zielSchluessel } from './positionen';
 import { usePositionsAufteilung } from './usePositionsAufteilung';
 import { freierFarbIndex } from './zielFarben';
 import { ladeZuordnung, speichereZuordnung, type Geschaeftsdaten } from './zuordnungApi';
-import { aktualisiereAnteil, mitRest, neuesZiel, zuordnungsSumme, type ProjektAnteil, type VerteilModus, type ZuordnungsZiel } from './zuordnungAnteile';
+import { aktualisiereAnteil, mitRest, neuesZiel, zielAnzeige, zuordnungsSumme, type ProjektAnteil, type VerteilModus, type ZuordnungsZiel } from './zuordnungAnteile';
 
 export type ZuordnungsModus = VerteilModus | 'positionen';
 
@@ -61,7 +61,10 @@ export function useZuordnung({ id, istBeleg, onGespeichert }: Optionen) {
     /** Im Positionsmodus bekommt das erste Ziel alle offenen Positionen. */
     const zielHinzufuegen = (ziel: ZuordnungsZiel) => {
         const neu = neuesZiel(anteile, ziel, verteilModus, netto);
-        if (!neu) return;
+        if (!neu) {
+            toast.info(`${zielAnzeige(ziel)} ist schon dabei.`);
+            return;
+        }
         if (nachPositionen && anteile.length === 0) positionen.weiseOffeneZu(zielSchluessel(ziel));
         const farbIndex = freierFarbIndex(anteile.map(a => a.farbIndex));
         setAnteile(neu.map((a, i) => (i === neu.length - 1 ? { ...a, farbIndex } : a)));
@@ -113,7 +116,7 @@ export function useZuordnung({ id, istBeleg, onGespeichert }: Optionen) {
 
     /** Warum Speichern noch nicht geht. */
     const gesperrtGrund = (() => {
-        if (anteile.length === 0) return istBeleg ? 'Erst eine Kostenstelle hinzufügen.' : 'Erst ein Projekt oder eine Kostenstelle hinzufügen.';
+        if (anteile.length === 0) return 'Erst ein Projekt oder eine Kostenstelle hinzufügen.';
         if (!nachPositionen) return null;
         if (positionen.positionen.length === 0) return 'Erst die Positionen auslesen.';
         const offen = positionen.anzahlOffen;

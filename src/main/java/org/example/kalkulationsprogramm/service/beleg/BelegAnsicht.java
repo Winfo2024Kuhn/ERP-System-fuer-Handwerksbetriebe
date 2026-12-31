@@ -5,43 +5,34 @@ import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
 import java.util.Locale;
 
 /**
- * Reiter der Belegliste auf der Seite „Belege &amp; Kasse“. Welche Belege in welche Ansicht
- * gehören, entscheidet die Abfrage {@code BelegRepository.findeListe} anhand der beiden Schalter.
- * Der Kassenbuch-Reiter hat eigene Endpunkte und keine Ansicht hier.
+ * Listen der Seiten „Kasse“ und „Belege“. Welche Belege wohin gehören, sagen {@link BelegPlatz} und die Abfragen
+ * {@code findeUngeprueft}, {@code findeKassenbons} und {@code findeOhneDatum} im {@code BelegRepository}. Das
+ * Kassenbuch hat eigene Endpunkte.
  */
 public enum BelegAnsicht {
-    /** Noch nicht geprüft: Status {@code NEU}. */
-    EINGANG(true, false),
-    /** Alles außer verworfenen Belegen. */
-    ALLE(false, true);
+    /** Bar bezahlt und noch nicht geprüft: wartet unter „Kasse“. */
+    BAR,
+    /** Noch nicht geprüfte Rechnungen und andere Papiere vom Lieferanten, nicht bar. */
+    RECHNUNGEN,
+    /** Noch nicht geprüfte Kassenbons, nicht bar. */
+    BONS,
+    /** Geprüfte Belege, die weder in der Kasse noch bei den Rechnungen stehen. */
+    KASSENBONS,
+    /** Ohne Belegdatum, geprüft oder nicht, bar oder nicht: hält den Monatsabschluss auf. */
+    OHNEDATUM;
 
-    static final String UNBEKANNT = "Unbekannte Ansicht. Erlaubt sind eingang und alle.";
+    static final String UNBEKANNT = "Diese Ansicht gibt es nicht. Erlaubt sind bar, rechnungen, bons, kassenbons und "
+            + "ohnedatum.";
 
-    private final boolean nurNeue;
-    private final boolean ohneVerworfene;
-
-    BelegAnsicht(boolean nurNeue, boolean ohneVerworfene) {
-        this.nurNeue = nurNeue;
-        this.ohneVerworfene = ohneVerworfene;
-    }
-
-    /** Groß-/Kleinschreibung egal, leer = {@link #ALLE}; Unbekanntes → {@link UngueltigeEingabeException} (HTTP 400). */
+    /** Groß-/Kleinschreibung egal; Unbekanntes und Leeres → {@link UngueltigeEingabeException} (HTTP 400). */
     static BelegAnsicht aus(String text) {
-        if (text == null || text.isBlank()) {
-            return ALLE;
-        }
-        return switch (text.trim().toLowerCase(Locale.ROOT)) {
-            case "eingang" -> EINGANG;
-            case "alle" -> ALLE;
+        return switch (text == null ? "" : text.trim().toLowerCase(Locale.ROOT)) {
+            case "bar" -> BAR;
+            case "rechnungen" -> RECHNUNGEN;
+            case "bons" -> BONS;
+            case "kassenbons" -> KASSENBONS;
+            case "ohnedatum" -> OHNEDATUM;
             default -> throw new UngueltigeEingabeException(UNBEKANNT);
         };
-    }
-
-    boolean nurNeue() {
-        return nurNeue;
-    }
-
-    boolean ohneVerworfene() {
-        return ohneVerworfene;
     }
 }

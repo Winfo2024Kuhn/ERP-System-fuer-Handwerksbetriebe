@@ -71,6 +71,23 @@ class BelegKettenStornoTest extends BelegKettenTestBasis {
         verify(auditService).protokolliereStornierung(any(), any(), contains("Kosten: Fuhrpark 100,00 €."), any());
     }
 
+    /** Ein Kassenbon steht in keiner Kette, seine Kosten fallen beim Storno trotzdem weg. */
+    @Test
+    void storno_kostenAmKassenbon_fallenWeg() {
+        Long fuhrpark = kostenstelle("Fuhrpark");
+        Long bon = beleg(BelegKategorie.KASSE_AUSGABE, LieferantDokumentTyp.BELEG);
+        tx.executeWithoutResult(s -> {
+            var b = belegRepository.findById(bon).orElseThrow();
+            b.setFestgeschrieben(true);
+            b.setKostenstelle(em.find(Kostenstelle.class, fuhrpark));
+        });
+
+        abschluss.storniere(bon, "Falsch erfasst", null, null);
+
+        assertThat(summe(fuhrpark, 2026)).isEqualByComparingTo("0");
+        verify(auditService).protokolliereStornierung(any(), any(), contains("Zuordnung der Kosten entfernt: Fuhrpark 100,00 €."), any());
+    }
+
     /** Die Zuordnung ist danach weg, deshalb steht im Verlauf, was sie war: Kostenstellen, Projekte und Beträge. */
     @Test
     void storno_verlaufZaehltJedeEntfernteZuordnungAuf() {
