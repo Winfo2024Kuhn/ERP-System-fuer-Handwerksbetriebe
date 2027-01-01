@@ -52,6 +52,8 @@ const GESPEICHERT = [
 interface Stand { liste: object[]; gesendet: string[]; vorschlagFrei: Promise<void>; gesamt?: number; suchen?: string[]; geaendert?: object[] }
 
 async function stubbe(page: Page, stand: Stand) {
+    // Die Seite zeigt zuerst das laufende Jahr; ohne feste Uhr scheitert der Test ab dem Jahreswechsel.
+    await page.clock.setFixedTime(new Date(`${JAHR}-12-10T10:00:00`));
     await page.route('**/api/**', async route => {
         const anfrage = route.request();
         const pfad = new URL(anfrage.url()).pathname;
