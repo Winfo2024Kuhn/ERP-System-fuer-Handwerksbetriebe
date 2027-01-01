@@ -1,5 +1,0 @@
-import{i as e}from"./htmlSanitizer-C6T4YPTY.js";var t=new Set(`ADDRESS ARTICLE ASIDE BLOCKQUOTE CAPTION CENTER DD DIV DL DT FIELDSET FIGCAPTION FIGURE FOOTER H1 H2 H3 H4 H5 H6 HEADER HR LI MAIN NAV OL P PRE SECTION TABLE TBODY TFOOT THEAD TR UL`.split(` `)),n=new Set([`STYLE`,`SCRIPT`,`TITLE`,`HEAD`,`TEMPLATE`]);function r(r,{zellen:i=`leerzeichen`}={}){let a=``,o=(e,r)=>{for(let s of e.childNodes)if(s.nodeType===Node.TEXT_NODE){let e=s.textContent??``;a+=r?e:e.replace(/\s/g,` `)}else if(s.nodeName===`BR`)a+=`
-`;else if(s.nodeType===Node.ELEMENT_NODE&&!n.has(s.nodeName)){let e=s.nodeName===`TD`||s.nodeName===`TH`,n=t.has(s.nodeName)||e&&i===`zeile`?`
-`:e?` `:``;a+=n;let c=s.getAttribute(`style`)??``;o(s,r||s.nodeName===`PRE`||/white-space:\s*(?:pre|break-spaces)/i.test(c)),a+=n}};return o(e(r),!1),a.split(`
-`).map(e=>e.replace(/\s+/g,` `).trim()).filter(Boolean).join(`
-`)}export{r as t};

@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-Dl_DZoUm.js";import{_ as t}from"./diagramme-DsuKATC4.js";var e=n(t(),1);function r(n,t){let[r,i]=e.useState(n);return e.useEffect(()=>{let e=setTimeout(()=>i(n),t);return()=>clearTimeout(e)},[n,t]),r}export{r as t};

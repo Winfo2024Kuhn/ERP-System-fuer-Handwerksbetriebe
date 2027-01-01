@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-Dl_DZoUm.js";import{_ as t}from"./diagramme-DsuKATC4.js";var e=n(t(),1);function r(n){let[t,r]=e.useState(!1);return e.useEffect(()=>{let t=new AbortController;return fetch(n,{signal:t.signal}).then(n=>n.ok?n.json():{darfAendern:!1}).then(n=>r(n?.darfAendern===!0)).catch(()=>{}),()=>t.abort()},[n]),t}export{r as t};

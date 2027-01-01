@@ -11,9 +11,9 @@ sind unten aufgeführt und müssen bei Weitergabe der Software beachtet werden.
 | Bibliothek | Version | Lizenz | Quelle |
 |---|---|---|---|
 | Spring Boot (Data JPA, Web, Security, Validation, DevTools, Test) | 4.1.2 | Apache License 2.0 | https://spring.io/projects/spring-boot |
-| Mustang Project – Library | 2.26.0 | Apache License 2.0 | https://www.mustangproject.org/ |
-| Mustang Project – Validator | 2.26.0 | Apache License 2.0 | https://www.mustangproject.org/ |
-| veraPDF (über Mustang Validator) | 1.30.2 | GPL 3.0+ / MPL 2.0+ (wahlweise; hier MPL 2.0) | https://verapdf.org/ |
+| Mustang Project – Library | 2.27.0 | Apache License 2.0 | https://www.mustangproject.org/ |
+| Mustang Project – Validator | 2.27.0 | Apache License 2.0 | https://www.mustangproject.org/ |
+| veraPDF (über Mustang Validator) | 1.30.4 | GPL 3.0+ / MPL 2.0+ (wahlweise; hier MPL 2.0) | https://verapdf.org/ |
 | Saxon-HE (über Mustang Library) | 12.10 | Mozilla Public License 2.0 | https://www.saxonica.com/ |
 | Mozilla Rhino (über Mustang Validator) | 1.7.15.1 | Mozilla Public License 2.0 | https://github.com/mozilla/rhino |
 | ph-schematron (über Mustang Validator) | 8.0.6 | Apache License 2.0 | https://github.com/phax/ph-schematron |
@@ -24,9 +24,9 @@ sind unten aufgeführt und müssen bei Weitergabe der Software beachtet werden.
 | Jakarta Activation | 2.0.1 | EDL 1.0 (BSD 3-Clause) | https://eclipse-ee4j.github.io/jaf/ |
 | jsoup | 1.23.2 | MIT License | https://jsoup.org/ |
 | Apache PDFBox | 3.0.2 | Apache License 2.0 | https://pdfbox.apache.org/ |
-| OpenPDF | 3.0.5 | LGPL 2.1 / MPL 2.0 | https://github.com/LibrePDF/OpenPDF |
+| OpenPDF | 4.0.1 | LGPL 2.1 / MPL 2.0 | https://github.com/LibrePDF/OpenPDF |
 | Apache Commons Text | 1.10.0 | Apache License 2.0 | https://commons.apache.org/proper/commons-text/ |
-| Google ZXing (Core, JavaSE) | 3.5.3 | Apache License 2.0 | https://github.com/zxing/zxing |
+| Google ZXing (Core, JavaSE) | 3.6.0 | Apache License 2.0 | https://github.com/zxing/zxing |
 | OpenCV (OpenPnP Wrapper) | 4.9.0-0 | Apache 2.0 (Wrapper), BSD 3-Clause (OpenCV) | https://github.com/openpnp/opencv |
 | H2 Database *(nur Test)* | (managed) | EPL 1.0 / MPL 2.0 | https://h2database.com/ |
 | Awaitility *(nur Test)* | (managed) | Apache License 2.0 | https://github.com/awaitility/awaitility |
@@ -94,7 +94,7 @@ stehen unter CC BY-SA 4.0 und sind hier nicht enthalten.
 | ONNX Runtime Web *(in scanic-ml gebündelt, schlanker Eigenbau)* | 1.23 | MIT License | https://github.com/microsoft/onnxruntime |
 | jsPDF | ^3.0.4 | MIT License | https://github.com/parallax/jsPDF |
 | Lucide React | ^0.556.0 | ISC License | https://lucide.dev/ |
-| scanic | 1.6.0 | MIT License | https://github.com/marquaye/scanic |
+| scanic | 1.8.0 | MIT License | https://github.com/marquaye/scanic |
 | scanic-ml (Modell DocCornerNet LEAN + ONNX-Laufzeit) | 0.2.0 | MIT License | https://www.npmjs.com/package/scanic-ml |
 | react-webcam | ^7.2.0 | MIT License | https://github.com/nicbarker/html5-qrcode |
 | Tailwind CSS | ^4.1.17 | MIT License | https://tailwindcss.com/ |
