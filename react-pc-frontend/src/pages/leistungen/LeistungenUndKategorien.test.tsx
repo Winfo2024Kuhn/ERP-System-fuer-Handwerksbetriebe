@@ -31,6 +31,7 @@ type Aufruf = { url: string; methode: string; body?: unknown };
 let aufrufe: Aufruf[];
 let ladefehler: boolean;
 let verwendung: unknown;
+let angelegt: unknown[];
 
 const antwort = (body: unknown, status = 200) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) } as Response);
 
@@ -39,13 +40,18 @@ function fetchStub(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
     const methode = (init?.method ?? 'GET').toUpperCase();
     aufrufe.push({ url, methode, body: init?.body });
     if (ladefehler && url.startsWith('/api/produktkategorien?light')) return antwort({ message: 'Server nicht erreichbar.' }, 503);
-    if (url === '/api/produktkategorien?light=true') return antwort(ORDNER);
+    if (url === '/api/produktkategorien?light=true') return antwort([...ORDNER, ...angelegt]);
     if (url === '/api/leistungen' && methode === 'GET') return antwort(LEISTUNGEN);
     if (url.startsWith('/api/produktkategorien/auswertung')) return antwort(url.includes('parentId=1') ? [{ ...AUSWERTUNG[0], kategorieId: 2, bezeichnung: 'Geländer' }] : AUSWERTUNG);
     if (/\/analyse/.test(url)) return antwort({ projektAnzahl: 0, durchschnittlicheZeit: 0, fixzeit: 0, steigung: 0, verrechnungseinheit: 'Laufende Meter', rQuadrat: 0, residualStdAbweichung: 0, datenpunkte: 0, arbeitsgangAnalysen: [], projekte: [] });
     if (url === '/api/produktkategorien/4/loeschpruefung') return antwort({ kategorieId: 4, bezeichnung: 'Holzbau', pfad: 'Holzbau', hatBezuege: false, unterordnerAnzahl: 0, leistungAnzahl: 0, projektAnzahl: 0, zeitbuchungAnzahl: 0, unterordner: [], leistungen: [], projekte: [] });
     if (/\/api\/leistungen\/\d+\/verwendung/.test(url)) return antwort(verwendung);
-    if (url === '/api/produktkategorien' && methode === 'POST') return antwort({ ...ORDNER[2], id: 7, bezeichnung: 'Edelstahl', parentId: 2 }, 201);
+    if (url === '/api/produktkategorien' && methode === 'POST') {
+        // Wie der echte Server: Der neue Ordner steht danach auch in der Liste, sonst springt die Seite zur Übersicht.
+        const neu = { ...ORDNER[2], id: 7, bezeichnung: 'Edelstahl', parentId: 2 };
+        angelegt.push(neu);
+        return antwort(neu, 201);
+    }
     if (/\/api\/produktkategorien\/\d+$/.test(url) && methode === 'PUT') {
         const form = init?.body as FormData;
         return antwort({ ...ORDNER[1], bezeichnung: form.get('bezeichnung') });
@@ -74,6 +80,7 @@ const baum = () => screen.getByRole('tree', { name: 'Ordner' });
 describe('Seite „Leistungen & Kategorien“', () => {
     beforeEach(() => {
         aufrufe = [];
+        angelegt = [];
         ladefehler = false;
         verwendung = { dokumentAnzahl: 0, dokumente: [] };
         vi.stubGlobal('fetch', vi.fn(fetchStub));
