@@ -197,7 +197,7 @@
         <dependency>
             <groupId>com.github.librepdf</groupId>
             <artifactId>openpdf</artifactId>
-            <version>3.0.6</version>
+            <version>4.0.1</version>
             <!-- brotli4j samt nativer Bibliothek: OpenPDF nutzt es nicht, also nicht ins JAR -->
             <exclusions>
                 <exclusion>
