@@ -58,6 +58,7 @@ public class FinanzBenachrichtigungen {
                 .filter(g -> g.getFaelligkeitsdatum() != null)
                 .filter(g -> g.getFaelligkeitsdatum().isBefore(heute))
                 .filter(g -> g.getMahnstufe() == null)
+                .sorted(Comparator.comparing(ProjektGeschaeftsdokument::getFaelligkeitsdatum))
                 .toList();
         return BenachrichtigungService.Quelle.von("AUSGANG_UEBERFAELLIG", "Ausgangsrechnungen überfällig",
                 "AlertTriangle", "/offeneposten?tab=ausgang", ueberfaellig,

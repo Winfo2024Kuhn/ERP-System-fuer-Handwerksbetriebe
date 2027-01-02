@@ -40,7 +40,7 @@ async function vorbereiten(page: Page) {
         }
         if (pfad === '/api/notifications/erledigt/kategorien' && anfrage.method() === 'POST') {
             erledigtKategorien.push(anfrage.postDataJSON());
-            return json(route, { erledigt: 3 });
+            return json(route, { erledigt: 3, ids: ['EMAIL:901', 'EMAIL:902', 'EMAIL:903'] });
         }
         if (pfad === '/api/notifications/summary') {
             // So antwortet der Server seit #386: ohne EMAILS_SPAM und EMAILS_NEWSLETTER.
@@ -88,16 +88,17 @@ test('Spam-Ordner: Hinweis auf 30 Tage, Info und „Kein Spam“ in Kopf und Sam
     await expect(page.getByTestId('email-listenzeile')).toHaveCount(0);
 });
 
-test('Glocke und Benachrichtigungen ohne Spam und Newsletter: „Alle erledigt“ schickt nur Posteingangs-Kategorien', async ({ page }, info) => {
+test('Glocke und Benachrichtigungen ohne Spam und Newsletter: „Alle als gelesen markieren“ schickt nur Posteingangs-Kategorien', async ({ page }, info) => {
     const mit = await vorbereiten(page);
     await page.goto('/benachrichtigungen');
 
     const glocke = page.getByRole('button', { name: /^Benachrichtigungen/ });
-    await expect(glocke).toHaveAccessibleName('Benachrichtigungen (3 neu)');
-    const post = inhalt(page).getByRole('region', { name: 'Posteingänge' });
-    await expect(post.getByText('Anfrage Carport')).toBeVisible();
+    await expect(glocke).toHaveAccessibleName('Benachrichtigungen: 0 zu tun, 3 Neuigkeiten');
+    const neu = inhalt(page).getByRole('region', { name: 'Neuigkeiten' });
+    await neu.getByRole('button', { name: /^3 ungelesene E-Mails/ }).click();
+    await expect(neu.getByText('Anfrage Carport')).toBeVisible();
     await expect(inhalt(page).getByText(/Spam|Newsletter/)).toHaveCount(0);
-    const erledigt = post.getByRole('button', { name: 'Posteingänge: alle erledigt' });
+    const erledigt = neu.getByRole('button', { name: 'Alle als gelesen markieren' });
     await designPruefung(page, info, 'benachrichtigungen-ohne-spam', { primaerAktion: erledigt });
 
     await erledigt.click();

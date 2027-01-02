@@ -57,6 +57,7 @@ Stand: 12.10.2026. Neue Doku-Dateien hier und im Index eintragen.
 | [benutzer/monatsabschluss.md](benutzer/monatsabschluss.md) | Monatsstunden prüfen und abschließen |
 | [benutzer/datev-lodas-export.md](benutzer/datev-lodas-export.md) | Monatsstunden für DATEV LODAS exportieren |
 | [benutzer/organigramm.md](benutzer/organigramm.md) | Organigramm bauen, verbinden, drucken bis A1, Positionen pflegen |
+| [benutzer/benachrichtigungen.md](benutzer/benachrichtigungen.md) | Glocke und Seite „Benachrichtigungen“: Aufgaben, Neuigkeiten, später erinnern |
 
 ### Unterordner
 
@@ -107,7 +108,6 @@ Für diese Bereiche gibt es keine eigene, aktuelle Doku unter `docs/` (höchsten
 | Bereich | Bisher |
 |---------|--------|
 | Telefonanlage (FRITZ!Box: Anrufliste, Anrufbeantworter, Live-Anrufe) | – |
-| Benachrichtigungen (Glocke, Meldungen von Sicherung und Nachtupdate) | kurz in `deployment/docker-server/README.md` |
 | Mietabrechnung | nur `API_REFERENZ.md` |
 | Formularwesen (Briefpapier, Dokumentvorlagen) | – |
 | Web Push und Kalender-Erinnerungen der Handy-App | – |

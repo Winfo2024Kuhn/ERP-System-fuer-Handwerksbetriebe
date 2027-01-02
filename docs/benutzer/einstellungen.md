@@ -196,7 +196,7 @@ Unter **Einstellungen → Telefon → FRITZ!Box**:
 
 Links gibt es drei weitere Themen. „Ältere Anrufe abrufen“ holt einmalig frühere Anrufe, „FRITZ!Box-Telefonbuch“ überträgt die Kontakte auf die Telefone. Unter „Telefon an diesem Rechner“ wählt man, welches Telefon bei „Zurückrufen“ klingelt. Wer die Anrufe sieht, regelt das Abteilungsrecht „Anrufe & Anrufbeantworter“.
 
-Die Anrufe stehen unter **Kommunikation → Anrufe** (50 auf einmal), die Nachrichten unter **Kommunikation → Anrufbeantworter** (25 auf einmal), „Mehr laden“ holt jeweils die nächsten. Ein Klick auf einen verpassten Anruf oder eine Nachricht in der Glocke öffnet die Liste und hinterlegt den Eintrag rosa. Ist er älter und steht nicht unter den ersten, holt das Programm ihn dazu und zeigt ihn ganz oben. Wechselt man danach den Filter oder Tag, verschwindet die Hervorhebung und die Liste zeigt wieder nur, was zum Filter passt. Ist der Eintrag inzwischen gelöscht, meldet das Programm „Der Anruf wurde nicht gefunden.“ bzw. „Die Nachricht wurde nicht gefunden.“
+Die Anrufe stehen unter **Kommunikation → Anrufe** (50 auf einmal), die Nachrichten unter **Kommunikation → Anrufbeantworter** (25 auf einmal), „Mehr laden“ holt jeweils die nächsten. Ein Klick auf einen verpassten Anruf oder eine Nachricht in der [Glocke](benachrichtigungen.md) öffnet die Liste und hinterlegt den Eintrag rosa. Ist er älter und steht nicht unter den ersten, holt das Programm ihn dazu und zeigt ihn ganz oben. Wechselt man danach den Filter oder Tag, verschwindet die Hervorhebung und die Liste zeigt wieder nur, was zum Filter passt. Ist der Eintrag inzwischen gelöscht, meldet das Programm „Der Anruf wurde nicht gefunden.“ bzw. „Die Nachricht wurde nicht gefunden.“
 
 ## Lieferanten-Shops (IDS) anbinden
 

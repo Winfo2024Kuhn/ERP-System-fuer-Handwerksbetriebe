@@ -53,7 +53,7 @@ Wechselst du die Blattgröße oder zwischen Quer und Hoch, rechnet das Programm 
 - Neue Namen und Positionen aus den Stammdaten erscheinen von selbst auf den Karten.
 - Ist ein Mitarbeiter nicht mehr aktiv, steht auf seiner Karte „Position offen“. Rolle und Linien bleiben.
 - Neue Mitarbeiter und Abteilungen setzt das Programm nicht selbst ein, damit deine Anordnung bleibt.
-- In allen Fällen meldet sich bei Admins die Glocke mit „Organigramm prüfen“. Im Editor steht oben, was sich geändert hat, „Zeigen“ markiert die Karten. Mit „Speichern“ bestätigst du das, auch wenn du selbst nichts geändert hast. Oben steht so lange „Noch zu bestätigen“.
+- In allen Fällen meldet sich bei Admins die Glocke unter „Zu tun“. Im Editor steht oben, was sich geändert hat, „Zeigen“ markiert die Karten. Mit „Speichern“ bestätigst du das, auch wenn du selbst nichts geändert hast. Oben steht so lange „Noch zu bestätigen“.
 - Kommst du aus einem anderen Tab oder Programm zurück, lädt der Editor Mitarbeiter und Abteilungen von selbst nach. Deine Arbeit bleibt dabei, wie sie ist.
 - Bestätigt wird nur, was im Editor schon zu sehen war. Ändert sich im Betrieb etwas, kurz bevor du speicherst, zeigt der Editor es danach an. Dann speicherst du noch einmal.
 

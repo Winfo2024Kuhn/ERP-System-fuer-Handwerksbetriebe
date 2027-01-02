@@ -20,6 +20,8 @@ import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -41,7 +43,7 @@ class BenachrichtigungErledigtServiceTest {
     }
 
     @Test
-    @DisplayName("Ereignisse bleiben weg, Dauer-Hinweise erinnern nach einer Woche erneut")
+    @DisplayName("Neuigkeiten bleiben weg, Aufgaben erinnern nach einer Woche erneut")
     void dauerHinweiseKommenNachSiebenTagenWieder() {
         LocalDateTime jetzt = LocalDateTime.now();
         given(repository.findByBenutzerId(7L)).willReturn(List.of(
@@ -49,11 +51,13 @@ class BenachrichtigungErledigtServiceTest {
                 eintrag("EINGANG_FAELLIG:2", jetzt.minusDays(3)),
                 eintrag("EINGANG_FAELLIG:3", jetzt.minusDays(8)),
                 eintrag("MONATSABSCHLUSS:2026-09", jetzt.minusDays(10)),
+                eintrag("VERPASSTER_ANRUF:7", jetzt.minusDays(8)),
                 eintrag("ANFRAGE_WEBSEITE:4", jetzt.minusDays(30))));
 
         // Eine weggeklickte Webseiten-Anfrage ist für immer erledigt (z. B. nach einem Anruf).
         assertThat(service.erledigteSchluessel(7L))
-                .containsExactlyInAnyOrder("LIEFERSCHEIN:1", "EINGANG_FAELLIG:2", "ANFRAGE_WEBSEITE:4");
+                .containsExactlyInAnyOrder("LIEFERSCHEIN:1", "EINGANG_FAELLIG:2", "VERPASSTER_ANRUF:7",
+                        "ANFRAGE_WEBSEITE:4");
     }
 
     @Test
@@ -103,30 +107,37 @@ class BenachrichtigungErledigtServiceTest {
 
     @Test
     void aufraeumenLoeschtNachAufbewahrungsfrist() {
-        given(repository.deleteAelterAls(any(), any(), any(), any(), any(), any())).willReturn(3);
+        given(repository.deleteAelterAls(any(), any(), any())).willReturn(3);
         service.aufraeumen();
         ArgumentCaptor<LocalDateTime> grenze = ArgumentCaptor.forClass(LocalDateTime.class);
         // Webseiten-Anfragen und Vorschläge zur Abwesenheit können auch nach Monaten noch auftauchen
-        verify(repository).deleteAelterAls(grenze.capture(), eq("ANFRAGE_WEBSEITE:%"), eq("ABWESENHEIT_VORSCHLAG:%"),
-                eq("ORGANIGRAMM:%"), eq("WERKSTOFFZEUGNIS_PRUEFEN:%"), eq("RECHNUNG_NEU_AUFTEILEN:%"));
+        verify(repository).deleteAelterAls(grenze.capture(), eq("ANFRAGE_WEBSEITE:%"), eq("ABWESENHEIT_VORSCHLAG:%"));
         assertThat(grenze.getValue()).isBefore(LocalDateTime.now().minusDays(44));
         verify(repository, never()).saveAllAndFlush(any());
     }
 
-    @Test
-    void dauerHinweisErkennung() {
-        assertThat(BenachrichtigungErledigtService.istDauerHinweis("VERPASSTER_ANRUF:7")).isTrue();
-        assertThat(BenachrichtigungErledigtService.istDauerHinweis("TERMIN:7")).isFalse();
-        assertThat(BenachrichtigungErledigtService.istDauerHinweis("ANFRAGE_WEBSEITE:7")).isFalse();
-        assertThat(BenachrichtigungErledigtService.istDauerHinweis("REKLAMATION")).isFalse();
-        assertThat(BenachrichtigungErledigtService.istDauerHinweis(null)).isFalse();
+    @ParameterizedTest
+    @ValueSource(strings = { "EHEGATTENGEHALT_FEHLT:2026-11", "BANKVERBINDUNG_NEU:4", "ORGANIGRAMM:4-M-1",
+            "WERKSTOFFZEUGNIS_PRUEFEN:4-2", "RECHNUNG_NEU_AUFTEILEN:4-9", "SICHERUNG:ALT-20261009-020000",
+            "UPDATE:20261011-030119", "LK_URLAUB:3:2026-10-01" })
+    @DisplayName("„Später erinnern“: sechs Tage weg, nach acht Tagen wieder da")
+    void spaeterErinnernKommtNachSiebenTagenWieder(String schluessel) {
+        LocalDateTime jetzt = LocalDateTime.now();
+        given(repository.findByBenutzerId(7L)).willReturn(List.of(eintrag(schluessel, jetzt.minusDays(6))))
+                .willReturn(List.of(eintrag(schluessel, jetzt.minusDays(8))));
+
+        assertThat(service.erledigteSchluessel(7L)).containsExactly(schluessel);
+        assertThat(service.erledigteSchluessel(7L)).isEmpty();
     }
 
     @Test
-    @DisplayName("Sicherung & Update erinnern nach einer Woche erneut – auch „seit über einem Tag keine Sicherung“")
-    void sicherungUndUpdateSindDauerHinweise() {
-        assertThat(BenachrichtigungErledigtService.istDauerHinweis("SICHERUNG:20261011-020017")).isTrue();
-        assertThat(BenachrichtigungErledigtService.istDauerHinweis("SICHERUNG:ALT-20261009-020000")).isTrue();
-        assertThat(BenachrichtigungErledigtService.istDauerHinweis("UPDATE:20261011-030119")).isTrue();
+    @DisplayName("Zurücknehmen löscht nur die Merker des Benutzers; ohne Benutzer oder Schlüssel passiert nichts")
+    void vergessen() {
+        service.vergessen(null, List.of("TERMIN:1"));
+        service.vergessen(7L, List.of());
+        verifyNoInteractions(repository);
+
+        service.vergessen(7L, List.of("TERMIN:1", "TERMIN:2"));
+        verify(repository).loescheFuerBenutzer(7L, List.of("TERMIN:1", "TERMIN:2"));
     }
 }

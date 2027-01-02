@@ -79,6 +79,7 @@ class NotificationSichtbarkeitTest {
     @MockitoBean private org.example.kalkulationsprogramm.service.benachrichtigung.ZeugnisBenachrichtigungen zeugnisBenachrichtigungen;
     @MockitoBean private org.example.kalkulationsprogramm.service.benachrichtigung.RechnungsAufteilungBenachrichtigungen rechnungsAufteilungBenachrichtigungen;
     @MockitoBean private org.example.kalkulationsprogramm.service.EmailGelesenService emailGelesenService;
+    @MockitoBean private org.example.kalkulationsprogramm.service.benachrichtigung.BenachrichtigungZuruecknahme zuruecknahme;
     @MockitoBean private EmailRepository emailRepository;
     @MockitoBean private ProjektNotizRepository projektNotizRepository;
     @MockitoBean private LieferantGeschaeftsdokumentRepository lieferantGeschaeftsdokumentRepository;

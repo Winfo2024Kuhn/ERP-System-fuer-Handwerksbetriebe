@@ -94,7 +94,7 @@ public class MailBenachrichtigungen {
         String art = BenachrichtigungService.EMAIL_ART;
         return new BenachrichtigungService.Quelle<>(VIELLEICHT_SPAM, "Vielleicht Spam", "ShieldAlert",
                 liste -> "/emails/inbox" + NUR_VERDACHT, offen, e -> art + ":" + e.getId(),
-                e -> eintrag(e, POSTEINGANG, NUR_VERDACHT), ANZEIGE_LIMIT, e -> 1, true);
+                e -> eintrag(e, POSTEINGANG, NUR_VERDACHT), ANZEIGE_LIMIT, true);
     }
 
     /**
@@ -118,7 +118,7 @@ public class MailBenachrichtigungen {
         String art = BenachrichtigungService.EMAIL_ART;
         return new BenachrichtigungService.Quelle<>(typ, label, "Mail",
                 offen -> ordner.equals(POSTEINGANG) ? "/emails" : "/emails/" + ordner,
-                ungelesen, e -> art + ":" + e.getId(), e -> eintrag(e, ordner, ""), ANZEIGE_LIMIT, e -> 1, true);
+                ungelesen, e -> art + ":" + e.getId(), e -> eintrag(e, ordner, ""), ANZEIGE_LIMIT, true);
     }
 
     /**

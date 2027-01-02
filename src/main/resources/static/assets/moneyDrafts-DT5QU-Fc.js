@@ -1,1 +1,0 @@
-import{t}from"./numberDrafts-DKoZYlRn.js";function e(e){let n=t({betrag:e},{betrag:{label:`Betrag`,required:!0,min:0,maxDecimalPlaces:2}});return n.valid?{valid:!0,value:n.values.betrag}:n}export{e as t};

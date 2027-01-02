@@ -45,7 +45,6 @@ import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektNotizRepository;
 import org.example.kalkulationsprogramm.repository.UrlaubsantragRepository;
 import org.example.kalkulationsprogramm.service.EmailGelesenService;
-import org.example.kalkulationsprogramm.service.FrontendUserProfileService;
 import org.example.kalkulationsprogramm.service.GelesenTestHilfe;
 import org.example.kalkulationsprogramm.service.MonatsabschlussBerechtigungService;
 import org.example.kalkulationsprogramm.service.PostfachSichtbarkeitService;
@@ -100,7 +99,6 @@ class BenachrichtigungQuellenTest {
     @Mock private ZeitenBenachrichtigungen zeitenBenachrichtigungen;
     @Mock private EhegattengehaltBenachrichtigungen ehegattengehaltBenachrichtigungen;
     @Mock private MeinUrlaubBenachrichtigungen meinUrlaubBenachrichtigungen;
-    @Mock private FrontendUserProfileService frontendUserProfileService;
     @Mock private BenachrichtigungErledigtService erledigtService;
     @Mock private BetriebsstatusService betriebsstatusService;
     @Mock private PlatformTransactionManager transactionManager;
@@ -135,7 +133,7 @@ class BenachrichtigungQuellenTest {
                 org.mockito.Mockito.mock(RechnungsAufteilungBenachrichtigungen.class),
                 new FreigabeBenachrichtigungen(dokumentFreigabeRepository, ausgangsGeschaeftsDokumentRepository,
                         anfrageDokumentRepository, anfrageRepository),
-                zeitenBenachrichtigungen, ehegattengehaltBenachrichtigungen, meinUrlaubBenachrichtigungen, frontendUserProfileService,
+                zeitenBenachrichtigungen, ehegattengehaltBenachrichtigungen, meinUrlaubBenachrichtigungen,
                 erledigtService, betriebsstatusService, transactionManager);
     }
 
@@ -174,7 +172,7 @@ class BenachrichtigungQuellenTest {
         BenachrichtigungZusammenfassungDto summary = service.zusammenfassung(null, null, true);
 
         assertThat(kategorie(summary, "EINGANG_FAELLIG")).isEqualTo(new BenachrichtigungKategorieDto(
-                "EINGANG_FAELLIG", "Eingangsrechnungen bald fällig", 3, "AlertTriangle", "/offeneposten?tab=eingang"));
+                "EINGANG_FAELLIG", "Eingangsrechnungen bald fällig", 3, 3, "AlertTriangle", "/offeneposten?tab=eingang"));
         assertThat(eintraege(summary, "EINGANG_FAELLIG")).containsExactlyInAnyOrder(
                 new BenachrichtigungEintragDto("EINGANG_FAELLIG:1", "EINGANG_FAELLIG", "ER-1",
                         "Mustermann Metall GmbH – Überfällig seit 2 Tagen", heute.minusDays(2).toString(),
@@ -199,7 +197,7 @@ class BenachrichtigungQuellenTest {
         BenachrichtigungZusammenfassungDto summary = service.zusammenfassung(null, null, true);
 
         assertThat(kategorie(summary, "RECHNUNGEN")).isEqualTo(new BenachrichtigungKategorieDto(
-                "RECHNUNGEN", "Neue Lieferantenrechnungen", 2, "Truck", "/offeneposten?tab=eingang"));
+                "RECHNUNGEN", "Neue Lieferantenrechnungen", 2, 0, "Truck", "/offeneposten?tab=eingang"));
         assertThat(eintraege(summary, "RECHNUNG")).containsExactly(
                 new BenachrichtigungEintragDto("RECHNUNG:11", "RECHNUNG", "ER-11", "Mustermann Metall GmbH",
                         heute.minusDays(1).toString(), "/offeneposten?tab=eingang&dokumentId=11"),
@@ -217,20 +215,34 @@ class BenachrichtigungQuellenTest {
         ProjektGeschaeftsdokument heuteFaellig = ausgangsrechnung(24L, "RE-2026-004", heute, null, true);
         ProjektGeschaeftsdokument ohneDatum = ausgangsrechnung(25L, "RE-2026-005", null, null, true);
         given(projektDokumentRepository.findOffeneGeschaeftsdokumente())
-                .willReturn(List.of(ueberfaellig, ohneProjekt, gemahnt, heuteFaellig, ohneDatum));
+                .willReturn(List.of(ohneProjekt, ueberfaellig, gemahnt, heuteFaellig, ohneDatum));
 
         BenachrichtigungZusammenfassungDto summary = service.zusammenfassung(null, null, true);
 
         assertThat(kategorie(summary, "AUSGANG_UEBERFAELLIG")).isEqualTo(new BenachrichtigungKategorieDto(
-                "AUSGANG_UEBERFAELLIG", "Ausgangsrechnungen überfällig", 2, "AlertTriangle",
+                "AUSGANG_UEBERFAELLIG", "Ausgangsrechnungen überfällig", 2, 2, "AlertTriangle",
                 "/offeneposten?tab=ausgang"));
-        assertThat(eintraege(summary, "AUSGANG_UEBERFAELLIG")).containsExactlyInAnyOrder(
+        assertThat(eintraege(summary, "AUSGANG_UEBERFAELLIG")).containsExactly(
                 new BenachrichtigungEintragDto("AUSGANG_UEBERFAELLIG:21", "AUSGANG_UEBERFAELLIG",
                         "RE-2026-001 überfällig", "Max Mustermann – seit 5 Tagen", heute.minusDays(5).toString(),
                         "/offeneposten?tab=ausgang&dokumentId=21"),
                 new BenachrichtigungEintragDto("AUSGANG_UEBERFAELLIG:22", "AUSGANG_UEBERFAELLIG",
                         "RE-2026-002 überfällig", " – seit 1 Tagen", heute.minusDays(1).toString(),
                         "/offeneposten?tab=ausgang&dokumentId=22"));
+    }
+
+    @Test
+    @DisplayName("Kurzfassung zeigt die am längsten überfälligen Ausgangsrechnungen, egal wie die Datenbank sie liefert")
+    void kurzfassungZeigtAeltesteAusgangsrechnungen() {
+        given(projektDokumentRepository.findOffeneGeschaeftsdokumente()).willReturn(List.of(
+                ausgangsrechnung(1L, "RE-1", heute.minusDays(1), null, true),
+                ausgangsrechnung(2L, "RE-2", heute.minusDays(2), null, true),
+                ausgangsrechnung(3L, "RE-3", heute.minusDays(3), null, true),
+                ausgangsrechnung(40L, "RE-40", heute.minusDays(40), null, true)));
+
+        assertThat(eintraege(service.zusammenfassung(null, null), "AUSGANG_UEBERFAELLIG"))
+                .extracting(BenachrichtigungEintragDto::id)
+                .containsExactly("AUSGANG_UEBERFAELLIG:40", "AUSGANG_UEBERFAELLIG:3", "AUSGANG_UEBERFAELLIG:2");
     }
 
     // ── Lieferanten ───────────────────────────────────────────────────────
@@ -260,7 +272,7 @@ class BenachrichtigungQuellenTest {
         BenachrichtigungZusammenfassungDto summary = service.zusammenfassung(null, null, true);
 
         assertThat(kategorie(summary, "LIEFERSCHEINE")).isEqualTo(new BenachrichtigungKategorieDto(
-                "LIEFERSCHEINE", "Neue Lieferscheine", 3, "Truck", "/lieferanten"));
+                "LIEFERSCHEINE", "Neue Lieferscheine", 3, 0, "Truck", "/lieferanten"));
         assertThat(eintraege(summary, "LIEFERSCHEIN")).containsExactlyInAnyOrder(
                 new BenachrichtigungEintragDto("LIEFERSCHEIN:31", "LIEFERSCHEIN", "LS-4711",
                         "Mustermann Metall GmbH – von Max Mustermann", "2026-11-29T09:30",
@@ -286,7 +298,7 @@ class BenachrichtigungQuellenTest {
         BenachrichtigungZusammenfassungDto summary = service.zusammenfassung(null, null, true);
 
         assertThat(kategorie(summary, "REKLAMATIONEN")).isEqualTo(new BenachrichtigungKategorieDto(
-                "REKLAMATIONEN", "Offene Reklamationen", 2, "AlertTriangle", "/lieferanten"));
+                "REKLAMATIONEN", "Offene Reklamationen", 2, 2, "AlertTriangle", "/lieferanten"));
         assertThat(eintraege(summary, "REKLAMATION")).containsExactlyInAnyOrder(
                 new BenachrichtigungEintragDto("REKLAMATION:41", "REKLAMATION", "Reklamation: Mustermann Metall GmbH",
                         "x".repeat(60) + "…", "2026-11-28T14:00", "/lieferanten?lieferantId=9&tab=reklamationen"),
@@ -355,7 +367,7 @@ class BenachrichtigungQuellenTest {
         BenachrichtigungZusammenfassungDto summary = service.zusammenfassung(null, null, true);
 
         assertThat(kategorie(summary, "FREIGABEN_ANGENOMMEN")).isEqualTo(new BenachrichtigungKategorieDto(
-                "FREIGABEN_ANGENOMMEN", "Digital angenommen", 8, "FileText", "/anfragen?freigabe=accepted"));
+                "FREIGABEN_ANGENOMMEN", "Digital angenommen", 8, 0, "FileText", "/anfragen?freigabe=accepted"));
         assertThat(eintraege(summary, "FREIGABE_ANGENOMMEN")).extracting(i -> i.id() + " " + i.link())
                 .containsExactlyInAnyOrder(
                         "FREIGABE_ANGENOMMEN:1 /projekte?projektId=11",
@@ -395,11 +407,11 @@ class BenachrichtigungQuellenTest {
         BenachrichtigungZusammenfassungDto summary = service.zusammenfassung(null, null, true);
 
         assertThat(kategorie(summary, "EMAILS")).isEqualTo(new BenachrichtigungKategorieDto(
-                "EMAILS", "Ungelesene E-Mails", 2, "Mail", "/emails"));
+                "EMAILS", "Ungelesene E-Mails", 2, 0, "Mail", "/emails"));
         assertThat(kategorie(summary, "EMAILS_SUPPLIERS")).isEqualTo(new BenachrichtigungKategorieDto(
-                "EMAILS_SUPPLIERS", "Ungelesene Lieferanten-E-Mails", 1, "Mail", "/emails/suppliers"));
+                "EMAILS_SUPPLIERS", "Ungelesene Lieferanten-E-Mails", 1, 0, "Mail", "/emails/suppliers"));
         assertThat(kategorie(summary, "EMAILS_OFFERS")).isEqualTo(new BenachrichtigungKategorieDto(
-                "EMAILS_OFFERS", "Ungelesene Angebots-E-Mails", 1, "Mail", "/emails/offers"));
+                "EMAILS_OFFERS", "Ungelesene Angebots-E-Mails", 1, 0, "Mail", "/emails/offers"));
         assertThat(eintraege(summary, "EMAIL")).containsExactly(
                 new BenachrichtigungEintragDto("EMAIL:62", "EMAIL", "Rückfrage Geländer", "Von: kunde@example.org",
                         "2026-11-28T08:00", "/emails/inbox/62"),
@@ -437,7 +449,9 @@ class BenachrichtigungQuellenTest {
     }
 
     private static List<BenachrichtigungEintragDto> eintraege(BenachrichtigungZusammenfassungDto summary, String typ) {
-        return summary.recentItems().stream().filter(i -> i.type().equals(typ)).toList();
+        // Ohne die Einordnung – die prüft MeldungsEinordnungTest
+        return summary.recentItems().stream().filter(i -> i.type().equals(typ))
+                .map(i -> new BenachrichtigungEintragDto(i.id(), i.type(), i.title(), i.subtitle(), i.timestamp(), i.link())).toList();
     }
 
     private static Lieferanten lieferant() {

@@ -158,7 +158,7 @@ Klare Fälle sortiert das Programm selbst in Spam oder Newsletter. Ist es sich b
 - **In der Liste** steht das Schild unter der Vorschau. Fährt man mit der Maus darüber, steht dort der Grund.
 - **In der geöffneten E-Mail** steht unter dem Kopf eine gelbe Zeile mit dem Grund, z. B. „Vielleicht Spam: Der Absendername passt nicht zur Adresse.“ Daneben zwei Knöpfe: „Ist Spam“ verschiebt die E-Mail in den Spam-Ordner. „Kein Spam“ nimmt nur den Hinweis weg, die E-Mail bleibt im Posteingang. Gelöscht wird in beiden Fällen nichts. Das (i) erklärt das noch einmal.
 - **Nur diese E-Mails ansehen:** Im Posteingang über der Liste im Menü „…“ auf „Nur „Vielleicht Spam“ zeigen“ klicken. Über der Liste steht dann „Nur E-Mails mit „Vielleicht Spam““, „Alle E-Mails zeigen“ schaltet zurück. Der Filter steht in der Adresse (`/emails/inbox?verdacht=true`), bleibt also beim Öffnen einer E-Mail und beim Neuladen erhalten. Gibt es nichts zu entscheiden, zeigt die Liste „Keine E-Mails mit „Vielleicht Spam““.
-- **Glocke:** Offene „Vielleicht Spam“-E-Mails meldet die Glocke in einer eigenen Zeile „Vielleicht Spam“. Ein Klick öffnet den Posteingang gleich mit diesem Filter.
+- **Glocke:** Offene „Vielleicht Spam“-E-Mails zählt die Glocke bei den ungelesenen E-Mails mit. Auf der Seite [Benachrichtigungen](benachrichtigungen.md) führt „Vielleicht Spam“ unter den E-Mails zum Posteingang gleich mit diesem Filter.
 
 Unklare E-Mails kann zusätzlich eine KI prüfen, wenn man das unter **Einstellungen → KI-Funktionen** bei „Unklare E-Mails auf Spam prüfen“ einschaltet (siehe [Einstellungen](einstellungen.md#ki-funktionen-einschalten)). Ohne KI bleiben alle unklaren E-Mails mit Hinweis im Posteingang.
 

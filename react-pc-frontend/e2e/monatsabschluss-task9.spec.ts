@@ -14,9 +14,9 @@ async function stub(page: Page, options: { admin?: boolean; error?: boolean; con
         const method = route.request().method();
         const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
         if (path === '/api/auth/me') return json({ id: 70, username: 'test@example.com', displayName: 'Max Mustermann', active: true, roles: admin ? ['ADMIN'] : ['USER'], admin, requiresInitialSetup: false });
-        if (path === '/api/notifications/summary') return json({ totalCount: closed ? 0 : 1,
-            categories: closed ? [] : [{ type: 'MONATSABSCHLUSS', label: 'Monate abschließen', count: 1, icon: 'CalendarCheck', link: '/monatsabschluss?jahr=2025&monat=8' }],
-            recentItems: closed ? [] : [{ id: 'MONATSABSCHLUSS:2025-08', type: 'MONATSABSCHLUSS', title: 'August 2025 abschließen', subtitle: '1 Mitarbeiter noch zu prüfen', timestamp: '2025-08-01T00:00:00', link: '/monatsabschluss?jahr=2025&monat=8' }] });
+        if (path === '/api/notifications/summary') return json({ totalCount: closed ? 0 : 1, zuTunCount: closed ? 0 : 1,
+            categories: closed ? [] : [{ type: 'MONATSABSCHLUSS', label: 'Monate abschließen', count: 1, zuTunCount: 1, icon: 'CalendarCheck', link: '/monatsabschluss?jahr=2025&monat=8' }],
+            recentItems: closed ? [] : [{ id: 'MONATSABSCHLUSS:2025-08', type: 'MONATSABSCHLUSS', title: '08/2025 abschließen', subtitle: '1 Mitarbeiter noch zu prüfen', timestamp: '2025-08-01T00:00:00', art: 'ZU_TUN', wegklicken: 'SPAETER', link: '/monatsabschluss?jahr=2025&monat=8' }] });
         if (path === '/api/mitarbeiter') return json([{ id: 1, vorname: 'Max', nachname: 'Mustermann' }]);
         if (path === '/api/mitarbeiter/1') return json({ id: 1 });
         if (path === '/api/abteilungen') return json([]);
@@ -75,10 +75,8 @@ test('Glockenlink, Abschluss und Wiederöffnung mit Verlauf', async ({ page }, i
     await stubbeZeiterfassungSichtbarkeit(page);
     await page.goto('/zeitbuchungen?jahr=2025&monat=8');
     await expect(page.getByRole('link', { name: 'Zum Monatsabschluss' })).toBeVisible();
-    // Die Glocke führt auf die Seite „Benachrichtigungen“, dort „Öffnen“ am Eintrag.
     await page.getByRole('button', { name: /^Benachrichtigungen/ }).click();
-    await expect(page).toHaveURL(/\/benachrichtigungen$/);
-    await page.getByRole('button', { name: 'Öffnen: August 2025 abschließen', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Benachrichtigungen' }).getByRole('link', { name: /08\/2025 abschließen/ }).click();
     await expect(page).toHaveURL(/monatsabschluss\?jahr=2025&monat=8/);
     await page.getByRole('checkbox', { name: 'Max Mustermann auswählen', exact: true }).check();
     const close = page.getByRole('button', { name: 'Monat jetzt abschließen', exact: true });

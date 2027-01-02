@@ -12,26 +12,8 @@ import org.example.kalkulationsprogramm.domain.EmailZuordnungTyp;
 import org.example.kalkulationsprogramm.domain.FreigabeStatus;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.Zeitbuchung;
-import org.example.kalkulationsprogramm.repository.AnfrageDokumentRepository;
-import org.example.kalkulationsprogramm.repository.AnfrageRepository;
-import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
-import org.example.kalkulationsprogramm.repository.DokumentFreigabeRepository;
-import org.example.kalkulationsprogramm.repository.EmailRepository;
-import org.example.kalkulationsprogramm.repository.KalenderEintragRepository;
-import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
-import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
-import org.example.kalkulationsprogramm.repository.LieferantReklamationRepository;
-import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
-import org.example.kalkulationsprogramm.repository.ProjektNotizRepository;
-import org.example.kalkulationsprogramm.repository.UrlaubsantragRepository;
-import org.example.kalkulationsprogramm.repository.ZeitbuchungRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.junit.jupiter.MockitoSettings;
-import org.mockito.quality.Strictness;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -45,83 +27,8 @@ import static org.mockito.BDDMockito.given;
  * 2. Digital angenommene Freigaben sollen 30 Tage lang in der Glocke
  *    erscheinen (vorher nur 7 Tage – Annahmen verschwanden zu schnell).
  *
- * Bewusst kein @SpringBootTest: der Service hat viele Repo-Dependencies,
- * der Spring-Kontext wäre teurer als nötig. Mockito-Lenient-Mode lässt
- * uns nur die zwei jeweils relevanten Repos gezielt stubben; alle anderen
- * Repository-Pfade laufen leer durch (try/catch im Service).
  */
-@ExtendWith(MockitoExtension.class)
-@MockitoSettings(strictness = Strictness.LENIENT)
-class BenachrichtigungServiceTest {
-
-    @Mock private EmailRepository emailRepository;
-    @Mock private UrlaubsantragRepository urlaubsantragRepository;
-    @Mock private ProjektNotizRepository projektNotizRepository;
-    @Mock private LieferantGeschaeftsdokumentRepository lieferantGeschaeftsdokumentRepository;
-    @Mock private ProjektDokumentRepository projektDokumentRepository;
-    @Mock private KalenderEintragRepository kalenderEintragRepository;
-    @Mock private LieferantDokumentRepository lieferantDokumentRepository;
-    @Mock private LieferantReklamationRepository lieferantReklamationRepository;
-    @Mock private DokumentFreigabeRepository dokumentFreigabeRepository;
-    @Mock private AusgangsGeschaeftsDokumentRepository ausgangsGeschaeftsDokumentRepository;
-    @Mock private AnfrageDokumentRepository anfrageDokumentRepository;
-    @Mock private AnfrageRepository anfrageRepository;
-    @Mock private ZeitbuchungRepository zeitbuchungRepository;
-
-    @Mock org.example.kalkulationsprogramm.repository.MonatsSaldoRepository monatsSaldoRepository;
-    @Mock org.example.kalkulationsprogramm.service.MonatsabschlussBerechtigungService monatsabschlussBerechtigungService;
-    @Mock org.example.kalkulationsprogramm.service.telefon.TelefonBerechtigungService telefonBerechtigungService;
-    @Mock org.example.kalkulationsprogramm.service.telefon.TelefonBenachrichtigungService telefonBenachrichtigungService;
-    @Mock org.example.kalkulationsprogramm.service.PostfachSichtbarkeitService postfachSichtbarkeitService;
-    @Mock org.example.kalkulationsprogramm.service.ZeiterfassungEinstellungService zeiterfassungEinstellungService;
-    @Mock org.example.kalkulationsprogramm.service.ZeiterfassungSichtbarkeitService zeiterfassungSichtbarkeitService;
-
-    @Mock org.example.kalkulationsprogramm.service.FrontendUserProfileService frontendUserProfileService;
-    @Mock BenachrichtigungErledigtService erledigtService;
-    @Mock BetriebsstatusService betriebsstatusService;
-    @Mock org.example.kalkulationsprogramm.service.ZeitbuchungUeberschneidungService ueberschneidungService;
-    @Mock ZeitenBenachrichtigungen zeitenBenachrichtigungen;
-    @Mock EhegattengehaltBenachrichtigungen ehegattengehaltBenachrichtigungen;
-    @Mock private MeinUrlaubBenachrichtigungen meinUrlaubBenachrichtigungen;
-    @Mock org.springframework.transaction.PlatformTransactionManager transactionManager;
-
-    @Mock org.example.kalkulationsprogramm.service.EmailGelesenService emailGelesenService;
-
-    @org.mockito.Mock private LangeKrankheitBenachrichtigungen langeKrankheitBenachrichtigungen;
-    @org.mockito.Mock private OrganigrammBenachrichtigungen organigrammBenachrichtigungen;
-    @Mock private ZeugnisBenachrichtigungen zeugnisBenachrichtigungen;
-    @Mock private RechnungsAufteilungBenachrichtigungen rechnungsAufteilungBenachrichtigungen;
-    private BenachrichtigungService service;
-
-    @org.junit.jupiter.api.BeforeEach
-    void gelesenWieBisher() {
-        // Die Quellen-Klassen laufen echt auf den Mocks oben; nur Zeiten und Ehegattengehalt sind gemockt.
-        given(urlaubsantragRepository.findRueckzuege(any())).willReturn(org.springframework.data.domain.Page.empty());
-        given(urlaubsantragRepository.findByStatus(any(), any())).willReturn(org.springframework.data.domain.Page.empty());
-        given(langeKrankheitBenachrichtigungen.langeKrankheiten()).willReturn(BenachrichtigungService.Quelle.von("LANGE_KRANKHEIT",
-                "Lange Krankheit", "Stethoscope", "/langzeitkrankmeldungen", List.of(), BenachrichtigungEintragDto::id, e -> e, 5));
-        given(organigrammBenachrichtigungen.organigramm()).willReturn(BenachrichtigungService.Quelle.von("ORGANIGRAMM",
-                "Organigramm prüfen", "Network", "/organigramm-editor", List.of(), BenachrichtigungEintragDto::id, e -> e, 5));
-        service = new BenachrichtigungService(new UrlaubsantraegeBenachrichtigungen(urlaubsantragRepository), langeKrankheitBenachrichtigungen, organigrammBenachrichtigungen, projektNotizRepository,
-                kalenderEintragRepository, anfrageRepository, monatsSaldoRepository,
-                monatsabschlussBerechtigungService, zeiterfassungSichtbarkeitService, telefonBerechtigungService,
-                telefonBenachrichtigungService, emailRepository, postfachSichtbarkeitService, emailGelesenService,
-                zeiterfassungEinstellungService,
-                new MailBenachrichtigungen(emailRepository, postfachSichtbarkeitService, emailGelesenService),
-                new FinanzBenachrichtigungen(lieferantGeschaeftsdokumentRepository, projektDokumentRepository),
-                new LieferantenBenachrichtigungen(lieferantDokumentRepository, lieferantReklamationRepository,
-                        org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.WareneingangKontrolleRepository.class)),
-                org.mockito.Mockito.mock(BankverbindungBenachrichtigungen.class),
-                zeugnisBenachrichtigungen,
-                rechnungsAufteilungBenachrichtigungen,
-                new FreigabeBenachrichtigungen(dokumentFreigabeRepository, ausgangsGeschaeftsDokumentRepository,
-                        anfrageDokumentRepository, anfrageRepository),
-                zeitenBenachrichtigungen, ehegattengehaltBenachrichtigungen, meinUrlaubBenachrichtigungen, frontendUserProfileService,
-                erledigtService, betriebsstatusService, transactionManager);
-        org.example.kalkulationsprogramm.service.GelesenTestHilfe.wieGemeinsam(emailGelesenService);
-        // Standard: Zugang darf die Zeiterfassung sehen.
-        given(zeiterfassungSichtbarkeitService.darfZeiterfassungSehen(org.mockito.ArgumentMatchers.any())).willReturn(true);
-    }
+class BenachrichtigungServiceTest extends BenachrichtigungServiceBasis {
 
     @Test
     void ohneZeiterfassungsRecht_keineUrlaubsantraegeKeineBeendetenZeitenKeinMonatsabschluss() {
@@ -167,9 +74,8 @@ class BenachrichtigungServiceTest {
     void offeneAntraegeSiehtJederAdmin() {
         given(urlaubsantragRepository.findByStatus(org.mockito.ArgumentMatchers.eq(org.example.kalkulationsprogramm.domain.Urlaubsantrag.Status.OFFEN), any())).willReturn(new org.springframework.data.domain.PageImpl<>(List.of(antrag(1))));
         for (String name : List.of("max", "erika")) {
-            var profil = new org.example.kalkulationsprogramm.domain.FrontendUserProfile();
-            profil.setId((long) name.length());
-            given(frontendUserProfileService.findByUsername(name)).willReturn(java.util.Optional.of(profil));
+            given(emailGelesenService.benutzerIdFuer(org.mockito.ArgumentMatchers.argThat(a -> a != null && name.equals(a.getName()))))
+                    .willReturn(java.util.Optional.of((long) name.length()));
             assertThat(offeneAntraege(name)).containsExactly("URLAUBSANTRAG:1");
         }
         given(erledigtService.erledigteSchluessel(3L)).willReturn(java.util.Set.of("URLAUBSANTRAG:1"));
@@ -205,7 +111,7 @@ class BenachrichtigungServiceTest {
         given(monatsSaldoRepository.findOffeneAbschlussMonate(java.time.LocalDate.now().withDayOfMonth(1), null)).willReturn(List.of(month));
         var summary = service.zusammenfassung(999L, auth);
         assertThat(summary.categories()).filteredOn(c -> c.type().equals("MONATSABSCHLUSS")).singleElement()
-                .satisfies(c -> { assertThat(c.count()).isEqualTo(3); assertThat(c.link()).isEqualTo("/monatsabschluss?jahr=2026&monat=8"); });
+                .satisfies(c -> { assertThat(c.count()).as("einmal je Monat, nicht je Mitarbeiter").isEqualTo(1); assertThat(c.link()).isEqualTo("/monatsabschluss?jahr=2026&monat=8"); });
         assertThat(summary.recentItems()).filteredOn(c -> c.type().equals("MONATSABSCHLUSS")).hasSize(1);
         org.mockito.Mockito.verify(monatsSaldoRepository).findOffeneAbschlussMonate(java.time.LocalDate.now().withDayOfMonth(1), null);
     }
@@ -443,21 +349,6 @@ class BenachrichtigungServiceTest {
         given(zeitenBenachrichtigungen.automatischBeendet()).willAnswer(inv -> echt.automatischBeendet());
     }
 
-    // ── Helper ────────────────────────────────────────────────────────────
-
-    private Email email(String subject, String from, EmailDirection direction,
-                        boolean read, EmailZuordnungTyp zuordnung) {
-        Email e = new Email();
-        e.setMessageId("msg-" + System.nanoTime() + "-" + subject.hashCode());
-        e.setSubject(subject);
-        e.setFromAddress(from);
-        e.setDirection(direction);
-        e.setRead(read);
-        e.setZuordnungTyp(zuordnung);
-        e.setSentAt(LocalDateTime.now().minusHours(1));
-        return e;
-    }
-
     @Test
     @DisplayName("Glocke: Mails aus nicht sichtbaren Postfächern fehlen, fehlende Angaben werden ersetzt")
     void glockeFiltertVerborgeneMailsUndErsetztLeereFelder() {
@@ -487,104 +378,6 @@ class BenachrichtigungServiceTest {
                 });
     }
 
-    // ── Erledigt-Speicher ─────────────────────────────────────────────────
-
-    private static final org.springframework.security.core.Authentication MAX =
-            org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(
-                    "max", null, org.springframework.security.core.authority.AuthorityUtils.createAuthorityList("ROLE_ADMIN"));
-
-    private void maxAngemeldet() {
-        org.example.kalkulationsprogramm.domain.FrontendUserProfile profil =
-                new org.example.kalkulationsprogramm.domain.FrontendUserProfile();
-        profil.setId(7L);
-        given(frontendUserProfileService.findByUsername("max")).willReturn(java.util.Optional.of(profil));
-    }
-
-    private static org.example.kalkulationsprogramm.domain.Urlaubsantrag antrag(long id) {
-        org.example.kalkulationsprogramm.domain.Urlaubsantrag a = new org.example.kalkulationsprogramm.domain.Urlaubsantrag();
-        a.setId(id);
-        a.setTyp(org.example.kalkulationsprogramm.domain.Urlaubsantrag.Typ.URLAUB);
-        a.setStatus(org.example.kalkulationsprogramm.domain.Urlaubsantrag.Status.OFFEN);
-        a.setVonDatum(java.time.LocalDate.of(2026, 12, 23));
-        a.setBisDatum(java.time.LocalDate.of(2026, 12, 24));
-        return a;
-    }
-
-    private static org.example.kalkulationsprogramm.domain.KalenderEintrag termin(long id, String titel) {
-        org.example.kalkulationsprogramm.domain.KalenderEintrag t = new org.example.kalkulationsprogramm.domain.KalenderEintrag();
-        t.setId(id);
-        t.setTitel(titel);
-        t.setDatum(java.time.LocalDate.now().plusDays(1));
-        t.setStartZeit(java.time.LocalTime.of(10, 0));
-        return t;
-    }
-
-    @Test
-    @DisplayName("Erledigte Einträge fehlen in Liste UND Zähler – auch jenseits der angezeigten drei")
-    void erledigteEintraegeZaehlenNicht() {
-        maxAngemeldet();
-        given(urlaubsantragRepository.findByStatus(org.mockito.ArgumentMatchers.eq(org.example.kalkulationsprogramm.domain.Urlaubsantrag.Status.OFFEN), any()))
-                .willReturn(new org.springframework.data.domain.PageImpl<>(List.of(antrag(1), antrag(2), antrag(3), antrag(4))));
-        given(erledigtService.erledigteSchluessel(7L)).willReturn(java.util.Set.of("URLAUBSANTRAG:2"));
-
-        BenachrichtigungZusammenfassungDto summary = service.zusammenfassung(null, MAX);
-
-        assertThat(summary.categories()).filteredOn(c -> "URLAUBSANTRAEGE".equals(c.type())).singleElement()
-                .satisfies(c -> assertThat(c.count()).isEqualTo(3));
-        assertThat(summary.recentItems()).filteredOn(i -> "URLAUBSANTRAG".equals(i.type()))
-                .extracting(BenachrichtigungEintragDto::id)
-                .containsExactly("URLAUBSANTRAG:1", "URLAUBSANTRAG:3", "URLAUBSANTRAG:4");
-    }
-
-    @Test
-    @DisplayName("Zähler nennt auch Anträge, die nicht geladen wurden; Weggeklicktes zählt nicht mit")
-    void zaehlerMitNichtGeladenen() {
-        maxAngemeldet();
-        given(urlaubsantragRepository.findByStatus(any(), any())).willReturn(new org.springframework.data.domain.PageImpl<>(
-                List.of(antrag(1), antrag(2)), org.springframework.data.domain.PageRequest.of(0, 2), 9));
-        given(erledigtService.erledigteSchluessel(7L)).willReturn(java.util.Set.of("URLAUBSANTRAG:2"));
-        assertThat(service.zusammenfassung(null, MAX).categories()).filteredOn(c -> "URLAUBSANTRAEGE".equals(c.type())).singleElement()
-                .satisfies(c -> assertThat(c.count()).isEqualTo(8));
-
-        // Alle geladenen weggeklickt: Die übrigen gibt es trotzdem noch.
-        given(erledigtService.erledigteSchluessel(7L)).willReturn(java.util.Set.of("URLAUBSANTRAG:1", "URLAUBSANTRAG:2"));
-        assertThat(service.zusammenfassung(null, MAX).categories()).filteredOn(c -> "URLAUBSANTRAEGE".equals(c.type())).singleElement()
-                .satisfies(c -> assertThat(c.count()).isEqualTo(7));
-    }
-
-    @Test
-    @DisplayName("Sind alle Einträge erledigt, verschwindet die Kategorie samt Zähler")
-    void alleErledigtKeineKategorie() {
-        maxAngemeldet();
-        given(urlaubsantragRepository.findByStatus(org.mockito.ArgumentMatchers.eq(org.example.kalkulationsprogramm.domain.Urlaubsantrag.Status.OFFEN), any()))
-                .willReturn(new org.springframework.data.domain.PageImpl<>(List.of(antrag(1))));
-        given(erledigtService.erledigteSchluessel(7L)).willReturn(java.util.Set.of("URLAUBSANTRAG:1"));
-
-        BenachrichtigungZusammenfassungDto summary = service.zusammenfassung(null, MAX);
-
-        assertThat(summary.categories()).noneMatch(c -> "URLAUBSANTRAEGE".equals(c.type()));
-        assertThat(summary.totalCount()).isZero();
-    }
-
-    @Test
-    @DisplayName("Termine am selben Tag haben eigene Schlüssel – einen wegklicken lässt den anderen stehen")
-    void termineGleichenTagsEigeneIds() {
-        maxAngemeldet();
-        given(kalenderEintragRepository.findByDatumBetween(any(), any()))
-                .willReturn(List.of(termin(1, "Aufmaß Bad"), termin(2, "Abnahme Treppe")));
-        given(erledigtService.erledigteSchluessel(7L)).willReturn(java.util.Set.of("TERMIN:1"));
-
-        BenachrichtigungZusammenfassungDto summary = service.zusammenfassung(null, MAX);
-
-        assertThat(summary.categories()).filteredOn(c -> "TERMINE".equals(c.type())).singleElement()
-                .satisfies(c -> assertThat(c.count()).isEqualTo(1));
-        assertThat(summary.recentItems()).filteredOn(i -> "TERMIN".equals(i.type())).singleElement()
-                .satisfies(i -> {
-                    assertThat(i.id()).isEqualTo("TERMIN:2");
-                    assertThat(i.title()).isEqualTo("Abnahme Treppe");
-                });
-    }
-
     @Test
     @DisplayName("Ohne Anmeldung wird nichts gefiltert – der Erledigt-Speicher bekommt keinen Benutzer")
     void ohneAnmeldungKeinBenutzer() {
@@ -608,7 +401,7 @@ class BenachrichtigungServiceTest {
 
         assertThat(summary.categories()).filteredOn(c -> "MONATSABSCHLUSS".equals(c.type())).singleElement()
                 .satisfies(c -> {
-                    assertThat(c.count()).isEqualTo(2);
+                    assertThat(c.count()).isEqualTo(1);
                     assertThat(c.link()).isEqualTo("/monatsabschluss?jahr=2026&monat=9");
                 });
         assertThat(summary.recentItems()).filteredOn(i -> "MONATSABSCHLUSS".equals(i.type()))
@@ -628,64 +421,6 @@ class BenachrichtigungServiceTest {
         assertThat(summary.categories()).filteredOn(c -> "URLAUBSANTRAEGE".equals(c.type())).singleElement()
                 .satisfies(c -> assertThat(c.count()).isEqualTo(1));
         assertThat(summary.recentItems()).noneMatch(i -> "URLAUBSANTRAG".equals(i.type()));
-    }
-
-    @Test
-    @DisplayName("Erledigen: sichtbare Mails werden gelesen, fremde nicht; andere Einträge werden gemerkt")
-    void erledigenMarkiertMailsUndMerktRest() {
-        maxAngemeldet();
-        org.example.kalkulationsprogramm.domain.EmailAbsender info = new org.example.kalkulationsprogramm.domain.EmailAbsender();
-        info.setId(1L);
-        org.example.kalkulationsprogramm.domain.EmailAbsender fremd = new org.example.kalkulationsprogramm.domain.EmailAbsender();
-        fremd.setId(3L);
-        Email sichtbar = email("Anfrage Carport", "kunde@example.org", EmailDirection.IN, false, EmailZuordnungTyp.KEINE);
-        sichtbar.setId(11L);
-        sichtbar.ordnePostfachZu(info, "INBOX", 11L);
-        Email verborgen = email("Persönlich an Erika", "kunde@example.org", EmailDirection.IN, false, EmailZuordnungTyp.KEINE);
-        verborgen.setId(12L);
-        verborgen.ordnePostfachZu(fremd, "INBOX", 12L);
-        given(postfachSichtbarkeitService.fuer(MAX))
-                .willReturn(new org.example.kalkulationsprogramm.service.PostfachSichtbarkeit(false, java.util.Set.of(1L)));
-        given(emailRepository.findAllById(any())).willReturn(List.of(sichtbar, verborgen));
-
-        service.erledigen(List.of("EMAIL:11", "EMAIL:12", "EMAIL:abc", "TERMIN:5"), MAX);
-
-        assertThat(sichtbar.isRead()).isTrue();
-        assertThat(sichtbar.getFirstViewedAt()).isNotNull();
-        assertThat(verborgen.isRead()).isFalse();
-        org.mockito.Mockito.verify(erledigtService).merken(7L, List.of("TERMIN:5"));
-    }
-
-    @Test
-    void erledigenOhneAnmeldungGehtNicht() {
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.erledigen(List.of("TERMIN:1"), null))
-                .isInstanceOf(BenachrichtigungService.NichtAngemeldetException.class);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.kategorienErledigen(List.of("TERMINE"), MAX))
-                .isInstanceOf(BenachrichtigungService.NichtAngemeldetException.class);
-        org.mockito.Mockito.verifyNoInteractions(erledigtService);
-    }
-
-    @Test
-    @DisplayName("Ganze Spalte: ALLE ungelesenen Mails werden gelesen und alle offenen Termine gemerkt")
-    void kategorienErledigenNimmtAlleEintraege() {
-        maxAngemeldet();
-        List<Email> ungelesen = new java.util.ArrayList<>();
-        for (long i = 1; i <= 5; i++) {
-            Email e = email("Mail " + i, "kunde@example.org", EmailDirection.IN, false, EmailZuordnungTyp.KEINE);
-            e.setId(100 + i);
-            ungelesen.add(e);
-        }
-        given(emailRepository.findInboxFiltered()).willReturn(ungelesen);
-        given(postfachSichtbarkeitService.verborgeneEmailIds(any())).willReturn(java.util.Set.of());
-        given(kalenderEintragRepository.findByDatumBetween(any(), any()))
-                .willReturn(List.of(termin(1, "A"), termin(2, "B"), termin(3, "C"), termin(4, "D")));
-        given(erledigtService.erledigteSchluessel(7L)).willReturn(java.util.Set.of("TERMIN:4"));
-
-        int anzahl = service.kategorienErledigen(List.of("EMAILS", "TERMINE"), MAX);
-
-        assertThat(anzahl).isEqualTo(8);
-        assertThat(ungelesen).allSatisfy(e -> assertThat(e.isRead()).isTrue());
-        org.mockito.Mockito.verify(erledigtService).merken(7L, List.of("TERMIN:1", "TERMIN:2", "TERMIN:3"));
     }
 
     @Test
@@ -729,50 +464,6 @@ class BenachrichtigungServiceTest {
         assertThat(summary.categories()).noneMatch(c -> c.type().equals("SICHERUNG") || c.type().equals("UPDATE"));
         org.mockito.Mockito.verify(betriebsstatusService, org.mockito.Mockito.never()).sicherung();
         org.mockito.Mockito.verify(betriebsstatusService, org.mockito.Mockito.never()).nachtupdate();
-    }
-
-    @Test
-    @DisplayName("Erledigte Sicherungs-Meldung fällt aus Zähler und Liste")
-    void erledigteBetriebsmeldungFaelltWeg() {
-        maxAngemeldet();
-        given(betriebsstatusService.darfSehen(MAX)).willReturn(true);
-        given(betriebsstatusService.sicherung()).willReturn(java.util.Optional.of(new BetriebsstatusService.Meldung(
-                "SICHERUNG:20261011-020017", "Sicherung fehlgeschlagen", "Text", LocalDateTime.of(2026, 10, 11, 2, 0))));
-        given(betriebsstatusService.nachtupdate()).willReturn(java.util.Optional.empty());
-        given(erledigtService.erledigteSchluessel(7L)).willReturn(java.util.Set.of("SICHERUNG:20261011-020017"));
-
-        var summary = service.zusammenfassung(null, MAX);
-
-        assertThat(summary.categories()).noneMatch(c -> c.type().equals("SICHERUNG"));
-        assertThat(summary.recentItems()).noneMatch(i -> i.type().equals("SICHERUNG"));
-    }
-
-    @Test
-    @DisplayName("Spalte „Sicherung & Updates“ erledigen: Nicht-Admins erledigen nichts und lesen keine Statusdatei")
-    void betriebsmeldungenErledigenNurFuerAdmins() {
-        maxAngemeldet();
-        given(betriebsstatusService.darfSehen(MAX)).willReturn(false);
-
-        assertThat(service.kategorienErledigen(List.of("SICHERUNG", "UPDATE"), MAX)).isZero();
-
-        org.mockito.Mockito.verify(betriebsstatusService, org.mockito.Mockito.never()).sicherung();
-        org.mockito.Mockito.verify(betriebsstatusService, org.mockito.Mockito.never()).nachtupdate();
-        org.mockito.Mockito.verify(erledigtService).merken(7L, List.of());
-    }
-
-    @Test
-    @DisplayName("Spalte „Sicherung & Updates“ erledigen: Admin merkt sich genau die offenen Meldungen")
-    void betriebsmeldungenErledigenFuerAdmins() {
-        maxAngemeldet();
-        given(betriebsstatusService.darfSehen(MAX)).willReturn(true);
-        given(betriebsstatusService.sicherung()).willReturn(java.util.Optional.of(new BetriebsstatusService.Meldung(
-                "SICHERUNG:ALT-20261009-020000", "Seit über einem Tag keine Sicherung", "Text",
-                LocalDateTime.of(2026, 10, 9, 2, 0))));
-        given(betriebsstatusService.nachtupdate()).willReturn(java.util.Optional.empty());
-
-        assertThat(service.kategorienErledigen(List.of("SICHERUNG", "UPDATE"), MAX)).isEqualTo(1);
-
-        org.mockito.Mockito.verify(erledigtService).merken(7L, List.of("SICHERUNG:ALT-20261009-020000"));
     }
 
     @Test

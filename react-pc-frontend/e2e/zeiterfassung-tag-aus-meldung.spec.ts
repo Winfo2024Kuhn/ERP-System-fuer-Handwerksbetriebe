@@ -4,7 +4,7 @@ import { stubbeZeiterfassungSichtbarkeit } from './hilfen/api';
 import { designPruefung } from './hilfen/design';
 
 /**
- * „Öffnen“ an einer Meldung „Überschneidung Handy/Büro“ führt direkt in die Tagesansicht
+ * „Zeiten prüfen“ an einer Meldung „Überschneidung Handy/Büro“ führt direkt in die Tagesansicht
  * des richtigen Mitarbeiters am richtigen Tag; die betroffene Buchung ist markiert.
  * Beim Schließen verschwinden Tag, Markierung und Anlass aus der Adresse.
  *
@@ -38,12 +38,12 @@ async function stubbeApi(page: Page) {
         if (pfad === '/api/notifications/erledigt') return route.fulfill({ status: 204 });
         if (pfad === '/api/notifications/summary') {
             return json(route, {
-                totalCount: 1,
-                categories: [{ type: 'ZEITEN_UEBERSCHNEIDUNG', label: 'Überschneidung Handy/Büro', count: 1, icon: 'CalendarClock', link: '/zeitbuchungen' }],
+                totalCount: 1, zuTunCount: 1,
+                categories: [{ type: 'ZEITEN_UEBERSCHNEIDUNG', label: 'Überschneidung Handy/Büro', count: 1, zuTunCount: 1, icon: 'CalendarClock', link: '/zeitbuchungen' }],
                 recentItems: [{
                     id: 'ZEIT_UEBERSCHNEIDUNG:1', type: 'ZEIT_UEBERSCHNEIDUNG', title: TITEL,
                     subtitle: 'Max Mustermann am 18.11.2026 – Vom Handy: Arbeit 11:27–12:00, Pause 12:00–13:34. Büro-Eintrag „Pause“ 12:00–13:00 wurde deshalb entfernt.',
-                    timestamp: '2026-11-18T13:40:00', link: LINK,
+                    timestamp: '2026-11-18T13:40:00', art: 'ZU_TUN', wegklicken: 'ERLEDIGT', link: LINK,
                 }],
             });
         }
@@ -77,7 +77,7 @@ test('Meldung „Überschneidung Handy/Büro“ öffnet den Tag mit markierter B
     await stubbeZeiterfassungSichtbarkeit(page);
     await page.goto('/benachrichtigungen');
 
-    await page.getByRole('button', { name: `Öffnen: ${TITEL}` }).click();
+    await page.getByRole('link', { name: `Zeiten prüfen: ${TITEL}` }).click();
     await expect(page).toHaveURL(/tag=2026-11-18/);
 
     const editor = page.getByRole('dialog', { name: 'Tageserfassung' });

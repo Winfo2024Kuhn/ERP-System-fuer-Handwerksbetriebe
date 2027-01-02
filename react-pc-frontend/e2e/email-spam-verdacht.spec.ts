@@ -76,8 +76,7 @@ test('Glocke → „Vielleicht Spam“ → Hinweis lesen → „Kein Spam“ nim
     const mit = await vorbereiten(page);
     await page.goto('/benachrichtigungen');
 
-    const post = inhalt(page).getByRole('region', { name: 'Posteingänge' });
-    await post.getByRole('button', { name: 'Vielleicht Spam: zur Übersicht' }).click();
+    await inhalt(page).getByRole('region', { name: 'Neuigkeiten' }).getByRole('link', { name: 'Vielleicht Spam: zur Übersicht' }).click();
     await expect(page).toHaveURL(/\/emails\/inbox\?verdacht=true$/);
     await expect(page.getByRole('status').filter({ hasText: 'Nur E-Mails mit „Vielleicht Spam“' })).toBeVisible();
     await expect(page.getByTestId('email-listenzeile')).toHaveCount(2);

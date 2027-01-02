@@ -18,6 +18,7 @@ import org.example.kalkulationsprogramm.service.PostfachSichtbarkeitService;
 import org.example.kalkulationsprogramm.service.ZeiterfassungEinstellungService;
 import org.example.kalkulationsprogramm.service.telefon.TelefonBenachrichtigungService;
 import org.example.kalkulationsprogramm.service.telefon.TelefonBerechtigungService;
+import org.example.kalkulationsprogramm.testsupport.LogMitschnitt;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -63,7 +64,8 @@ class BenachrichtigungTransaktionTest {
         @Override
         @Transactional(readOnly = true)
         public List<Eintrag> neueSprachnachrichten() {
-            throw new IllegalStateException("Anrufbeantworter nicht erreichbar");
+            throw new IllegalStateException("Nachricht von Max Mustermann nicht lesbar",
+                    new java.io.UncheckedIOException(new java.io.IOException("Erika Mustermann")));
         }
 
         @Override
@@ -77,6 +79,7 @@ class BenachrichtigungTransaktionTest {
     @Autowired private BenachrichtigungService service;
     @Autowired private FrontendUserProfileRepository benutzerRepository;
     @Autowired private BenachrichtigungErledigtRepository erledigtRepository;
+    @Autowired private org.example.kalkulationsprogramm.repository.KalenderEintragRepository terminRepository;
     @Autowired private org.example.kalkulationsprogramm.repository.EmailRepository emailRepository;
     @Autowired private org.example.kalkulationsprogramm.repository.EmailAbsenderRepository postfachRepository;
 
@@ -118,6 +121,7 @@ class BenachrichtigungTransaktionTest {
         emailRepository.deleteAll(angelegteMails);
         postfachRepository.deleteAll(angelegtePostfaecher);
         erledigtRepository.deleteAll();
+        terminRepository.deleteAll();
         benutzerRepository.deleteAll();
     }
 
@@ -134,13 +138,29 @@ class BenachrichtigungTransaktionTest {
     @Test
     @DisplayName("Spalte erledigen: die heile Quelle wird gemerkt, obwohl die andere wirft")
     void spalteErledigenTrotzDefekterQuelle() {
-        int anzahl = service.kategorienErledigen(List.of("SPRACHNACHRICHTEN", "VERPASSTE_ANRUFE"), max);
+        var termin = new org.example.kalkulationsprogramm.domain.KalenderEintrag();
+        termin.setTitel("Aufmaß Bad");
+        termin.setDatum(java.time.LocalDate.now().plusDays(1));
+        termin = terminRepository.save(termin);
 
-        assertThat(anzahl).isEqualTo(1);
-        assertThat(erledigtRepository.findAll()).singleElement()
-                .satisfies(e -> assertThat(e.getSchluessel()).isEqualTo("VERPASSTER_ANRUF:7"));
-        assertThat(service.zusammenfassung(null, max).categories())
-                .noneMatch(c -> c.type().equals("VERPASSTE_ANRUFE"));
+        var ergebnis = service.kategorienErledigen(List.of("SPRACHNACHRICHTEN", "TERMINE"), null, max);
+
+        assertThat(ergebnis.ids()).containsExactly("TERMIN:" + termin.getId());
+        assertThat(erledigtRepository.findAll()).extracting(e -> e.getSchluessel())
+                .containsExactly("TERMIN:" + termin.getId());
+        assertThat(service.zusammenfassung(null, max).categories()).noneMatch(c -> c.type().equals("TERMINE"));
+    }
+
+    @Test
+    @DisplayName("Der Fehler einer Quelle steht im Log, aber ohne die Ausnahme-Nachricht (könnte Namen enthalten)")
+    void fehlerDerQuelleStehtOhnePersonendatenImLog() {
+        for (Runnable aufruf : List.<Runnable>of(() -> service.zusammenfassung(null, max),
+                () -> service.kategorienErledigen(List.of("SPRACHNACHRICHTEN"), null, max))) {
+            assertThat(LogMitschnitt.von(BenachrichtigungService.class, aufruf)).filteredOn(z -> z.contains("SPRACHNACHRICHTEN"))
+                    .singleElement().asString()
+                    .contains("IllegalStateException", "IOException", "DefekterAnrufbeantworter")
+                    .doesNotContain("Mustermann");
+        }
     }
 
     @Test

@@ -145,6 +145,8 @@ Dieselbe Handlung heißt überall im Programm gleich, auf dem PC und auf dem Han
 | Etwas zu einem bestehenden Eintrag dazugeben (Position, Bild, Kategorie) | **… hinzufügen** | „… anlegen“, „Neu“ |
 | Bestellung oder Beleg weglegen, ohne etwas zu löschen (Zustand „abgelegt“) | **Ablegen** | Ausblenden, Archivieren, Erledigt |
 | Abgelegtes wieder nach vorne holen | **Zurückholen** | Wieder einblenden, Wiederherstellen |
+| Meldung für ein paar Tage ausblenden, die Sache bleibt offen | **Später erinnern** | Ausblenden, Verschieben, Snooze, Erledigt |
+| Neuigkeit oder E-Mail abhaken, ohne sie zu öffnen | **Als gelesen markieren** | Gelesen, Erledigt, Ausblenden |
 | Aus einem Dokument ein anderes machen (Angebot → Rechnung) | **… erstellen** („Rechnung erstellen“) | „… anlegen“, „Umwandeln“, „Generieren“ |
 
 - **Übernehmen** gibt es nur, wenn ein Wert in ein noch offenes Formular eingesetzt wird, ohne dass schon gespeichert wird (z. B. KI-Vorschlag oder Adresse aus einer Auswahl ins Formular). Schreibt der Klick in die Datenbank, heißt er „Speichern“.

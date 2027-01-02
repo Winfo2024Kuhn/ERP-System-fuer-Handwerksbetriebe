@@ -4,9 +4,8 @@ import { designPruefung } from './hilfen/design';
 
 /**
  * Benachrichtigungen und E-Mail-Center nach der Umstellung „Erledigt merkt sich der Server":
- * - Die Glocke führt auf die Seite „Benachrichtigungen“. Ein dort geöffneter
- *   Eintrag geht als id an POST /api/notifications/erledigt und bleibt weg,
- *   weil der Server ihn ab dann nicht mehr ausliefert.
+ * - Eine geöffnete Neuigkeit geht als id an POST /api/notifications/erledigt und
+ *   bleibt weg, weil der Server sie ab dann nicht mehr ausliefert.
  * - Der Filter „Ungelesen" im E-Mail-Center fragt den Server mit
  *   nurUngelesen=true – so erscheinen auch ältere ungelesene Mails, die nicht
  *   unter den ersten 50 geladenen stehen.
@@ -33,6 +32,8 @@ const ANFRAGE_WEBSEITE = {
     subtitle: 'Geländer Balkon',
     timestamp: '2026-10-11T08:00:00',
     link: '/anfragen?anfrageId=9',
+    art: 'ZU_TUN',
+    wegklicken: 'SPAETER',
 };
 
 const GELESENE_MAIL = {
@@ -85,14 +86,14 @@ async function stubbeApi(page: Page): Promise<Mitschrift> {
             const terminErledigt = mitschrift.erledigt.length > 0;
             return json(route, terminErledigt
                 ? {
-                    totalCount: 1,
-                    categories: [{ type: 'ANFRAGEN_WEBSEITE', label: 'Neue Anfragen', count: 1, icon: 'Globe', link: '/anfragen' }],
+                    totalCount: 1, zuTunCount: 1,
+                    categories: [{ type: 'ANFRAGEN_WEBSEITE', label: 'Neue Anfragen', count: 1, zuTunCount: 1, icon: 'Globe', link: '/anfragen' }],
                     recentItems: [ANFRAGE_WEBSEITE],
                 }
                 : {
-                    totalCount: 2,
+                    totalCount: 2, zuTunCount: 1,
                     categories: [
-                        { type: 'ANFRAGEN_WEBSEITE', label: 'Neue Anfragen', count: 1, icon: 'Globe', link: '/anfragen' },
+                        { type: 'ANFRAGEN_WEBSEITE', label: 'Neue Anfragen', count: 1, zuTunCount: 1, icon: 'Globe', link: '/anfragen' },
                         { type: 'TERMINE', label: 'Bevorstehende Termine', count: 1, icon: 'CalendarClock', link: '/kalender' },
                     ],
                     recentItems: [ANFRAGE_WEBSEITE, TERMIN],
@@ -116,17 +117,13 @@ async function stubbeApi(page: Page): Promise<Mitschrift> {
 }
 
 test.describe('Benachrichtigungen: Erledigt merkt sich der Server', () => {
-    test('„Öffnen“ an einem Termin meldet seine id als erledigt, danach bleibt er weg', async ({ page }, testInfo) => {
+    test('ein geöffneter Termin gilt als gelesen und bleibt weg', async ({ page }) => {
         const mitschrift = await stubbeApi(page);
-        await page.goto('/emails/inbox');
+        await page.goto('/benachrichtigungen');
 
         const glocke = page.getByRole('button', { name: /^Benachrichtigungen/ });
-        await expect(glocke).toContainText('2');
-        await glocke.click();
-        await expect(page).toHaveURL(/\/benachrichtigungen$/);
-        const termin = page.getByRole('button', { name: 'Öffnen: Aufmaß Bad' });
-        await expect(termin).toBeVisible();
-        await designPruefung(page, testInfo, 'benachrichtigungen-termin', { primaerAktion: termin });
+        await expect(glocke).toHaveAccessibleName('Benachrichtigungen: 1 zu tun, 1 Neuigkeit');
+        const termin = page.getByRole('link', { name: 'Aufmaß Bad' });
 
         const erledigtAnfrage = page.waitForRequest(r =>
             r.url().endsWith('/api/notifications/erledigt') && r.method() === 'POST');
@@ -137,9 +134,9 @@ test.describe('Benachrichtigungen: Erledigt merkt sich der Server', () => {
         // Der Kalender übernimmt ?date= selbst und räumt den Parameter danach weg.
         await expect(page).toHaveURL(/\/kalender/);
 
-        // Zähler sinkt, und auch nach dem Neuladen vom Server ist der Termin weg.
-        await expect(glocke).toContainText('1');
-        await glocke.click();
+        // Auch nach dem Neuladen vom Server ist der Termin weg.
+        await expect(glocke).toHaveAccessibleName('Benachrichtigungen: 1 zu tun, 0 Neuigkeiten');
+        await page.goto('/benachrichtigungen');
         await expect(page.getByText('Anfrage: Max Mustermann')).toBeVisible();
         await expect(page.getByText('Aufmaß Bad')).toHaveCount(0);
 
@@ -149,8 +146,8 @@ test.describe('Benachrichtigungen: Erledigt merkt sich der Server', () => {
     });
 });
 
-test.describe('Benachrichtigungen: ganzes Thema erledigt', () => {
-    test('meldet die Kategorien des Themas, leert die Liste und das E-Mail-Center zeigt die neuen Zahlen', async ({ page }) => {
+test.describe('Benachrichtigungen: alle als gelesen', () => {
+    test('meldet die Kategorien, leert die Liste und das E-Mail-Center zeigt die neuen Zahlen', async ({ page }) => {
         const MAIL_EINTRAG = {
             id: 'EMAIL:301',
             type: 'EMAIL',
@@ -166,7 +163,7 @@ test.describe('Benachrichtigungen: ganzes Thema erledigt', () => {
             const pfad = new URL(request.url()).pathname;
             if (pfad === '/api/notifications/erledigt/kategorien' && request.method() === 'POST') {
                 kategorienAnfragen.push(request.postDataJSON());
-                return json(route, { erledigt: 3 });
+                return json(route, { erledigt: 3, ids: ['EMAIL:301', 'EMAIL:302', 'EMAIL:303'] });
             }
             if (pfad === '/api/notifications/summary') {
                 return json(route, kategorienAnfragen.length > 0
@@ -188,23 +185,28 @@ test.describe('Benachrichtigungen: ganzes Thema erledigt', () => {
         await page.goto('/emails/inbox');
 
         const glocke = page.getByRole('button', { name: /^Benachrichtigungen/ });
-        await expect(glocke).toContainText('3');
+        await expect(glocke).toHaveAccessibleName('Benachrichtigungen: 0 zu tun, 3 Neuigkeiten');
         await glocke.click();
-        await expect(page.getByText('Angebot Carport')).toBeVisible();
+        await page.getByRole('link', { name: 'Alle anzeigen' }).click();
+        const emails = page.getByRole('button', { name: /^3 ungelesene E-Mails/ });
+        await expect(emails).toBeVisible();
 
         const anfrage = page.waitForRequest(r =>
             r.url().endsWith('/api/notifications/erledigt/kategorien') && r.method() === 'POST');
-        await page.getByRole('button', { name: 'Posteingänge: alle erledigt' }).click();
+        await page.getByRole('button', { name: 'Alle als gelesen markieren' }).click();
         expect((await anfrage).postDataJSON()).toEqual({ kategorien: ['EMAILS'] });
 
         // Liste sofort leer, Zähler an der Glocke weg.
-        await expect(page.getByText('Angebot Carport')).toHaveCount(0);
-        await expect(page.getByText('Keine neuen Benachrichtigungen – alles erledigt.')).toBeVisible();
-        await expect(glocke).not.toContainText('3');
+        await expect(emails).toHaveCount(0);
+        await expect(page.getByText('Alles erledigt.')).toBeVisible();
+        await expect(glocke).toHaveAccessibleName('Benachrichtigungen');
 
         // Zurück im E-Mail-Center stimmen die Ordnerzahlen (Abruf nach dem Erledigen).
         await page.goBack();
         await expect(page).toHaveURL(/\/emails\/inbox/);
+        // Dort war das Glocken-Fenster offen, es darf nicht von selbst wieder aufgehen.
+        await expect(glocke).toHaveAttribute('aria-expanded', 'false');
+        await expect(page.getByRole('dialog', { name: 'Benachrichtigungen' })).toHaveCount(0);
         await expect.poll(() => statsAbrufe.some(nachPost => nachPost > 0)).toBe(true);
     });
 });

@@ -84,7 +84,7 @@ Unter **Zeiterfassung → Urlaubsanträge** oder oben rechts im Benutzermenü �
 2. „Von“ und „Bis“, wenn nötig eine Bemerkung. Bei Urlaub steht sofort da, was er kostet, zum Beispiel „Kostet 8 Urlaubstage, danach bleiben 12“. Reicht der Resturlaub nicht, ist „Antrag stellen“ gesperrt.
 3. „Antrag stellen“. Der Antrag geht an die Admins. Sie genehmigen ihn oder lehnen ihn ab.
 
-Unter „Meine Anträge“ stehen alle deine Anträge, auch vergangene und die aus der Handy-App. Oben filterst du nach „Offen“, „Genehmigt“, „Abgelehnt“ und „Storniert“. Die Entscheidung meldet auch die Glocke unter „Meine Anträge“. Ist der Urlaub genehmigt, führt „Abwesenheit einstellen“ zur [automatischen Antwort](email-center.md) für diese Tage.
+Unter „Meine Anträge“ stehen alle deine Anträge, auch vergangene und die aus der Handy-App. Oben filterst du nach „Offen“, „Genehmigt“, „Abgelehnt“ und „Storniert“. Die Entscheidung meldet auch die Glocke unter „Neuigkeiten“. Ist der Urlaub genehmigt, führt „Abwesenheit einstellen“ zur [automatischen Antwort](email-center.md) für diese Tage.
 
 **Zurückziehen** (gilt am PC und in der Handy-App):
 

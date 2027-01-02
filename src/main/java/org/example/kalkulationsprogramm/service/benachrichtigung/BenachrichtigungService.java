@@ -7,21 +7,20 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
-import java.util.function.ToIntFunction;
 
 import org.example.kalkulationsprogramm.domain.Anfrage;
 import org.example.kalkulationsprogramm.domain.Email;
-import org.example.kalkulationsprogramm.domain.FrontendUserProfile;
 import org.example.kalkulationsprogramm.domain.KalenderEintrag;
 import org.example.kalkulationsprogramm.domain.ProjektNotiz;
 import org.example.kalkulationsprogramm.dto.Benachrichtigung.BenachrichtigungEintragDto;
 import org.example.kalkulationsprogramm.dto.Benachrichtigung.BenachrichtigungKategorieDto;
+import org.example.kalkulationsprogramm.dto.Benachrichtigung.BenachrichtigungKategorienErledigtDto;
 import org.example.kalkulationsprogramm.dto.Benachrichtigung.BenachrichtigungZusammenfassungDto;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
@@ -30,7 +29,6 @@ import org.example.kalkulationsprogramm.repository.MonatsSaldoRepository;
 import org.example.kalkulationsprogramm.repository.ProjektNotizRepository;
 import org.example.kalkulationsprogramm.service.AnfrageFunnelService;
 import org.example.kalkulationsprogramm.service.EmailGelesenService;
-import org.example.kalkulationsprogramm.service.FrontendUserProfileService;
 import org.example.kalkulationsprogramm.service.MonatsabschlussBerechtigungService;
 import org.example.kalkulationsprogramm.service.ZeiterfassungSichtbarkeitService;
 import org.example.kalkulationsprogramm.service.PostfachSichtbarkeit;
@@ -38,7 +36,7 @@ import org.example.kalkulationsprogramm.service.PostfachSichtbarkeitService;
 import org.example.kalkulationsprogramm.service.ZeiterfassungEinstellungService;
 import org.example.kalkulationsprogramm.service.telefon.TelefonBenachrichtigungService;
 import org.example.kalkulationsprogramm.service.telefon.TelefonBerechtigungService;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -46,6 +44,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Inhalt der Benachrichtigungs-Glocke.
@@ -53,11 +52,14 @@ import lombok.RequiredArgsConstructor;
  * <p>Jede Quelle (Webseiten-Anfragen, ungelesene Mails, offene Anträge …) liefert ALLE ihre
  * Einträge mit einem stabilen Schlüssel. Was der Benutzer erledigt hat, fällt heraus, bevor
  * gezählt wird – Zähler und Liste meinen so immer dieselben Einträge. Angezeigt werden je
- * Kategorie nur die jüngsten paar.
+ * Kategorie nur ein paar, Aufgaben vor Neuigkeiten.
+ *
+ * <p>Ob ein Eintrag eine Aufgabe („Zu tun“) oder eine Neuigkeit ist, weiß die Quelle nicht: Das legt
+ * {@link MeldungsEinordnung} für alle fest, die Reihenfolge {@link MeldungsReihenfolge}.
  *
  * <p>Erledigen heißt bei Mails: für diesen Benutzer als gelesen markieren (das E-Mail-Center zeigt
  * dann dasselbe; „gelesen“ gilt pro Person, siehe {@link EmailGelesenService}). Alles andere merkt
- * sich {@link BenachrichtigungErledigtService} pro Benutzer.
+ * sich {@link BenachrichtigungErledigtService} pro Benutzer. Zurücknehmen: {@link BenachrichtigungZuruecknahme}.
  *
  * <p>Jede Quelle läuft in einer eigenen Transaktion: Wirft eine (auch tief in einem anderen
  * transaktionalen Service), rollt nur sie zurück – eine gemeinsame Transaktion würde sonst als
@@ -72,6 +74,7 @@ import lombok.RequiredArgsConstructor;
  * {@link BankverbindungBenachrichtigungen}, {@link ZeugnisBenachrichtigungen},
  * {@link RechnungsAufteilungBenachrichtigungen}.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class BenachrichtigungService {
@@ -118,7 +121,6 @@ public class BenachrichtigungService {
     private final ZeitenBenachrichtigungen zeitenBenachrichtigungen;
     private final EhegattengehaltBenachrichtigungen ehegattengehaltBenachrichtigungen;
     private final MeinUrlaubBenachrichtigungen meinUrlaubBenachrichtigungen;
-    private final FrontendUserProfileService frontendUserProfileService;
     private final BenachrichtigungErledigtService erledigtService;
     private final BetriebsstatusService betriebsstatusService;
     private final PlatformTransactionManager transactionManager;
@@ -133,29 +135,27 @@ public class BenachrichtigungService {
     /**
      * Eine Kategorie der Glocke mit allen ihren Einträgen (schon sortiert, jüngste zuerst).
      *
-     * @param gewicht   wie viel ein Eintrag zum Zähler beiträgt (Monatsabschluss: Mitarbeiter je Monat)
      * @param link      Link der Kategorie, abhängig von den noch offenen Einträgen
      * @param nichtGeladen gibt es zusätzlich zu {@code eintraege}, zählt nur im Zähler mit
      * @param mails     Einträge sind {@link Email}s – erledigen heißt dann: als gelesen markieren
      */
     record Quelle<T>(String typ, String label, String icon, Function<List<T>, String> link,
             List<T> eintraege, Function<T, String> schluessel, Function<T, BenachrichtigungEintragDto> anzeige,
-            int anzeigeLimit, ToIntFunction<T> gewicht, boolean mails, long nichtGeladen) {
+            int anzeigeLimit, boolean mails, long nichtGeladen) {
 
         Quelle(String typ, String label, String icon, Function<List<T>, String> link, List<T> eintraege,
                 Function<T, String> schluessel, Function<T, BenachrichtigungEintragDto> anzeige, int anzeigeLimit,
-                ToIntFunction<T> gewicht, boolean mails) {
-            this(typ, label, icon, link, eintraege, schluessel, anzeige, anzeigeLimit, gewicht, mails, 0);
+                boolean mails) {
+            this(typ, label, icon, link, eintraege, schluessel, anzeige, anzeigeLimit, mails, 0);
         }
 
         static <T> Quelle<T> von(String typ, String label, String icon, String link, List<T> eintraege,
                 Function<T, String> schluessel, Function<T, BenachrichtigungEintragDto> anzeige, int anzeigeLimit) {
-            return new Quelle<>(typ, label, icon, offen -> link, eintraege, schluessel, anzeige, anzeigeLimit,
-                    e -> 1, false);
+            return new Quelle<>(typ, label, icon, offen -> link, eintraege, schluessel, anzeige, anzeigeLimit, false);
         }
 
         Quelle<T> mitNichtGeladenen(long anzahl) {
-            return new Quelle<>(typ, label, icon, link, eintraege, schluessel, anzeige, anzeigeLimit, gewicht, mails, anzahl);
+            return new Quelle<>(typ, label, icon, link, eintraege, schluessel, anzeige, anzeigeLimit, mails, anzahl);
         }
     }
 
@@ -171,7 +171,7 @@ public class BenachrichtigungService {
     // ZUSAMMENFASSUNG
     // ═══════════════════════════════════════════════════════════════
 
-    /** Kurzfassung für die Glocke: je Kategorie nur die jüngsten Einträge. */
+    /** Kurzfassung für die Glocke: je Kategorie nur ein paar Einträge. */
     public BenachrichtigungZusammenfassungDto zusammenfassung(Long mitarbeiterId, Authentication authentication) {
         return zusammenfassung(mitarbeiterId, authentication, false);
     }
@@ -182,64 +182,74 @@ public class BenachrichtigungService {
      */
     public BenachrichtigungZusammenfassungDto zusammenfassung(Long mitarbeiterId, Authentication authentication,
             boolean alle) {
-        Set<String> erledigt = erledigtService.erledigteSchluessel(benutzerId(authentication).orElse(null));
+        Set<String> erledigt = erledigtService.erledigteSchluessel(emailGelesenService.benutzerIdFuer(authentication).orElse(null));
+        LocalDate heute = LocalDate.now();
         List<BenachrichtigungKategorieDto> categories = new ArrayList<>();
         List<BenachrichtigungEintragDto> recentItems = new ArrayList<>();
         for (QuellenAufruf aufruf : quellen(mitarbeiterId, authentication)) {
-            inEigenerTransaktion(true, () -> teil(aufruf.laden().get(), erledigt, alle)).ifPresent(teil -> {
+            inEigenerTransaktion(aufruf.typ(), true, () -> teil(aufruf.laden().get(), erledigt, alle, heute)).ifPresent(teil -> {
                 categories.add(teil.kategorie());
                 recentItems.addAll(teil.eintraege());
             });
         }
 
         int totalCount = categories.stream().mapToInt(BenachrichtigungKategorieDto::count).sum();
-        recentItems.sort(Comparator.comparing(BenachrichtigungEintragDto::timestamp,
-                Comparator.nullsLast(Comparator.reverseOrder())));
-        // Limit auf 60 – Items werden im Frontend pro Gruppe gerendert, ein zu kleines Limit
-        // würde komplette Gruppen leerfegen (z.B. fielen FREIGABE_ANGENOMMEN-Items raus, wenn
-        // 6 Mail-Ordner viele Treffer haben).
+        int zuTunCount = categories.stream().mapToInt(BenachrichtigungKategorieDto::zuTunCount).sum();
+        // Erst sortieren, dann begrenzen: Wird es zu viel, fallen die ältesten Neuigkeiten heraus, keine Aufgaben.
+        recentItems.sort(MeldungsReihenfolge.VERGLEICH);
         List<BenachrichtigungEintragDto> begrenzt = !alle && recentItems.size() > MAX_EINTRAEGE
                 ? new ArrayList<>(recentItems.subList(0, MAX_EINTRAEGE))
                 : recentItems;
-        return new BenachrichtigungZusammenfassungDto(totalCount, categories, begrenzt);
+        return new BenachrichtigungZusammenfassungDto(totalCount, zuTunCount, totalCount - zuTunCount, categories,
+                begrenzt);
     }
 
     /** Nicht erledigte Einträge einer Quelle; {@code null}, wenn nichts offen ist. */
-    private static <T> Teil teil(Quelle<T> quelle, Set<String> erledigt, boolean alle) {
+    private static <T> Teil teil(Quelle<T> quelle, Set<String> erledigt, boolean alle, LocalDate heute) {
         if (quelle == null) {
             return null;
         }
+        Predicate<T> aufgabe = e -> istAufgabe(quelle.schluessel().apply(e));
         List<T> offen = quelle.eintraege().stream()
                 .filter(e -> !erledigt.contains(quelle.schluessel().apply(e)))
                 .toList();
-        int anzahl = offen.stream().mapToInt(quelle.gewicht()).sum() + Math.toIntExact(quelle.nichtGeladen());
+        int nichtGeladen = Math.toIntExact(quelle.nichtGeladen());
+        int anzahl = offen.size() + nichtGeladen;
         if (anzahl <= 0) {
             return null;
         }
+        // Nicht geladene sind von derselben Art wie die geladenen, auch wenn die alle weggeklickt sind.
+        int zuTun = (int) offen.stream().filter(aufgabe).count()
+                + (quelle.eintraege().stream().allMatch(aufgabe) ? nichtGeladen : 0);
         List<BenachrichtigungEintragDto> eintraege = new ArrayList<>();
         int limit = alle ? Math.max(quelle.anzeigeLimit(), SEITE_EINTRAEGE_JE_KATEGORIE) : quelle.anzeigeLimit();
-        offen.stream().limit(limit).forEach(e -> {
+        // Aufgaben zuerst, sonst die Reihenfolge der Quelle: Neuigkeiten verdrängen keine Aufgabe aus der Kurzfassung.
+        offen.stream().sorted(Comparator.comparing(aufgabe::test, Comparator.reverseOrder())).limit(limit).forEach(e -> {
             try {
-                eintraege.add(quelle.anzeige().apply(e));
+                eintraege.add(MeldungsEinordnung.einordnen(quelle.anzeige().apply(e), heute));
             } catch (RuntimeException ignored) {
                 /* Ein kaputter Eintrag darf die Glocke nicht blockieren – die Kategorie bleibt klickbar */
             }
         });
-        return new Teil(new BenachrichtigungKategorieDto(quelle.typ(), quelle.label(), anzahl, quelle.icon(),
+        return new Teil(new BenachrichtigungKategorieDto(quelle.typ(), quelle.label(), anzahl, zuTun, quelle.icon(),
                 quelle.link().apply(offen)), eintraege);
     }
 
     /**
      * Führt die Arbeit einer Quelle in einer eigenen Transaktion aus. Fehler bleiben bei der Quelle:
-     * Ergebnis leer, die übrigen Quellen laufen weiter.
+     * Ergebnis leer, die übrigen Quellen laufen weiter. Im Log stehen nur Kategorie, Art und Stelle des Fehlers; die
+     * Nachricht der Ausnahme könnte Namen oder Betreffzeilen enthalten.
      */
-    private <R> Optional<R> inEigenerTransaktion(boolean nurLesen, Supplier<R> arbeit) {
+    private <R> Optional<R> inEigenerTransaktion(String typ, boolean nurLesen, Supplier<R> arbeit) {
         TransactionTemplate vorlage = schreibTransaktion();
         vorlage.setReadOnly(nurLesen);
         try {
             return Optional.ofNullable(vorlage.execute(status -> arbeit.get()));
-        } catch (RuntimeException ignored) {
-            /* Eine Quelle darf das Notification-Center nicht blockieren */
+        } catch (RuntimeException e) {
+            Throwable ursache = NestedExceptionUtils.getMostSpecificCause(e);
+            StackTraceElement[] stelle = e.getStackTrace();
+            log.warn("Glocke: Kategorie {} übersprungen: {} (Ursache {}) bei {}", typ, e.getClass().getSimpleName(),
+                    ursache.getClass().getSimpleName(), stelle.length > 0 ? stelle[0] : "unbekannt");
             return Optional.empty();
         }
     }
@@ -264,50 +274,41 @@ public class BenachrichtigungService {
      * Mails und Merker speichern je für sich, ein Konflikt beim Merken rollt das Lesen nicht zurück.
      */
     public void erledigen(Collection<String> schluessel, Authentication authentication) {
-        Long benutzerId = benutzerId(authentication).orElseThrow(NichtAngemeldetException::new);
-        Set<String> eindeutig = new LinkedHashSet<>(schluessel);
-        Set<Long> mailIds = new HashSet<>();
-        List<String> merken = new ArrayList<>();
-        for (String s : eindeutig) {
-            Long mailId = mailId(s);
-            if (mailId != null) {
-                mailIds.add(mailId);
-            } else if (!s.startsWith(EMAIL_ART + ":")) {
-                merken.add(s);
-            }
-        }
-        if (!mailIds.isEmpty()) {
+        Long benutzerId = emailGelesenService.benutzerIdFuer(authentication).orElseThrow(NichtAngemeldetException::new);
+        MeldungsSchluessel.Geteilt geteilt = MeldungsSchluessel.teile(schluessel);
+        if (!geteilt.mailIds().isEmpty()) {
             // Laden, Sichtbarkeit prüfen (lädt die Postfach-Zuordnungen nach) und Lesen in einer
             // Transaktion – sonst sind die Mails losgelöst und das Speichern überschriebe parallele
             // Änderungen (IMAP-Abgleich, Spam-Erkennung) an derselben Zeile.
             PostfachSichtbarkeit sicht = postfachSichtbarkeitService.fuer(authentication);
             schreibTransaktion().executeWithoutResult(status -> emailGelesenService.alsGelesenMarkieren(
                     authentication,
-                    emailRepository.findAllById(mailIds).stream().filter(sicht::siehtEmail).toList()));
+                    emailRepository.findAllById(geteilt.mailIds()).stream().filter(sicht::siehtEmail).toList()));
         }
-        erledigtService.merken(benutzerId, merken);
+        erledigtService.merken(benutzerId, geteilt.uebrige());
     }
 
     /**
-     * Ganze Kategorien erledigen – alle ihre geladenen Einträge, nicht nur die angezeigten. Mail-Kategorien:
-     * alle für den Benutzer ungelesenen Mails des Ordners werden für ihn gelesen.
+     * Alle Neuigkeiten ganzer Kategorien abhaken, nicht nur die angezeigten. Aufgaben bleiben stehen: Die soll niemand
+     * im Vorbeigehen mit wegklicken. Mail-Kategorien: alle für den Benutzer ungelesenen Mails des Ordners werden für
+     * ihn gelesen.
      *
-     * @return wie viele Einträge erledigt wurden
+     * @param mitarbeiterId derselbe Filter wie bei {@link #zusammenfassung(Long, Authentication, boolean)}
+     * @return Anzahl und Schlüssel dessen, was dieser Aufruf abgehakt hat (fürs Zurücknehmen)
      */
-    public int kategorienErledigen(Collection<String> kategorien, Authentication authentication) {
-        Long benutzerId = benutzerId(authentication).orElseThrow(NichtAngemeldetException::new);
+    public BenachrichtigungKategorienErledigtDto kategorienErledigen(Collection<String> kategorien, Long mitarbeiterId,
+            Authentication authentication) {
+        Long benutzerId = emailGelesenService.benutzerIdFuer(authentication).orElseThrow(NichtAngemeldetException::new);
         Set<String> gewuenscht = new HashSet<>(kategorien);
         Set<String> erledigt = erledigtService.erledigteSchluessel(benutzerId);
-        int anzahl = 0;
-        List<String> merken = new ArrayList<>();
-        // Ohne Mitarbeiter-Filter: die Termine aller Mitarbeiter sind eine Obermenge dessen,
-        // was der Benutzer in der Glocke gesehen hat.
-        for (QuellenAufruf aufruf : quellen(null, authentication)) {
+        List<String> abgehakt = new ArrayList<>();
+        // Dieselben Quellen wie in der Anzeige, damit nichts verschwindet, was der Benutzer dort nicht hatte.
+        for (QuellenAufruf aufruf : quellen(mitarbeiterId, authentication)) {
             if (!gewuenscht.contains(aufruf.typ())) {
                 continue;
             }
             // Mails werden in derselben Transaktion gelesen, in der sie geladen wurden.
-            List<String> offen = inEigenerTransaktion(false, () -> {
+            inEigenerTransaktion(aufruf.typ(), false, () -> {
                 Quelle<?> quelle = aufruf.laden().get();
                 if (quelle == null) {
                     return List.<String>of();
@@ -316,43 +317,24 @@ public class BenachrichtigungService {
                     // Gezählt wird, was wirklich gelesen wurde – eine Mail in zwei Ordnern nur einmal.
                     return emailGelesenService.alsGelesenMarkieren(authentication,
                             quelle.eintraege().stream().map(Email.class::cast).toList())
-                            .stream().map(e -> EMAIL_ART + ":" + e.getId()).toList();
+                            .stream().map(e -> MeldungsSchluessel.mail(e.getId())).toList();
                 }
-                return offeneSchluessel(quelle, erledigt);
-            }).orElse(List.of());
-            anzahl += offen.size();
-            offen.stream().filter(s -> !s.startsWith(EMAIL_ART + ":")).forEach(merken::add);
+                return offeneNeuigkeiten(quelle, erledigt);
+            }).ifPresent(abgehakt::addAll);
         }
-        erledigtService.merken(benutzerId, merken);
-        return anzahl;
+        erledigtService.merken(benutzerId, MeldungsSchluessel.teile(abgehakt).uebrige());
+        return new BenachrichtigungKategorienErledigtDto(abgehakt.size(), abgehakt);
     }
 
-    private static <T> List<String> offeneSchluessel(Quelle<T> quelle, Set<String> erledigt) {
+    private static <T> List<String> offeneNeuigkeiten(Quelle<T> quelle, Set<String> erledigt) {
         return quelle.eintraege().stream()
                 .map(quelle.schluessel())
-                .filter(s -> !erledigt.contains(s))
+                .filter(s -> !erledigt.contains(s) && !istAufgabe(s))
                 .toList();
     }
 
-    private static Long mailId(String schluessel) {
-        if (!schluessel.startsWith(EMAIL_ART + ":")) {
-            return null;
-        }
-        try {
-            long id = Long.parseLong(schluessel.substring(EMAIL_ART.length() + 1));
-            return id > 0 ? id : null;
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
-
-    /** Angemeldeter Benutzer – ausschließlich aus der Anmeldung, nie aus einem Parameter. */
-    private Optional<Long> benutzerId(Authentication authentication) {
-        if (authentication == null || authentication instanceof AnonymousAuthenticationToken
-                || authentication.getName() == null || authentication.getName().isBlank()) {
-            return Optional.empty();
-        }
-        return frontendUserProfileService.findByUsername(authentication.getName()).map(FrontendUserProfile::getId);
+    private static boolean istAufgabe(String schluessel) {
+        return MeldungsEinordnung.istAufgabe(MeldungsSchluessel.typ(schluessel));
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -530,7 +512,7 @@ public class BenachrichtigungService {
                         m.getAnzahl() + " Mitarbeiter noch zu prüfen",
                         LocalDate.of(m.getJahr(), m.getMonat(), 1).atStartOfDay().toString(),
                         monatsabschlussLink(m.getJahr(), m.getMonat())),
-                5, m -> m.getAnzahl() != null ? m.getAnzahl() : 0, false);
+                5, false);
     }
 
     private static String monatsabschlussLink(int jahr, int monat) {

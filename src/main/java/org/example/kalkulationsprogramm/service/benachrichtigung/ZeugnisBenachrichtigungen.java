@@ -40,7 +40,7 @@ public class ZeugnisBenachrichtigungen {
                 ANZEIGE_LIMIT).mitNichtGeladenen(offene.getTotalElements() - offene.getNumberOfElements());
     }
 
-    /** Mit der Version: Nach „Erledigt“ meldet sich erst ein neuer Fehlschlag wieder. */
+    /** Mit der Version: Ein neuer Fehlschlag meldet sich sofort, auch wenn der alte weggeklickt ist. */
     private static String schluessel(Offen o) {
         return EINTRAG + ":" + o.dokumentId() + "-" + o.version();
     }

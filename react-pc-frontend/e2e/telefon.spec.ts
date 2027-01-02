@@ -355,14 +355,13 @@ test.describe('Telefon – Einstellungen und Rechte', () => {
         await stubbeTelefonApi(page);
         await page.goto('/telefon/anrufbeantworter');
         await expect(page.getByRole('link', { name: /Anrufbeantworter/ })).toContainText('1');
-        // Die Glocke führt auf die eigene Seite „Benachrichtigungen“.
         await page.getByRole('button', { name: /^Benachrichtigungen/ }).click();
-        await expect(page).toHaveURL(/\/benachrichtigungen$/);
-        const telefon = inhalt(page).getByRole('region', { name: 'Telefon' });
-        await expect(telefon).toBeVisible();
-        await expect(telefon.getByText('Verpasst: Max Mustermann')).toBeVisible();
+        await page.getByRole('link', { name: 'Alle anzeigen' }).click();
+        await page.getByRole('group', { name: 'Nach Thema filtern' }).getByRole('button', { name: /^Telefon/ }).click();
+        const telefon = inhalt(page).getByRole('region', { name: 'Zu tun' });
+        await expect(telefon.getByText('Verpasst · heute 11:55')).toBeVisible();
         await designPruefung(page, info, 'telefon-benachrichtigungen');
-        await telefon.getByRole('button', { name: 'Öffnen: Verpasst: Max Mustermann' }).click();
+        await telefon.getByRole('link', { name: 'Anruf ansehen: Max Mustermann' }).click();
         await expect(page).toHaveURL(/\/telefon\/anrufe\?anruf=1/);
         await expect(inhalt(page).getByRole('row').filter({ hasText: '0931 1234567' })).toHaveAttribute('data-hervorgehoben', 'true');
     });
