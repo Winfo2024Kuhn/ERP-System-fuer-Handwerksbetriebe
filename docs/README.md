@@ -59,6 +59,7 @@ Stand: Oktober 2026. Den vollständigen Bestand samt Lücken führt [DOKUMENTATI
 |----------|--------|
 | [ARCHITEKTUR_UEBERSICHT.md](ARCHITEKTUR_UEBERSICHT.md) | Tech-Stack, Paketstruktur, Integrationen, Konfiguration |
 | [API_REFERENZ.md](API_REFERENZ.md) | Alle REST-Endpunkte und ihre Absicherung |
+| [ERWEITERUNGEN.md](ERWEITERUNGEN.md) | Private Zusatzfunktionen einzelner Betriebe: Ordner, Adressen, eigene Tabellen, Seiten |
 | [MONATS_SALDO_CACHING.md](MONATS_SALDO_CACHING.md) | Monatssalden der Zeitkonten und Monatsabschluss |
 | [TESTPLAN.md](TESTPLAN.md) | Testarten, Befehle, CI und Lücken |
 | [agent instructions/docs/](agent%20instructions/docs/) | Pflichtlektüre für KI-Agenten: `BACKEND_ARCH.md`, `FRONTEND_UI.md`, `TESTING_SECURITY.md` |

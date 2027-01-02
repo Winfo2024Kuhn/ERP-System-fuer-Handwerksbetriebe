@@ -17,7 +17,8 @@ import org.springframework.context.annotation.Configuration;
 /**
  * Startsetup für Neuinstallationen: Eine LEERE Datenbank bekommt zuerst das
  * Basis-Schema ({@code db/postgresql/basis/V1__basis_schema.sql}), danach
- * laufen die normalen Flyway-Migrationen.
+ * laufen die normalen Flyway-Migrationen und zuletzt die der Erweiterungen
+ * ({@link ErweiterungMigrationen}).
  *
  * <p>Warum: Die Migrationen beginnen erst nach V406, das Grundschema davor
  * steckt komplett in der Basis. Ohne Basis bricht der erste Start auf einer
@@ -40,8 +41,14 @@ public class FlywayStartSetupConfig {
     /** Eigene Historientabelle, damit sich Basis und Migrationen nicht in die Quere kommen. */
     static final String BASIS_HISTORIE = "flyway_basis_history";
 
+    final ErweiterungMigrationen erweiterungen = new ErweiterungMigrationen(ErweiterungMigrationen.ORT);
+
     @Bean
     public FlywayMigrationStrategy flywayMigrationStrategy() {
+        return strategie(erweiterungen);
+    }
+
+    static FlywayMigrationStrategy strategie(ErweiterungMigrationen erweiterungen) {
         return flyway -> {
             DataSource dataSource = flyway.getConfiguration().getDataSource();
             pruefePostgres(dataSource);
@@ -59,6 +66,7 @@ public class FlywayStartSetupConfig {
                 log.info("Basis-Schema eingespielt.");
             }
             flyway.migrate();
+            erweiterungen.migriere(dataSource);
         };
     }
 

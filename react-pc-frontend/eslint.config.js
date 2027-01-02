@@ -20,4 +20,9 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  {
+    // Die index.tsx einer Erweiterung ist eine Datenliste mit lazy()-Seiten, keine Komponente (FRONTEND_UI.md, „Erweiterungen“).
+    files: ['src/erweiterungen/*/index.tsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
 ])

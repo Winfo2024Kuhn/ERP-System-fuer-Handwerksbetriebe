@@ -1,8 +1,13 @@
 import { BarChart3, Briefcase, Building2, Calendar, CalendarDays, Clock, Coins, Euro, FileChartColumn, FileCheck, FileJson, FileText, FolderOpen, Globe, Home, Layers, List, Mail, MailPlus, Package, Phone, Plane, Receipt, Settings, Settings2, ShoppingCart, Stethoscope, Truck, User, Voicemail, Wallet } from 'lucide-react';
 import type { ComponentType } from 'react';
+import { adminPfadeDerErweiterungen, menueMitErweiterungen } from '../../erweiterungen/einsortieren';
+import { ERWEITERUNGEN } from '../../erweiterungen/gefunden';
 import { BESTELLBEDARF_PFAD } from '../../lib/freigaben';
 
-// Navigation structure with subgroups for better organization
+/**
+ * Ein Menüpunkt. Gehört zum Vertrag mit den Erweiterungen (`erweiterungen/typen.ts`), die in anderen Repos liegen:
+ * nur freiwillige Felder ergänzen, nie etwas umbenennen oder entfernen.
+ */
 export interface NavItem {
     name: string;
     href: string;
@@ -19,7 +24,12 @@ export interface NavCategory {
     subgroups: NavSubgroup[];
 }
 
-export const NAVIGATION: NavCategory[] = [
+/**
+ * Das Menü des Cores. Die Namen der Kategorien und Gruppen sind Teil des Vertrags: Erweiterungen nennen sie wörtlich.
+ * Wer einen umbenennt, nimmt ihren Menüpunkten den Platz und in „Finanzen & Controlling“ und „Zeiterfassung“ auch
+ * den Bereichsschutz. `navigation.test.ts` hält die Namen fest.
+ */
+const CORE_MENUE: NavCategory[] = [
     {
         category: 'Vorlagen & Stammdaten',
         subgroups: [
@@ -171,6 +181,9 @@ export const NAVIGATION: NavCategory[] = [
     }
 ];
 
+/** Das ganze Menü. Erweiterungen kommen hier dazu, vor den Pfadlisten unten: So erben sie den Schutz ihrer Kategorie. */
+export const NAVIGATION: NavCategory[] = menueMitErweiterungen(CORE_MENUE, ERWEITERUNGEN);
+
 /** Alle Seiten einer Menü-Gruppe – direkt aus dem Menü abgeleitet, damit Menü und Seitenschutz nie auseinanderlaufen. */
 function pfadeDerKategorie(name: string): ReadonlySet<string> {
     return new Set(
@@ -180,10 +193,15 @@ function pfadeDerKategorie(name: string): ReadonlySet<string> {
     );
 }
 
+/** Ist `pfad` diese Seite oder eine Unterseite davon? `/planung` gehört nicht zu `/plan`. */
+export function liegtUnter(seite: string, pfad: string): boolean {
+    return pfad === seite || pfad.startsWith(`${seite}/`);
+}
+
 /** Gehört `pfad` (oder eine Unterseite davon) zu einer der `seiten`? */
 function liegtIn(seiten: ReadonlySet<string>, pfad: string): boolean {
     for (const seite of seiten) {
-        if (pfad === seite || pfad.startsWith(`${seite}/`)) return true;
+        if (liegtUnter(seite, pfad)) return true;
     }
     return false;
 }
@@ -192,6 +210,7 @@ function liegtIn(seiten: ReadonlySet<string>, pfad: string): boolean {
 export const NUR_ADMIN_PFADE: ReadonlySet<string> = new Set([
     '/firma', '/formulare', '/einstellungen', '/benutzer', '/website', '/arbeitsgaenge',
     '/monatsabschluss', '/report-centre', '/zeitkonten', '/feiertage', '/langzeitkrankmeldungen',
+    ...adminPfadeDerErweiterungen(ERWEITERUNGEN),
 ]);
 
 /** Name der Menü-Gruppe, deren Seiten bis auf die Urlaubsanträge das Abteilungs-Recht „Zeiterfassung im Menü sehen“ brauchen. */

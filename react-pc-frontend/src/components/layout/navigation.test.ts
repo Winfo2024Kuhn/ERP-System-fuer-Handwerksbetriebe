@@ -1,7 +1,30 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
     FINANZEN_KATEGORIE, FINANZEN_PFADE, NAVIGATION, ZEITERFASSUNG_KATEGORIE, ZEITERFASSUNG_PFADE, istFinanzenPfad, istZeiterfassungPfad,
 } from './navigation';
+
+// Hier geht es um das Menü des Cores, auch wenn beim Bau eines Betriebs Erweiterungen danebenliegen.
+vi.mock('../../erweiterungen/gefunden', () => ({ ERWEITERUNGEN: [] }));
+
+describe('Namen der Kategorien und Gruppen', () => {
+    // Erweiterungen von Betrieben liegen in anderen Repos und nennen diese Namen wörtlich.
+    it('bleiben fest, neue sind erlaubt', () => {
+        const versprochen: Record<string, string[]> = {
+            'Vorlagen & Stammdaten': ['Dokumente', 'Kontakte', 'Katalog', 'Administration'],
+            'Projektmanagement': ['Aufträge', 'Dokumente', 'Planung', 'Einkauf'],
+            'Zeiterfassung': ['Übersicht', 'Berichte', 'Einstellungen', 'Abwesenheiten'],
+            'Kommunikation': ['E-Mail', 'Telefon', 'Website'],
+            'Finanzen & Controlling': ['Buchhaltung', 'Auswertung'],
+        };
+        const grund = 'Name aus dem Core-Menü fehlt. Er gehört zum Vertrag mit den Erweiterungen: Wer ihn umbenennt, nimmt ihren Menüpunkten den Platz und bei Finanzen und Zeiterfassung den Bereichsschutz. Siehe FRONTEND_UI.md, „Erweiterungen“.';
+        for (const [kategorie, gruppen] of Object.entries(versprochen)) {
+            const gefunden = NAVIGATION.find((eine) => eine.category === kategorie);
+            expect(gefunden, `${kategorie}: ${grund}`).toBeDefined();
+            expect(gefunden!.subgroups.map((gruppe) => gruppe.label), `${kategorie}: ${grund}`).toEqual(expect.arrayContaining(gruppen));
+        }
+        expect([ZEITERFASSUNG_KATEGORIE, FINANZEN_KATEGORIE], grund).toEqual(['Zeiterfassung', 'Finanzen & Controlling']);
+    });
+});
 
 describe('Reiter „Vorlagen & Stammdaten“', () => {
     const gruppen = NAVIGATION.find((kategorie) => kategorie.category === 'Vorlagen & Stammdaten')!.subgroups;

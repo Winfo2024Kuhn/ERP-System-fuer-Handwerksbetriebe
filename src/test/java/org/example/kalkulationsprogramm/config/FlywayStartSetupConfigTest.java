@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InOrder;
 import org.mockito.Mockito;
 
 class FlywayStartSetupConfigTest {
@@ -126,11 +127,18 @@ class FlywayStartSetupConfigTest {
         void bestehendeDatenbankNurMigrate() throws SQLException {
             Flyway flyway = flywayMit(dataSourceMitTabellen(139));
 
-            new FlywayStartSetupConfig().flywayMigrationStrategy().migrate(flyway);
+            FlywayStartSetupConfig.strategie(Mockito.mock(ErweiterungMigrationen.class)).migrate(flyway);
 
             Mockito.verify(flyway).migrate();
             // Nur fuer die Leer-Pruefung; der Basis-Pfad braeuchte die Konfiguration ein zweites Mal
             Mockito.verify(flyway, Mockito.times(1)).getConfiguration();
+        }
+
+        @Test
+        @DisplayName("Das Programm sucht Erweiterungen in db/erweiterungen (Versprechen, docs/ERWEITERUNGEN.md)")
+        void echterOrtDerErweiterungen() {
+            // Nur der Ort, kein Suchlauf: Im Bau fuer einen Betrieb liegt dort wirklich eine Erweiterung
+            assertThat(new FlywayStartSetupConfig().erweiterungen.ort()).isEqualTo("db/erweiterungen");
         }
 
         @Test
@@ -141,6 +149,32 @@ class FlywayStartSetupConfigTest {
             assertThatThrownBy(() -> new FlywayStartSetupConfig().flywayMigrationStrategy().migrate(flyway))
                     .isInstanceOf(IllegalStateException.class);
             Mockito.verify(flyway, Mockito.never()).migrate();
+        }
+
+        @Test
+        @DisplayName("Erweiterungen laufen immer erst nach den Migrationen des Programms")
+        void erweiterungenNachDemCore() throws SQLException {
+            DataSource dataSource = dataSourceMitTabellen(139);
+            Flyway flyway = flywayMit(dataSource);
+            ErweiterungMigrationen erweiterungen = Mockito.mock(ErweiterungMigrationen.class);
+
+            FlywayStartSetupConfig.strategie(erweiterungen).migrate(flyway);
+
+            InOrder reihenfolge = Mockito.inOrder(flyway, erweiterungen);
+            reihenfolge.verify(flyway).migrate();
+            reihenfolge.verify(erweiterungen).migriere(dataSource);
+        }
+
+        @Test
+        @DisplayName("Scheitert das Programm selbst, laufen die Erweiterungen nicht an")
+        void keineErweiterungNachFehler() throws SQLException {
+            Flyway flyway = flywayMit(dataSourceMitTabellen(139));
+            given(flyway.migrate()).willThrow(new IllegalStateException("Migration kaputt"));
+            ErweiterungMigrationen erweiterungen = Mockito.mock(ErweiterungMigrationen.class);
+
+            assertThatThrownBy(() -> FlywayStartSetupConfig.strategie(erweiterungen).migrate(flyway))
+                    .hasMessage("Migration kaputt");
+            Mockito.verifyNoInteractions(erweiterungen);
         }
     }
 }
