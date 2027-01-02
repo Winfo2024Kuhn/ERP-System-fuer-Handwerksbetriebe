@@ -46,3 +46,5 @@ Thumbs.db
 .env
 *.env
 application-local.properties
+# Anmeldung fuer ein privates Image (deployment/docker-server)
+**/registry-anmeldung/

@@ -58,7 +58,8 @@ Der PC muss dafür **nachts eingeschaltet** bleiben.
       `deployment/docker-server` nach **`C:\ERP-Handwerk`** kopieren.
 
 > Nicht den Ordner eines anderen laufenden Servers kopieren: Darin liegen dessen Passwörter
-> (`.env`, `app.env`) und Sicherungen.
+> (`.env`, `app.env`), die Anmeldung für ein privates Image (`registry-anmeldung/`) und
+> Sicherungen.
 
 ## 3. Einrichten starten
 
@@ -76,8 +77,9 @@ Der PC muss dafür **nachts eingeschaltet** bleiben.
     *Einstellungen → Windows Update → Erweiterte Optionen → Nutzungszeit* → „Manuell“,
     6 bis 22 Uhr.
 
-Kommt beim ersten Start die Meldung *denied* oder *unauthorized*, ist das Image privat:
-siehe README, Abschnitt „Image privat?“.
+Kommt beim ersten Start die Meldung *denied* oder *unauthorized*, steht in der `.env` bei
+`ERP_IMAGE` ein privates Image. Immer erst mit dem öffentlichen Image aus der `.env.example`
+einrichten und danach umstellen: [README, Abschnitt „Privates Image“](README.md#privates-image).
 
 ## 4. Admin anlegen – sofort
 
@@ -317,8 +319,9 @@ Kopien und ohne Windows-Freigabe. Erklärung: [DATEIFREIGABE.md](DATEIFREIGABE.m
 | „Zu wenig Speicherplatz auf diesem Rechner“ | Auf Laufwerk C: Platz schaffen, mindestens 1 GB muss frei sein. |
 | „Der Updater ist veraltet“ | Im ERP-Ordner `docker compose build updater`, danach `docker compose up -d updater`. |
 | „Update fehlgeschlagen – alte Version läuft wieder“ | Der Betrieb merkt nichts. Log steht in `C:\ERP-Handwerk\logs\`. Die nächste neuere Version wird automatisch wieder versucht. |
-| „ERP-Update: Download fehlgeschlagen“ | Es wurde nichts verändert. Hat der PC Internet? Ist das Image privat, siehe README, Abschnitt „Image privat?“. Nächste Nacht kommt ein neuer Versuch. |
+| „ERP-Update: Download fehlgeschlagen“ | Es wurde nichts verändert. Der Text der Meldung sagt, warum: Hat der PC Internet? Ist die Platte voll? Oder fehlt bei einem privaten Image die Anmeldung bzw. ist sie abgelaufen – dann [README, Abschnitt „Privates Image“](README.md#privates-image). Nächste Nacht kommt ein neuer Versuch. |
 | „ERP-Update ausgelassen“ | Es wurde nichts verändert. Der Text der Meldung sagt, warum: zu wenig Speicherplatz, Sicherung fehlgeschlagen oder das ERP lief schon vorher nicht sauber. |
+| „Der ERP-Ordner ist unvollständig“ | Im Ordner fehlt ein Skript. Den ganzen Ordner neu kopieren: README, Abschnitt „Alltag“ (dort steht auch, was nicht überschrieben werden darf). |
 | „NOTFALL“ | Sofort hinschauen: README, Abschnitt „Was nachts passiert“. |
 
 Nachrichten vom Docker-Wächter und wenn das ERP im Browser nicht aufgeht:

@@ -121,17 +121,87 @@ Was vorher in der Datenbank stand, wird vor dem Import gesichert (`sicherungen/v
 Eine PostgreSQL-Sicherung von woanders muss eine Klartext-Sicherung ohne Besitzer sein:
 `pg_dump --no-owner --no-privileges <datenbank> | gzip > sicherung.sql.gz` (kein `-Fc`).
 
-### Image privat?
+### Privates Image
 
-Ist das Paket auf GitHub privat, braucht jeder Rechner einmal eine Anmeldung. Pro Kunde
-ein eigenes Token, nur mit dem Recht `read:packages`:
+Für die meisten Betriebe unwichtig: Das normale ERP-Image ist öffentlich und braucht keine
+Anmeldung. Ein Betrieb mit eigener Erweiterung bekommt ein privates Image, hier als Beispiel
+`ghcr.io/winfo2024kuhn/erp-kunde-beispiel:stable`. Der Updater braucht dafür einmal eine
+Anmeldung. Ein `docker login` auf dem Rechner selbst reicht nicht, der Updater sieht es nicht.
+
+**Vorher:**
+
+- Der Ordner braucht die aktuellen Skripte (mit `image-holen.sh` und `rollback.sh`). Auf
+  einer bestehenden Installation also zuerst die [Dateien in diesem Ordner](#alltag) neu
+  kopieren.
+- Der Betrieb hat ein **eigenes, kostenloses GitHub-Konto**, das nur zu diesem Image mit
+  „Read“ eingeladen ist. Nie ein Token aus dem Konto des Betreuers nehmen: Es öffnet alle
+  Images.
+- In diesem Konto ein klassisches Token anlegen (*Settings → Developer settings → Personal
+  access tokens → Tokens (classic)*), nur mit dem Recht `read:packages`. Das Ablaufdatum
+  notieren: Danach kommen keine Updates mehr, bis ein neues Token hinterlegt ist.
+- **Das neue Image darf nicht älter sein als das laufende ERP** – beim Umstellen und beim
+  Zurückstellen. Sein ERP-Stand (der vordere Teil der Version) muss mindestens der sein, der
+  gerade läuft. Sonst arbeitet alter Programmcode auf einer neueren Datenbank, und das Skript
+  erkennt das nicht. Den laufenden Stand nennt das neueste `logs/nachtupdate-*.log`: „Keine
+  neue Version (aktiv: …)“ oder nach einem Update „Update erfolgreich: … -> …“ (hinter dem
+  Pfeil). Den Stand des neuen Images kennt, wer es baut. Im Zweifel erst umstellen, wenn es
+  in der nächsten Nacht neu gebaut wurde.
+
+**1. Anmelden** (im ERP-Ordner):
 
 ```bash
-echo <TOKEN> | docker login ghcr.io -u <github-benutzer> --password-stdin
+docker compose exec updater docker --config /erp/registry-anmeldung login ghcr.io -u <github-konto>
 ```
 
-Für ein Open-Source-ERP ist es einfacher, das Paket öffentlich zu stellen
-(GitHub → Packages → Package settings → Change visibility).
+Der Befehl fragt nach dem Passwort: das Token einfügen. So landet es nicht im Befehlsverlauf.
+Docker warnt, dass es unverschlüsselt gespeichert wird. Es liegt in
+`registry-anmeldung/config.json`. Die Datei kann unter Linux nur root lesen, unter Windows
+schützen sie die Ordnerrechte aus der Einrichtung. Sie geht weder in die tägliche Sicherung
+noch nach Git. **Erneuern** (Token abgelaufen): derselbe Befehl mit dem neuen Token.
+
+**2. Umstellen:** in der `.env`
+
+```ini
+ERP_IMAGE=ghcr.io/winfo2024kuhn/erp-kunde-beispiel:stable
+```
+
+und **sofort danach**:
+
+```bash
+docker compose exec updater bash /erp/nachtupdate.sh
+```
+
+Das sichert, wechselt, prüft und rollt bei einem Fehler zurück. Nicht `docker compose up`
+nehmen, das würde ohne Sicherung wechseln. Geklappt hat es, wenn am Ende „Update erfolgreich“
+mit einer zweiteiligen Version steht, z. B. `abc1234-def5678`: vorn der Stand des ERP, hinten
+der Stand der Erweiterung. Ab dann kommen die Updates jede Nacht von selbst.
+
+Klappt das Laden nicht, läuft die bisherige Version weiter, und die Meldung nennt den Grund.
+
+**Zurück zum normalen ERP:** in der `.env` bei `ERP_IMAGE` wieder das öffentliche Image aus
+der `.env.example` eintragen und **sofort danach** wieder:
+
+```bash
+docker compose exec updater bash /erp/nachtupdate.sh
+```
+
+**Auf keinen Fall `docker compose up`:** Liegt auf dem Rechner noch ein alter Stand des
+öffentlichen Images, startet der sonst ohne Sicherung auf der inzwischen neueren Datenbank.
+Auch hier gilt: Das öffentliche Image muss mindestens so neu sein wie der laufende ERP-Stand
+(siehe „Vorher“).
+
+Tabellen der Erweiterung bleiben in der Datenbank liegen und stören nicht – auch
+Personendaten darin bleiben und müssen bewusst gelöscht werden
+([Erweiterungen, Abschnitt „Datenbank“](../../docs/ERWEITERUNGEN.md#datenbank)). Danach die
+Anmeldung löschen und das Token auf GitHub ebenfalls:
+
+```bash
+docker compose exec updater docker --config /erp/registry-anmeldung logout ghcr.io
+```
+
+**Neuer Rechner:** immer mit dem öffentlichen Image einrichten, dann wie oben anmelden und
+umstellen. `docker compose up` auf dem Rechner kennt die Anmeldung im Updater nicht und
+scheitert beim ersten Start mit *denied* oder *unauthorized*.
 
 ### Die `.env` im Überblick
 
@@ -145,7 +215,7 @@ sie liest:
 | `NETZSPERRE`, `NETZSPERRE_AUSNAHMEN` | `docker compose up -d netzsperre` |
 | `UPDATE_ZEITPLAN`, `SICHERUNG_ZEITPLAN`, `DATEIFREIGABE_UPDATE_ZEITPLAN`, `SICHERUNG_PLATTE`, `SICHERUNG_CLOUD` | `docker compose up -d updater` |
 | `KUNDE_NAME`, `SICHERUNG_TAGE`, `HEALTH_WARTEZEIT_SEKUNDEN`, `SICHERUNGEN_BEHALTEN`, `WEBHOOK_…` | dem nächsten Lauf von Sicherung bzw. Nachtupdate, ohne Neustart |
-| `ERP_IMAGE` | siehe [Alltag](#alltag), Zeile „Bestimmte Version festhalten“ |
+| `ERP_IMAGE` | siehe [Alltag](#alltag), Zeile „Bestimmte Version festhalten“, bzw. [Privates Image](#privates-image) |
 | `DB_USER`, `DB_PASSWORD`, `DB_ROOT_PASSWORD` | nur beim allerersten Start (Anlegen der Datenbank). **Später nicht ändern:** Die Datenbank behält Benutzer und Passwörter, ein geändertes `DB_USER` oder `DB_PASSWORD` sperrt das ERP aus. |
 
 Werte ohne Anführungszeichen und ohne Leerzeichen um das `=` schreiben, Kommentare immer in
@@ -366,7 +436,7 @@ Woche wieder, wenn das Problem noch besteht. Handy-Nachrichten (unten) gibt es z
 
 | Schritt | Was | Wenn's schiefgeht |
 | --- | --- | --- |
-| 1 | `docker pull` von `ERP_IMAGE` (`:stable`). Gleiches Image wie aktiv → fertig. | Nachricht „Download fehlgeschlagen“, nichts verändert |
+| 1 | `docker pull` von `ERP_IMAGE` (`:stable`), zuerst ohne Anmeldung. Geht das nicht und ist eine hinterlegt ([Privates Image](#privates-image)), ein zweiter Versuch damit. Gleiches Image wie aktiv → fertig. | Nachricht „Download fehlgeschlagen“ mit dem Grund (kein Internet, Anmeldung fehlt oder ist abgelaufen, Platte voll), nichts verändert |
 | 2 | Läuft die aktuelle Version gesund? (Health-Check, max. 2 min) | Nachricht „Update ausgelassen“, denn ohne gesunde Ausgangslage gibt es keinen sicheren Rückweg |
 | 3 | Platz prüfen, **App stoppen**, dann komplette Sicherung (`pg_dump`) nach `sicherungen/` | Alte Version startet wieder, Nachricht |
 | 4 | Neue Version starten, Flyway spielt offene Migrationen selbst ein | |
@@ -552,8 +622,8 @@ räumt das Nachtupdate weg.
 
 **Die Dateien in diesem Ordner** (Skripte, `docker-compose.yml`) aktualisiert das
 Nachtupdate nicht, sondern nur das ERP selbst. Änderungen daran müssen **einmal** von Hand
-auf die Rechner der Kunden kopiert werden. `.env`, `app.env`, `sicherungen/`, `logs/` und
-`.status/` dabei nicht überschreiben. Danach, in dieser Reihenfolge:
+auf die Rechner der Kunden kopiert werden. `.env`, `app.env`, `registry-anmeldung/`,
+`sicherungen/`, `logs/` und `.status/` dabei nicht überschreiben. Danach, in dieser Reihenfolge:
 
 1. `docker compose build updater netzsperre && docker compose up -d` – baut den Updater neu,
    wenn sich `updater/Dockerfile` geändert hat, und die Netzsperre, deren Skript `sperre.sh`
@@ -643,11 +713,14 @@ dann mit Rollback.
 | `postgres-init/` | Legt beim ersten Start die App-Rolle in PostgreSQL an (ohne Superuser-Rechte) |
 | `.env.example` | Vorlage für `.env`. Die `.env` wird beim Einrichten erzeugt und nie committet |
 | `app.env` | Optional, weitere ERP-Einstellungen (API-Schlüssel …). Nie committet |
+| `registry-anmeldung/` | Nur bei einem [privaten Image](#privates-image): Anmeldung des Updaters an der Registry (enthält ein Token). Nie committet |
 | `netzsperre/` | Image der Netzsperre (Firewall-Regeln: ERP nicht ins Firmennetz) |
 | `Einrichten.cmd`, `einrichten-windows.ps1` | Einrichtung auf einem Windows-PC |
 | `docker-waechter.ps1` | Windows: startet Docker Desktop neu, wenn das ERP hängt (geplante Aufgabe alle 5 Minuten) |
 | `einrichten.sh` | Einrichtung auf einem Linux-Server, optional mit `--import` |
-| `nachtupdate.sh` | Nachtupdate, Rollback, Wiederaufnahme nach Neustart, Import |
+| `nachtupdate.sh` | Nachtupdate und Import: der Ablauf; bindet `image-holen.sh` und `rollback.sh` ein |
+| `image-holen.sh` | Teil des Nachtupdates: neue Version laden (auch aus einem privaten Image), Versionen benennen; Test: `image-holen.test.sh` |
+| `rollback.sh` | Teil des Nachtupdates: Datenbank zurückspielen, Rollback, NOTFALL, Wiederaufnahme nach Neustart; Test: `rollback.test.sh` (gemeinsame Grundlage beider Tests: `nachtupdate.testhilfe.sh`) |
 | `sicherung.sh` | Tägliche Sicherung auf diesen Rechner, externe Festplatte und Cloud-Ordner |
 | `gemeinsam.sh` | Gemeinsame Bausteine der Updater-Skripte: `.env` lesen, Datenbank sichern, Handy-Nachricht, Ergebnis fürs ERP |
 | `updater/` | Image des Updater-Containers und sein Startskript (Zeitplan per crond; Prüfung der Zeitpläne und crontab in `zeitplan.sh`, Test `zeitplan.test.sh`); `update-jetzt.sh` ist der Ablauf hinter dem Knopf „Jetzt aktualisieren“ |
