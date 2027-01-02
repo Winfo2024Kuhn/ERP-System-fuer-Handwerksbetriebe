@@ -218,6 +218,11 @@ bei_fehler() {
             exit 0
             ;;
         *)
+            # Ein "docker pull" kann das Tag schon auf die neue Version gesetzt
+            # haben. Das naechste "docker compose up" wechselte dann ungesichert.
+            if [[ -n "$ALT_ID" ]]; then
+                docker tag "$ALT_ID" "$ERP_IMAGE"
+            fi
             melden FEHLER "ERP-Update abgebrochen - $KUNDE_NAME" \
                 "$was, es wurde nichts verändert. Log: $log_name"
             exit 3

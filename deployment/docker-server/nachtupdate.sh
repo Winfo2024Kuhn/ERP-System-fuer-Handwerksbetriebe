@@ -39,7 +39,7 @@
 # Aufruf (im Updater: docker compose exec updater bash /erp/nachtupdate.sh ...):
 #   nachtupdate.sh                       normales Nachtupdate
 #   nachtupdate.sh --erzwingen           auch gescheiterte Version / ungesunde Ausgangslage
-#   nachtupdate.sh --nach-neustart       nur einen unterbrochenen Rollback zu Ende bringen
+#   nachtupdate.sh --nach-neustart       nur ein unterbrochenes Update zu Ende bringen bzw. das Tag richtigstellen
 #   nachtupdate.sh --importieren <datei> bestehende Datenbank uebernehmen (Umzug)
 # Exit-Codes:
 #   0  nichts zu tun oder Update erfolgreich
@@ -313,6 +313,16 @@ if [[ -f "$LAUF_DATEI" ]]; then
     unterbrochenes_update_beenden
 fi
 if [[ "$MODUS" == "nach-neustart" ]]; then
+    # Wurde das Skript beim Laden hart beendet (Rechner aus, Updater gestoppt),
+    # zeigt das Tag evtl. schon auf die neue Version - das naechste "docker
+    # compose up" wechselte dann ungesichert.
+    ALT_ID="$(laufende_image_id || true)"
+    TAG_ID="$(docker image inspect -f '{{.Id}}' "$ERP_IMAGE" 2>/dev/null || true)"
+    if [[ -n "$ALT_ID" && -n "$TAG_ID" && "$ALT_ID" != "$TAG_ID" ]]; then
+        log "$ERP_IMAGE zeigte nicht auf die laufende Version (Laden unterbrochen oder ERP_IMAGE umgestellt?) - setze das Tag zurueck auf die laufende Version."
+        docker tag "$ALT_ID" "$ERP_IMAGE"
+        exit 0
+    fi
     rm -f "$LOG_DATEI"   # Normalfall bei jedem Start - kein Log noetig
     exit 0
 fi
