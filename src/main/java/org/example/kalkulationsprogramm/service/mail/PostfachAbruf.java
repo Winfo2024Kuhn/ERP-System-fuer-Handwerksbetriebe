@@ -17,7 +17,7 @@ import org.springframework.stereotype.Service;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * „Synchronisieren“ im Posteingang: fragt die Mail-Server sofort, statt auf den automatischen Abruf zu
+ * „E-Mails abrufen“ im Posteingang: fragt die Mail-Server sofort, statt auf den automatischen Abruf zu
  * warten. Klicken mehrere gleichzeitig, teilen sie sich einen Lauf: Wer
  * während eines laufenden Laufs klickt, bekommt dessen Ergebnis. Gewartet wird höchstens
  * {@link #WARTEN}; dauert es länger, läuft der Abruf im Hintergrund weiter. Beim Warten ist keine

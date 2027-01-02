@@ -69,4 +69,12 @@ describe('SegmentAuswahl', () => {
         expect(symbol?.getAttribute('class')).toContain('lucide-list');
         expect(symbol).toHaveAttribute('aria-hidden', 'true');
     });
+
+    it('hält die kompakte Fassung einzeilig und kürzt nur, was gekürzt werden darf (voller Name im Tooltip)', () => {
+        render(<SegmentAuswahl kompakt beschriftung="Wo suchen" wert="ordner" onChange={() => {}}
+            optionen={[{ wert: 'ordner', text: 'Nicht zugeordnet', kuerzbar: true }, { wert: 'alle', text: 'Alle Ordner' }]} />);
+        expect(screen.getByRole('radiogroup', { name: 'Wo suchen' })).toHaveClass('flex-nowrap');
+        expect(screen.getByRole('radio', { name: 'Nicht zugeordnet' })).toHaveAttribute('title', 'Nicht zugeordnet');
+        expect(screen.getByRole('radio', { name: 'Alle Ordner' })).toHaveClass('shrink-0');
+    });
 });

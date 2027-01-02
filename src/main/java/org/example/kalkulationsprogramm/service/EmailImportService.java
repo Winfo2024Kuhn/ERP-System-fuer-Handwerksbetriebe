@@ -117,7 +117,7 @@ public class EmailImportService {
     /**
      * Importiert alle neuen E-Mails aus IMAP.
      * Wird alle 60 Sekunden automatisch ausgeführt; setzt aus, solange schon ein Abruf läuft
-     * (z. B. über „Synchronisieren“, {@code PostfachAbruf}).
+     * (z. B. über „E-Mails abrufen“, {@code PostfachAbruf}).
      */
     @Scheduled(fixedDelay = 60_000, initialDelay = 10_000)
     public void importNewEmails() {

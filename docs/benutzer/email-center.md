@@ -1,6 +1,6 @@
 # E-Mail-Center
 
-Unter **Kommunikation → E-Mail Center** stehen die E-Mails aller Postfächer des Betriebs, die man sehen darf. Das Programm holt neue E-Mails ungefähr jede Minute ab und ordnet sie, wo es geht, selbst einem Projekt, einer Anfrage oder einem Lieferanten zu. Wer nicht warten will, klickt auf „Synchronisieren“ (siehe unten). Postfächer richtet ein Admin unter [Einstellungen](einstellungen.md) ein.
+Unter **Kommunikation → E-Mail Center** stehen die E-Mails aller Postfächer des Betriebs, die man sehen darf. Das Programm holt neue E-Mails ungefähr jede Minute ab und ordnet sie, wo es geht, selbst einem Projekt, einer Anfrage oder einem Lieferanten zu. Wer nicht warten will, klickt auf „E-Mails abrufen“ (siehe unten). Postfächer richtet ein Admin unter [Einstellungen](einstellungen.md) ein.
 
 ## Welche Ordner gibt es?
 
@@ -11,30 +11,35 @@ Links in **Kommunikation → E-Mail Center**:
 
 Die Zahl neben einem Ordner nennt die ungelesenen E-Mails. Alle Postfächer stehen gemischt in denselben Ordnern; ein kleines Schild an jeder E-Mail (z. B. „info@“) zeigt, in welchem Postfach sie liegt. „Gelesen“ gilt für jeden Benutzer einzeln, der Stern („Markiert“) für alle gemeinsam. Rechts oben an jeder E-Mail steht in jedem Ordner das volle Datum mit Jahr und darunter die Uhrzeit, z. B. „13.12.2026“ und „14:32“, auch bei E-Mails von heute.
 
-## E-Mails sofort synchronisieren
+## E-Mails sofort abrufen
 
-Sagt ein Kunde am Telefon „Mail ist raus“, klick oben über der Mail-Liste auf „Synchronisieren“ (**Kommunikation → E-Mail Center**, in jedem Ordner). Das Programm fragt dann alle Postfächer sofort nach neuen E-Mails, statt auf den nächsten automatischen Abruf zu warten:
-- Solange es läuft, steht auf dem Knopf „Wird synchronisiert …“. Das kann bis etwa 25 Sekunden dauern, du kannst dabei normal weiterarbeiten.
+Sagt ein Kunde am Telefon „Mail ist raus“, klick neben dem Suchfeld auf den Knopf mit den zwei Pfeilen, „E-Mails abrufen“ (**Kommunikation → E-Mail Center**, in jedem Ordner). Das Programm fragt dann alle Postfächer sofort nach neuen E-Mails, statt auf den nächsten automatischen Abruf zu warten:
+- Solange es läuft, dreht sich das Symbol, und der Knopf ist gesperrt. Das kann bis etwa 25 Sekunden dauern, du kannst dabei normal weiterarbeiten.
 - Danach sagt eine Meldung, dass es geklappt hat, und neue E-Mails stehen in der Liste. Die Seite musst du nicht neu laden. Die geöffnete E-Mail und die Suche bleiben, wie sie sind. Steht die neue E-Mail nicht im geöffneten Ordner, hat das Programm sie vielleicht schon einem Projekt, einer Anfrage oder einem Lieferanten zugeordnet oder als Spam einsortiert.
-- Dauert es länger, sagt das eine Meldung. Die Synchronisierung läuft dann im Hintergrund weiter und neue E-Mails erscheinen von selbst in der Ordnerliste. Suchst du gerade, kommen neue Treffer nicht von selbst dazu: Klick später noch einmal auf „Synchronisieren“ oder such neu.
+- Dauert es länger, sagt das eine Meldung. Der Abruf läuft dann im Hintergrund weiter und neue E-Mails erscheinen von selbst in der Ordnerliste. Suchst du gerade, kommen neue Treffer nicht von selbst dazu: Klick später noch einmal auf „E-Mails abrufen“ oder such neu.
 - Klappt es bei einem Postfach nicht, erscheint eine Meldung. Die E-Mails der übrigen Postfächer sind dann trotzdem da. Den Grund sieht ein Admin unter **Einstellungen → E-Mail**.
 
-Auf dem Mail-Server wird dabei nichts gelöscht. Das (i) neben dem Knopf erklärt es noch einmal kurz.
+Auf dem Mail-Server wird dabei nichts gelöscht. Das (i) über der Mail-Liste erklärt es noch einmal kurz.
 
 ## E-Mails suchen
 
 Oben in der Liste (**Kommunikation → E-Mail Center**) ins Suchfeld tippen. Ab 2 Zeichen sucht das Programm auf dem Server, also auch in älteren E-Mails, die in der Liste noch gar nicht geladen sind:
-- „Ordner“ sucht im geöffneten Ordner, „Alle Ordner“ überall – auch im Papierkorb, im Spam und in Gesendet. Ein kleines Schild an jedem Treffer (z. B. „Papierkorb“, „Gesendet“, „Projekt“) zeigt dann, wo die E-Mail liegt.
+- Sobald du ins Suchfeld klickst, steht darunter, wo gesucht wird: im geöffneten Ordner (z. B. „Posteingang“) oder in „Alle Ordner“. Daneben steht die Zahl der Treffer, „25+ Treffer“ heißt: Beim Scrollen kommen weitere.
+- „Alle Ordner“ sucht überall – auch im Papierkorb, im Spam und in Gesendet. Ein kleines Schild an jedem Treffer (z. B. „Papierkorb“, „Gesendet“, „Projekt“) zeigt dann, wo die E-Mail liegt.
 - Durchsucht werden Absender und Empfänger samt Namen, CC, Betreff, der ganze Text mit dem zitierten Verlauf und die Namen der Anhänge. Groß- und Kleinschreibung und Umlaute spielen keine Rolle: „wurth“, „wuerth“ und „Würth“ finden dasselbe. Auch Wortteile zählen: „gel“ findet „Geländer“.
 - Mehrere Wörter („müller geländer“) finden nur E-Mails, in denen alle Wörter vorkommen, egal an welcher Stelle.
-- Treffer stehen einzeln da, die neuesten zuerst; weitere kommen beim Scrollen bzw. mit „Weitere laden“. Findet die Suche im Ordner nichts, bietet sie „In allen Ordnern suchen“ an.
+- Treffer stehen einzeln da, die neuesten zuerst; weitere kommen beim Scrollen bzw. mit „Weitere laden“. Findet die Suche im Ordner nichts, bietet sie „In allen Ordnern suchen“ an, ebenso am Ende der Treffer eines Ordners.
 - Entwürfe durchsucht „Alle Ordner“ nicht. Im Ordner „Entwürfe“ filtert das Suchfeld die Entwürfe direkt.
-- Das (i) neben „Alle Ordner“ erklärt das Ganze noch einmal kurz.
+- Das X im Suchfeld oder die Taste Escape leert die Suche und stellt wieder auf den geöffneten Ordner. Escape im leeren Feld beendet die Suche, dann ist der Filter „Alle“ / „Ungelesen“ / „Gelesen“ wieder da.
+- Das (i) neben der Trefferzahl erklärt das Ganze noch einmal kurz.
 
-Ohne Suchbegriff:
-- „Alle“ / „Ungelesen“ / „Gelesen“ filtert nach Lesestatus.
-- Der Pfeil-Knopf dreht die Reihenfolge (neueste oder älteste zuerst). Während einer Suche sind beide aus, weil Treffer immer nach Datum sortiert sind.
-- „Alle gelesen“ markiert alle ungelesenen im Ordner als gelesen.
+## Liste filtern und sortieren
+
+Unter dem Suchfeld (**Kommunikation → E-Mail Center**), solange du nicht suchst:
+- „Alle“ / „Ungelesen“ / „Gelesen“ filtert nach Lesestatus. Hinter „Ungelesen“ steht, wie viele E-Mails im ganzen Ordner ungelesen sind, dieselbe Zahl wie links neben dem Ordner (ab 1000 „999+“). In „Gesendet“ und „Entwürfe“ gibt es keinen Lesestatus, dort steht der Name des Ordners.
+- Das (i) erklärt den geöffneten Ordner, für wen „gelesen“ gilt und was „E-Mails abrufen“ tut.
+- Menü „…“ → „Alle als gelesen markieren“ markiert alle ungelesenen im ganzen Ordner als gelesen, auch noch nicht geladene, und nur für dich. Im Posteingang bleiben E-Mails aus „Nicht zugeordnet“ dabei ungelesen.
+- Menü „…“ → „Neueste zuerst“ oder „Älteste zuerst“ stellt die Reihenfolge ein. Bei „Älteste zuerst“ steht das über der Liste. Sortiert werden die geladenen E-Mails: Solange beim Scrollen noch weitere kommen, steht dort „Älteste der geladenen E-Mails zuerst“. „Neueste zuerst“ daneben stellt zurück. Suchtreffer stehen immer mit den neuesten zuerst.
 
 ## E-Mail lesen und Anhänge öffnen
 
@@ -144,7 +149,7 @@ Im Menü „…“ einer E-Mail:
 - die Knöpfe zum Einordnen, je nach Ordner: im Spam nur „Kein Spam“; im Newsletter „Kein Newsletter“, „Newsletter bestätigen“ und „Als Spam markieren“; sonst „Als Spam markieren“ (nicht in Gesendet, Entwürfe und Papierkorb). Sind mehrere E-Mails markiert, stehen dieselben Knöpfe in derselben Reihenfolge rechts in der Auswahl, mit der Anzahl dahinter, z. B. „Kein Spam (2)“. Klappt es nur bei einem Teil, sagt das Programm, wie viele nicht verschoben werden konnten,
 - „Absender sperren“: Alle E-Mails dieses Absenders landen ab jetzt im Spam-Ordner, auch die bereits vorhandenen. Gelöscht wird nichts. E-Mails, die einem Projekt, einer Anfrage oder einem Lieferanten zugeordnet sind, bleiben, wo sie sind. Das Programm fragt vorher nach. Wer sich vertan hat: die E-Mail im Spam-Ordner öffnen und „Kein Spam“ wählen. Das holt sie zurück in den Posteingang und hebt die Sperre des Absenders auf.
 
-Mehrere E-Mails markiert man mit Strg- bzw. Cmd-Klick oder Umschalt-Klick; E-Mails lassen sich auch auf einen Ordner links ziehen. In Papierkorb, Spam und Newsletter zeigt die Liste nur die E-Mails der letzten 30 Tage. Ältere werden ausgeblendet, gelöscht wird nichts: Die Suche („Alle Ordner“) findet sie weiter, und aus dem Papierkorb lassen sie sich von dort auch wiederherstellen. Über jedem dieser Ordner steht ein kurzer Hinweis, das (i) daneben erklärt, was im Hintergrund passiert. Spam und Newsletter tauchen in der Glocke und auf der Seite „Benachrichtigungen“ nicht auf; dort stehen nur Posteingang, „Vielleicht Spam“, Projekte, Anfragen und Lieferanten. E-Mails, die zu einem Projekt, einer Anfrage oder einem Lieferanten gehören, kommen nie in den Spam, auch nicht von gesperrten Absendern. „Als Spam markieren“ fehlt bei ihnen deshalb; sind mehrere E-Mails markiert, zählt der Knopf nur die nicht zugeordneten. Spam verschiebt das Programm auch auf dem Mail-Server in den Spam-Ordner, wenn das beim Postfach eingeschaltet ist (siehe [Einstellungen](einstellungen.md)).
+Mehrere E-Mails markiert man mit Strg- bzw. Cmd-Klick oder Umschalt-Klick; E-Mails lassen sich auch auf einen Ordner links ziehen. In Papierkorb, Spam und Newsletter zeigt die Liste nur die E-Mails der letzten 30 Tage. Ältere werden ausgeblendet, gelöscht wird nichts: Die Suche („Alle Ordner“) findet sie weiter, und aus dem Papierkorb lassen sie sich von dort auch wiederherstellen. Das steht auch klein am Ende der Liste; das (i) über der Liste erklärt, was im Hintergrund passiert. Spam und Newsletter tauchen in der Glocke und auf der Seite „Benachrichtigungen“ nicht auf; dort stehen nur Posteingang, „Vielleicht Spam“, Projekte, Anfragen und Lieferanten. E-Mails, die zu einem Projekt, einer Anfrage oder einem Lieferanten gehören, kommen nie in den Spam, auch nicht von gesperrten Absendern. „Als Spam markieren“ fehlt bei ihnen deshalb; sind mehrere E-Mails markiert, zählt der Knopf nur die nicht zugeordneten. Spam verschiebt das Programm auch auf dem Mail-Server in den Spam-Ordner, wenn das beim Postfach eingeschaltet ist (siehe [Einstellungen](einstellungen.md)).
 
 ### „Vielleicht Spam“
 
@@ -152,7 +157,7 @@ Klare Fälle sortiert das Programm selbst in Spam oder Newsletter. Ist es sich b
 
 - **In der Liste** steht das Schild unter der Vorschau. Fährt man mit der Maus darüber, steht dort der Grund.
 - **In der geöffneten E-Mail** steht unter dem Kopf eine gelbe Zeile mit dem Grund, z. B. „Vielleicht Spam: Der Absendername passt nicht zur Adresse.“ Daneben zwei Knöpfe: „Ist Spam“ verschiebt die E-Mail in den Spam-Ordner. „Kein Spam“ nimmt nur den Hinweis weg, die E-Mail bleibt im Posteingang. Gelöscht wird in beiden Fällen nichts. Das (i) erklärt das noch einmal.
-- **Nur diese E-Mails ansehen:** Im Posteingang neben „Alle / Ungelesen / Gelesen“ auf „Vielleicht Spam“ klicken. Über der Liste steht dann „Nur E-Mails mit „Vielleicht Spam““, „Alle E-Mails zeigen“ schaltet zurück. Der Filter steht in der Adresse (`/emails/inbox?verdacht=true`), bleibt also beim Öffnen einer E-Mail und beim Neuladen erhalten. Gibt es nichts zu entscheiden, zeigt die Liste „Keine E-Mails mit „Vielleicht Spam““.
+- **Nur diese E-Mails ansehen:** Im Posteingang über der Liste im Menü „…“ auf „Nur „Vielleicht Spam“ zeigen“ klicken. Über der Liste steht dann „Nur E-Mails mit „Vielleicht Spam““, „Alle E-Mails zeigen“ schaltet zurück. Der Filter steht in der Adresse (`/emails/inbox?verdacht=true`), bleibt also beim Öffnen einer E-Mail und beim Neuladen erhalten. Gibt es nichts zu entscheiden, zeigt die Liste „Keine E-Mails mit „Vielleicht Spam““.
 - **Glocke:** Offene „Vielleicht Spam“-E-Mails meldet die Glocke in einer eigenen Zeile „Vielleicht Spam“. Ein Klick öffnet den Posteingang gleich mit diesem Filter.
 
 Unklare E-Mails kann zusätzlich eine KI prüfen, wenn man das unter **Einstellungen → KI-Funktionen** bei „Unklare E-Mails auf Spam prüfen“ einschaltet (siehe [Einstellungen](einstellungen.md#ki-funktionen-einschalten)). Ohne KI bleiben alle unklaren E-Mails mit Hinweis im Posteingang.

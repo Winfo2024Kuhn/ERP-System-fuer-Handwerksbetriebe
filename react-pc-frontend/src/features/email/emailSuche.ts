@@ -22,6 +22,18 @@ export function suchOrdner(modus: SuchModus, aktiverOrdner: FolderType): string 
     return aktiverOrdner === 'drafts' ? null : aktiverOrdner;
 }
 
+/**
+ * Kurzer Stand neben der Ortswahl („12 Treffer“); leer, wenn es nichts zu sagen gibt. Den Fehler zeigt die Liste.
+ * `serverSuche` ist im Entwürfe-Ordner falsch: Dort filtert die Seite selbst, es gibt keine Mindestlänge.
+ */
+export function suchStatusText({ begriff, serverSuche, aktiv, laedt, fehler, anzahl, hatMehr }: {
+    begriff: string; serverSuche: boolean; aktiv: boolean; laedt: boolean; fehler: boolean; anzahl: number; hatMehr: boolean;
+}): string {
+    if (aktiv) return fehler ? '' : laedt ? 'Suche läuft …' : `${anzahl}${hatMehr ? '+' : ''} Treffer`;
+    const laenge = begriff.trim().length;
+    return serverSuche && laenge > 0 && laenge < SUCHE_MIN_ZEICHEN ? `Mind. ${SUCHE_MIN_ZEICHEN} Zeichen` : '';
+}
+
 /** Adresse einer Trefferseite. `URLSearchParams` maskiert den Begriff, damit er keine Parameter einschleust. */
 export function buildEmailSucheUrl(begriff: string, ordner: string, seite: number, groesse = SUCHE_SEITENGROESSE): string {
     const params = new URLSearchParams({ q: begriff, ordner, page: String(seite), size: String(groesse) });

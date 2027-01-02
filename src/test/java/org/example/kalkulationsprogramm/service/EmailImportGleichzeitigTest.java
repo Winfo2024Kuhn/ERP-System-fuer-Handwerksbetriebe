@@ -16,7 +16,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
-/** Automatischer Abruf und Knopf „Synchronisieren“ dürfen nie gleichzeitig dieselben Postfächer lesen. */
+/** Automatischer Abruf und Knopf „E-Mails abrufen“ dürfen nie gleichzeitig dieselben Postfächer lesen. */
 class EmailImportGleichzeitigTest {
 
     private final PostfachZugangService zugaenge = mock(PostfachZugangService.class);

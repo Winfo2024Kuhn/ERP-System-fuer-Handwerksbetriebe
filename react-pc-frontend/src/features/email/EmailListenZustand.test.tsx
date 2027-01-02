@@ -35,6 +35,24 @@ describe('EmailListeLeer', () => {
     });
 });
 
+describe('Hinweis auf ausgeblendete ältere E-Mails', () => {
+    const HINWEIS = 'Ältere E-Mails sind ausgeblendet.';
+
+    it('steht am Listenende erst, wenn nichts mehr nachzuladen ist', () => {
+        const { rerender } = render(<EmailListenEnde laedtMehr={false} hatMehr onMehr={vi.fn()} hinweis={HINWEIS} />);
+        expect(screen.queryByText(HINWEIS)).toBeNull();
+        rerender(<EmailListenEnde laedtMehr hatMehr={false} onMehr={vi.fn()} hinweis={HINWEIS} />);
+        expect(screen.queryByText(HINWEIS)).toBeNull();
+        rerender(<EmailListenEnde laedtMehr={false} hatMehr={false} onMehr={vi.fn()} hinweis={HINWEIS} />);
+        expect(screen.getByText(HINWEIS)).toBeInTheDocument();
+    });
+
+    it('steht auch im leeren Ordner', () => {
+        render(<EmailListeLeer art="ordner" begriff="" modus="ordner" onAlleOrdner={vi.fn()} hinweis={HINWEIS} />);
+        expect(screen.getByText(HINWEIS)).toBeInTheDocument();
+    });
+});
+
 describe('EmailSuchFehler', () => {
     it('sagt, dass die Suche nicht geklappt hat, und bietet einen neuen Versuch', async () => {
         const user = userEvent.setup();
@@ -70,5 +88,16 @@ describe('EmailListenEnde', () => {
     it('zeigt das Ende der Liste', () => {
         render(<EmailListenEnde laedtMehr={false} hatMehr={false} onMehr={vi.fn()} />);
         expect(screen.getByText('Ende der Liste')).toBeInTheDocument();
+        expect(screen.queryByRole('button')).toBeNull();
+    });
+
+    it('bietet am Ende der Treffer eines Ordners „In allen Ordnern suchen“ an, aber erst am Ende', async () => {
+        const user = userEvent.setup();
+        const onAlleOrdner = vi.fn();
+        const { rerender } = render(<EmailListenEnde laedtMehr={false} hatMehr onMehr={vi.fn()} onAlleOrdner={onAlleOrdner} />);
+        expect(screen.queryByRole('button', { name: 'In allen Ordnern suchen' })).toBeNull();
+        rerender(<EmailListenEnde laedtMehr={false} hatMehr={false} onMehr={vi.fn()} onAlleOrdner={onAlleOrdner} />);
+        await user.click(screen.getByRole('button', { name: 'In allen Ordnern suchen' }));
+        expect(onAlleOrdner).toHaveBeenCalledTimes(1);
     });
 });

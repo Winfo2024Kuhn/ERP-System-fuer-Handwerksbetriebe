@@ -44,8 +44,9 @@ for (const [folder, label] of [['starred', 'Markiert'], ['unassigned', 'Nicht zu
 test('Globale Suchergebnisse bleiben beim Öffnen und Wechseln einer Mail bestehen', async ({ page }) => {
     await prepare(page, true);
     await page.goto('/emails/unassigned');
-    await page.getByRole('button', { name: 'Alle Ordner', exact: true }).click();
     const search = page.getByRole('searchbox', { name: 'E-Mails durchsuchen' });
+    await search.click();
+    await page.getByRole('radio', { name: 'Alle Ordner', exact: true }).click();
     await search.fill('Montage');
     for (const mail of messages) {
         await page.getByText(mail.subject, { exact: true }).first().click();

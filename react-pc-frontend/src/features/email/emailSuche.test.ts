@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EmailItem } from './emailCenterModel';
-import { LEERER_SUCHSTAND, SUCHE_SEITENGROESSE, buildEmailSucheUrl, leseSuchSeite, suchOrdner, suchReducer } from './emailSuche';
+import { LEERER_SUCHSTAND, SUCHE_SEITENGROESSE, buildEmailSucheUrl, leseSuchSeite, suchOrdner, suchReducer, suchStatusText } from './emailSuche';
 
 const mail = (id: number, extra: Partial<EmailItem> = {}): EmailItem => ({
     id, type: 'EMAIL', direction: 'IN', subject: `Angebot ${id}`, fromAddress: 'max@example.com', ...extra,
@@ -93,5 +93,21 @@ describe('suchReducer', () => {
     it('ändert Treffer gezielt, z. B. nach dem Löschen', () => {
         const ohneEins = suchReducer(geladen, { typ: 'aendern', aendern: liste => liste.filter(e => e.id !== 1) });
         expect(ohneEins.eintraege.map(e => e.id)).toEqual([2]);
+    });
+});
+
+describe('suchStatusText', () => {
+    const basis = { begriff: 'geländer', serverSuche: true, aktiv: true, laedt: false, fehler: false, anzahl: 12, hatMehr: false };
+
+    it.each([
+        ['Laden', { laedt: true }, 'Suche läuft …'],
+        ['Treffer', {}, '12 Treffer'],
+        ['weitere Seiten', { anzahl: 50, hatMehr: true }, '50+ Treffer'],
+        ['Fehler (den zeigt die Liste)', { fehler: true }, ''],
+        ['ein Zeichen', { aktiv: false, begriff: ' m ' }, 'Mind. 2 Zeichen'],
+        ['kein Begriff', { aktiv: false, begriff: '  ' }, ''],
+        ['Entwürfe, dort filtert die Seite selbst', { aktiv: false, begriff: 'm', serverSuche: false }, ''],
+    ])('%s', (_fall, teil, text) => {
+        expect(suchStatusText({ ...basis, ...teil })).toBe(text);
     });
 });

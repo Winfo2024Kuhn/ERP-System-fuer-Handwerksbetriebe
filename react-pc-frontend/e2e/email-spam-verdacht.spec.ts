@@ -119,7 +119,8 @@ test('Posteingang: Filter „Vielleicht Spam“ einschalten, „Ist Spam“ legt
     await page.goto('/emails/inbox');
     await expect(zeile(page, 'Anfrage Geländer')).toBeVisible();
 
-    const filter = page.getByRole('button', { name: 'Nur „Vielleicht Spam“ zeigen' });
+    await page.getByRole('button', { name: 'Mehr', exact: true }).click();
+    const filter = page.getByRole('menuitem', { name: 'Nur „Vielleicht Spam“ zeigen' });
     await designPruefung(page, info, 'email-posteingang-verdacht-filter', { primaerAktion: filter });
     await filter.click();
     await expect(page).toHaveURL(/\/emails\/inbox\?verdacht=true$/);
