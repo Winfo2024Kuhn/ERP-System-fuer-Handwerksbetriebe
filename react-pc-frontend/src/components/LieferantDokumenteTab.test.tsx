@@ -1,14 +1,15 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { eintrag } from '../features/lieferanten/dokumente/hochladen/hochladenTestdaten';
 import LieferantDokumenteTab from './LieferantDokumenteTab';
 import { POSITIONSSUCHE_FEHLER_TEXT } from '../features/lieferanten/dokumente/usePositionssuche';
 import { ToastProvider } from './ui/toast';
 import { ConfirmProvider } from './ui/confirm-dialog';
 import type { LieferantDokument, LieferantDokumentTyp } from '../types';
 
-// useOptionalAuth: der eingebettete Import-Dialog fragt über useKiFunktionAktiv(), ob die KI an ist (ohne Rahmen: an).
+// useOptionalAuth: das Fenster „Dokument hochladen“ fragt über useKiFunktionAktiv(), ob die KI an ist (ohne Rahmen: an).
 const auth = vi.hoisted(() => ({ isAdmin: false }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ isAdmin: auth.isAdmin }), useOptionalAuth: () => null }));
 vi.mock('./ui/PdfCanvasViewer', () => ({
@@ -509,5 +510,30 @@ describe('LieferantDokumenteTab – Stift „Bearbeiten“ und Zuordnung auf der
         await user.click(screen.getByRole('button', { name: 'Lieferschein LS-20 bearbeiten' }));
 
         expect(await screen.findByRole('dialog', { name: 'Dokument bearbeiten' })).toBeInTheDocument();
+    });
+});
+
+describe('LieferantDokumenteTab – Dokument hochladen', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('eine gespeicherte Rechnung steht in der Liste, das Fenster bleibt für den Rest der Sammel-PDF offen', async () => {
+        vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:http://localhost/datei');
+        vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+        let stand = DOKUMENTE;
+        globalThis.fetch = vi.fn(async (url: string) => {
+            if (url.endsWith('/analyze')) return antwort([eintrag({ dokumentNummer: 'ER-1' }, btoa('a'), '1'), eintrag({ dokumentNummer: 'ER-2' }, btoa('b'), '2')]);
+            if (url.endsWith('/import')) { stand = [dokument(9, 'RECHNUNG', 'ER-1'), ...DOKUMENTE]; return antwort(stand[0]); }
+            return antwort(url.endsWith('/dokumente') ? stand : []);
+        }) as unknown as typeof fetch;
+        // Bei offenen Rechnungen sperrt das Fenster den Seitenwechsel, das braucht den Router der App.
+        const router = createMemoryRouter([{ path: '*', element: <ToastProvider><ConfirmProvider><LieferantDokumenteTab lieferantId={LIEFERANT_ID} lieferantName="Musterstahl GmbH" dokumente={DOKUMENTE} /></ConfirmProvider></ToastProvider> }]);
+        render(<RouterProvider router={router} />);
+        await userEvent.click(screen.getByRole('button', { name: 'Dokument hochladen' }));
+        const fenster = screen.getByRole('dialog', { name: 'Dokument hochladen' });
+        fireEvent.change(within(fenster).getByLabelText('Dokumentdatei'), { target: { files: [new File(['%PDF'], 'sammel.pdf', { type: 'application/pdf' })] } });
+        fireEvent.click(await within(fenster).findByRole('button', { name: 'Speichern & nächste' }));
+        expect(await within(fenster).findByText('Rechnung 2 von 2')).toBeInTheDocument();
+        await waitFor(() => expect(sichtbareNummern()).toContain('ER-1'));
+        expect(within(fenster).getByLabelText('Rechnungsnummer')).toHaveValue('ER-2');
     });
 });

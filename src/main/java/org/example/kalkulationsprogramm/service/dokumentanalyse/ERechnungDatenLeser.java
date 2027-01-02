@@ -32,7 +32,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Liest die Kopfdaten aus E-Rechnungen (ZUGFeRD-PDF und reine XML), zum Speichern und für die Vorschau.
- * Gibt die Datei keine Rechnungsdaten her, kommt {@code null} – dann liest die KI.
+ * Gibt die Datei keine Rechnungsdaten her, kommt {@code null} – dann liest die KI. Gelesen wird immer in ein loses
+ * Ergebnis: Dokument und vorhandene Geschäftsdaten ändert erst {@link BelegPartnerAbgleich#bindeAnDokument}.
  */
 @Slf4j
 @Component
@@ -59,18 +60,7 @@ public class ERechnungDatenLeser {
             log.info("ZUGFeRD-Daten gefunden für Dokument {}: Nr={}, Betrag={}",
                     dokumentFuerLog(dokument), zugferd.getRechnungsnummer(), zugferd.getBetrag());
 
-            // Existierendes Geschaeftsdokument wiederverwenden oder neues erstellen
-            LieferantGeschaeftsdokument gd = null;
-            if (dokument != null) {
-                gd = dokument.getGeschaeftsdaten();
-            }
-
-            if (gd == null) {
-                gd = new LieferantGeschaeftsdokument();
-                if (dokument != null) {
-                    gd.setDokument(dokument);
-                }
-            }
+            LieferantGeschaeftsdokument gd = new LieferantGeschaeftsdokument();
             gd.setDokumentNummer(zugferd.getRechnungsnummer());
             gd.setDokumentDatum(zugferd.getRechnungsdatum());
             gd.setBetragBrutto(zugferd.getBetrag());
@@ -121,13 +111,7 @@ public class ERechnungDatenLeser {
                     default -> null;
                 };
                 if (typ != null) {
-                    // Setze detectedTyp auf dem Geschäftsdokument (transient)
                     gd.setDetectedTyp(typ);
-                    // Überschreibe auch SONSTIG (Default-Typ) mit erkanntem Typ
-                    if (dokument != null && (dokument.getTyp() == null
-                            || dokument.getTyp() == LieferantDokumentTyp.SONSTIG)) {
-                        dokument.setTyp(typ);
-                    }
                 }
             }
 
@@ -167,17 +151,7 @@ public class ERechnungDatenLeser {
 
             log.info("XML-Rechnung gefunden für Dokument {}", dokumentFuerLog(dokument));
 
-            // Existierendes Geschaeftsdokument wiederverwenden oder neues erstellen
-            LieferantGeschaeftsdokument gd = null;
-            if (dokument != null) {
-                gd = dokument.getGeschaeftsdaten();
-            }
-            if (gd == null) {
-                gd = new LieferantGeschaeftsdokument();
-                if (dokument != null) {
-                    gd.setDokument(dokument);
-                }
-            }
+            LieferantGeschaeftsdokument gd = new LieferantGeschaeftsdokument();
             gd.setAiConfidence(1.0); // Strukturierte Daten
             gd.setDatenquelle("XML");
             gd.setVerifiziert(true); // wie beim ZUGFeRD-PDF: strukturiert gelesen, nicht geschätzt
@@ -244,10 +218,6 @@ public class ERechnungDatenLeser {
                 xmlTyp = LieferantDokumentTyp.GUTSCHRIFT;
             }
             gd.setDetectedTyp(xmlTyp);
-            if (dokument != null && (dokument.getTyp() == null
-                    || dokument.getTyp() == LieferantDokumentTyp.SONSTIG)) {
-                dokument.setTyp(xmlTyp);
-            }
 
             // Taugt die XML ueberhaupt? Wenn nicht, faellt die Analyse gleich auf die
             // KI zurueck - dann darf hier auch kein Preis geschrieben werden, sonst

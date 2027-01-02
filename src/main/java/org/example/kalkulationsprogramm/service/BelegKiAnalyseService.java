@@ -38,7 +38,8 @@ import java.nio.file.Path;
  * scannt währenddessen schon den nächsten Beleg — diese Methode darf den
  * Upload-Request nicht blockieren.
  *
- * <p>Während die KI das Bild liest, ist der Beleg nicht gesperrt. Speichert in dieser Zeit ein Mensch, gilt sein
+ * <p>Gelesen wird nur, was noch niemand geprüft, verworfen oder am PC gespeichert hat. Während die KI das Bild liest,
+ * ist der Beleg nicht gesperrt. Speichert in dieser Zeit ein Mensch, gilt sein
  * Stand: Die gelesenen Werte verfallen, und der Beleg ist sofort von Hand ausfüllbar ({@link #beendeLesen}).
  * Beim anschließenden Konto-Vorschlag kann die Zeile schon gesperrt sein: Eine Abfrage auf die Beleg-Tabelle schreibt
  * die offenen Änderungen vorher weg. Wer dann speichert, wartet bis zum Ende der Transaktion.
@@ -50,6 +51,10 @@ public class BelegKiAnalyseService {
 
     private static final String NICHT_GESPEICHERT = "Die gelesenen Werte wurden nicht übernommen, meist weil der Beleg "
             + "gleichzeitig geändert wurde. Bitte trage Fehlendes von Hand ein.";
+
+    /** Auch ohne eingerichtete KI; technische Gründe stehen nur im Log. */
+    private static final String NICHT_AUSGELESEN =
+            "Der Beleg ließ sich nicht automatisch auslesen. Bitte trage die Angaben von Hand ein.";
 
     private final BelegRepository belegRepository;
     private final LieferantenRepository lieferantenRepository;
@@ -104,6 +109,14 @@ public class BelegKiAnalyseService {
             log.warn("KI-Analyse: Beleg {} nicht gefunden", belegId);
             return;
         }
+        if (beleg.getKiAnalyseStatus() == null || !beleg.getKiAnalyseStatus().istOffen()) {
+            return; // schon gelesen, oder ein Mensch hat am PC gespeichert
+        }
+        if (beleg.getStatus() != BelegStatus.NEU) {
+            beleg.setKiAnalyseStatus(BelegKiAnalyseStatus.DONE);
+            belegRepository.save(beleg);
+            return;
+        }
         beleg.setKiAnalyseStatus(BelegKiAnalyseStatus.LAEUFT);
         belegRepository.save(beleg);
 
@@ -111,7 +124,7 @@ public class BelegKiAnalyseService {
             Path datei = Path.of(uploadPath, "belege", beleg.getGespeicherterDateiname());
             var ergebnis = dokumentVorschau.analyzeFile(datei, beleg.getOriginalDateiname());
             if (ergebnis == null) {
-                schliesseOhneLesungAb(beleg, "KI-Analyse lieferte kein Ergebnis");
+                schliesseOhneLesungAb(beleg);
                 return;
             }
             uebernehmeLesung(beleg, ergebnis);
@@ -141,9 +154,9 @@ public class BelegKiAnalyseService {
         } catch (OptimisticLockingFailureException e) {
             throw e; // Ein Mensch hat gespeichert; in dieser Transaktion geht nichts mehr.
         } catch (Exception e) {
-            log.error("KI-Analyse fuer Beleg {} fehlgeschlagen: {}", belegId, e.getMessage(), e);
-            String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-            schliesseOhneLesungAb(beleg, msg.length() > 1000 ? msg.substring(0, 1000) : msg);
+            // Nur die Fehlerart: Die Meldung kann Pfad und Dateinamen nennen.
+            log.error("KI-Analyse fuer Beleg {} fehlgeschlagen: {}", belegId, e.getClass().getSimpleName());
+            schliesseOhneLesungAb(beleg);
         }
     }
 
@@ -205,9 +218,9 @@ public class BelegKiAnalyseService {
      * Die KI ist abgeschaltet oder gescheitert. Das Bild bleibt. Steht die Art trotzdem fest (mitgeschickt oder die
      * einzige erlaubte), geht der Beleg mit bekanntem Lieferanten normal weiter.
      */
-    private void schliesseOhneLesungAb(Beleg beleg, String fehler) {
+    private void schliesseOhneLesungAb(Beleg beleg) {
         beleg.setKiAnalyseStatus(BelegKiAnalyseStatus.FAILED);
-        beleg.setKiFehlerText(fehler);
+        beleg.setKiFehlerText(NICHT_AUSGELESEN);
         LieferantDokumentTyp vorher = beleg.getDokumentTyp();
         Entscheidung entscheidung = scanAnnahme.entscheide(beleg, null);
         if (entscheidung == Entscheidung.NICHT_ERLAUBT) {

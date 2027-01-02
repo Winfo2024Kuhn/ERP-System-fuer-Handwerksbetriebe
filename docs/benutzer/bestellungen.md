@@ -49,6 +49,19 @@ Ein Klick auf **„2 Belege, 4 Artikel“** klappt die Bestellung auf. Steht dor
 - Die Artikel des wichtigsten Belegs stehen gleich da: Bezeichnung, Artikelnummer, Menge, Einzelpreis und Gesamtpreis, dazu Werkstoff und Charge, wenn sie bekannt sind. Bei den anderen Belegen klappst du sie mit „4 Artikel“ auf.
 - Zuerst stehen fünf Artikel da, „Alle 40 anzeigen“ holt den Rest.
 
+## Rechnung zu einer Bestellung hochladen
+
+Kam die Rechnung auf Papier oder als Datei, klick an der Bestellung auf die drei Punkte und dann auf **„Rechnung hochladen“**. Den Knopf gibt es auch im Fenster „Rechnung suchen“, wenn vom Lieferanten noch keine da ist.
+
+1. Datei wählen oder ins Fenster ziehen (PDF, XML, JPG oder PNG, bis 25 MB).
+2. Links siehst du die Rechnung, rechts die gelesenen Angaben. Lieferant und Bestellnummer stehen schon fest. Nennt die Rechnung eine andere Bestellnummer, steht das unter dem Feld.
+3. Liest die KI zum Beispiel 119 €, auf der Rechnung stehen aber 191 €: Betrag korrigieren.
+4. „Speichern“. Die Rechnung hängt danach an der Bestellung. Vorher ist nichts gespeichert.
+
+Danach liest das Programm im Hintergrund noch die Positionen, damit Artikelpreise und weitere Lieferscheine zugeordnet werden. Deine gespeicherten Angaben ändern sich dabei nicht.
+
+Wie das ohne KI geht und was bei mehreren Rechnungen in einer PDF passiert, steht unter [Lieferanten](lieferanten.md#beleg-von-hand-hochladen).
+
 ## Gefundene Rechnung zuordnen
 
 Findet das Programm eine passende Rechnung, steht ihre Nummer neben dem Knopf „Zuordnen“, ein Klick darauf öffnet sie. „passt sicher“ heißt: Es gibt nur diese eine und sie passt gut. Bei „bitte prüfen“ schau sie dir vorher an. Was übereinstimmt, siehst du, wenn du die Bestellung aufklappst. Mit „Zuordnen“ gehört sie zur Bestellung. Passt es doch nicht, hängst du sie über die drei Punkte wieder ab.

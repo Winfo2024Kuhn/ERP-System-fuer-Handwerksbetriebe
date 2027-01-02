@@ -62,7 +62,7 @@ function Hinweis({ art, originalXmlUrl, dateiname, belegName, knopf = 'symbol', 
     );
 }
 
-/** Kennzeichen und Erklärung an der Vorschau einer XML im Import-Dialog. Gespeichert ist dort noch nichts, darum ohne Download. */
+/** Kennzeichen und Erklärung an der Vorschau einer XML beim Hochladen. Gespeichert ist dort noch nichts, darum ohne Download. */
 export function ERechnungVorschauHinweis({ className }: { className?: string }) {
     return (
         <div data-erechnung="vorschau" className={cn('flex items-center', className)}>

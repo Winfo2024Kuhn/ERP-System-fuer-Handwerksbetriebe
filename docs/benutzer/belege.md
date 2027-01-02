@@ -15,6 +15,12 @@ Unter **Finanzen & Controlling → Belege** landet alles Gescannte und Hochgelad
 
 Rechnungen und Gutschriften stehen erst nach der Prüfung bei den Rechnungen. Lieferscheine, Angebote und Auftragsbestätigungen erscheinen sofort unter Bestellungen, sobald der Lieferant bekannt ist.
 
+## Beleg hochladen
+
+Oben rechts „Beleg hochladen“, dann ein Foto oder PDF wählen oder ins Fenster ziehen. Links siehst du den Beleg, rechts erscheinen die Angaben, sobald die KI sie gelesen hat. Willst du nicht warten, klick auf „Angaben selbst eintragen“. Ist die KI aus, trägst du sie von Hand ein. Prüfen und speichern geht wie unten beschrieben.
+
+Der Beleg ist schon nach dem Hochladen abgelegt. Machst du das Fenster vorher zu, liegt er unter „Noch zu prüfen“, ein bar bezahlter in der [Kasse](kasse.md). Steht da „Der Beleg wurde nicht angenommen“, darfst du diese Art von Papier nicht hochladen. Die Datei bleibt im Protokoll.
+
 ## Der Reihe nach prüfen
 
 Der Reiter „Noch zu prüfen“ zeigt zwei Gruppen: „Rechnungen von Lieferanten“ und „Kassenbons und Quittungen“. An jeder Zeile steht, wo der Beleg danach liegt. „Der Reihe nach prüfen“ öffnet den ersten, ein Klick auf eine Zeile genau diesen.

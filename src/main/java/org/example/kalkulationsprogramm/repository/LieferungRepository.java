@@ -73,6 +73,16 @@ public interface LieferungRepository extends Repository<LieferantDokument, Long>
     @Query("SELECT d FROM LieferantDokument d WHERE d.id IN :ids ORDER BY d.id")
     List<LieferantDokument> sperreAlle(@Param("ids") Collection<Long> ids);
 
+    /**
+     * Wie {@link #sperreAlle}, liest aber nur die ID. Für einen Beleg, der in dieser Transaktion schon geladen ist:
+     * Hat ihn inzwischen jemand geändert, bräche {@link #sperreAlle} wegen der Versionsnummer ab. Danach mit
+     * {@code refresh} neu laden.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "5000"))
+    @Query("SELECT d.id FROM LieferantDokument d WHERE d.id = :id")
+    Optional<Long> sperreGeladenes(@Param("id") Long id);
+
     /** Unmittelbar verknüpfte, nicht ausgeblendete Dokumente einer Art, egal in welcher Richtung; älteste zuerst. */
     @Query("SELECT n FROM LieferantDokument n LEFT JOIN FETCH n.geschaeftsdaten "
             + "WHERE n.typ = :typ AND n.ausgeblendet = false AND n.id <> :id "

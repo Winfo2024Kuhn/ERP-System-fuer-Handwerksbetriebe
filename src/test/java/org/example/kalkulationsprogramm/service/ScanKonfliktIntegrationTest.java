@@ -4,12 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import java.math.BigDecimal;
 import java.util.function.Consumer;
 import org.example.kalkulationsprogramm.domain.Beleg;
+import org.example.kalkulationsprogramm.domain.BelegKiAnalyseStatus;
 import org.example.kalkulationsprogramm.domain.BelegStatus;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.dto.BelegDto;
@@ -74,6 +76,42 @@ class ScanKonfliktIntegrationTest extends ScanAblaufTestBasis {
         assertThat(abfrage.scan(max, id).stand()).isEqualTo(ScanStand.GEPRUEFT);
         assertThat(gespeicherterBeleg(id)).returns("BUERO-7", Beleg::getBelegNummer)
                 .returns(BelegStatus.VALIDIERT, Beleg::getStatus);
+    }
+
+    /** Das Büro hat gespeichert, also wartet niemand mehr auf die KI: kein Fehlertext, nichts Gelesenes. */
+    @Test
+    void speichernWaehrendDesLesensBeendetEsOhneFehlertext() throws Exception {
+        Long id = gelesenWaehrendDasBueroSpeichert(req -> req.setBetragBrutto(new BigDecimal("191.00")));
+
+        assertThat(gespeicherterBeleg(id)).returns(BelegKiAnalyseStatus.DONE, Beleg::getKiAnalyseStatus)
+                .returns(null, Beleg::getKiFehlerText).returns(null, Beleg::getBelegNummer)
+                .satisfies(b -> assertThat(b.getBetragBrutto()).isEqualByComparingTo("191.00"));
+    }
+
+    @Test
+    void speichernVorDemLesen_dieKiLiestNichtMehr() throws Exception {
+        Long id = upload.hochladen(max, foto("vorher"), null, null).id();
+        speichern(id, req -> req.setBetragBrutto(new BigDecimal("191.00")));
+        assertThat(gespeicherterBeleg(id).getKiAnalyseStatus()).isEqualTo(BelegKiAnalyseStatus.DONE);
+
+        hintergrund();
+
+        verify(vorschauSpy, never()).analyzeFile(any(), anyString());
+        assertThat(gespeicherterBeleg(id)).returns(BelegKiAnalyseStatus.DONE, Beleg::getKiAnalyseStatus)
+                .returns(null, Beleg::getKiFehlerText)
+                .satisfies(b -> assertThat(b.getBetragBrutto()).isEqualByComparingTo("191.00"));
+    }
+
+    @Test
+    void verworfenVorDemLesen_bleibtUngelesen() throws Exception {
+        Long id = upload.hochladen(max, foto("verworfen"), null, null).id();
+        bearbeitung.verwerfen(id, "Fehlscan", null);
+
+        hintergrund();
+
+        verify(vorschauSpy, never()).analyzeFile(any(), anyString());
+        assertThat(gespeicherterBeleg(id)).returns(BelegKiAnalyseStatus.DONE, Beleg::getKiAnalyseStatus)
+                .returns(BelegStatus.VERWORFEN, Beleg::getStatus);
     }
 
     @Test

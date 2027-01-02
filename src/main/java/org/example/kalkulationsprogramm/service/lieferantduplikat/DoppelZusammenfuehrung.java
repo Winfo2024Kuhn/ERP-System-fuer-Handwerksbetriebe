@@ -37,10 +37,10 @@ import lombok.RequiredArgsConstructor;
  * ({@link #fuehreZusammen}). Genutzt vom Aufräumlauf beim Start ({@code LieferantDokumentDuplikatService})
  * und beim Löschen von Belegen mit gleicher Nummer ({@link NummernDoppelBereinigung}).
  *
- * <p>Von Hand Gepflegtes geht nicht verloren: Ist genau ein Beleg bezahlt, freigegeben, als
- * Lagerbestellung markiert, zugeordnet, reklamiert, aus einem Scan entstanden oder als Werkstoffzeugnis von Hand
- * aufgeteilt oder zugeordnet, bleibt dieser. Sind es mehrere, bleibt die ganze Gruppe unangetastet und jemand muss
- * sie von Hand prüfen. Von Hand zu einem Zeugnis gewählte Positionen zeigen danach auf den bleibenden Beleg. Eine
+ * <p>Von Hand Gepflegtes geht nicht verloren: Ist genau ein Beleg von Hand geprüft
+ * ({@code LieferantGeschaeftsdokument.istVonHandGeprueft()}), bezahlt, freigegeben, als Lagerbestellung markiert,
+ * zugeordnet, reklamiert, aus einem Scan entstanden oder als Werkstoffzeugnis von Hand aufgeteilt oder zugeordnet,
+ * bleibt dieser. Sind es mehrere, bleibt die ganze Gruppe unangetastet und jemand muss sie von Hand prüfen. Von Hand zu einem Zeugnis gewählte Positionen zeigen danach auf den bleibenden Beleg. Eine
  * Wareneingangskontrolle vom Handy zieht zum bleibenden Lieferschein um; sind mehrere kontrolliert, gilt
  * dasselbe wie bei mehreren gepflegten.
  */
@@ -186,7 +186,8 @@ public class DoppelZusammenfuehrung {
 
     private boolean istVonHandGepflegt(LieferantDokument dokument) {
         LieferantGeschaeftsdokument gd = dokument.getGeschaeftsdaten();
-        boolean gdGepflegt = gd != null && (Boolean.TRUE.equals(gd.getBezahlt())
+        boolean gdGepflegt = gd != null && (gd.istVonHandGeprueft()
+                || Boolean.TRUE.equals(gd.getBezahlt())
                 || Boolean.TRUE.equals(gd.getGenehmigt())
                 || Boolean.TRUE.equals(gd.getLagerbestellung()));
         return gdGepflegt

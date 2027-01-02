@@ -10,7 +10,7 @@ Dieses Dokument beschreibt, wie Unterlagen von Lieferanten ins Programm kommen �
 
 | Ort im Programm | Was man dort tut |
 |---|---|
-| **Vorlagen & Stammdaten › Kontakte › Lieferanten** → Lieferant öffnen → Reiter **„Dokumente“** | Alle Dokumente eines Lieferanten ansehen, suchen („Intelligente Suche“), bearbeiten, Knopf **„Dokument importieren“** |
+| **Vorlagen & Stammdaten › Kontakte › Lieferanten** → Lieferant öffnen → Reiter **„Dokumente“** | Alle Dokumente eines Lieferanten ansehen, suchen („Intelligente Suche“), bearbeiten, Knopf **„Dokument hochladen“** |
 | **Projektmanagement › Einkauf › Bestellungen** | Dokumente als Kette (Angebot → AB → Lieferschein → Rechnung), Rechnung Projekten zuordnen – siehe [BESTELLWESEN.md](BESTELLWESEN.md) |
 | **Finanzen & Controlling › Buchhaltung › Offene Posten** → Reiter **„Eingangsrechnungen“** | Rechnungen genehmigen (Spalte „Genehmigt“) und als bezahlt abhaken |
 | **Projektmanagement › Dokumente** → Reiter „Eingang“ und **Finanzen & Controlling › Buchhaltung › Rechnungen** | Übersichten über alle Dokumente bzw. Rechnungen |
@@ -19,7 +19,7 @@ Dieses Dokument beschreibt, wie Unterlagen von Lieferanten ins Programm kommen �
 ### So geht's (Kurzfassung)
 
 1. **Dokumente kommen meist von selbst:** Schickt ein Lieferant eine E-Mail mit PDF- oder XML-Anhang, legt das Programm daraus ein Dokument beim Lieferanten an und liest es aus. Voraussetzung: Die E-Mail ist dem Lieferanten zugeordnet (siehe [email-system-refactoring.md](email-system-refactoring.md)).
-2. **Papier oder Datei von Hand:** Lieferant öffnen → Reiter „Dokumente“ → **„Dokument importieren“** → Datei wählen → Daten prüfen und speichern. E-Rechnungen werden automatisch gelesen; bei anderen Dokumenten liest die KI (wenn eingerichtet) oder man trägt die Angaben selbst ein.
+2. **Papier oder Datei von Hand:** Lieferant öffnen → Reiter „Dokumente“ → **„Dokument hochladen“** → Datei wählen → Angaben neben der Datei prüfen und speichern. Dasselbe Fenster öffnet sich bei **Bestellungen** („Rechnung hochladen“) und **Belege** („Beleg hochladen“). E-Rechnungen werden automatisch gelesen; bei anderen Dokumenten liest die KI (wenn eingerichtet) oder man trägt die Angaben selbst ein.
 3. **Prüfen:** Steht bei einem Dokument **„Manuelle Prüfung erforderlich“**, fehlen Angaben – Dokument öffnen und ergänzen.
 4. **Genehmigen und bezahlen:** Unter Offene Posten › Eingangsrechnungen setzt jemand mit dem Recht „Rechnungen genehmigen“ den Haken bei „Genehmigt“. Ist die Rechnung bezahlt, Haken bei „Bezahlt“ setzen.
 5. **Kosten zuordnen:** Unter Einkauf › Bestellungen › „Rechnung zuordnen“ mit „Projekten zuordnen“ auf Projekte oder Kostenstellen verteilen.
@@ -154,7 +154,7 @@ Ergänzend erkennt das Programm den Dokumenttyp aus dem Nummern-Präfix (z. B. R
 
 ### 3.3 Ohne KI
 
-Die KI ist optional. Ohne eingerichteten KI-Schlüssel werden E-Rechnungen (ZUGFeRD, XRechnung) weiterhin vollständig gelesen; alle anderen Dokumente bekommen `datenquelle = "AI_FAILED"` und den Hinweis „Manuelle Prüfung erforderlich“. Im Import-Fenster steht dann: „E-Rechnungen werden automatisch gelesen, bei allen anderen Dokumenten tragen Sie die Angaben von Hand ein.“ Im Fenster „Projekten zuordnen“ ist der Knopf „Positionen auslesen“ gesperrt.
+Die KI ist optional. Ohne eingerichteten KI-Schlüssel werden E-Rechnungen (ZUGFeRD, XRechnung) weiterhin vollständig gelesen; alle anderen Dokumente bekommen `datenquelle = "AI_FAILED"` und den Hinweis „Manuelle Prüfung erforderlich“. Das Fenster „Dokument hochladen“ öffnet sich trotzdem mit der Datei neben den Angaben. Ein Hinweis sagt, dass die KI aus ist und die Angaben von Hand einzutragen sind. Im Fenster „Projekten zuordnen“ ist der Knopf „Positionen auslesen“ gesperrt.
 
 ### 3.4 Was die KI ausliest
 
@@ -429,7 +429,7 @@ Beim Start läuft der Abgleich einmal je Programmversion über den Bestand (`Lie
 - **Wann gesucht wird:** nach jedem Einordnen, nach dem Zusammenführen von Doppeln, wenn der Beleg dabei ein neues PDF bekommt, und nach dem Neu-Verknüpfen von Hand (`/relink-all`, `/lieferant/{id}/relink`) für alle E-Rechnungen des Lieferanten. Alles läuft nacheinander in einem eigenen Hintergrund-Thread (`textbezugExecutor`); das Ergebnis steht deshalb erst etwas später da und ist in der gemeldeten Zahl `neuVerknuepft` nicht enthalten. Wird das Programm vorher beendet, verfällt der Rest – dann noch einmal von Hand neu verknüpfen.
 - **Altbestand:** `TextbezugNachlaufRunner` holt die Suche einmal beim Start für alle E-Rechnungen ohne Bestell- und Referenznummer nach (Merker `lieferant.textbezug.nachlauf.fertig`). Im Log stehen nur Zahlen (zugeordnet, offen, ohne Datei, nicht lesbar, Fehler) und IDs. Nach einem technischen Fehler oder wenn kein einziges gesuchtes PDF da war (Upload-Ordner fehlt), läuft er beim nächsten Start noch einmal; einzelne fehlende oder defekte PDFs lösen das nicht aus.
 - **Grenzen:**
-  - ZUGFeRD-PDFs, die vor dieser Änderung über „Dokument importieren“ kamen, haben keine `datenquelle` und werden nicht durchsucht. „Neu auslesen“ trägt sie nach, ersetzt dabei aber die gespeicherten Rechnungsdaten durch die aus der Datei.
+  - ZUGFeRD-PDFs, die vor dieser Änderung über „Dokument importieren“ (heute „Dokument hochladen“) kamen, haben keine `datenquelle` und werden nicht durchsucht. „Neu auslesen“ trägt sie nach, ersetzt dabei aber die gespeicherten Rechnungsdaten durch die aus der Datei, solange sie niemand von Hand geprüft hat.
   - Eine Nummer wie „26-07-1234“ gilt als Datum mit Rest und wird nicht gesucht.
   - Tabellen, in denen mehrere Beschriftungen über mehreren Zahlen stehen („Kunden-Nr.  Auftrags-Nr.“), sind für kurze reine Zahlen nicht eindeutig: kein Treffer.
   - In einer Aufzählung mit Schrägstrich zählen nur gleich lange Zahlen ab fünf Ziffern; „70001/02“ ist eine einzige Nummer.
@@ -462,8 +462,8 @@ In Offene Posten › Eingangsrechnungen zeigen die Spalten „Fällig“, „Sko
 | `PUT` | `/{dokumentId}` | Typ und Geschäftsdaten ändern (inkl. bezahlt/Skonto; nicht Genehmigung). Braucht die Bearbeitungssperre, sonst 409; bei freigegebenen Rechnungen siehe 6.3. Ein am Handy kontrollierter Lieferschein behält seinen Typ (409 mit `message`). `null` = unverändert; mit `geschaeftsdaten.zahlungsangabenVollstaendig: true` (Dialog „Dokument bearbeiten“) löschen `null`/leerer Text die Zahlungsangaben (Zahlungsziel, Netto-/Skonto-Tage, Skonto-Prozent, Zahlungsart, Bezahlt am, tatsächlich gezahlt, mit Skonto, MwSt-Satz). |
 | `DELETE` | `/{dokumentId}` | Dokument löschen (nur Admin). Rechnungen und Gutschriften sind aus GoBD-Gründen gesperrt (422) – vorher den Typ auf „Sonstiges“ ändern. Am Handy kontrollierte Lieferscheine ebenso (422), sie lassen sich nur ausblenden. |
 | `GET` | `/{dokumentId}/download` | Dokument herunterladen |
-| `POST` | `/{dokumentId}/reanalyze` | Ein Dokument neu auslesen (freigegebene Rechnung: siehe 6.3) |
-| `POST` | `/lieferant/{lieferantId}/reanalyze` | Alle Dokumente eines Lieferanten neu auslesen (Admin) |
+| `POST` | `/{dokumentId}/reanalyze` | Ein Dokument neu auslesen (freigegebene Rechnung: siehe 6.3; von Hand geprüft: nur die Positionen) |
+| `POST` | `/lieferant/{lieferantId}/reanalyze` | Alle Dokumente eines Lieferanten neu auslesen (Admin); von Hand geprüfte behalten ihre Angaben |
 | `POST` | `/relink-all` | Dokumentenketten aller Lieferanten neu abgleichen (Admin) |
 | `POST` | `/lieferant/{lieferantId}/relink` | Dokumentenketten eines Lieferanten neu abgleichen (Admin) |
 | `POST` | `/process-assigned-emails` | Anhänge aller Lieferanten-E-Mails verarbeiten (Admin) |
@@ -471,14 +471,22 @@ In Offene Posten › Eingangsrechnungen zeigen die Spalten „Fällig“, „Sko
 | `POST` | `/lieferant/{lieferantId}/process-emails` | Anhänge der E-Mails eines Lieferanten verarbeiten (Admin) |
 | `GET` / `DELETE` | `/duplicates` | Doppelte Dokumente ansehen / löschen: gleicher Lieferant, gleiche Dokumentart, gleiche Nummer. Geänderte Fassungen von Angeboten und Auftragsbestätigungen bleiben. Ein von Hand gepflegtes Dokument bleibt, bei mehreren gepflegten bleibt die Gruppe stehen und wird gemeldet (Admin, `LieferantDoppelController`) |
 
+### Von Hand geprüfte Angaben
+
+Speichert jemand die Angaben eines Dokuments von Hand, merkt sich das Programm den Zeitpunkt (`lieferant_geschaeftsdokument.von_hand_geprueft_am`, V496). Das gilt für „Dokument bearbeiten“, das Hochladen am Lieferanten, „Rechnung hochladen“ an einer Bestellung und für Dokumente aus einem geprüften Beleg (`BelegKette`). Danach lässt jedes Auslesen (KI, ZUGFeRD, XML, einzeln, Sammellauf, PDF/XML-Partner) Nummer, Datum, Beträge, Art und Zahlungsangaben stehen, auch absichtlich leere. Ergänzt werden nur noch Positionen, Artikelpreise und Verknüpfungen zu passenden Dokumenten; liest die KI, bekommen die Preise Datum und Nummer aus den geprüften Angaben, bei ZUGFeRD und XML aus der Datei. Ein schon verknüpftes Bankkonto bleibt; fehlt es, darf das Auslesen ein gelesenes als unbestätigt ergänzen. Beispiel: Die KI liest 119 €, jemand korrigiert auf 191 € und speichert; auch nach „Neu auslesen“ stehen 191 € da. Dokumente von vor V496 sind erst geschützt, wenn sie wieder jemand speichert.
+
+Das gilt auch, wenn jemand speichert, während das Dokument gerade ausgelesen wird: Das Auslesen sperrt das Dokument erst nach dem Lesen, lädt es neu und prüft dann, ob es inzwischen von Hand geprüft ist (`AngabenSperre`). Schreibt das Auslesen gerade, wartet „Dokument bearbeiten“ beim Speichern kurz, danach gilt die Eingabe von Hand. Dauert es länger als 5 Sekunden, kommt 409 „Das Dokument wird gerade ausgelesen. Bitte versuch es gleich noch einmal.“
+
+Nach „Rechnung hochladen“ an einer Bestellung startet das Auslesen von selbst im Hintergrund, nach dem Hochladen am Lieferanten nicht.
+
 ### 10.2 Weitere Endpunkte
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/api/lieferanten/{id}/dokumente` | Dokumente eines Lieferanten |
 | `GET` | `/api/lieferanten/{id}/dokumente/positionssuche` | „Intelligente Suche“ in Nummern, Material, Charge, Kommission |
-| `POST` | `/api/lieferanten/{id}/dokumente/analyze` | Datei vorab auslesen (Import-Fenster, erkennt auch mehrere Rechnungen in einer Datei) |
-| `POST` | `/api/lieferanten/{id}/dokumente/import` | Geprüftes Dokument speichern (XML-E-Rechnung: mit Lesefassung, `datenquelle = "XML"`; PDF mit ZUGFeRD-Daten: `datenquelle = "ZUGFERD"`, geprüft am Server) |
+| `POST` | `/api/lieferanten/{id}/dokumente/analyze` | Datei vorab auslesen (Import-Fenster, erkennt auch mehrere Rechnungen in einer Datei). PDF, XML, JPG, PNG. Ohne KI oder ohne Ergebnis kommt ein leerer Eintrag zum Ausfüllen von Hand |
+| `POST` | `/api/lieferanten/{id}/dokumente/import` | Geprüftes Dokument speichern, gilt danach als von Hand geprüft (XML-E-Rechnung: mit Lesefassung, `datenquelle = "XML"`; PDF mit ZUGFeRD-Daten: `datenquelle = "ZUGFERD"`, geprüft am Server) |
 | `POST` | `/api/lieferanten/{id}/dokumente/lesefassung` | Vorschau der Lesefassung zu einer XML, ohne zu speichern |
 | `GET` | `/api/lieferanten/{lid}/dokumente/{did}/original-xml` | Original-XML einer E-Rechnung herunterladen |
 | `POST` | `/api/lieferanten/{lid}/dokumente/{did}/verknuepfen` | Dokumente von Hand verknüpfen |

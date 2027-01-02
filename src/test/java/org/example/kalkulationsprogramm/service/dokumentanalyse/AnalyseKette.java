@@ -1,5 +1,7 @@
 package org.example.kalkulationsprogramm.service.dokumentanalyse;
 
+import static org.mockito.Mockito.mock;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -33,7 +35,7 @@ public record AnalyseKette(
         KiVorschauLeser vorschauLeser,
         ERechnungDatenLeser eRechnung,
         AnalyseDateiZugriff dateiZugriff,
-        PreisUebernahmeAnmeldung preisAnmeldung) {
+        PreisUebernahmeAnmeldung preisAnmeldung, AngabenSperre sperre) {
 
     /** Alle Klassen, auf die sich das Auslesen verteilt und die etwas ins Log schreiben. */
     private static final List<Class<?>> SCHREIBEN_INS_LOG = List.of(
@@ -55,16 +57,18 @@ public record AnalyseKette(
         KiDokumentAnalyse kiAnalyse = new KiDokumentAnalyse(kiAufruf, antwortLeser, positionLeser, mapper);
         PreisUebernahmeAnmeldung preisAnmeldung = new PreisUebernahmeAnmeldung(mapper, ereignisse);
         ERechnungDatenLeser eRechnung = new ERechnungDatenLeser(zugferd, preisAnmeldung);
+        // Ohne Datenbank gibt es nichts zu sperren; echt geprüft in AuslesenGleichzeitigTest.
+        AngabenSperre sperre = mock(AngabenSperre.class);
         BelegVerknuepfung verknuepfung = new BelegVerknuepfung(dokumente, abgleich, sperren, ereignisse);
         return new AnalyseKette(
                 new DokumentAnalyseService(dokumente, geschaeftsdaten, positionen, bankverbindungen, dateiZugriff,
                         eRechnung, kiAnalyse, preisAnmeldung, new BelegPartnerAbgleich(geschaeftsdaten, positionen),
-                        verknuepfung),
+                        verknuepfung, sperre),
                 new DokumentVorschau(dateiZugriff, eRechnung, kiAufruf, vorschauLeser, mapper),
                 new PositionenNachlese(dokumente, geschaeftsdaten, positionen, positionLeser, transaktion, dateien,
-                        dateiZugriff, kiAufruf, mapper),
+                        dateiZugriff, kiAufruf, mapper, sperre),
                 verknuepfung, kiAufruf, kiAnalyse, antwortLeser, vorschauLeser, eRechnung, dateiZugriff,
-                preisAnmeldung);
+                preisAnmeldung, sperre);
     }
 
     /**

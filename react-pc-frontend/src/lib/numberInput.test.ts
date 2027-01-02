@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatDecimalInput, validateDecimalInput } from './numberInput';
+import { formatDecimalInput, ohneTausenderpunkte, validateDecimalInput } from './numberInput';
 const rules = { label: 'Stunden', required: true };
 describe('Deutsche Zahleneingabe', () => {
     it.each(['', ' ', '12,', '1.5', '12abc', 'NaN', 'Infinity', '1e3', '1,2,3'])('lehnt unvollständigen Wert %s ab', value => {
@@ -27,4 +27,13 @@ describe('Deutsche Zahleneingabe', () => {
 
 it('weist zu große Zahlen mit konkreter Meldung zurück', () => {
     expect(validateDecimalInput('9'.repeat(400), { label: 'Betrag' })).toEqual({ valid: false, message: 'Betrag: Die Zahl ist zu groß.' });
+});
+
+describe('ohneTausenderpunkte', () => {
+    it('nimmt nur richtig gesetzte Tausenderpunkte heraus', () => {
+        expect(ohneTausenderpunkte(' 1.234,56 ')).toBe('1234,56');
+        expect(ohneTausenderpunkte('-1.234.567')).toBe('-1234567');
+        expect(ohneTausenderpunkte('12.34')).toBe('12.34');
+        expect(ohneTausenderpunkte('119,00')).toBe('119,00');
+    });
 });

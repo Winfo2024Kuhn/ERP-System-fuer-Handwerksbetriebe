@@ -23,7 +23,7 @@ function Platzhalter() {
 }
 
 /**
- * Vorschau-Fläche des Import-Dialogs für eine XML-Rechnung: oben Kennzeichen mit Erklärung,
+ * Vorschau-Fläche beim Hochladen für eine XML-Rechnung: oben Kennzeichen mit Erklärung,
  * darunter Platzhalter (lädt) oder die eingebettete Lesefassung. Gibt es keine Vorschau, steht nur der Hinweis da.
  */
 export function LesefassungVorschau({ stand, className }: { stand: LesefassungStand; className?: string }) {

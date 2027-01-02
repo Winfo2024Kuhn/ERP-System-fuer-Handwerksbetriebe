@@ -21,16 +21,17 @@ import lombok.extern.slf4j.Slf4j;
  * schon beglichen. Ohne diese Markierung landen sie in den Offenen Posten und
  * koennten versehentlich ein zweites Mal ueberwiesen werden.
  *
- * Wird aus den automatischen Import-Pfaden aufgerufen (E-Mail-Anhang-Analyse,
- * Upload mit KI-Analyse).
+ * Aufgerufen wird das bei Rechnungen, die aus einem E-Mail-Anhang
+ * ({@code EmailAttachmentProcessingService}) oder aus Belegen und Belegscanner
+ * ({@code ScanDokumentAnlage}) entstehen.
  *
  * <p><b>Achtung:</b> Muss in derselben Transaktion laufen, in der die
  * Geschaeftsdaten angelegt werden – mit genau diesem Objekt. Nicht {@code @Async}
  * oder in {@code REQUIRES_NEW} mit neu geladenen Daten aufrufen: Dann gelten sie
  * als gespeichert ({@link LieferantGeschaeftsdokument#istNeuAngelegt()} ist
- * {@code false}), und die Automatik markiert nichts. Beim manuellen Import entscheidet der Nutzer selbst
- * ueber das Haekchen "bereits gezahlt" - dort greift die Automatik bewusst
- * nicht ein.
+ * {@code false}), und die Automatik markiert nichts. Beim Hochladen von Hand
+ * (am Lieferanten oder an einer Bestellung) entscheidet der Nutzer selbst ueber
+ * das Haekchen "bereits gezahlt" - dort greift die Automatik bewusst nicht ein.
  */
 @Slf4j
 @Service

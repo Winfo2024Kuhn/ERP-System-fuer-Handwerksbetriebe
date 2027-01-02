@@ -138,6 +138,7 @@ class MobileApiPolicyTest {
             "GET, /api/buchhaltung/mobile/me/permissions", "GET, /api/scans/abc", "DELETE, /api/scans/42",
             "GET, /api/wareneingang", "GET, /api/wareneingang/lieferungen/abc", "GET, /api/wareneingang/kontrollen/42",
             "GET, /api/wareneingang/kontrollen/vorgang/42", "GET, /api/wareneingang/kontrollen/vorgang/12345678-1234-4234-8234-123456789abc/fotos",
+            "GET, /api/bestellungen-uebersicht/rechnung-vorgabe", "POST, /api/bestellungen-uebersicht/rechnung-hochladen",
             "GET, /api/bestellungen-uebersicht/wareneingang", "GET, /api/bestellungen-uebersicht/wareneingang/zahl",
             "GET, /api/bestellungen-uebersicht/wareneingang/42",
             "GET, /api/bestellungen-uebersicht/wareneingang/42/verlauf",

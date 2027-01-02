@@ -481,11 +481,19 @@ class ERechnungTypErkennungTest extends AnalyseMockBasis {
 
     private LieferantGeschaeftsdokument invokeZugferdExtraktion(Path dateiPfad, String dateiname,
             LieferantDokument dokument) {
-        return kette.eRechnung().versucheZugferdExtraktion(dateiPfad, dateiname, dokument);
+        return mitArt(dokument, kette.eRechnung().versucheZugferdExtraktion(dateiPfad, dateiname, dokument));
     }
 
     private LieferantGeschaeftsdokument invokeXmlExtraktion(Path dateiPfad, LieferantDokument dokument)
             throws Exception {
-        return kette.eRechnung().versucheXmlExtraktion(Files.readString(dateiPfad), dokument);
+        return mitArt(dokument, kette.eRechnung().versucheXmlExtraktion(Files.readString(dateiPfad), dokument));
+    }
+
+    /** Wie beim Speichern: Die gelesene Art geht erst nach dem Lesen an das Dokument. */
+    private static LieferantGeschaeftsdokument mitArt(LieferantDokument dokument, LieferantGeschaeftsdokument gelesen) {
+        if (dokument != null && gelesen != null) {
+            BelegArt.legeFest(dokument, gelesen);
+        }
+        return gelesen;
     }
 }

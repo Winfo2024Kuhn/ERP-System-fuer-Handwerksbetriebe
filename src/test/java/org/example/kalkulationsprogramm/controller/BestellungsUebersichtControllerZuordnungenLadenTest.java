@@ -46,11 +46,9 @@ class BestellungsUebersichtControllerZuordnungenLadenTest {
                 geschaeftsdokumentRepository,
                 projektAnteilRepository,
                 mock(org.example.kalkulationsprogramm.repository.KostenstelleRepository.class),
-                mock(org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository.class),
                 mock(org.example.kalkulationsprogramm.service.beleg.BelegZugriff.class),
                 mock(org.example.kalkulationsprogramm.service.RechnungsVorschlagService.class),
                 mock(org.example.kalkulationsprogramm.service.KettenVorschlagService.class),
-                mock(org.example.kalkulationsprogramm.service.LieferantDokumentService.class),
                 mock(org.example.kalkulationsprogramm.service.BestellungsUebersichtService.class),
                 mock(org.example.kalkulationsprogramm.service.LieferantDokumentZuordnungService.class),
                 zugriffService, mock(org.example.kalkulationsprogramm.service.beleg.KostenstellenVorschlag.class));

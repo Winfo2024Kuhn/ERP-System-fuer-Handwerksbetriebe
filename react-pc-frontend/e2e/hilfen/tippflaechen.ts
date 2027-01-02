@@ -4,11 +4,12 @@ import { expect } from './test';
 /**
  * Handy: Alles Antippbare im Bereich ist mindestens 44 px hoch. Der InfoButton (eigene, groessere
  * Tippzone um das Symbol) und Knoepfe in Tabellenzeilen (dort ist die ganze Zeile antippbar) sind ausgenommen.
+ * Bei einem Haken zaehlt seine Beschriftung mit, sie schaltet ihn um.
  */
 export async function tippflaechenGrossGenug(bereich: Locator): Promise<void> {
     const zuKlein = await bereich.evaluate((wurzel) => Array.from(wurzel.querySelectorAll<HTMLElement>('button, input:not([type=file]):not([type=radio]), textarea, [role=tab]'))
         .filter((el) => el.offsetParent !== null && !el.getAttribute('aria-label')?.startsWith('Mehr zu:') && !el.closest('nav, tr'))
-        .map((el) => ({ name: el.getAttribute('aria-label') ?? el.textContent?.trim() ?? '', hoehe: Math.round(el.getBoundingClientRect().height) }))
+        .map((el) => ({ name: el.getAttribute('aria-label') ?? el.textContent?.trim() ?? '', hoehe: Math.round((el.matches('[type=checkbox]') ? el.closest('label') ?? el : el).getBoundingClientRect().height) }))
         .filter((e) => e.hoehe > 1 && e.hoehe < 44));
     expect(zuKlein, 'Tippflaechen unter 44 px').toEqual([]);
     await infoTippzoneFrei(bereich);

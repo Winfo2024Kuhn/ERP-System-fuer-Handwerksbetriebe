@@ -35,3 +35,9 @@ export function validateDecimalInput(draft: string, rules: DecimalRules): InputV
     }
     return { valid: true, value };
 }
+
+/** „1.234,56“ → „1234,56“. Nur richtig gesetzte Tausenderpunkte fallen weg, „12.34“ bleibt ein Fehler. */
+export function ohneTausenderpunkte(draft: string): string {
+    const text = draft.trim();
+    return /^[+-]?\d{1,3}(?:\.\d{3})+(?:,\d+)?$/.test(text) ? text.replaceAll('.', '') : text;
+}

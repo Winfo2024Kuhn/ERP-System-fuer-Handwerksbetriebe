@@ -92,6 +92,18 @@ class PositionenNachleseTest {
     }
 
     @Test
+    @DisplayName("Jemand speichert den Beleg gerade: klare Meldung, nichts gespeichert")
+    void belegGeradeGesperrt() {
+        analyse.kiAntwortet(POSITIONEN);
+        analyse.belegBleibtGesperrt();
+
+        assertThatThrownBy(() -> analyse.liesPositionenNach(60L))
+                .isInstanceOf(PositionenNichtLesbarException.class)
+                .hasMessage("Das Dokument wird gerade gespeichert. Bitte versuch es gleich noch einmal.");
+        verify(analyse.positionen, never()).ersetzePositionen(any(), any(), any());
+    }
+
+    @Test
     @DisplayName("KI liefert nichts: Meldung, nichts gespeichert, ein neuer Versuch bleibt möglich")
     void kiLiefertNichts() {
         analyse.kiAntwortet(new KiAnbieterFehler("Anfrage abgelehnt.", 400, false), POSITIONEN);

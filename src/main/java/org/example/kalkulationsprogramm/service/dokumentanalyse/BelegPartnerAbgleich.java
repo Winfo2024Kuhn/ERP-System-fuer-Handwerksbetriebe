@@ -39,7 +39,7 @@ public class BelegPartnerAbgleich {
             return null;
         }
         // Im KI-Zweig steht der Dokumenttyp hier oft noch nicht fest – dann zählt der erkannte.
-        LieferantDokumentTyp eigenerTyp = istOffenerTyp(dokument.getTyp()) ? neu.getDetectedTyp() : dokument.getTyp();
+        LieferantDokumentTyp eigenerTyp = BelegArt.istOffen(dokument.getTyp()) ? neu.getDetectedTyp() : dokument.getTyp();
         return lieferantGeschaeftsdokumentRepository
                 .findByLieferantIdAndDokumentNummer(dokument.getLieferant().getId(), nummer).stream()
                 .filter(gd -> !dokument.getId().equals(gd.getId()))
@@ -71,7 +71,7 @@ public class BelegPartnerAbgleich {
      * derselben Rechnung, Typ wird erst erkannt) oder beide Dokumente denselben Typ haben.
      */
     static boolean gleicherBelegTyp(LieferantDokumentTyp eigenerTyp, LieferantGeschaeftsdokument bestehendes) {
-        if (istOffenerTyp(eigenerTyp)) {
+        if (BelegArt.istOffen(eigenerTyp)) {
             return true;
         }
         LieferantDokument anderes = bestehendes.getDokument();
@@ -79,7 +79,7 @@ public class BelegPartnerAbgleich {
     }
 
     /**
-     * Hängt ein frisches KI-Ergebnis an sein Dokument. Hat das Dokument schon
+     * Hängt ein frisches, loses Ergebnis (KI oder E-Rechnung) an sein Dokument. Hat das Dokument schon
      * Geschäftsdaten (erneute Analyse), werden diese aktualisiert statt ein zweites
      * Objekt mit derselben ID anzulegen:
      * <ul>
@@ -90,6 +90,8 @@ public class BelegPartnerAbgleich {
      * <li>Die Prüfmarke folgt dem neuen Ergebnis: vollständig erkannt → keine Prüfung.</li>
      * <li>Ein fehlgeschlagener KI-Aufruf und Daten aus ZUGFeRD/XML lassen den Bestand
      * samt Positionen unverändert.</li>
+     * <li>Eine E-Rechnung ersetzt Nummer, Datum und Brutto immer, den Rest nur mit Wert ({@link #uebernimmERechnung}).</li>
+     * <li>Von Hand geprüfte Angaben bleiben ganz stehen, auch leere ({@link #bindeAnGeprueftes}).</li>
      * </ul>
      */
     public static LieferantGeschaeftsdokument bindeAnDokument(LieferantDokument dokument, LieferantGeschaeftsdokument neu) {
@@ -97,6 +99,12 @@ public class BelegPartnerAbgleich {
         if (bestehendes == null) {
             neu.setDokument(dokument);
             return neu;
+        }
+        if (bestehendes.istVonHandGeprueft()) {
+            return bindeAnGeprueftes(bestehendes, neu);
+        }
+        if (neu.stammtAusERechnung()) {
+            return uebernimmERechnung(bestehendes, neu);
         }
         if (istKiFehlschlag(neu) || bestehendes.stammtAusERechnung()) {
             // Der erkannte Typ hilft trotzdem bei einem noch offenen Dokumenttyp.
@@ -127,6 +135,41 @@ public class BelegPartnerAbgleich {
         return bestehendes;
     }
 
+    /** ZUGFeRD ohne Datum oder Brutto leert diese Felder, eine reine XML nicht. Zahlungsstand und Prüfmarke bleiben. */
+    private static LieferantGeschaeftsdokument uebernimmERechnung(LieferantGeschaeftsdokument bestehendes,
+            LieferantGeschaeftsdokument neu) {
+        bestehendes.setDokumentNummer(neu.getDokumentNummer());
+        if ("ZUGFERD".equals(neu.getDatenquelle())) {
+            bestehendes.setDokumentDatum(null);
+            bestehendes.setBetragBrutto(null);
+        }
+        uebernimmKopfdaten(neu, bestehendes);
+        Feldwerte.uebernimmWennGesetzt(neu.getMwstSatz(), bestehendes::setMwstSatz);
+        Feldwerte.uebernimmWennGesetzt(neu.getSkontoTage(), bestehendes::setSkontoTage);
+        Feldwerte.uebernimmWennGesetzt(neu.getSkontoProzent(), bestehendes::setSkontoProzent);
+        Feldwerte.uebernimmWennGesetzt(neu.getNettoTage(), bestehendes::setNettoTage);
+        bestehendes.setAiConfidence(neu.getAiConfidence());
+        bestehendes.setAnalysiertAm(neu.getAnalysiertAm());
+        bestehendes.setDatenquelle(neu.getDatenquelle());
+        bestehendes.setVerifiziert(neu.getVerifiziert());
+        bestehendes.setDetectedTyp(neu.getDetectedTyp());
+        bestehendes.setAusgelesenePositionen(neu.getAusgelesenePositionen());
+        return bestehendes;
+    }
+
+    /** Nur die Positionen und die rohe KI-Antwort (Kommission, weitere Nummern) kommen dazu, sonst bleibt alles. */
+    private static LieferantGeschaeftsdokument bindeAnGeprueftes(LieferantGeschaeftsdokument geprueft,
+            LieferantGeschaeftsdokument neu) {
+        boolean positionenBleiben = istKiFehlschlag(neu)
+                || geprueft.stammtAusERechnung() && !neu.stammtAusERechnung();
+        geprueft.setAusgelesenePositionen(positionenBleiben ? null : neu.getAusgelesenePositionen());
+        if (!positionenBleiben) {
+            Feldwerte.uebernimmWennGesetzt(neu.getAiRawJson(), geprueft::setAiRawJson);
+            Feldwerte.uebernimmWennGesetzt(neu.getAnalysiertAm(), geprueft::setAnalysiertAm);
+        }
+        return geprueft;
+    }
+
     private static boolean istKiFehlschlag(LieferantGeschaeftsdokument gd) {
         String quelle = gd.getDatenquelle();
         return "AI_FAILED".equals(quelle) || "AI_PARSE_FAILED".equals(quelle) || "AI_ERROR".equals(quelle);
@@ -141,7 +184,7 @@ public class BelegPartnerAbgleich {
     public void speichereVerbessertenPartner(LieferantGeschaeftsdokument partner, LieferantDokumentTyp eigenerTyp,
             List<AusgelesenePosition> positionen) {
         LieferantDokumentTyp partnerTyp = partner.getDokument() != null ? partner.getDokument().getTyp() : null;
-        LieferantDokumentTyp belegTyp = istOffenerTyp(partnerTyp) ? eigenerTyp : partnerTyp;
+        LieferantDokumentTyp belegTyp = BelegArt.istOffen(partnerTyp) ? eigenerTyp : partnerTyp;
         DokumentBetragsvorzeichen.normalisiereGutschrift(partner, belegTyp);
         lieferantGeschaeftsdokumentRepository.saveAndFlush(partner);
         positionService.pruefeAufteilung(partner);
@@ -155,9 +198,5 @@ public class BelegPartnerAbgleich {
         } else {
             positionService.ersetzePositionen(partner, partnerTyp, positionen);
         }
-    }
-
-    private static boolean istOffenerTyp(LieferantDokumentTyp typ) {
-        return typ == null || typ == LieferantDokumentTyp.SONSTIG;
     }
 }

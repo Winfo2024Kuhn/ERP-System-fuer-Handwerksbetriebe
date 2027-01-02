@@ -6,7 +6,7 @@ import { designPruefung } from './hilfen/design';
 /**
  * E-Rechnung im Eingang: Ein Lieferant schickt nur eine XML. Das Programm zeigt dazu eine
  * Lesefassung (PDF), kennzeichnet den Beleg und bietet die Original-XML zum Herunterladen an.
- * Beim Hochladen einer XML von Hand zeigt der Import-Dialog die Lesefassung vor dem Speichern.
+ * Beim Hochladen einer XML von Hand zeigt das Fenster „Dokument hochladen“ die Lesefassung vor dem Speichern.
  *
  * /api ist vollständig gestubbt (kein Backend). DSGVO: nur Dummy-Daten.
  */
@@ -211,20 +211,20 @@ test.describe('E-Rechnung vom Lieferanten', () => {
         });
     });
 
-    test('Import-Dialog: Eine XML zeigt erst den Platzhalter, dann die Lesefassung mit Erklärung', async ({ page }, testInfo) => {
+    test('Dokument hochladen: Eine XML zeigt erst den Platzhalter, dann die Lesefassung mit Erklärung', async ({ page }, testInfo) => {
         let freigeben: () => void = () => undefined;
         const stub: Stub = { xmlVorhanden: true, lesefassungFreigeben: new Promise<void>(r => { freigeben = r; }) };
         await stubbeApi(page, stub);
         await oeffneDokumente(page);
 
-        await page.getByRole('button', { name: 'Dokument importieren' }).click();
+        await page.getByRole('button', { name: 'Dokument hochladen' }).click();
         const dialog = page.getByRole('dialog');
-        await dialog.getByLabel('Dokumentdatei auswählen').setInputFiles({
+        await dialog.getByLabel('Dokumentdatei').setInputFiles({
             name: 'rechnung-musterlieferant.xml', mimeType: 'text/xml', buffer: Buffer.from(XML_INHALT),
         });
 
         // Lädt: Platzhalter mit Text, noch kein PDF.
-        await expect(dialog.getByRole('status')).toHaveText('Lesefassung wird erzeugt …');
+        await expect(dialog.getByText('Lesefassung wird erzeugt …')).toBeVisible();
         await expect(dialog.getByText('E-Rechnung · Lesefassung')).toBeVisible();
         await expect(dialog.getByTitle('PDF Vorschau')).toHaveCount(0);
         await designPruefung(page, testInfo, 'erechnung-import-laedt', { strengePruefungen: false });
@@ -232,7 +232,7 @@ test.describe('E-Rechnung vom Lieferanten', () => {
         // Fertig: die Lesefassung als PDF, daneben die gelesenen Angaben.
         freigeben();
         await expect(dialog.getByTitle('PDF Vorschau')).toBeVisible();
-        await expect(dialog.getByRole('status')).toHaveCount(0);
+        await expect(dialog.getByText('Lesefassung wird erzeugt …')).toHaveCount(0);
         await expect(dialog.getByTitle('PDF Vorschau')).toHaveAttribute('src', /^blob:/);
 
         await dialog.getByRole('button', { name: /Vorschau einer E-Rechnung/ }).click();
@@ -240,13 +240,13 @@ test.describe('E-Rechnung vom Lieferanten', () => {
         await designPruefung(page, testInfo, 'erechnung-import-lesefassung', { strengePruefungen: false });
     });
 
-    test('Import-Dialog: Eine nicht lesbare XML meldet den Grund und zeigt „keine Vorschau“', async ({ page }, testInfo) => {
+    test('Dokument hochladen: Eine nicht lesbare XML meldet den Grund und zeigt „keine Vorschau“', async ({ page }, testInfo) => {
         await stubbeApi(page, { xmlVorhanden: true, lesefassungFehler: 'Die Datei ist keine lesbare E-Rechnung.' });
         await oeffneDokumente(page);
 
-        await page.getByRole('button', { name: 'Dokument importieren' }).click();
+        await page.getByRole('button', { name: 'Dokument hochladen' }).click();
         const dialog = page.getByRole('dialog');
-        await dialog.getByLabel('Dokumentdatei auswählen').setInputFiles({
+        await dialog.getByLabel('Dokumentdatei').setInputFiles({
             name: 'kaputt.xml', mimeType: 'text/xml', buffer: Buffer.from('<kaputt'),
         });
 

@@ -34,6 +34,10 @@ import org.example.kalkulationsprogramm.service.dokumentanalyse.DokumentVorschau
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
 import org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
@@ -81,16 +85,85 @@ class LieferantDokumentImportServiceTest {
             assertThat(e.getPageRange()).isEqualTo("alle");
             assertThat(e.getAnalyzeResponse().getDokumentTyp()).isEqualTo(LieferantDokumentTyp.RECHNUNG);
             assertThat(e.getAnalyzeResponse().getAnalyseQuelle()).isEqualTo("KEINE");
+            assertThat(e.getAnalyzeResponse().getAiConfidence()).isZero();
+            // Nicht Erkanntes bleibt leer, es wird nichts erfunden.
+            assertThat(e.getAnalyzeResponse().getDokumentDatum()).isNull();
+            assertThat(e.getAnalyzeResponse().getBereitsGezahlt()).isNull();
         });
         assertThat(tempPfad.getValue().getParent()).isEqualTo(Path.of(System.getProperty("java.io.tmpdir")));
         assertThat(Files.exists(tempPfad.getValue())).isFalse();
     }
 
+    /** Der Name vom Gerät kommt nie in den Pfad der Zwischendatei, nur die geprüfte Endung. */
+    @ParameterizedTest
+    @ValueSource(strings = { "Rechnung..pdf", "../../etc/passwd.pdf", "..\\..\\boese.PDF", "<script>alert(1)</script>.pdf",
+            "'; DROP TABLE lieferanten; --.pdf" })
+    void nameVomGeraetKommtNieInDenPfad(String name) throws Exception {
+        var tempPfad = ArgumentCaptor.forClass(Path.class);
+        when(vorschau.analyzeFileForMultipleInvoices(tempPfad.capture(), any())).thenReturn(new ArrayList<>());
+
+        service.analysiere(new MockMultipartFile("datei", name, "application/pdf", "%PDF-1.7".getBytes()));
+
+        assertThat(tempPfad.getValue().getParent()).isEqualTo(Path.of(System.getProperty("java.io.tmpdir")));
+        assertThat(tempPfad.getValue().getFileName().toString()).matches("[0-9a-f-]{36}\\.pdf");
+    }
+
     @Test
-    void analyseMitPunktPunktImNamenWirdAbgelehnt() {
-        var datei = new MockMultipartFile("datei", "Rechnung..pdf", "application/pdf", new byte[] { 1 });
-        assertThatThrownBy(() -> service.analysiere(datei)).isInstanceOf(ResponseStatusException.class);
+    void leereOderFremdeDateiWirdNichtGelesen() {
+        for (var falsch : List.of(new MockMultipartFile("datei", "a.pdf", "application/pdf", new byte[0]),
+                new MockMultipartFile("datei", "a.exe", "application/pdf", "%PDF-1.7".getBytes()))) {
+            assertThatThrownBy(() -> service.analysiere(falsch)).isInstanceOf(UngueltigeEingabeException.class);
+        }
         verifyNoInteractions(vorschau);
+    }
+
+    @Test
+    void nichtLesbarerEintragIstNieNull() throws Exception {
+        when(vorschau.analyzeFileForMultipleInvoices(any(), any())).thenReturn(new ArrayList<>(List.of(
+                LieferantDokumentDto.MultiInvoiceAnalyzeResponse.builder().pageRange("1-2").splitPdfBase64("QQ==").build(),
+                LieferantDokumentDto.MultiInvoiceAnalyzeResponse.builder().pageRange("3").analyzeResponse(
+                        LieferantDokumentDto.AnalyzeResponse.builder().dokumentNummer("RE-3").analyseQuelle("KI").build())
+                        .build())));
+
+        var ergebnis = service.analysiere(pdf);
+
+        assertThat(ergebnis.get(0).getPageRange()).isEqualTo("1-2");
+        assertThat(ergebnis.get(0).getSplitPdfBase64()).isEqualTo("QQ==");
+        assertThat(ergebnis.get(0).getAnalyzeResponse().getAnalyseQuelle()).isEqualTo("KEINE");
+        assertThat(ergebnis.get(0).getAnalyzeResponse().getDokumentTyp()).isEqualTo(LieferantDokumentTyp.RECHNUNG);
+        assertThat(ergebnis.get(1).getAnalyzeResponse().getDokumentNummer()).isEqualTo("RE-3");
+    }
+
+    /** Was im Fenster geprüft und gespeichert wurde, fasst kein späteres Auslesen mehr an. */
+    @Test
+    void importGiltAlsVonHandGeprueft() throws Exception {
+        assertThat(importierePdf(false).istVonHandGeprueft()).isTrue();
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = { "null, false", "false, false", "true, true" }, nullValues = "null")
+    void bezahltNurMitHaken(Boolean haken, boolean bezahlt) throws Exception {
+        var request = new LieferantDokumentDto.ImportRequest();
+        request.setBetragBrutto(new BigDecimal("191.00"));
+        request.setBereitsGezahlt(haken);
+
+        var daten = importiereMit(request, LieferantDokumentTyp.RECHNUNG).getGeschaeftsdaten();
+
+        assertThat(Boolean.TRUE.equals(daten.getBezahlt())).isEqualTo(bezahlt);
+        assertThat(daten.getBezahltAm() != null).isEqualTo(bezahlt);
+    }
+
+    /** Auf dem Papier steht eine Gutschrift meist mit Plus; im Programm zählt sie immer als Minderung. */
+    @Test
+    void gutschriftStehtMitMinus() throws Exception {
+        var request = new LieferantDokumentDto.ImportRequest();
+        request.setBetragNetto(new BigDecimal("100.00"));
+        request.setBetragBrutto(new BigDecimal("119.00"));
+
+        var daten = importiereMit(request, LieferantDokumentTyp.GUTSCHRIFT).getGeschaeftsdaten();
+
+        assertThat(daten.getBetragNetto()).isEqualByComparingTo("-100.00");
+        assertThat(daten.getBetragBrutto()).isEqualByComparingTo("-119.00");
     }
 
     /** Datum, Beträge und Liefertermin der Eingabe entscheiden, ob es eine neue Fassung ist. */
@@ -142,7 +215,7 @@ class LieferantDokumentImportServiceTest {
         request.setBetragBrutto(new BigDecimal("119.00"));
         request.setMwstSatz(new BigDecimal("19"));
 
-        LieferantDokument dokument = service.importiere(lieferant(), LieferantDokumentTyp.RECHNUNG, pdf, request);
+        LieferantDokument dokument = service.importiere(lieferant(), LieferantDokumentTyp.RECHNUNG, pdf, request, null);
 
         assertThat(dokument.getGespeicherterDateiname()).isEqualTo("uuid.pdf");
         LieferantGeschaeftsdokument daten = dokument.getGeschaeftsdaten();
@@ -162,7 +235,7 @@ class LieferantDokumentImportServiceTest {
         when(geschaeftsdokumentRepository.saveAndFlush(any())).thenAnswer(a -> a.getArgument(0));
 
         var dokument = service.importiere(lieferant(), LieferantDokumentTyp.LIEFERSCHEIN, pdf,
-                new LieferantDokumentDto.ImportRequest());
+                new LieferantDokumentDto.ImportRequest(), null);
 
         assertThat(dokument.getTyp()).isEqualTo(LieferantDokumentTyp.LIEFERSCHEIN);
         assertThat(dokument.getGeschaeftsdaten().getDatenquelle()).isNotEqualTo("XML");
@@ -187,7 +260,7 @@ class LieferantDokumentImportServiceTest {
         when(dokumentRepository.save(any())).thenAnswer(a -> a.getArgument(0));
         when(geschaeftsdokumentRepository.saveAndFlush(any())).thenAnswer(a -> a.getArgument(0));
         return service.importiere(lieferant(), LieferantDokumentTyp.RECHNUNG, pdf,
-                new LieferantDokumentDto.ImportRequest()).getGeschaeftsdaten();
+                new LieferantDokumentDto.ImportRequest(), null).getGeschaeftsdaten();
     }
 
     @Test
@@ -195,20 +268,25 @@ class LieferantDokumentImportServiceTest {
         when(belegDateien.speichereUpload(7L, pdf)).thenThrow(new java.io.IOException("/geheim/pfad"));
 
         assertThatThrownBy(() -> service.importiere(lieferant(), LieferantDokumentTyp.RECHNUNG, pdf,
-                new LieferantDokumentDto.ImportRequest()))
+                new LieferantDokumentDto.ImportRequest(), null))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode().value()).isEqualTo(500));
         verify(dokumentRepository, never()).save(any());
     }
 
     private LieferantDokument importiereMit(BankkontoDto konto) throws Exception {
+        var request = new LieferantDokumentDto.ImportRequest();
+        request.setBankkonto(konto);
+        return importiereMit(request, LieferantDokumentTyp.RECHNUNG);
+    }
+
+    private LieferantDokument importiereMit(LieferantDokumentDto.ImportRequest request, LieferantDokumentTyp typ)
+            throws Exception {
         when(belegDateien.speichereUpload(7L, pdf)).thenReturn(
                 new ERechnungBelegDateien.Upload("Rechnung.pdf", "uuid.pdf", null, false, null, null));
         when(dokumentRepository.save(any())).thenAnswer(a -> a.getArgument(0));
         when(geschaeftsdokumentRepository.saveAndFlush(any())).thenAnswer(a -> a.getArgument(0));
-        var request = new LieferantDokumentDto.ImportRequest();
-        request.setBankkonto(konto);
-        return service.importiere(lieferant(), LieferantDokumentTyp.RECHNUNG, pdf, request);
+        return service.importiere(lieferant(), typ, pdf, request, null);
     }
 
     @Test

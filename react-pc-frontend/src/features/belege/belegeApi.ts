@@ -44,6 +44,13 @@ export function ladeBeleg(id: number, signal?: AbortSignal): Promise<Beleg> {
     return apiJson<Beleg>(`${BASIS}/${encodeURIComponent(String(id))}`, { signal }, 'Der Beleg konnte nicht geöffnet werden.');
 }
 
+/** Lädt ein Foto oder PDF hoch. Der Beleg liegt danach schon im Eingang, die KI liest ihn im Hintergrund. */
+export function ladeBelegHoch(datei: File): Promise<Beleg> {
+    const daten = new FormData();
+    daten.append('datei', datei);
+    return apiJson(BASIS, { method: 'POST', body: daten }, 'Der Beleg konnte nicht hochgeladen werden.');
+}
+
 /** Beleg speichern; reicht das Bargeld nicht, trägt der Fehler die Zahlen dazu. */
 export function speichereBeleg(id: number, anfrage: Record<string, unknown>): Promise<Beleg> {
     return kasseJson<Beleg>(`${BASIS}/${id}`, alsJson('PUT', anfrage), 'Der Beleg konnte nicht gespeichert werden.');

@@ -166,25 +166,3 @@ export async function dokumentAbhaengen(dokumentId: number): Promise<number> {
         return 0;
     }
 }
-
-const RECHNUNGS_DATEI_ENDUNGEN = ['.pdf', '.jpg', '.jpeg', '.png'];
-const RECHNUNGS_DATEI_TYPEN = ['application/pdf', 'image/jpeg', 'image/png'];
-/** Für `<input type="file" accept=…>` */
-export const RECHNUNGS_DATEI_ACCEPT = [...RECHNUNGS_DATEI_ENDUNGEN, ...RECHNUNGS_DATEI_TYPEN].join(',');
-
-/** Nur PDF, JPG und PNG – andere Dateien lehnt schon die Oberfläche ab. */
-export function istErlaubteRechnungsDatei(datei: { name: string; type: string }): boolean {
-    const name = datei.name.toLocaleLowerCase('de-DE');
-    const endungPasst = RECHNUNGS_DATEI_ENDUNGEN.some(endung => name.endsWith(endung));
-    return endungPasst && (datei.type === '' || RECHNUNGS_DATEI_TYPEN.includes(datei.type));
-}
-
-/** Lädt eine Rechnung hoch und hängt sie sofort an das Bestelldokument. Das Auslesen läuft im Hintergrund. */
-export async function rechnungHochladen(bestellDokumentId: number, datei: File): Promise<KettenBeleg> {
-    const formData = new FormData();
-    formData.append('datei', datei);
-    formData.append('bestellDokumentId', String(bestellDokumentId));
-    const res = await fetch('/api/bestellungen-uebersicht/rechnung-hochladen', { method: 'POST', body: formData });
-    if (!res.ok) throw new Error(await antwortFehlerText(res, 'Die Rechnung konnte nicht hochgeladen werden.'));
-    return await res.json() as KettenBeleg;
-}

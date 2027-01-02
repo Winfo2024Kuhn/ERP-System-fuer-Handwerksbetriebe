@@ -18,7 +18,7 @@ import { KasseFehler } from '../anfrage';
 import { bargeldLuecke } from '../bargeld';
 import { BuchungsDialog } from '../buchen/BuchungsDialog';
 import { FormFeld } from '../buchen/FormFeld';
-import { HANDY_VOLLBILD } from '../buchen/fensterMasse';
+import { HANDY_VOLLBILD } from '../../../components/ui/fensterMasse';
 import { uebergibGehalt, ueberweiseGehalt } from '../kasseApi';
 import type { FaelligesGehalt, FehlbetragQuelle } from '../kasseTypen';
 import { monatsText } from '../monat';

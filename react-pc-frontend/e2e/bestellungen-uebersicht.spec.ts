@@ -176,6 +176,12 @@ async function stubApi(page: Page, mitschrift: Mitschrift, optionen: StubOptione
             if (typ) return json(route, []);
             return json(route, [...zeugnisse, ...rechnungen]);
         }
+        if (pfad === '/api/bestellungen-uebersicht/rechnung-vorgabe') {
+            return json(route, { lieferantId: 3, lieferantName: 'Beispiel AG', bestellDokumentNummer: 'LS-9', bestellDokumentTyp: 'LIEFERSCHEIN', bestellnummer: null });
+        }
+        if (pfad === '/api/lieferanten/3/dokumente/analyze') {
+            return json(route, [{ pageRange: '1', splitPdfBase64: null, analyzeResponse: { dokumentTyp: 'RECHNUNG', dokumentNummer: 'RE-NEU', dokumentDatum: '2026-10-05', betragBrutto: 119, betragNetto: 100, analyseQuelle: 'KI' } }]);
+        }
         if (pfad === '/api/bestellungen-uebersicht/rechnung-hochladen') {
             // multipart: nur den Rohtext mitschreiben (enthält bestellDokumentId und Dateiname)
             mitschrift.hochgeladen.push(request.postDataBuffer()?.toString('latin1') ?? '');
@@ -470,14 +476,17 @@ test.describe('Bestellungen – Übersicht', () => {
 
         // zweite aktuelle Karte: Beispiel AG mit Lieferschein LS-9 (id 13)
         const karte = karteVon(page, 'Beispiel AG');
-        const auswahl = page.waitForEvent('filechooser');
         await menue(page, karte, 'Rechnung hochladen');
-        await (await auswahl).setFiles({ name: 'rechnung.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') });
+        const fenster = page.getByRole('dialog', { name: 'Rechnung hochladen' });
+        await fenster.getByLabel('Rechnungsdatei').setInputFiles({ name: 'rechnung.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') });
 
+        await expect(fenster.getByLabel('Rechnungsnummer')).toHaveValue('RE-NEU');
+        expect(mitschrift.hochgeladen).toHaveLength(0);
+        await fenster.getByRole('button', { name: 'Speichern' }).click();
         await expect.poll(() => mitschrift.hochgeladen.length).toBe(1);
         expect(mitschrift.hochgeladen[0]).toMatch(/name="bestellDokumentId"\r\n\r\n13\r\n/);
         expect(mitschrift.hochgeladen[0]).toContain('filename="rechnung.pdf"');
-        await expect(page.getByText(/Rechnung hochgeladen und zugeordnet/)).toBeVisible();
+        await expect(page.getByText('Rechnung gespeichert und zugeordnet.')).toBeVisible();
     });
 
     test('Rechnung suchen: ehrlicher Leerzustand, andere Lieferanten, Rückfrage bei Teillieferung', async ({ page }, testInfo) => {

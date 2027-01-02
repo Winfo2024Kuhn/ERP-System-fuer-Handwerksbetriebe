@@ -113,6 +113,7 @@ class RechnungLieferscheinZuordnungIntegrationTest {
     @Autowired private BelegVerknuepfung verknuepfung;
     @Autowired private RechnungsVorschlagService vorschlagService;
     @Autowired private BelegKiAnalyseService belegKiAnalyseService;
+    @Autowired private org.example.kalkulationsprogramm.service.beleg.BelegKette belegKette;
     @Autowired private BestellungsUebersichtService uebersichtService;
     @Autowired private VergangeneBestellungenService vergangeneService;
     @Autowired private SystemSettingsService systemSettingsService;
@@ -440,10 +441,12 @@ class RechnungLieferscheinZuordnungIntegrationTest {
     @Test
     void scansMitLieferantStehenInDerBestelluebersicht_jeNachArt() {
         Beleg rechnung = beleg(lieferant);
-        rechnung.setStatus(org.example.kalkulationsprogramm.domain.BelegStatus.VALIDIERT);
-        belegRepository.saveAndFlush(rechnung);
         doReturn(kiRechnung("Muster GmbH")).when(vorschauSpy).analyzeFile(any(), anyString());
         belegKiAnalyseService.analysiereBelegAsync(rechnung.getId());
+        // Eine Rechnung kommt erst nach dem Prüfen in die Kette.
+        rechnung.setStatus(org.example.kalkulationsprogramm.domain.BelegStatus.VALIDIERT);
+        belegRepository.saveAndFlush(rechnung);
+        belegKette.nachAuslesung(rechnung, kiRechnung("Muster GmbH"));
         Beleg angebot = beleg(lieferant);
         LieferantDokumentDto.AnalyzeResponse kiAngebot = kiRechnung("Muster GmbH");
         kiAngebot.setDokumentTyp(LieferantDokumentTyp.ANGEBOT);

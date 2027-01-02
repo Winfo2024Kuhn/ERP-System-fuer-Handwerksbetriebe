@@ -1,56 +1,22 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, CircleCheck } from 'lucide-react';
+import { PruefRahmen } from '../../../components/dokumentPruefen/PruefRahmen';
+import { usePruefRahmen } from '../../../components/dokumentPruefen/usePruefRahmen';
+import { VorigerStand } from '../../../components/dokumentPruefen/VorigerStand';
 import { Button } from '../../../components/ui/button';
-import { Dialog, DialogTitle } from '../../../components/ui/dialog';
 import { LadenOderFehler } from '../../../components/ui/laden-oder-fehler';
 import { useToast } from '../../../components/ui/toast';
 import { formatEur } from '../../../lib/dezimalZahl';
-import { cn } from '../../../lib/utils';
 import type { Beleg } from '../../../types';
-import { HANDY_VOLLBILD } from '../../kasse/buchen/fensterMasse';
-import { useVerwerfenFrage } from '../../../hooks/useVerwerfenFrage';
-import { WechselSperre } from '../../kasse/buchen/WechselSperre';
 import { useKassenstand } from '../../kasse/useKassenstand';
 import type { BelegAnsicht } from '../belegeApi';
+import { EinzelBeleg } from './EinzelBeleg';
 import { PruefBeleg, type PruefStammdaten } from './PruefBeleg';
-import { speicherMeldung, type SpeicherMeldung } from './speicherMeldung';
+import { speicherMeldung } from './speicherMeldung';
 import { useBelegDetail } from './useBelegDetail';
 import type { Gespeichert } from './usePruefFormular';
 import { usePruefStapel } from './usePruefStapel';
-
-/** Rahmen und Schutz vor Datenverlust, gleich für den Stapel und den einzelnen Beleg. */
-function usePruefRahmen(onClose: () => void) {
-    const frage = useVerwerfenFrage();
-    const [ungespeichert, setUngespeichert] = useState(false);
-    /** Gilt sofort, auch bevor React neu zeichnet: Sonst hielte die Sperre das eigene Schließen auf. */
-    const offen = useRef(false);
-    const merke = (wert: boolean) => { offen.current = wert; setUngespeichert(wert); };
-    const erstFragen = async (danach: () => void) => {
-        if (offen.current && !await frage()) return;
-        merke(false);
-        danach();
-    };
-    return {
-        merke, erstFragen,
-        schliesse: () => void erstFragen(onClose),
-        sperre: ungespeichert ? <WechselSperre aktiv={() => offen.current} frage={frage} /> : null,
-    };
-}
-
-function Rahmen({ titel, kopf, grund, sperre, onClose, children }: { titel: string; kopf?: ReactNode; grund?: string; sperre: ReactNode; onClose: () => void; children: ReactNode }) {
-    const id = useId();
-    return (
-        <Dialog open onOpenChange={(offen) => { if (!offen) onClose(); }} aria-labelledby={id} className={cn('h-[calc(100vh-2rem)] w-full max-w-[1500px] overflow-hidden p-0', HANDY_VOLLBILD)}>
-            {sperre}
-            <header className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 border-b border-slate-200 px-5 py-3 pr-14">
-                <DialogTitle id={id} className="leading-snug text-slate-900">{titel}</DialogTitle>
-                {kopf}
-                {grund && <p className="w-full text-sm text-slate-700">{grund}</p>}
-            </header>
-            {children}
-        </Dialog>
-    );
-}
+import { zeigeMeldung } from './zeigeMeldung';
 
 function Fortschritt({ erledigt, gesamt, onBlaettern }: { erledigt: number; gesamt: number; onBlaettern: ((richtung: 1 | -1) => void) | null }) {
     const text = `${erledigt} von ${gesamt} erledigt`;
@@ -84,18 +50,6 @@ function Fertig({ titel, erledigt, summe, bestand, knopf, onClose }: { titel: st
         </div>
     );
 }
-
-/** Was mit dem vorigen Beleg passiert ist. Steht im Kopf statt als Einblendung, die sonst den nächsten Beleg verdeckt. */
-function VorigerBeleg({ text }: { text: string }) {
-    return (
-        <p role="status" className={cn('min-w-0 items-center gap-2 text-sm text-emerald-800', text ? 'flex max-sm:w-full' : 'sr-only')}>
-            {text && <CircleCheck className="h-4 w-4 shrink-0" aria-hidden="true" />}{text}
-        </p>
-    );
-}
-
-const zeigeMeldung = (toast: ReturnType<typeof useToast>, { art, text, ziel }: SpeicherMeldung, springe: ((pfad: string) => void) | null) =>
-    toast[art](text, ziel && springe ? { aktion: { label: ziel.label, onClick: () => springe(ziel.pfad) } } : undefined);
 
 const OHNE_DATUM_GRUND = 'Ohne Datum gehört ein Beleg in keinen Monat. Trag es ein, dann geht der Abschluss weiter.';
 
@@ -143,8 +97,8 @@ export function PruefFenster({ titel, quellen, start, stammdaten, fertigKnopf = 
 
     const fertig = stapel !== null && !laedt && !fehler && aktuell === null;
     return (
-        <Rahmen titel={titel} grund={ohneDatum && !fertig ? OHNE_DATUM_GRUND : undefined} sperre={rahmen.sperre} onClose={rahmen.schliesse}
-            kopf={stapel && stapel.gesamt > 0 && <><Fortschritt erledigt={stapel.erledigt.length} gesamt={stapel.gesamt} onBlaettern={offen > 1 ? (r) => void rahmen.erstFragen(() => weiter(r)) : null} /><VorigerBeleg text={fertig ? '' : vorigerBeleg} /></>}>
+        <PruefRahmen titel={titel} grund={ohneDatum && !fertig ? OHNE_DATUM_GRUND : undefined} rahmen={rahmen}
+            kopf={stapel && stapel.gesamt > 0 && <><Fortschritt erledigt={stapel.erledigt.length} gesamt={stapel.gesamt} onBlaettern={offen > 1 ? (r) => void rahmen.erstFragen(() => weiter(r)) : null} /><VorigerStand text={fertig ? '' : vorigerBeleg} /></>}>
             {fertig ? <Fertig titel={bar ? 'Alle Bar-Bons sind geprüft' : ohneDatum ? 'Alle Belege ohne Datum sind erledigt' : 'Alle Belege sind geprüft'}
                 erledigt={stapel.erledigt.length} summe={ohneDatum ? null : stapel.summe} bestand={bar ? stand?.saldo ?? null : null} knopf={fertigKnopf} onClose={onClose} />
                 : detail.beleg ? (
@@ -152,7 +106,7 @@ export function PruefFenster({ titel, quellen, start, stammdaten, fertigKnopf = 
                         onUeberspringen={() => void rahmen.erstFragen(offen > 1 ? () => weiter(1) : onClose)}
                         onUngespeichert={rahmen.merke} onGespeichert={gespeichert} onVerworfen={(beleg) => { setVorigerBeleg(''); toast.success('Beleg verworfen.'); nachher(beleg, false); }} />
                 ) : <div className="flex-1 p-6"><LadenOderFehler text="Beleg wird geladen" fehler={fehler ?? detail.fehler} onErneut={fehler ? erneut : detail.neuLaden} /></div>}
-        </Rahmen>
+        </PruefRahmen>
     );
 }
 
@@ -162,21 +116,12 @@ interface EinzelProps extends Pick<StapelProps, 'stammdaten' | 'onClose' | 'onGe
 
 /** Einen schon geprüften Beleg noch einmal bearbeiten, im selben Fenster ohne Stapel. */
 export function BelegBearbeitenFenster({ belegId, stammdaten, onClose, onGeaendert, onSpringe }: EinzelProps) {
-    const toast = useToast();
     const rahmen = usePruefRahmen(onClose);
     const { beleg, fehler, neuLaden } = useBelegDetail(belegId);
-    const { stand, neuLaden: standNeu } = useKassenstand();
-    const gespeichert = (ergebnis: Gespeichert) => {
-        zeigeMeldung(toast, speicherMeldung(ergebnis.beleg, ergebnis), onSpringe ?? null);
-        onGeaendert();
-        onClose();
-    };
     return (
-        <Rahmen titel="Beleg bearbeiten" sperre={rahmen.sperre} onClose={rahmen.schliesse}>
-            {beleg ? (
-                <PruefBeleg key={beleg.id} beleg={beleg} stammdaten={stammdaten} stand={stand} onStandNeu={() => { standNeu(); onGeaendert(); }} weitere={null} onUeberspringen={onClose}
-                    onUngespeichert={rahmen.merke} onGespeichert={gespeichert} onVerworfen={() => { toast.success('Beleg verworfen.'); onGeaendert(); onClose(); }} />
-            ) : <div className="flex-1 p-6"><LadenOderFehler text="Beleg wird geladen" fehler={fehler} onErneut={neuLaden} /></div>}
-        </Rahmen>
+        <PruefRahmen titel="Beleg bearbeiten" rahmen={rahmen}>
+            {beleg ? <EinzelBeleg beleg={beleg} stammdaten={stammdaten} rahmen={rahmen} onFertig={onClose} onGeaendert={onGeaendert} onSpringe={onSpringe} />
+                : <div className="flex-1 p-6"><LadenOderFehler text="Beleg wird geladen" fehler={fehler} onErneut={neuLaden} /></div>}
+        </PruefRahmen>
     );
 }

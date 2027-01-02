@@ -110,7 +110,8 @@ public final class LieferantGeschaeftsdatenUebernahme {
         }
     }
 
-    private static String begrenzt(String wert, String bezeichnung) {
+    /** Auch für {@link ImportAngabenPruefung}: dieselben Spalten, dieselbe Meldung. */
+    static String begrenzt(String wert, String bezeichnung) {
         if (wert != null && wert.length() > MAX_TEXT) {
             throw new UngueltigeEingabeException(
                     bezeichnung + " darf höchstens " + MAX_TEXT + " Zeichen lang sein.");

@@ -329,9 +329,10 @@ public interface LieferantGeschaeftsdokumentRepository extends JpaRepository<Lie
         /**
          * Ersetzt nur die Dokumentnummer und nur, wenn noch die alte dasteht. Kein Speichern der
          * ganzen Zeile, damit eine gleichzeitige Freigabe oder Zahlung nicht überschrieben wird.
+         * Von Hand geprüfte Angaben bleiben.
          */
         @Modifying
         @Query("UPDATE LieferantGeschaeftsdokument gd SET gd.dokumentNummer = :neu " +
-                        "WHERE gd.id = :id AND gd.dokumentNummer = :alt")
+                        "WHERE gd.id = :id AND gd.dokumentNummer = :alt AND gd.vonHandGeprueftAm IS NULL")
         int ersetzeDokumentNummer(@Param("id") Long id, @Param("alt") String alt, @Param("neu") String neu);
 }

@@ -15,7 +15,7 @@ In **Vorlagen & Stammdaten → Lieferanten** wird beim Tippen sofort gefiltert: 
    - „Rollen“: was der Lieferant liefert, z. B. „Stahlhandel“ oder „Beschichtung / Verzinkerei“. Danach schlägt das Programm ihn beim Preiseintragen für passende Artikel vor.
    - „Eigene Kundennummer (beim Lieferanten)“.
    - „Standard-Kostenstelle“: neue Rechnungen dieses Lieferanten werden automatisch ganz auf diese Kostenstelle gebucht.
-   - „Wird immer im Voraus bezahlt“: Neue Rechnungen dieses Lieferanten (per E-Mail oder hochgeladen) gelten beim Eingang sofort als bezahlt und stehen nicht in den Offenen Posten. Abschalten ändert nur neue Rechnungen; bei schon eingegangenen den Haken „Bereits bezahlt“ im Beleg entfernen.
+   - „Wird immer im Voraus bezahlt“: Neue Rechnungen dieses Lieferanten (per E-Mail oder gescannt) gelten beim Eingang sofort als bezahlt und stehen nicht in den Offenen Posten. Abschalten ändert nur neue Rechnungen; bei schon eingegangenen den Haken „Bereits bezahlt“ im Beleg entfernen.
    - Adresse, Telefon, Mobil.
    - „Haupt-E-Mail“: die allgemeine Adresse der Firma, z. B. `info@musterstahl.example`. Es gibt nur dieses eine Feld; Personen mit eigener Adresse kommen in den Reiter „Ansprechpartner“. Hat ein Lieferant aus früherer Zeit noch weitere Adressen, stehen sie darunter unter „Weitere Adressen“ und lassen sich per X entfernen, neue kommen dort nicht mehr dazu.
 4. „Speichern“.
@@ -88,12 +88,18 @@ In der Lieferantenansicht, Reiter „Dokumente“:
 
 ## Beleg von Hand hochladen
 
-In der Lieferantenansicht, Reiter „Dokumente“ → „Dokument importieren“:
-1. Ein PDF oder XML wählen. Mit eingerichteter KI liest das Programm die Angaben selbst aus. Ohne KI liest es nur E-Rechnungen; bei anderen Dateien die Angaben von Hand eintragen. Bei einer XML erscheint links gleich die Lesefassung, damit die Rechnung vor dem Speichern lesbar ist (siehe „E-Rechnung vom Lieferanten“ unten). Gespeichert ist zu diesem Zeitpunkt noch nichts.
-2. Angaben prüfen: „Dokumenttyp“, „Dokumentnummer“ (Pflicht), „Dokumentdatum“, Beträge, „Zahlungsziel“, „Bestellnummer“, „Zahlungsart“, „Referenznummer“, Skonto und „Bereits bezahlt“.
-3. „Speichern“.
+In der Lieferantenansicht, Reiter „Dokumente“ → „Dokument hochladen“. Dasselbe Fenster kommt unter [Bestellungen](bestellungen.md#rechnung-zu-einer-bestellung-hochladen) bei „Rechnung hochladen“.
 
-Eine Dokumentnummer, die es bei diesem Lieferanten schon gibt, lehnt das Programm ab. Bei Lieferanten mit „Wird immer im Voraus bezahlt“ setzt das Programm „Bereits bezahlt“ beim Hochladen selbst. Wer den Haken im Import von Hand setzt, bekommt als Zahltag das Rechnungsdatum (ohne Datum: heute).
+1. **Datei wählen** oder ins Fenster ziehen: PDF, XML, JPG oder PNG.
+2. **Kurz warten.** Die KI liest die Angaben, E-Rechnungen liest das Programm selbst. Willst du nicht warten: „Angaben selbst eintragen“. Nach 90 Sekunden geht es von allein weiter. Ist die KI aus oder findet sie nichts, trägst du die Angaben von Hand ein, die Datei bleibt da.
+3. **Vergleichen.** Links siehst du die Datei, rechts die Angaben. Bei einer XML steht links die Lesefassung (siehe „E-Rechnung vom Lieferanten“ unten). Was gelb umrandet ist, hat das Programm nicht erkannt. Stimmt ein Betrag nicht, trag den richtigen ein. Bei Rechnungen und Gutschriften steht der MwSt-Satz dabei, bei Auftragsbestätigungen und Lieferscheinen der Liefertermin.
+4. **„Speichern“.** Vorher ist nichts gespeichert. Gespeichert wird genau das, was im Fenster steht, und auch ein späteres Auslesen ändert es nicht mehr.
+
+Die Nummer ist Pflicht. Gibt es sie bei diesem Lieferanten schon, lehnt das Programm ab und deine Eingaben bleiben stehen. Die Genehmigung der Rechnung läuft wie bisher getrennt.
+
+**„Bereits bezahlt“** ist nur angehakt, wenn das auf der Rechnung steht oder sie abgebucht wird. Mit Haken steht sie nicht in den offenen Posten, als Zahltag gilt das Rechnungsdatum (ohne Datum: heute). Hast du im Voraus bezahlt und es steht nicht darauf, setz den Haken selbst.
+
+**Mehrere Rechnungen in einer PDF:** Du prüfst sie nacheinander, oben steht zum Beispiel „Rechnung 2 von 5“, links sind nur die Seiten dieser Rechnung. „Speichern & nächste“ führt weiter. „Überspringen“ speichert eine nicht, etwa weil es sie schon gibt. Machst du das Fenster vorher zu, bleiben die gespeicherten und das Programm sagt, wie viele fehlen.
 
 ## Lieferschein mit dem Handy scannen
 

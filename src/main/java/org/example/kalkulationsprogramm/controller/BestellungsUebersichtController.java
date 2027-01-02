@@ -20,21 +20,16 @@ import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.example.kalkulationsprogramm.service.beleg.KostenstellenVorschlag;
 import org.example.kalkulationsprogramm.service.BestellungsUebersichtService;
 import org.example.kalkulationsprogramm.service.KettenVorschlagService;
-import org.example.kalkulationsprogramm.service.LieferantDokumentService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZuordnungService;
 import org.example.kalkulationsprogramm.service.RechnungsVorschlagService;
 import org.example.kalkulationsprogramm.service.bestelluebersicht.BestellungsKettenSuche;
-import org.example.kalkulationsprogramm.service.bestelluebersicht.KettenBau;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.*;
 
@@ -42,8 +37,8 @@ import java.util.*;
  * REST-Endpoints der Bestellungs-Übersicht: Dokumenten-Ketten, Rechnungs-Vorschläge,
  * Ablegen/Zurückholen und Kosten-Zuordnung. Fertige und abgelegte Ketten liefert der
  * {@link VergangeneBestellungenController}. Belege ohne Lieferanten-Dokument behandelt der
- * {@link BelegkostenController}. Wie die Ketten gebildet, eingeordnet und
- * mit Rechnungen abgeglichen werden, steht im {@link BestellungsUebersichtService}.
+ * {@link BelegkostenController}, „Rechnung hochladen“ der {@link BestellRechnungController}. Wie die
+ * Ketten gebildet, eingeordnet und mit Rechnungen abgeglichen werden, steht im {@link BestellungsUebersichtService}.
  */
 @RestController
 @RequestMapping("/api/bestellungen-uebersicht")
@@ -54,11 +49,9 @@ public class BestellungsUebersichtController {
     private final LieferantGeschaeftsdokumentRepository geschaeftsdokumentRepository;
     private final LieferantDokumentProjektAnteilRepository projektAnteilRepository;
     private final KostenstelleRepository kostenstelleRepository;
-    private final FrontendUserProfileRepository frontendUserProfileRepository;
     private final BelegZugriff belegZugriff;
     private final RechnungsVorschlagService rechnungsVorschlagService;
     private final KettenVorschlagService kettenVorschlagService;
-    private final LieferantDokumentService lieferantDokumentService;
     private final BestellungsUebersichtService bestellungsUebersichtService;
     private final LieferantDokumentZuordnungService zuordnungService;
     private final LieferantDokumentZugriffService zugriffService;
@@ -201,45 +194,6 @@ public class BestellungsUebersichtController {
         }
     }
 
-    /**
-     * Papierrechnung von der Karte hochladen: legt eine Rechnung beim Lieferanten
-     * der Bestellung an, hängt sie sofort an das Bestelldokument und liest sie im
-     * Hintergrund aus. Erlaubt sind PDF, JPG und PNG bis 25 MB.
-     */
-    @PostMapping(value = "/rechnung-hochladen", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<?> rechnungHochladen(
-            @RequestParam("datei") MultipartFile datei,
-            @RequestParam("bestellDokumentId") Long bestellDokumentId,
-            Authentication auth) {
-        if (bestellDokumentId == null || bestellDokumentId <= 0) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Bestellung fehlt."));
-        }
-        var sichtbareTypen = zugriffService.sichtbareTypen(null, auth);
-        if (sichtbareTypen.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
-        if (!zugriffService.istSichtbar(bestellDokumentId, sichtbareTypen.get())) {
-            return ResponseEntity.notFound().build();
-        }
-        // Angelegt wird eine Rechnung - die darf nur, wer Rechnungen auch sehen darf.
-        if (!sichtbareTypen.get().contains(LieferantDokumentTyp.RECHNUNG)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-        try {
-            LieferantDokument rechnung = lieferantDokumentService.rechnungZuBestellungHochladen(
-                    bestellDokumentId, datei, hochladenderMitarbeiter(auth));
-            return ResponseEntity.ok(KettenBau.toDokumentRef(rechnung));
-        } catch (NoSuchElementException e) {
-            return ResponseEntity.notFound().build();
-        } catch (IllegalArgumentException | SecurityException e) {
-            return ResponseEntity.badRequest().body(Map.of("message",
-                    nutzerMeldung(e, "Die Rechnung konnte nicht angelegt werden.")));
-        } catch (IOException e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("message", "Die Datei konnte nicht gespeichert werden."));
-        }
-    }
-
     /** Nur eigene, für Nutzer formulierte Meldungen durchreichen – technische nie. */
     private static String nutzerMeldung(RuntimeException e, String ersatz) {
         return e instanceof BelegAbgelehntException && e.getMessage() != null ? e.getMessage() : ersatz;
@@ -248,16 +202,6 @@ public class BestellungsUebersichtController {
     private static Long benutzerId(Authentication auth) {
         return auth != null && auth.getPrincipal() instanceof FrontendUserPrincipal principal
                 ? principal.getId() : null;
-    }
-
-    private Mitarbeiter hochladenderMitarbeiter(Authentication auth) {
-        Long profilId = benutzerId(auth);
-        if (profilId == null || frontendUserProfileRepository == null) {
-            return null;
-        }
-        return frontendUserProfileRepository.findById(profilId)
-                .map(FrontendUserProfile::getMitarbeiter)
-                .orElse(null);
     }
 
     /**
