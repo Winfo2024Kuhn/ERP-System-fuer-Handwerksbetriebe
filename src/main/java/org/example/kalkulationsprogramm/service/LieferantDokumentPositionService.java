@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 import org.example.kalkulationsprogramm.domain.AusgelesenePosition;
@@ -20,6 +21,7 @@ import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.PositionsArt;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdArtikelPosition;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentPositionRepository;
+import org.example.kalkulationsprogramm.service.AufteilungsUebernahme.Bisher;
 import org.example.kalkulationsprogramm.service.zeugnis.ZeugnisAuslesenGescheitert;
 import org.example.kalkulationsprogramm.service.zeugnis.ZeugnisGelesen;
 import org.springframework.context.ApplicationEventPublisher;
@@ -73,6 +75,7 @@ public class LieferantDokumentPositionService {
 
     private final LieferantDokumentPositionRepository positionRepository;
     private final ApplicationEventPublisher ereignisse;
+    private final AufteilungsUebernahme uebernahme;
 
     /** Alle Dokumenttypen, die Positionen bekommen. */
     public static Set<LieferantDokumentTyp> typenMitPositionen() {
@@ -88,11 +91,13 @@ public class LieferantDokumentPositionService {
      * Ersetzt die gespeicherten Positionen eines Geschäftsdokuments.
      *
      * <ul>
-     * <li>{@code positionen == null}: nicht ausgelesen – bestehende bleiben. Ein
+     * <li>{@code positionen == null}: nicht ausgelesen – bestehende bleiben, nur die
+     * Projektbeträge werden gegen den Beleg geprüft ({@link #pruefeAufteilung}). Ein
      * Werkstoffzeugnis wird trotzdem aufgeteilt, die Seiten sind ja da.</li>
      * <li>Typ ohne Positionen (z. B. SONSTIG): bestehende werden gelöscht.</li>
-     * <li>sonst: alte löschen, neue in Belegreihenfolge anlegen. Eine bisherige
-     * Positionsaufteilung geht dabei verloren; die Projektbeträge selbst bleiben. Ein
+     * <li>sonst: alte löschen, neue in Belegreihenfolge anlegen. Eindeutig wiedererkannte
+     * Positionen behalten Projekt, Kostenstelle und Teilmengen, der Rest wird als „neu
+     * aufteilen“ gemeldet ({@link AufteilungsUebernahme}); die Projektbeträge bleiben immer. Ein
      * Werkstoffzeugnis übernimmt die Zeilen nach dem Commit in seine Teile ({@link ZeugnisGelesen}).</li>
      * </ul>
      *
@@ -105,11 +110,14 @@ public class LieferantDokumentPositionService {
             return 0;
         }
         if (positionen == null) {
+            uebernahme.pruefeBetraege(gd);
             meldeZeugnis(gd, typ);
             return 0;
         }
+        Optional<Bisher> bisher = uebernahme.merke(gd);
         positionRepository.deleteByGeschaeftsdokumentId(gd.getId());
         if (!hatPositionen(typ)) {
+            bisher.ifPresent(b -> uebernahme.uebernimm(gd, b, List.of()));
             return 0;
         }
         List<LieferantDokumentPosition> neu = new ArrayList<>();
@@ -140,9 +148,19 @@ public class LieferantDokumentPositionService {
         }
         positionRepository.saveAll(neu);
         verknuepfeNebenkosten(neu, gelesen);
+        bisher.ifPresent(b -> uebernahme.uebernimm(gd, b, neu));
         meldeZeugnis(gd, typ);
         log.debug("[Positionen] Dokument {}: {} Positionen gespeichert", gd.getId(), neu.size());
         return neu.size();
+    }
+
+    /**
+     * Die Kopfdaten sind neu, die Positionen bleiben: Passen die gebuchten Beträge nicht mehr zur Aufteilung nach
+     * Positionen, bekommt der Beleg den Hinweis „neu aufteilen“. Sonst ändert sich nichts.
+     */
+    @Transactional
+    public void pruefeAufteilung(LieferantGeschaeftsdokument gd) {
+        uebernahme.pruefeBetraege(gd);
     }
 
     /**

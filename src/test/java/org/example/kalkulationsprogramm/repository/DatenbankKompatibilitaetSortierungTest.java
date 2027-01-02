@@ -88,6 +88,7 @@ class DatenbankKompatibilitaetSortierungTest {
             "DokumentFreigabeRepository.findKuerzlichAkzeptiert dokument_freigabe.akzeptiert_am",
             "EmailAttachmentRepository.findDokumentAnhaengeMitGleicherGroesse email_attachment.size_bytes",
             "LieferantDokumentRepository.findDateiDuplikate lieferant_dokument.gespeicherter_dateiname",
+            "LieferantGeschaeftsdokumentRepository.findeNeuAufzuteilende lieferant_geschaeftsdokument.aufteilung_pruefen_seit",
             "LieferantenArtikelPreiseRepository.findeAktuellePreise lieferanten_artikel_preise.preis");
 
     @DynamicPropertySource

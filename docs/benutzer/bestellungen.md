@@ -89,6 +89,8 @@ Kommt zu einer abgelegten Bestellung eine neue Rechnung dazu, steht sie von selb
 
 **Eine Position auf mehrere aufteilen:** Von 12 m Flachstahl gehen 8 m auf das eine und 4 m auf das andere Projekt. Dafür erst beide Projekte hinzufügen, dann an der Position „Auf mehrere aufteilen“ anklicken und je Ziel die Menge eintragen (höchstens drei Stellen hinter dem Komma). Das Fenster zeigt, was noch offen ist, z. B. „noch 4 m offen“. „Übernehmen“ geht erst, wenn alles verteilt ist. Schließt du das Fenster vorher, fragt das Programm nach, damit deine Mengen nicht verloren gehen. Gespeichert wird mit „Speichern“ im großen Fenster. Der Preis wird nach Menge verteilt, zusammen ergibt es genau den Rechnungsbetrag. Steht die Menge auf einer Gutschrift mit Minus, trägst du die Teilmengen ohne Minus ein. Hat eine Position keine Menge, ist der Knopf gesperrt.
 
+**Rechnung neu ausgelesen:** Jede Position, die das Programm sicher wiedererkennt, behält ihr Projekt und ihre Teilmengen. Hat sich Menge oder Preis geändert oder sehen sich zwei Zeilen zu ähnlich, bleibt die Position ohne Projekt. Dann steht oben im Fenster ein gelber Hinweis, und die Glocke meldet unter „Lieferanten“ „Rechnungen neu aufteilen“. „Neu aufteilen“ öffnet die Rechnung: Ordne die offenen Positionen zu und klick auf „Speichern“. Erst danach ist der Hinweis weg. Die gebuchten Beträge bleiben bis dahin, wie sie waren.
+
 ## Gutschrift zuordnen
 
 Eine Gutschrift vom Lieferanten steht unter „Kosten zuordnen“, bis ihr Betrag bei einem Projekt oder einer Kostenstelle abgezogen ist. Das Programm sucht die passende Rechnung und zeigt darunter, wo die Kosten sinken würden:

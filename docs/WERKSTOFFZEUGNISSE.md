@@ -67,7 +67,7 @@ Nur neue, nicht ausgeblendete Dokumente, die niemand von Hand bearbeitet hat. Ei
 ### Projekt
 
 - **Rechnung nach Positionen aufgeteilt:** Das Projekt zeigt nur Teile, deren Zeilen zu seinen Positionen gehören. Ist eine Zeile nur Vorschlag, erscheint das Zeugnis nicht in der Liste, sondern zählt in `offeneVorschlaege`. Hat sie daneben sichere Positionen in diesem Projekt, erscheint es und zählt, wenn auch das Offene dieses Projekt betreffen könnte, zusätzlich dort.
-- **Kein Zeugnis verschwindet still.** Hat eine Zeile keine Position auf der Rechnung (`OFFEN`, auch ein Platzhalter, oder nur eine Lieferscheinposition), weiß niemand, zu welchem Projekt sie gehört. Sie zählt dann bei allen Projekten der verknüpften, nach Positionen aufgeteilten Rechnungen in `offeneVorschlaege` und steht in `/offen`, mit ihrem wahren Stand. `KEINE` ist entschieden und zählt nicht. Zähler und Liste kommen aus derselben Rechnung.
+- **Kein Zeugnis verschwindet still.** Hat eine Zeile keine Position auf der Rechnung (`OFFEN`, auch ein Platzhalter, oder nur eine Lieferscheinposition), weiß niemand, zu welchem Projekt sie gehört. Sie zählt dann bei allen Projekten der verknüpften, nach Positionen aufgeteilten Rechnungen in `offeneVorschlaege` und steht in `/offen`, mit ihrem wahren Stand. `KEINE` ist entschieden und zählt nicht. Zähler und Liste kommen aus derselben Rechnung. Dasselbe gilt, wenn ihre Rechnungsposition (sicher oder als Vorschlag) in einer nach Positionen aufgeteilten Rechnung noch kein Ziel hat, etwa nach erneutem Auslesen.
 - **Nach Prozent oder Betrag aufgeteilt oder ganz zugeordnet:** alle Zeugnisse der Lieferungen dieser Rechnung. Das Programm rät nicht. Offene Vorschläge zählen auch hier in `offeneVorschlaege`, weil ihre Positionen noch als „ohne Zeugnis“ gelten.
 - **Lagerware und Reststücke** (Nutzerentscheid 31.12.2026): Zeugnis über Charge, Werkstoff, Abmessung oder Lieferant suchen und von Hand zum Projekt hinzufügen. Nur diese Verknüpfung wird am Projekt gespeichert.
 - Wird das Zeugnis danach neu aufgeteilt, behält der Teil, aus dem die Zeilen kommen, seine Projekte; neue Teile aus ihm bekommen sie dazu.
@@ -79,8 +79,24 @@ Nur neue, nicht ausgeblendete Dokumente, die niemand von Hand bearbeitet hat. Ei
 - Hat eine Position mehrere Ziele, stehen sie mit Menge in `lieferant_dokument_position_ziel`, und `projekt_id`/`kostenstelle_id` an der Position sind leer. Bei einem Ziel bleibt alles wie bisher. Jeder Leser der Ziele nutzt die gemeinsame Methode dafür, nie nur die beiden Felder.
 - Die Teilmengen sind größer als 0, höchstens drei Nachkommastellen, zusammen genau die Menge der Position. Dasselbe Ziel darf nur einmal vorkommen. Positionen ohne Menge lassen sich nicht teilen.
 - Wird ein Projekt oder eine Kostenstelle gelöscht, verschwindet nur dessen Teilmenge. `aufteilung` enthält dann auch ein einzelnes übriges Ziel.
-- Erneutes Auslesen der Rechnung legt ihre Positionen neu an, dabei gehen Teilmengen verloren wie jedes andere Ziel an einer Position. Die Beträge am Projekt bleiben, und das Projekt zeigt alle Zeugnisse der Lieferungen, bis jemand neu nach Positionen aufteilt.
+- Erneutes Auslesen der Rechnung legt ihre Positionen neu an. Was dabei mit Zielen und Teilmengen geschieht, steht im nächsten Abschnitt.
 - Der Preis der Position teilt sich nach Menge, ungerundet; gerundet wird wie bisher erst am Ende (`PositionsAufteilung.verteile`), die Summe ergibt immer den Belegbetrag.
+
+### Erneutes Auslesen einer aufgeteilten Rechnung
+
+Issue #660. Gilt nur, wenn vorher mindestens eine Position ein Ziel hatte. Geraten wird nie: lieber nachfragen als ein Zeugnis beim falschen Projekt zeigen.
+
+- **Gleiche Zeile:** Stimmen alle Angaben (Text, Artikelnummer, Werkstoff, Charge, Abmessung, Menge, Einheit, Preise), behält die Position Projekt, Kostenstelle und Teilmengen. Groß- und Kleinschreibung, Leerraum und Endnullen zählen nicht, die Reihenfolge auf dem Beleg auch nicht. Gibt es mehrere gleiche Zeilen und danach wieder genauso viele, zählt ihr Rang; sind es mehr oder weniger, wird keine davon übernommen.
+- **Nur der Text anders gelesen:** Übernommen wird, wenn die Merkmale wie beim Zuordnen für „automatisch“ reichen, auf beiden Seiten keine andere Zeile auch nur ähnlich ist und Menge, Einheit und Gesamtpreis gleich sind.
+- **Teilmengen** kommen unverändert mit. War nach dem Löschen eines Projekts nur noch eine übrig (4 von 10), bleibt sie eine Teilmenge.
+- **„Gilt für“** von Nebenkosten und Rabatten bleibt, wie es von Hand eingestellt war, wenn die Zeile und alle ihre Positionen wiedererkannt sind. Sonst gilt, was auf dem Beleg steht.
+- **Die gespeicherten Beträge je Projekt ändert das Auslesen nie.** Werden nur die Kopfdaten neu gelesen und die Positionen bleiben stehen (nichts ausgelesen, oder die E-Rechnung zum selben Beleg verbessert die Beträge), wird trotzdem geprüft, ob die Beträge je Projekt noch passen.
+- **Rundungscent:** Ihn trägt das größte Ziel. Sind mehrere gleich groß, darf er bei jedem davon liegen; jeder andere Cent Unterschied ist eine Abweichung.
+- **Hinweis „neu aufteilen“** (`lieferant_geschaeftsdokument.aufteilung_pruefen_seit`): wenn danach eine Warenposition kein Ziel hat, keine Positionen mehr da sind, Teilmengen nicht aufgehen oder die Beträge je Projekt nicht mehr zum Beleg passen (auf den Cent). Er bleibt, bis jemand die Aufteilung von Hand speichert oder aufhebt; weiteres Auslesen löscht ihn nicht. Der Zeitpunkt ändert sich nur bei einem neuen Verlust.
+- Zu sehen ist er in der Glocke, im Zuordnen-Dialog (`neuAufteilenHinweis`) und am Projekt (`rechnungenNeuAufteilen`).
+- Eine Gutschrift übernimmt kein Ziel, solange ihre Ware auch zu einer Rechnungsposition ohne Ziel passt („Bitte prüfen“). Der Liefernachweis eines Projekts zeigt dann die ganze Lieferung.
+
+Glocke: Kategorie `RECHNUNGEN_NEU_AUFTEILEN` („Rechnungen neu aufteilen“, Icon `Split`), nur mit dem Recht auf `RECHNUNG` bzw. `GUTSCHRIFT` und nur Belege der sichtbaren Art, nicht ausgeblendet. Eintrag `RECHNUNG_NEU_AUFTEILEN`, `id` `RECHNUNG_NEU_AUFTEILEN:{dokumentId}-{Zeitpunkt in ms}`: Nach „Erledigt“ meldet sich erst ein neuer Verlust wieder. `title` „{Lieferant} – {Dokumentnummer, sonst Dateiname}“, `subtitle` „Neu ausgelesen. Bitte teile die Positionen neu auf.“, `link` `/lieferanten?lieferantId={id}&tab=dokumente&dokument={dokumentId}`. Neueste zuerst, höchstens 100 geladen, der Zähler nennt alle.
 
 ### Rechte
 
@@ -165,6 +181,7 @@ PDF inline. Die zweite Adresse liefert nur die Seiten der Teile dieses Projekts 
 ```
 ProjektZeugnisse { zeugnisse: Seite<ProjektZeugnis>, offeneVorschlaege: number,
                    positionenOhneZeugnis: number|null,                          // null ohne Recht auf Rechnungen
+                   rechnungenNeuAufteilen: number,                              // Rechnungen mit Hinweis „neu aufteilen“
                    darfBearbeiten: boolean }
 ProjektZeugnis { teilId: number, dokumentId: number, material: string, werkstoff: string|null,
                  charge: string|null, abmessung: string|null, art: string|null,
@@ -178,7 +195,7 @@ Mehrere Zeilen eines Teils: verschiedene Werte mit Komma verbunden, nur die Zeil
 
 ### `GET /projekt/{projektId}/offen?seite=0&groesse=25` → `Seite<OffenerVorschlag>`
 
-Vorschläge und Zeilen ohne Position auf der Rechnung (`zuordnung.stand` ist dann `OFFEN` oder `ZUGEORDNET`).
+Vorschläge und Zeilen ohne Position auf der Rechnung oder mit einer Rechnungsposition ohne Ziel (`zuordnung.stand` ist dann `OFFEN` oder `ZUGEORDNET`).
 
 `OffenerVorschlag { dokumentId: number, lieferantId: number, lieferantName: string, zeile: Zeile }`
 
@@ -202,6 +219,7 @@ Nur von Hand hinzugefügte lassen sich entfernen, sonst 409: „Dieses Zeugnis g
 
 - `GET /api/projekte/{id}/eingangsrechnungen`: In `dokumentenKette` stehen Werkstoffzeugnisse nur noch, wenn mindestens ein Teil zu diesem Projekt gehört. Ihr `pdfUrl` ist `/api/werkstoffzeugnisse/{dokumentId}/pdf?projektId={id}`. Beim Lieferanten und in der Bestellübersicht bleiben alle.
 - `DokumentPositionenDto.Position` bekommt `aufteilung: { projektId, projektName, projektAuftragsnummer, projektKunde, kostenstelleId, kostenstelleName, menge }[]`, leer bei einem Ziel, das direkt an der Position steht.
+- `DokumentPositionenDto.Uebersicht` bekommt `neuAufteilenHinweis: string|null`, einen fertigen Satz zum erneuten Auslesen.
 - `DokumentPositionenDto.PositionsZiel` (Vorschau und Speichern) bekommt `aufteilung: { projektId: number|null, kostenstelleId: number|null, menge: number }[]|null`. Gesetzt sind dann `projektId` und `kostenstelleId` der Position `null`. 400 mit `{error}` wie dort üblich, z. B. „Die Teilmengen müssen zusammen 10 Stk ergeben.“
 
 ## Im Code
@@ -216,7 +234,8 @@ Nur von Hand hinzugefügte lassen sich entfernen, sonst 409: „Dieses Zeugnis g
 | Projektordner, Lager, PDF | `ProjektZeugnisRechner`, `ProjektZeugnisOrdner`, `LagerZeugnisse`, `ZeugnisPdf`, `ZeugnisPdfVorlagen` |
 | Zeugnisse in der Kette am Projekt | `ProjektBelegKetten` |
 | Position nach Menge geteilt | `LieferantDokumentPosition.zielanteile()`, `PositionsAufteilung`, `PositionsAuswahl` |
+| Aufteilung nach erneutem Auslesen | `PositionsWiederfinden` (rein), `service/AufteilungsUebernahme`, `AufteilungsBetraege`, `NeuAufteilenHinweis`, `service/benachrichtigung/RechnungsAufteilungBenachrichtigungen` |
 
 Doppelte Belege: Ein von Hand aufgeteiltes oder zugeordnetes Zeugnis gilt als bearbeitet und bleibt. Von Hand gewählte Positionen zeigen danach auf den bleibenden Beleg (`DoppelZusammenfuehrung`).
 
-Tabellen: Kopfkommentar von `V493__werkstoffzeugnisse_aufteilen.sql`.
+Tabellen: Kopfkommentare von `V493__werkstoffzeugnisse_aufteilen.sql` und `V494__aufteilung_neu_pruefen.sql`.

@@ -30,6 +30,10 @@ interface LieferantDokumentModalProps {
      * Ohne diese Prop gibt es den Knopf im Abschnitt „Zuordnung“ nicht.
      */
     onNachPositionen?: (dokument: LieferantDokument) => void;
+    /** Hochzählen, wenn die Aufteilung außerhalb gespeichert wurde: Der Abschnitt „Zuordnung“ lädt neu, auch bei gleichen Beträgen. */
+    zuordnungStand?: number;
+    /** Über einen Link geöffnet (Glocke): gleich zum Hinweis „Neu aufteilen“ rollen, wenn es ihn gibt. */
+    verlinkt?: boolean;
 }
 
 /**
@@ -37,7 +41,7 @@ interface LieferantDokumentModalProps {
  * Angabe genau einmal (Teile in `features/lieferanten/dokument/`). Ein „Speichern“
  * sichert Angaben und Zuordnung.
  */
-export default function LieferantDokumentModal({ isOpen, onClose, dokument, lieferantId, onSave, onNachPositionen }: LieferantDokumentModalProps) {
+export default function LieferantDokumentModal({ isOpen, onClose, dokument, lieferantId, onSave, onNachPositionen, zuordnungStand = 0, verlinkt }: LieferantDokumentModalProps) {
     const sperre = useDokumentSperre(isOpen && dokument ? dokument.id : null);
     const { formGesperrt } = sperre;
     const vorschau = useDokumentVorschau(isOpen, dokument?.id, lieferantId);
@@ -55,7 +59,7 @@ export default function LieferantDokumentModal({ isOpen, onClose, dokument, lief
         gutschrift: formular.typ === "GUTSCHRIFT",
         aktiv: zuordnungAktiv,
         // Neue Zuordnung von außen (großes Zuordnungsfenster): neu laden.
-        neuLadenSchluessel: JSON.stringify(dokument?.projektAnteile ?? []),
+        neuLadenSchluessel: `${zuordnungStand}|${JSON.stringify(dokument?.projektAnteile ?? [])}`,
     });
 
     // Schließen gibt die Sperre AKTIV frei; der Dialog bleibt beim Aufrufer eingebunden.
@@ -135,6 +139,7 @@ export default function LieferantDokumentModal({ isOpen, onClose, dokument, lief
                                         zuordnung={zuordnung}
                                         gesperrt={formGesperrt}
                                         onNachPositionen={onNachPositionen ? () => onNachPositionen(dokument) : undefined}
+                                        zumHinweis={verlinkt}
                                     />
                                 )}
                                 {dokument.verknuepfteDokumente.length > 0 && (

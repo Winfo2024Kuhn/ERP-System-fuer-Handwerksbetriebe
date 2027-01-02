@@ -3,10 +3,10 @@ import { useToast } from '../../components/ui/toast';
 import { useNachladeListe } from '../../hooks/useNachladeListe';
 import { fehlerText } from '../../lib/apiFehler';
 import { RUECKGAENGIG_MS } from '../../lib/rueckgaengig';
-import { entferneTeilVomProjekt, fuegeTeilZumProjektHinzu, ladeOhneZeugnis, ladeProjektZeugnisse } from './zeugnisApi';
+import { entferneTeilVomProjekt, fuegeTeilZumProjektHinzu, ladeOhneZeugnis, ladeProjektZeugnisse, type ProjektZeugnisse } from './zeugnisApi';
 import type { ProjektZeugnis } from './zeugnisTypen';
 
-const LEER = { offeneVorschlaege: 0, positionenOhneZeugnis: null as number | null, darfBearbeiten: false };
+const LEER: Omit<ProjektZeugnisse, 'zeugnisse'> = { offeneVorschlaege: 0, rechnungenNeuAufteilen: 0, positionenOhneZeugnis: null, darfBearbeiten: false };
 
 /** Werkstoffzeugnisse eines Projekts samt Zahlen für den Ordner. `projektId = null` (Anfrage) lädt nichts. */
 export function useProjektZeugnisse(projektId: number | null) {

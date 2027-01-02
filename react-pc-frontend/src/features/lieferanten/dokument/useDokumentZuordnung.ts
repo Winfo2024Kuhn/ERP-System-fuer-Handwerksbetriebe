@@ -12,6 +12,7 @@ import {
     ohneMinus,
     zielAnzeige,
     zuordnungsSumme,
+    type GespeicherteZuordnung,
     type ProjektAnteil,
     type VerteilModus,
     type ZuordnungsZiel,
@@ -30,19 +31,27 @@ export interface DokumentZuordnung {
     netto: number;
     gutschrift: boolean;
     neuLaden: () => void;
-    /** Einträge zur Anzeige: Beträge zum aktuellen Netto, der letzte mit dem Rest. */
+    /**
+     * Einträge zur Anzeige: Beträge zum aktuellen Netto, der letzte mit dem Rest. Bei offenem Hinweis
+     * „Neu aufteilen“ die gespeicherten Beträge, bis der Nutzer die Zuordnung selbst ändert.
+     */
     eintraege: ZuordnungsEintrag[];
     modus: VerteilModus;
     setModus: (modus: VerteilModus) => void;
     /** Gespeichert „nach Positionen“ – nur im großen Zuordnungsfenster änderbar. */
     nachPositionen: boolean;
     positionenMoeglich: boolean;
+    /** Satz vom Server, solange die neu ausgelesene Rechnung neu aufzuteilen ist. */
+    neuAufteilenHinweis: string | null;
+    /** Die Einträge zeigen die gespeicherten Beträge, und die passen nicht zum Netto im Formular. */
+    zeigtGebuchtes: boolean;
     hinzufuegen: (ziel: ZuordnungsZiel) => void;
     entfernen: (index: number) => void;
     aendereWert: (index: number, eingabe: string) => void;
     aendereNotiz: (index: number, text: string) => void;
     aendereStreckung: (index: number, jahre: number) => void;
     summe: { betrag: number; prozent: number; rest: number };
+    /** Bei offenem Hinweis „Neu aufteilen“ zählt nur, was der Nutzer an der Zuordnung ändert, nicht ein neues Netto. */
     geaendert: boolean;
     /** Eine gespeicherte Zuordnung wurde ganz geleert – Speichern entfernt sie (mit Rückfrage). */
     wirdEntfernt: boolean;
@@ -75,9 +84,13 @@ export function useDokumentZuordnung({ dokumentId, netto: nettoFormular, gutschr
     const [roh, setRoh] = useState<ZuordnungsEintrag[]>([]);
     const [modus, setModusRoh] = useState<VerteilModus>('prozent');
     const [ausgangsStand, setAusgangsStand] = useState('[]');
+    /** Netto, mit dem `ausgangsStand` gerechnet ist. */
+    const [ausgangsNetto, setAusgangsNetto] = useState(0);
+    const [gespeicherteBetraege, setGespeicherteBetraege] = useState<number[]>([]);
     const [gespeicherteZiele, setGespeicherteZiele] = useState<string[]>([]);
     const [nachPositionen, setNachPositionen] = useState(false);
     const [positionenMoeglich, setPositionenMoeglich] = useState(false);
+    const [neuAufteilenHinweis, setNeuAufteilenHinweis] = useState<string | null>(null);
     const [ladeZaehler, setLadeZaehler] = useState(0);
 
     const ladeFuer = `${aktiv}|${dokumentId}|${neuLadenSchluessel}|${ladeZaehler}`;
@@ -96,16 +109,20 @@ export function useDokumentZuordnung({ dokumentId, netto: nettoFormular, gutschr
         Promise.all([fetch(`${BASIS}/zuordnungen/${dokumentId}`, { signal: controller.signal }), positionen])
             .then(async ([res, uebersicht]) => {
                 if (!res.ok) throw new Error('laden');
-                const gespeichert = await res.json();
-                const geladen = anteileAusZuordnungen(gutschrift ? ohneMinus(gespeichert) : gespeichert, netto);
+                const antwort: GespeicherteZuordnung[] = await res.json();
+                const gespeichert = gutschrift ? ohneMinus(antwort) : antwort;
+                const geladen = anteileAusZuordnungen(gespeichert, netto);
                 const neuerModus: VerteilModus = geladen.absolut ? 'absolut' : 'prozent';
                 if (controller.signal.aborted) return;
                 setModusRoh(neuerModus);
                 setRoh(geladen.anteile.map(a => ({ ...a, eingabe: alsEingabe(a, neuerModus) })));
                 setAusgangsStand(JSON.stringify(anteileFuerSpeichern(geladen.anteile, neuerModus, netto)));
+                setAusgangsNetto(netto);
+                setGespeicherteBetraege(gespeichert.map((z, i) => z.betrag ?? geladen.anteile[i].betrag));
                 setGespeicherteZiele(geladen.anteile.map(zielAnzeige));
                 setNachPositionen(uebersicht?.nachPositionenAufgeteilt === true);
                 setPositionenMoeglich(nachPositionenAufteilbar(uebersicht));
+                setNeuAufteilenHinweis(uebersicht?.neuAufteilenHinweis || null);
                 setStatus('fertig');
             })
             .catch(() => {
@@ -116,14 +133,21 @@ export function useDokumentZuordnung({ dokumentId, netto: nettoFormular, gutschr
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [aktiv, dokumentId, neuLadenSchluessel, ladeZaehler]);
 
+    const zuSenden = JSON.stringify(anteileFuerSpeichern(roh, modus, netto));
+    // Bei offenem Hinweis mit dem Netto vom Laden vergleichen: Sonst schickte schon ein korrigiertes
+    // Netto die alte Aufteilung mit neuem Rest ab, und der Hinweis wäre ungeprüft weg.
+    const vergleich = neuAufteilenHinweis ? JSON.stringify(anteileFuerSpeichern(roh, modus, ausgangsNetto)) : zuSenden;
+    const geaendert = status === 'fertig' && !nachPositionen && vergleich !== ausgangsStand;
+    const zeigtGespeichertes = neuAufteilenHinweis != null && !geaendert;
+
     const eintraege = useMemo(() => {
+        if (zeigtGespeichertes) return roh.map((a, i) => ({ ...a, betrag: gespeicherteBetraege[i] ?? a.betrag }));
         const angepasst = aufNettoAnpassen(roh, modus, netto);
         return mitRest(angepasst, netto).map((a, i) => ({ ...a, eingabe: roh[i]?.eingabe ?? '' }));
-    }, [roh, modus, netto]);
+    }, [roh, modus, netto, zeigtGespeichertes, gespeicherteBetraege]);
 
     const summe = useMemo(() => zuordnungsSumme(eintraege, netto), [eintraege, netto]);
-    const zuSenden = JSON.stringify(anteileFuerSpeichern(roh, modus, netto));
-    const geaendert = status === 'fertig' && !nachPositionen && zuSenden !== ausgangsStand;
+    const zeigtGebuchtes = zeigtGespeichertes && eintraege.length > 0 && Math.abs(summe.rest) >= 0.01;
 
     const setModus = useCallback((neu: VerteilModus) => {
         setModusRoh(neu);
@@ -170,6 +194,8 @@ export function useDokumentZuordnung({ dokumentId, netto: nettoFormular, gutschr
             });
         if (!res.ok) throw new Error(await leseFehlermeldung(res, 'Die Zuordnung konnte nicht gespeichert werden.'));
         setAusgangsStand(zuSenden);
+        setAusgangsNetto(netto);
+        setGespeicherteBetraege(eintraege.map(e => e.betrag));
         setGespeicherteZiele(roh.map(zielAnzeige));
         return true;
     };
@@ -184,6 +210,8 @@ export function useDokumentZuordnung({ dokumentId, netto: nettoFormular, gutschr
         setModus,
         nachPositionen,
         positionenMoeglich,
+        neuAufteilenHinweis,
+        zeigtGebuchtes,
         hinzufuegen,
         entfernen: index => setRoh(prev => prev.filter((_, i) => i !== index)),
         aendereWert,

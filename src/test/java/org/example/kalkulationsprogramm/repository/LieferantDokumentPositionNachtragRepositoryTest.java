@@ -6,12 +6,14 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import org.example.kalkulationsprogramm.config.TelefonKonfiguration;
 import org.example.kalkulationsprogramm.domain.AusgelesenePosition;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.domain.PositionsArt;
+import org.example.kalkulationsprogramm.service.AufteilungsUebernahme;
 import org.example.kalkulationsprogramm.service.LieferantDokumentPositionService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,7 +27,7 @@ import org.springframework.context.annotation.Import;
  * alte Fehler. Dazu die Abfrage des Nachtrags.
  */
 @DataJpaTest
-@Import(LieferantDokumentPositionService.class)
+@Import({ LieferantDokumentPositionService.class, AufteilungsUebernahme.class, TelefonKonfiguration.class })
 class LieferantDokumentPositionNachtragRepositoryTest {
 
     @Autowired private LieferantDokumentRepository dokumentRepository;

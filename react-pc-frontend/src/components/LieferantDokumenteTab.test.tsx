@@ -85,6 +85,38 @@ describe('LieferantDokumenteTab – verlinktes Dokument (?dokument=)', () => {
         await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Dokument bearbeiten' })).toBeNull());
     });
 
+    it('nimmt den Hinweis „Neu aufteilen“ nach dem Speichern weg, auch wenn die Beträge gleich bleiben', async () => {
+        const satz = 'Die Rechnung wurde neu ausgelesen. Ordne sie neu zu und speichere.';
+        const anteil = { projektId: 10, projektName: 'Halle Mustermann', prozentanteil: null, betrag: 50 };
+        const rechnung = { ...DOKUMENTE[2], projektAnteile: [anteil] } as unknown as LieferantDokument;
+        let gespeichert = false;
+        globalThis.fetch = vi.fn((url: string) => {
+            if (url.endsWith('/positionen/3/zuordnen')) { gespeichert = true; return Promise.resolve(antwort({ success: true })); }
+            if (url.endsWith('/positionen/3/vorschau')) return Promise.resolve(antwort({ ziele: [], nichtZugeordnet: 0, speicherbar: true, hinweis: null }));
+            if (url.endsWith('/positionen/3')) {
+                return Promise.resolve(antwort({
+                    geschaeftsdokumentId: 3, dokumentTyp: 'RECHNUNG', auslesbar: true, nachPositionenAufgeteilt: true, neuAufteilenHinweis: gespeichert ? null : satz,
+                    positionen: [{ id: 1, positionNr: 1, positionsArt: 'WARE', bezeichnung: 'Flachstahl', menge: 2, gesamtpreisNetto: 50, projektId: 10, projektName: 'Halle Mustermann', kostenstelleId: null }],
+                }));
+            }
+            if (url.includes('/zuordnungen/3')) return Promise.resolve(antwort([anteil]));
+            if (url.includes('/geschaeftsdaten/3')) return Promise.resolve(antwort({ id: 3, dokumentTyp: 'RECHNUNG', dokumentNummer: 'RE-3003', betragNetto: 50 }));
+            if (url.endsWith('/acquire')) return Promise.resolve(antwort({ status: 'ACQUIRED', holderUserId: 9, holderDisplayName: 'Max Mustermann', acquiredAt: '2026-09-01T09:00:00Z', lastHeartbeatAt: '2026-09-01T09:00:00Z' }));
+            return Promise.resolve(antwort(url.includes('/lieferanten/7/dokumente') ? [rechnung] : []));
+        }) as unknown as typeof fetch;
+        rendere([rechnung], `/lieferanten?lieferantId=${LIEFERANT_ID}&tab=dokumente&dokument=3`);
+
+        const bearbeiten = await screen.findByRole('dialog', { name: 'Dokument bearbeiten' });
+        const knopf = await within(bearbeiten).findByRole('button', { name: 'Neu aufteilen' });
+        await waitFor(() => expect(knopf).toBeEnabled());
+        fireEvent.click(knopf);
+        const fenster = await screen.findByRole('dialog', { name: 'Rechnung RE-3003' });
+        await waitFor(() => expect(within(fenster).getByRole('button', { name: 'Speichern' })).toBeEnabled());
+        fireEvent.click(within(fenster).getByRole('button', { name: 'Speichern' }));
+        await waitFor(() => expect(screen.queryByText(satz)).toBeNull());
+        expect(await within(bearbeiten).findByRole('button', { name: 'Aufteilung bearbeiten' })).toBeInTheDocument();
+    });
+
     it('sagt Bescheid, wenn es das Dokument nicht mehr gibt', async () => {
         rendere(DOKUMENTE, `/lieferanten?lieferantId=${LIEFERANT_ID}&tab=dokumente&dokument=99`);
         expect(await screen.findByText('Das Dokument ist nicht mehr da. Vielleicht wurde es gelöscht.')).toBeInTheDocument();

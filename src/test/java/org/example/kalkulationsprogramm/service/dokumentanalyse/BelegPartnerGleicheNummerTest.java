@@ -3,12 +3,14 @@ package org.example.kalkulationsprogramm.service.dokumentanalyse;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -16,6 +18,8 @@ import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
+import org.example.kalkulationsprogramm.service.AufteilungsUebernahme;
+import org.example.kalkulationsprogramm.service.LieferantDokumentPositionService;
 import org.junit.jupiter.api.Test;
 
 /** Zwei Dateien zum selben Beleg (z. B. PDF und XML): Wer gibt wem welche Daten, was bleibt beim eigenen Dokument. */
@@ -131,6 +135,7 @@ class BelegPartnerGleicheNummerTest extends AnalyseMitKiAntwortBasis {
         vorhanden.setGenehmigt(true);
         vorhanden.setLagerbestellung(true);
         vorhanden.setVerifiziert(true);
+        vorhanden.setAufteilungPruefenSeit(LocalDateTime.of(2026, 12, 31, 9, 0));
         LieferantGeschaeftsdokument neu = new LieferantGeschaeftsdokument();
         neu.setDokumentNummer("RE-2026-0613");
 
@@ -144,6 +149,7 @@ class BelegPartnerGleicheNummerTest extends AnalyseMitKiAntwortBasis {
         assertThat(vorhanden.getGenehmigt()).isTrue();
         assertThat(vorhanden.getLagerbestellung()).isTrue();
         assertThat(vorhanden.getVerifiziert()).isTrue();
+        assertThat(vorhanden.getAufteilungPruefenSeit()).as("neu aufteilen").isNotNull();
     }
 
     @Test
@@ -345,6 +351,44 @@ class BelegPartnerGleicheNummerTest extends AnalyseMitKiAntwortBasis {
         assertThat(ausKi.getBetragBrutto()).isEqualByComparingTo("119.00");
         verify(positionService, never())
                 .ersetzePositionen(org.mockito.ArgumentMatchers.same(ausKi), any(), any());
+    }
+
+    /** Die E-Rechnung nennt 119,00 brutto; gebucht ist am Partner der angegebene Betrag. */
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"119.00, false", "100.00, true"})
+    @org.junit.jupiter.api.DisplayName("PDF+XML-Paar: passt der neue Betrag nicht zur Aufteilung des Partners, wird das gemeldet")
+    void zugferdMeldetAbweichendeAufteilungDesPartners(String gebucht, boolean hinweis) throws Exception {
+        LieferantDokument pdf = musterDokument(622L);
+        LieferantGeschaeftsdokument ausKi = partnerDaten(722L, "RE-2026-0622", "AI");
+        var projekt = new org.example.kalkulationsprogramm.domain.Projekt();
+        projekt.setId(1L);
+        var position = new org.example.kalkulationsprogramm.domain.LieferantDokumentPosition();
+        position.setId(1L);
+        position.setGesamtpreisNetto(new BigDecimal("100.00"));
+        position.setProjekt(projekt);
+        var anteil = new org.example.kalkulationsprogramm.domain.LieferantDokumentProjektAnteil();
+        anteil.setId(1L);
+        anteil.setProjekt(projekt);
+        anteil.setBerechneterBetrag(new BigDecimal(gebucht));
+        var positionen = mock(org.example.kalkulationsprogramm.repository.LieferantDokumentPositionRepository.class);
+        when(positionen.findByGeschaeftsdokumentId(722L)).thenReturn(List.of(position));
+        var anteile = mock(org.example.kalkulationsprogramm.repository.LieferantDokumentProjektAnteilRepository.class);
+        when(anteile.findByDokumentId(722L)).thenReturn(List.of(anteil));
+        var echt = new LieferantDokumentPositionService(positionen, ereignis -> { }, new AufteilungsUebernahme(
+                positionen, anteile, lieferantGeschaeftsdokumentRepository, java.time.Clock.systemDefaultZone()));
+        when(positionService.findePositionen(722L)).thenReturn(List.of(position));
+        org.mockito.Mockito.doAnswer(a -> {
+            echt.pruefeAufteilung(a.getArgument(0));
+            return null;
+        }).when(positionService).pruefeAufteilung(any());
+        stelleZugferdBereit(pdf, zugferdRechnung("RE-2026-0622", "Rechnung"));
+
+        ketteMitEchtemMapper.service().analysiereDokument(pdf);
+
+        assertThat(ausKi.getAufteilungPruefenSeit() != null).isEqualTo(hinweis);
+        assertThat(position.getProjekt()).isSameAs(projekt);
+        assertThat(anteil.getBerechneterBetrag()).isEqualByComparingTo(gebucht);
+        verify(positionService, never()).ersetzePositionen(org.mockito.ArgumentMatchers.same(ausKi), any(), any());
     }
 
     @Test

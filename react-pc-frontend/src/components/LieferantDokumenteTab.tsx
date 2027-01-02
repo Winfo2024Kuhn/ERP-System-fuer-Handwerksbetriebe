@@ -57,6 +57,7 @@ export default function LieferantDokumenteTab({ lieferantId, lieferantName, doku
 
     // Großes Zuordnungsfenster (Aufteilung nach Positionen), geöffnet aus „Dokument bearbeiten“
     const [zuordnungDokument, setZuordnungDokument] = useState<LieferantDokument | null>(null);
+    const [zuordnungStand, setZuordnungStand] = useState(0);
 
     // Dokument nachträglich einer Kette zuordnen: Kette oder einzelnes Dokument, zu dem gesucht wird
     const [kettenSuche, setKettenSuche] = useState<{ dokumente: LieferantDokument[]; einzeldokument: boolean } | null>(null);
@@ -312,6 +313,8 @@ export default function LieferantDokumenteTab({ lieferantId, lieferantName, doku
                     if (zuordnungGeaendert) void loadDokumente({ still: true });
                 }}
                 onNachPositionen={(dok) => setZuordnungDokument(dok)}
+                zuordnungStand={zuordnungStand}
+                verlinkt={verlinkt.dokument !== null}
             />
 
             {/* Dokument Import Modal */}
@@ -350,6 +353,7 @@ export default function LieferantDokumenteTab({ lieferantId, lieferantName, doku
                     onClose={() => setZuordnungDokument(null)}
                     onSuccess={() => {
                         setZuordnungDokument(null);
+                        setZuordnungStand(stand => stand + 1);
                         // Still: Die Ladeanzeige ersetzt den Reiter und schlösse ein offenes Bearbeiten-Fenster.
                         void loadDokumente({ still: true });
                     }}

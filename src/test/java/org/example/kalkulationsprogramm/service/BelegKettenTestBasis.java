@@ -87,7 +87,7 @@ import tools.jackson.databind.ObjectMapper;
         AnalyseBausteine.class, LieferantDokumentAbgleich.class, GespeichertePositionen.class,
         org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungAbgleich.class,
         org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern.class, SystemSettingsService.class,
-        LieferantDokumentPositionService.class, LieferantDokumentPositionLeser.class,
+        LieferantDokumentPositionService.class, AufteilungsUebernahme.class, LieferantDokumentPositionLeser.class,
         LieferantDokumentDateiService.class, LieferantDokumentPositionNachtrag.class,
         org.example.kalkulationsprogramm.service.wareneingang.WareneingangEinstellung.class,
         org.example.kalkulationsprogramm.service.wareneingang.WareneingangSchutz.class,

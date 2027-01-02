@@ -139,6 +139,13 @@ public class LieferantDokument {
         return originalDateiname;
     }
 
+    /** So heißt das Dokument in Listen und Hinweisen; {@code null}, wenn es weder Nummer noch Dateiname gibt. */
+    public String nummerOderDateiname() {
+        String nummer = geschaeftsdaten == null ? null : geschaeftsdaten.getDokumentNummer();
+        String name = nummer == null || nummer.isBlank() ? getEffektiverDateiname() : nummer;
+        return name == null || name.isBlank() ? null : name;
+    }
+
     /**
      * Gibt den gespeicherten Dateinamen zurück - priorisiert Attachment, dann
      * Fallback.

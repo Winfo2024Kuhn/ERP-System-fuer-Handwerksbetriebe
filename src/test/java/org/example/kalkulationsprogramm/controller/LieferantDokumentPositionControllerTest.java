@@ -89,6 +89,7 @@ class LieferantDokumentPositionControllerTest {
     private static DokumentPositionenDto.Uebersicht uebersicht() {
         return new DokumentPositionenDto.Uebersicht(10L, "RECHNUNG", true, new BigDecimal("100"),
                 new BigDecimal("119"), new BigDecimal("100"), BigDecimal.ZERO, false, false,
+                "Die Rechnung wurde neu ausgelesen.",
                 List.of(new DokumentPositionenDto.Position(1L, 1, "WARE", "MAT-001", "Flachstahl 50x5",
                         BigDecimal.TEN, "m", new BigDecimal("10"), "€/m", new BigDecimal("100"),
                         7L, "Handlauf Außenbereich", "2026/11/09600", "Max Mustermann",
@@ -129,6 +130,7 @@ class LieferantDokumentPositionControllerTest {
             mockMvc.perform(get(BASIS + "10"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.auslesbar").value(true))
+                    .andExpect(jsonPath("$.neuAufteilenHinweis").value("Die Rechnung wurde neu ausgelesen."))
                     .andExpect(jsonPath("$.positionen[0].bezeichnung").value("Flachstahl 50x5"))
                     .andExpect(jsonPath("$.positionen[0].projektAuftragsnummer").value("2026/11/09600"))
                     .andExpect(jsonPath("$.positionen[0].projektKunde").value("Max Mustermann"));
@@ -203,6 +205,7 @@ class LieferantDokumentPositionControllerTest {
 
             mockMvc.perform(post(BASIS + "10/auslesen").with(csrf()))
                     .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.neuAufteilenHinweis").value("Die Rechnung wurde neu ausgelesen."))
                     .andExpect(jsonPath("$.positionen.length()").value(1));
         }
 

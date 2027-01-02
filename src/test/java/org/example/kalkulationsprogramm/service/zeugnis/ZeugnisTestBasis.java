@@ -43,6 +43,7 @@ import org.example.kalkulationsprogramm.dto.WerkstoffzeugnisDto.TeilEingabe;
 import org.example.kalkulationsprogramm.dto.WerkstoffzeugnisDto.Zeile;
 import org.example.kalkulationsprogramm.dto.WerkstoffzeugnisDto.Zeugnis;
 import org.example.kalkulationsprogramm.repository.ZeugnisAufteilungRepository;
+import org.example.kalkulationsprogramm.service.AufteilungsUebernahme;
 import org.example.kalkulationsprogramm.service.BildVorschauService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentDateiService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentPositionService;
@@ -82,7 +83,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @ComponentScan(basePackages = "org.example.kalkulationsprogramm.service.zeugnis", excludeFilters = @ComponentScan.Filter(
         type = FilterType.ASSIGNABLE_TYPE, classes = ZeugnisZugriff.class))
-@Import({LieferantDokumentPositionService.class, BildVorschauService.class, BelegeZuZeugnissen.class, ZeugnisTestBasis.Konfiguration.class})
+@Import({LieferantDokumentPositionService.class, AufteilungsUebernahme.class, BildVorschauService.class, BelegeZuZeugnissen.class, ZeugnisTestBasis.Konfiguration.class})
 abstract class ZeugnisTestBasis {
 
     static final ZeugnisSicht ALLES = new ZeugnisSicht(EnumSet.allOf(LieferantDokumentTyp.class), true);

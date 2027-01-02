@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 import {
     AlertTriangle, Bell, Briefcase, Building2, CalendarCheck, CalendarClock, CheckCircle2, Clock, FileBadge, FileText,
-    Globe, HardDrive, Inbox, Landmark, Mail, Network, Package, Phone, PhoneMissed, Plane, RefreshCw, Stethoscope, Truck, Undo2, Users, Voicemail,
+    Globe, HardDrive, Inbox, Landmark, Mail, Network, Package, Phone, PhoneMissed, Plane, RefreshCw, Split, Stethoscope, Truck, Undo2, Users, Voicemail,
     Wallet,
 } from 'lucide-react';
 import type { CategoryDto, NotificationSummary, RecentItemDto } from '../../components/layout/notification-helpers';
@@ -148,8 +148,9 @@ export const GRUPPEN: BenachrichtigungsGruppe[] = [
         accentText: 'text-cyan-600',
         accentBg: 'bg-cyan-50',
         // WERKSTOFFZEUGNISSE_PRUEFEN: konnte nicht gelesen oder aufgeteilt werden, das geht dann von Hand.
-        types: ['LIEFERSCHEINE', 'REKLAMATIONEN', 'WERKSTOFFZEUGNISSE_PRUEFEN'],
-        recentTypes: ['LIEFERSCHEIN', 'REKLAMATION', 'WERKSTOFFZEUGNIS_PRUEFEN'],
+        // RECHNUNGEN_NEU_AUFTEILEN: neu ausgelesen, und nicht jede Position war sicher wiederzuerkennen.
+        types: ['LIEFERSCHEINE', 'REKLAMATIONEN', 'WERKSTOFFZEUGNISSE_PRUEFEN', 'RECHNUNGEN_NEU_AUFTEILEN'],
+        recentTypes: ['LIEFERSCHEIN', 'REKLAMATION', 'WERKSTOFFZEUGNIS_PRUEFEN', 'RECHNUNG_NEU_AUFTEILEN'],
     },
 ];
 
@@ -187,6 +188,7 @@ export const EINTRAG_FARBEN: Record<string, string> = {
     LIEFERSCHEIN: 'text-cyan-500',
     REKLAMATION: 'text-pink-500',
     WERKSTOFFZEUGNIS_PRUEFEN: 'text-amber-600',
+    RECHNUNG_NEU_AUFTEILEN: 'text-amber-600',
     FREIGABE_ANGENOMMEN: 'text-emerald-500',
     ANFRAGE_WEBSEITE: 'text-rose-600',
     ZEIT_AUTO_BEENDET: 'text-amber-600',
@@ -220,6 +222,7 @@ export const EINTRAG_ICONS: Record<string, IconKomponente> = {
     LIEFERSCHEIN: Package,
     REKLAMATION: AlertTriangle,
     WERKSTOFFZEUGNIS_PRUEFEN: FileBadge,
+    RECHNUNG_NEU_AUFTEILEN: Split,
     FREIGABE_ANGENOMMEN: CheckCircle2,
     ANFRAGE_WEBSEITE: Globe,
     ZEIT_AUTO_BEENDET: Clock,
@@ -249,6 +252,8 @@ export const EINTRAG_AKTIONEN: Partial<Record<string, EintragAktion>> = {
     LK_GESPRAECH: { text: 'Gespräch vermerken', wegklicken: 'Ausblenden', bleibtBeimOeffnen: true },
     // Verschwindet, sobald das Zeugnis von Hand aufgeteilt oder ergänzt ist.
     WERKSTOFFZEUGNIS_PRUEFEN: { text: 'Zeugnis prüfen', wegklicken: 'Ausblenden', bleibtBeimOeffnen: true },
+    // Verschwindet, sobald die Aufteilung gespeichert ist.
+    RECHNUNG_NEU_AUFTEILEN: { text: 'Neu aufteilen', wegklicken: 'Ausblenden', bleibtBeimOeffnen: true },
     // Verschwindet, sobald das Organigramm gespeichert ist.
     ORGANIGRAMM: { text: 'Organigramm prüfen', wegklicken: 'Ausblenden', bleibtBeimOeffnen: true },
 };

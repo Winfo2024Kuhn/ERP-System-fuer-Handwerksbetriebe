@@ -66,3 +66,9 @@ export function angabenText({ werkstoff, charge, abmessung, menge, einheit }: An
 export function wartendeText(anzahl: number): string {
     return anzahl === 1 ? '1 Zeugnis wartet auf deine Zuordnung' : `${anzahl} Zeugnisse warten auf deine Zuordnung`;
 }
+
+/** Neu ausgelesene Rechnungen: was zu tun ist und wo (Abschnitt im Projekt, siehe `ProjektEditor`). */
+export function neuAufteilenText(anzahl: number): string {
+    const anfang = anzahl === 1 ? 'Eine Rechnung dieses Projekts wurde neu ausgelesen.' : `${anzahl} Rechnungen dieses Projekts wurden neu ausgelesen.`;
+    return `${anfang} Teile sie neu auf, im Reiter „Geschäftsdokumente“ unter „Eingangsrechnungen“ mit „Bearbeiten“. Bis dahin können hier Zeugnisse fehlen oder zu viele stehen.`;
+}

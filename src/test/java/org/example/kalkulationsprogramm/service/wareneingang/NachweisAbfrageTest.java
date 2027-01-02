@@ -171,6 +171,8 @@ public class NachweisAbfrageTest extends WareneingangBueroTestBasis {
         assertThat(fuerProjekt(ls, halle).positionen()).hasSize(2);
 
         ordneZeileZu(re, ROHR, halle);
+        assertThat(fuerProjekt(ls, halle).nurTeil()).as("Flachstahl nach neuem Auslesen ohne Ziel").isFalse();
+        assertThat(fuerProjekt(ls, tor).positionen()).hasSize(2);
         ordneZeileZu(re, FLACHSTAHL, tor);
         assertThat(fuerProjekt(ls, halle).nurTeil()).isTrue();
         assertThat(fuerProjekt(ls, halle).positionen()).extracting(Position::bezeichnung).containsExactly(ROHR);

@@ -3,7 +3,6 @@ package org.example.kalkulationsprogramm.service.gutschrift;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -201,7 +200,11 @@ public final class GutschriftAufteilung {
         return teile;
     }
 
-    /** Das Ziel der am besten passenden Rechnungspositionen; {@code null}, wenn keine passt oder die Ziele abweichen. */
+    /**
+     * Das Ziel der am besten passenden Rechnungspositionen; {@code null}, wenn keine passt oder die Ziele abweichen.
+     * Ebenso, wenn die Zeile auch zu einer Position ohne Ziel passt: Nach erneutem Auslesen der Rechnung kann das die
+     * richtige sein, das Ziel der anderen wäre geraten.
+     */
     private static Ziel zielDerZeile(LieferantDokumentPosition zeile, List<LieferantDokumentPosition> rechnung) {
         List<Merkmal> gesucht = merkmal(zeile);
         double beste = 0;
@@ -209,6 +212,9 @@ public final class GutschriftAufteilung {
         Set<Ziel> ziele = new HashSet<>();
         for (LieferantDokumentPosition p : rechnung) {
             var paar = p.istWare() ? PositionsVergleich.paare(gesucht, merkmal(p)).stream().findFirst().orElse(null) : null;
+            if (paar != null && !p.istZugeordnet()) {
+                return null;
+            }
             if (paar == null || gleicheNummer && !paar.gleicheNummer()) {
                 continue;
             }
@@ -228,11 +234,9 @@ public final class GutschriftAufteilung {
         return PositionsVergleich.merkmal(p.getExterneArtikelnummer(), p.getBezeichnung(), p.getMenge()).stream().toList();
     }
 
-    /** Alle Ziele der Rechnungsposition; {@code null} steht für „keins“. Nach Menge geteilt sind es mehrere. */
+    /** Alle Ziele der Rechnungsposition, nach Menge geteilt sind es mehrere. */
     private static List<Ziel> ziele(LieferantDokumentPosition p) {
-        return p.istZugeordnet()
-                ? p.zielanteile().stream().map(z -> new Ziel(z.projektId(), z.kostenstelleId())).toList()
-                : Collections.singletonList(null);
+        return p.zielanteile().stream().map(z -> new Ziel(z.projektId(), z.kostenstelleId())).toList();
     }
 
     private static BigDecimal ersterWert(BigDecimal a, BigDecimal b) {
