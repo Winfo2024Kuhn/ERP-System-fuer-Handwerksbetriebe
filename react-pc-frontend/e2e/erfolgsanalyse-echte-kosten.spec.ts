@@ -206,7 +206,7 @@ test('Skonto & Nachlässe: eigene Kachel und Zeile, mindern „Bleibt übrig“'
 
     await expect(karte(page, 'Skonto & Nachlässe')).toHaveText(/400,00\s€.*Von Kunden abgezogen, netto/);
     await expect(karte(page, 'Umsatz (netto)')).toHaveText(/45\.000,00\s€/);
-    await expect(karte(page, 'Bleibt übrig')).toHaveText(/24\.100,00\s€.*Umsatz minus Abzüge und Ausgaben, vor Steuern/);
+    await expect(karte(page, 'Bleibt übrig')).toHaveText(/24\.100,00\s€.*Nach allen Abzügen, vor Steuern/);
     await erwarteKachelReihen(page, ['Bleibt übrig', 'Umsatz (netto)', 'Skonto & Nachlässe', 'Ausgaben']);
     await expect(inhalt(page).getByRole('row', { name: /– Skonto & Nachlässe/ })).toContainText(/400,00\s€/);
     await designPruefung(page, info, 'erfolgsanalyse-skonto', { primaerAktion: inhalt(page).getByRole('button', { name: 'Filtern' }) });

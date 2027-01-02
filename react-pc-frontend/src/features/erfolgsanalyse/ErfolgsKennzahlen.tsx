@@ -130,10 +130,10 @@ export function ErfolgsKennzahlen({ erfolg, laedt, onFesteKosten, festeKostenFeh
     return (
         <div className="flex flex-col gap-3">
             <div className={cn('grid gap-3', mitAbzug ? 'grid-cols-4' : 'grid-cols-3')}>
-                <KennzahlKarte titel="Bleibt übrig" icon={TrendingUp} wert={erfolg?.bleibtUebrig} laedt={laedt} unterzeile={mitAbzug ? 'Umsatz minus Abzüge und Ausgaben, vor Steuern' : 'Umsatz minus Ausgaben, vor Steuern'} info={BLEIBT_UEBRIG_INFO} ergebnis beschreibungId={warnt ? hinweisId : undefined} />
+                <KennzahlKarte titel="Bleibt übrig" icon={TrendingUp} wert={erfolg?.bleibtUebrig} laedt={laedt} unterzeile={mitAbzug ? 'Nach allen Abzügen, vor Steuern' : 'Umsatz minus Ausgaben, vor Steuern'} info={BLEIBT_UEBRIG_INFO} ergebnis beschreibungId={warnt ? hinweisId : undefined} />
                 <KennzahlKarte titel="Umsatz (netto)" icon={Wallet} wert={erfolg?.netto} laedt={laedt} unterzeile="Gestellte Kundenrechnungen" />
                 {mitAbzug && <KennzahlKarte titel="Skonto & Nachlässe" icon={Percent} wert={erfolg?.kundenabzuege} laedt={laedt} unterzeile="Von Kunden abgezogen, netto" info={<KundenabzuegeInfo />} />}
-                <KennzahlKarte titel="Ausgaben" icon={HandCoins} wert={erfolg?.ausgaben} laedt={laedt} unterzeile="Einkauf, Kassenbons, Löhne und feste Kosten" />
+                <KennzahlKarte titel="Ausgaben" icon={HandCoins} wert={erfolg?.ausgaben} laedt={laedt} unterzeile={mitAbzug ? 'Summe der vier Posten darunter' : 'Einkauf, Kassenbons, Löhne und feste Kosten'} />
             </div>
             <div className="grid grid-cols-4 gap-3">
                 <KennzahlKarte titel="Einkauf" icon={Package} wert={erfolg?.einkauf} laedt={laedt} unterzeile="Bezahlte Eingangsrechnungen" />

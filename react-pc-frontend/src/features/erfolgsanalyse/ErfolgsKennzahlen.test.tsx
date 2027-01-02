@@ -41,7 +41,7 @@ describe('ErfolgsKennzahlen', () => {
 
         rerender(<ErfolgsKennzahlen erfolg={{ ...admin, kundenabzuege: 400, bleibtUebrig: 8_100 }} laedt={false} />);
         expect(karte('Skonto & Nachlässe')).toHaveTextContent(/400,00\s€.*Von Kunden abgezogen/);
-        expect(karte('Bleibt übrig')).toHaveTextContent('Umsatz minus Abzüge und Ausgaben, vor Steuern');
+        expect(karte('Bleibt übrig')).toHaveTextContent('Nach allen Abzügen, vor Steuern');
         await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: Skonto & Nachlässe' }));
         const info = await screen.findByRole('dialog', { name: 'Skonto & Nachlässe' });
         expect(info).toHaveTextContent('Hier steht netto, was Kunden bei der Zahlung abgezogen haben: Skonto und Beträge, die du erlassen hast.');
