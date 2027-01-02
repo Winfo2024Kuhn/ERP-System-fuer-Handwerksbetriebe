@@ -78,7 +78,7 @@ export function useEmailSuche(aktiverOrdner: FolderType) {
     }, [aktiv, ordner, q, schluessel, stand.hatMehr, stand.seite, stand.status, toast]);
 
     const neuLaden = useCallback(() => setDurchlauf(wert => wert + 1), []);
-    /** Holt Seite 0 neu, ohne die Treffer zu leeren (nach dem Synchronisieren). Ohne fertige Treffer wie `neuLaden`. */
+    /** Holt Seite 0 neu, ohne die Treffer zu leeren (nach „E-Mails abrufen“). Ohne fertige Treffer wie `neuLaden`. */
     const stillNeuLaden = useCallback(() => {
         const controller = abbruchRef.current;
         if (!aktiv || ordner === null) return;

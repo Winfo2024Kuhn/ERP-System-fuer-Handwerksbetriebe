@@ -25,5 +25,36 @@ describe('useEmailOrdnerZaehler', () => {
         await act(() => result.current.laden());
         expect(result.current.zaehler.inbox).toBe(0);
         expect(result.current.gesamt).toEqual({});
+        // Keine Serverzahl: Die Seite zählt dann selbst.
+        expect(result.current.ungelesenIm('inbox')).toBeNull();
+    });
+
+    it('nennt die Ungelesenen eines Ordners und senkt sie nach dem Lesen sofort, nie unter 0', async () => {
+        vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({ inboxCount: 4, taxAdvisorCount: 1 }))));
+        const { result } = renderHook(() => useEmailOrdnerZaehler());
+        await act(() => result.current.laden());
+        expect(result.current.ungelesenIm('inbox')).toBe(4);
+        act(() => result.current.alsGelesen('inbox', 1));
+        expect(result.current.ungelesenIm('inbox')).toBe(3);
+        act(() => result.current.alsGelesen('inbox'));
+        expect(result.current.ungelesenIm('inbox')).toBe(0);
+        act(() => result.current.alsGelesen('tax-advisors', 5));
+        expect(result.current.ungelesenIm('tax-advisors')).toBe(0);
+    });
+
+    it('lässt eine Antwort von vor dem Lesen die frische Zahl nicht überschreiben', async () => {
+        const antworten: ((r: Response) => void)[] = [];
+        vi.stubGlobal('fetch', vi.fn((url: string) => url === '/api/emails/drafts/count'
+            ? Promise.resolve(json({ count: 0 })) : new Promise<Response>(r => { antworten.push(r); })));
+        const { result } = renderHook(() => useEmailOrdnerZaehler());
+        let erste!: Promise<void>, alt!: Promise<void>, neu!: Promise<void>;
+        act(() => { erste = result.current.laden(); });
+        await act(async () => { antworten[0](json({ inboxCount: 4 })); await erste; });
+        act(() => { alt = result.current.laden(); });
+        act(() => { result.current.alsGelesen('inbox', 1); neu = result.current.laden(); });
+        await act(async () => { antworten[1](json({ inboxCount: 4 })); await alt; });
+        expect(result.current.ungelesenIm('inbox')).toBe(3);
+        await act(async () => { antworten[2](json({ inboxCount: 2 })); await neu; });
+        expect(result.current.ungelesenIm('inbox')).toBe(2);
     });
 });

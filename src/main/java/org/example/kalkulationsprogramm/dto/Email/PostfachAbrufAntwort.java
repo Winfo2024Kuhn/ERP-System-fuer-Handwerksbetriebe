@@ -1,7 +1,7 @@
 package org.example.kalkulationsprogramm.dto.Email;
 
 /**
- * Ergebnis von „Synchronisieren“ im Posteingang. Nennt weder Postfächer noch die Zahl neuer Mails, weil
+ * Ergebnis von „E-Mails abrufen“ im Posteingang. Nennt weder Postfächer noch die Zahl neuer Mails, weil
  * nicht jeder alle Postfächer sehen darf.
  *
  * @param meldung fertiger Satz für die Oberfläche
@@ -22,24 +22,24 @@ public record PostfachAbrufAntwort(Status status, String meldung) {
     }
 
     public static PostfachAbrufAntwort fertig() {
-        return new PostfachAbrufAntwort(Status.FERTIG, "Die Postfächer sind synchronisiert.");
+        return new PostfachAbrufAntwort(Status.FERTIG, "E-Mails abgerufen.");
     }
 
     public static PostfachAbrufAntwort laeuft() {
         return new PostfachAbrufAntwort(Status.LAEUFT,
-                "Die Synchronisierung dauert etwas länger und läuft im Hintergrund weiter.");
+                "Das Abrufen dauert etwas länger und läuft im Hintergrund weiter.");
     }
 
     public static PostfachAbrufAntwort fehler(int mitFehler, int postfaecher) {
         String wer = postfaecher == 1 ? "Das Postfach ließ"
                 : mitFehler + " von " + postfaecher + " Postfächern " + (mitFehler == 1 ? "ließ" : "ließen");
         return new PostfachAbrufAntwort(Status.FEHLER,
-                wer + " sich nicht synchronisieren. Ein Admin sieht den Grund unter Einstellungen → E-Mail.");
+                wer + " sich nicht abrufen. Ein Admin sieht den Grund unter Einstellungen → E-Mail.");
     }
 
     public static PostfachAbrufAntwort abgebrochen() {
         return new PostfachAbrufAntwort(Status.FEHLER,
-                "Die Synchronisierung hat nicht geklappt. Bitte versuch es gleich noch einmal.");
+                "Das Abrufen hat nicht geklappt. Bitte versuch es gleich noch einmal.");
     }
 
     public static PostfachAbrufAntwort keinPostfach() {
@@ -48,6 +48,6 @@ public record PostfachAbrufAntwort(Status status, String meldung) {
     }
 
     public static PostfachAbrufAntwort aus() {
-        return new PostfachAbrufAntwort(Status.AUS, "Die E-Mail-Synchronisierung ist in diesem System ausgeschaltet.");
+        return new PostfachAbrufAntwort(Status.AUS, "Das Abrufen von E-Mails ist in diesem System ausgeschaltet.");
     }
 }

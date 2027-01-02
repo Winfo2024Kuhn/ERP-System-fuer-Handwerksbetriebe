@@ -19,7 +19,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.task.SimpleAsyncTaskExecutor;
 
-/** Knopf „Synchronisieren“: Ergebnis, Fehler, ein gemeinsamer Lauf für alle, begrenztes Warten. */
+/** Knopf „E-Mails abrufen“: Ergebnis, Fehler, ein gemeinsamer Lauf für alle, begrenztes Warten. */
 class PostfachAbrufTest {
 
     private final EmailImportService abruf = mock(EmailImportService.class);
@@ -38,7 +38,7 @@ class PostfachAbrufTest {
     void fertig() {
         PostfachAbrufAntwort antwort = mitErgebnis(2, 0);
         assertThat(antwort.status()).isEqualTo(Status.FERTIG);
-        assertThat(antwort.meldung()).isEqualTo("Die Postfächer sind synchronisiert.");
+        assertThat(antwort.meldung()).isEqualTo("E-Mails abgerufen.");
     }
 
     @Test
@@ -47,16 +47,16 @@ class PostfachAbrufTest {
         PostfachAbrufAntwort antwort = mitErgebnis(2, 1);
         assertThat(antwort.status()).isEqualTo(Status.FEHLER);
         assertThat(antwort.meldung()).isEqualTo(
-                "1 von 2 Postfächern ließ sich nicht synchronisieren. Ein Admin sieht den Grund unter Einstellungen → E-Mail.");
+                "1 von 2 Postfächern ließ sich nicht abrufen. Ein Admin sieht den Grund unter Einstellungen → E-Mail.");
     }
 
     @Test
     @DisplayName("Fehlermeldung in Einzahl und Mehrzahl")
     void fehlerEinzahlUndMehrzahl() {
         assertThat(mitErgebnis(3, 2).meldung()).isEqualTo(
-                "2 von 3 Postfächern ließen sich nicht synchronisieren. Ein Admin sieht den Grund unter Einstellungen → E-Mail.");
+                "2 von 3 Postfächern ließen sich nicht abrufen. Ein Admin sieht den Grund unter Einstellungen → E-Mail.");
         assertThat(mitErgebnis(1, 1).meldung()).isEqualTo(
-                "Das Postfach ließ sich nicht synchronisieren. Ein Admin sieht den Grund unter Einstellungen → E-Mail.");
+                "Das Postfach ließ sich nicht abrufen. Ein Admin sieht den Grund unter Einstellungen → E-Mail.");
     }
 
     @Test
@@ -75,7 +75,7 @@ class PostfachAbrufTest {
         PostfachAbrufAntwort antwort = dienst.jetzt();
         assertThat(antwort.status()).isEqualTo(Status.FEHLER);
         assertThat(antwort.meldung()).isEqualTo(
-                "Die Synchronisierung hat nicht geklappt. Bitte versuch es gleich noch einmal.");
+                "Das Abrufen hat nicht geklappt. Bitte versuch es gleich noch einmal.");
         assertThat(dienst.jetzt().status()).isEqualTo(Status.FERTIG);
     }
 
@@ -84,7 +84,7 @@ class PostfachAbrufTest {
     void ausgeschaltet() {
         PostfachAbrufAntwort antwort = dienst(false, Duration.ofSeconds(10)).jetzt();
         assertThat(antwort.status()).isEqualTo(Status.AUS);
-        assertThat(antwort.meldung()).isEqualTo("Die E-Mail-Synchronisierung ist in diesem System ausgeschaltet.");
+        assertThat(antwort.meldung()).isEqualTo("Das Abrufen von E-Mails ist in diesem System ausgeschaltet.");
         verify(abruf, never()).rufeAb();
     }
 
@@ -101,7 +101,7 @@ class PostfachAbrufTest {
         PostfachAbrufAntwort antwort = kurz.jetzt();
         assertThat(antwort.status()).isEqualTo(Status.LAEUFT);
         assertThat(antwort.meldung()).isEqualTo(
-                "Die Synchronisierung dauert etwas länger und läuft im Hintergrund weiter.");
+                "Das Abrufen dauert etwas länger und läuft im Hintergrund weiter.");
         CompletableFuture<PostfachAbrufAntwort> zweiter = CompletableFuture.supplyAsync(kurz::jetzt);
         assertThat(zweiter.get(5, TimeUnit.SECONDS).status()).isEqualTo(Status.LAEUFT);
 

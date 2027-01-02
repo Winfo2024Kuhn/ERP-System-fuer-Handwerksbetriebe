@@ -36,6 +36,11 @@ export const ZUGEORDNET_ORDNER: EmailOrdner[] = [
     { id: 'tax-advisors', label: 'Steuerberater', icon: Calculator },
 ];
 
+/** Name eines Ordners wie in der Seitenleiste. */
+export function ordnerName(ordner: FolderType): string {
+    return [...POSTFACH_ORDNER, ...ZUGEORDNET_ORDNER].find(eintrag => eintrag.id === ordner)?.label ?? 'Ordner';
+}
+
 /** Ziele für „Verschieben nach“ und Ziehen auf die Seitenleiste. */
 export const VERSCHIEBE_ZIELE = POSTFACH_ORDNER.filter(ordner => ordner.droppable) as
     (EmailOrdner & { id: 'inbox' | 'newsletter' | 'spam' | 'trash' })[];

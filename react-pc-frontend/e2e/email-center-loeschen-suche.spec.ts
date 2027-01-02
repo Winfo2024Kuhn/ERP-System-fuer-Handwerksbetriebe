@@ -59,6 +59,7 @@ async function vorbereiten(page: Page, suchTreffer?: (p: URLSearchParams) => unk
     return mit;
 }
 
+const AUSGEBLENDET = 'Ältere E-Mails sind nach 30 Tagen ausgeblendet. Gelöscht ist nichts, die Suche findet sie.';
 const zeile = (page: Page, betreff: string) => page.getByTestId('email-listenzeile').filter({ hasText: betreff });
 
 test('Löschen mit einem Klick: Papierkorb, Rückgängig und Entf-Taste', async ({ page }, info) => {
@@ -111,10 +112,11 @@ test('Papierkorb: nichts wird endgültig gelöscht, „Wiederherstellen“ holt 
     const mit = await vorbereiten(page);
     await page.goto('/emails/trash');
 
-    // Hinweis über der Liste, Info daneben per Klick.
-    await expect(page.getByText('Gelöschte E-Mails bleiben 30 Tage hier sichtbar. Danach werden sie ausgeblendet, das Programm löscht keine E-Mail endgültig.')).toBeVisible();
+    // Der 30-Tage-Hinweis steht klein am Ende der Liste, ausführlich im (i).
+    await expect(page.getByText(AUSGEBLENDET)).toBeVisible();
     await page.getByRole('button', { name: 'Mehr zu: Papierkorb' }).click();
     const infoFenster = page.getByRole('dialog', { name: 'Papierkorb' });
+    await expect(infoFenster).toContainText('Danach werden sie ausgeblendet, das Programm löscht keine E-Mail endgültig.');
     await expect(infoFenster).toContainText('Mit „Wiederherstellen“ liegt die E-Mail wieder in ihrem alten Ordner.');
     await designPruefung(page, info, 'email-papierkorb-info', { primaerAktion: page.getByRole('button', { name: 'Mehr zu: Papierkorb' }) });
     await page.keyboard.press('Escape');
@@ -146,7 +148,7 @@ test('Papierkorb: nichts wird endgültig gelöscht, „Wiederherstellen“ holt 
 test('Spam: Hinweis „ausgeblendet, nicht gelöscht“ und Absender sperren ohne Löschen', async ({ page }, info) => {
     const mit = await vorbereiten(page);
     await page.goto('/emails/spam');
-    await expect(page.getByText('Hier landet, was als Spam erkannt oder von dir so markiert wurde. Nach 30 Tagen werden E-Mails hier ausgeblendet, gelöscht wird nichts.')).toBeVisible();
+    await expect(page.getByText(AUSGEBLENDET)).toBeVisible();
     await page.getByRole('button', { name: 'Mehr zu: Spam' }).click();
     await expect(page.getByRole('dialog', { name: 'Spam' })).toContainText('eine Sperre des Absenders wird aufgehoben');
     await designPruefung(page, info, 'email-spam-info', { primaerAktion: page.getByRole('button', { name: 'Mehr zu: Spam' }) });
@@ -184,12 +186,16 @@ test('Suche: „müller geländer“ in allen Ordnern mit Schildern, Nachladen u
     await page.goto('/emails/inbox');
     await expect(zeile(page, 'Anfrage Carport')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Alle Ordner', exact: true }).click();
-    await page.getByRole('searchbox', { name: 'E-Mails durchsuchen' }).fill('müller geländer');
-    await expect(page.getByText('25 Treffer in allen Ordnern, weitere beim Scrollen')).toBeVisible();
+    // Die Ortswahl erscheint, sobald man ins Suchfeld geht.
+    const suchfeld = page.getByRole('searchbox', { name: 'E-Mails durchsuchen' });
+    await suchfeld.click();
+    await page.getByRole('radio', { name: 'Alle Ordner', exact: true }).click();
+    await suchfeld.fill('müller geländer');
+    await expect(page.getByTestId('such-status')).toHaveText('25+ Treffer');
     await expect(zeile(page, 'Geländer Müller 3').getByTestId('email-ordner-chip')).toHaveText('Liegt in: Papierkorb');
     expect(mit.suche.map(p => [p.get('q'), p.get('ordner'), p.get('page'), p.get('size')])).toEqual([['müller geländer', 'alle', '0', '25']]);
-    await expect(page.getByRole('button', { name: 'Suchtreffer sind immer nach Datum sortiert, neueste zuerst.' })).toHaveAttribute('aria-disabled', 'true');
+    // Sortieren wirkt nicht auf Suchtreffer, deshalb fehlt das Menü dafür.
+    await expect(page.getByRole('button', { name: 'Mehr', exact: true })).toHaveCount(0);
     await designPruefung(page, info, 'email-suche-alle-ordner');
 
     // Info-Knopf neben dem Umschalter: ganz sichtbar.
@@ -208,8 +214,8 @@ test('Suche: „müller geländer“ in allen Ordnern mit Schildern, Nachladen u
     expect(mit.suche.map(p => p.get('page'))).toEqual(['0', '1']);
 
     // Ordner-Modus fragt den geöffneten Ordner, ohne Schilder.
-    await page.getByRole('button', { name: 'Ordner', exact: true }).click();
-    await expect(page.getByText('1 Treffer in diesem Ordner')).toBeVisible();
+    await page.getByRole('radio', { name: 'Posteingang', exact: true }).click();
+    await expect(page.getByTestId('such-status')).toHaveText('1 Treffer');
     expect(mit.suche.at(-1)?.get('ordner')).toBe('inbox');
     await expect(page.getByTestId('email-ordner-chip')).toHaveCount(0);
 });

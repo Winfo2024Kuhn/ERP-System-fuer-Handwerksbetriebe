@@ -5,7 +5,7 @@ import { inhalt } from './hilfen/seite';
 
 /**
  * Spam-Einordnung, Paket 2 (#386): Spam, Newsletter und Papierkorb blenden nach 30 Tagen aus (der Server liefert
- * nur die letzten 30 Tage), der Ordnerhinweis erklärt das; ein Satz Einordnungs-Knöpfe in Kopf und Sammelleiste;
+ * nur die letzten 30 Tage), ein Satz am Listenende und das (i) erklären das; ein Satz Einordnungs-Knöpfe in Kopf und Sammelleiste;
  * die Glocke kennt Spam und Newsletter nicht mehr. /api komplett gestubbt, nur Dummy-Daten.
  */
 const mail = (id: number, subject: string, folder: string) => ({
@@ -62,10 +62,10 @@ test('Spam-Ordner: Hinweis auf 30 Tage, Info und „Kein Spam“ in Kopf und Sam
     const mit = await vorbereiten(page);
     await page.goto('/emails/spam');
 
-    await expect(page.getByText('Hier landet, was als Spam erkannt oder von dir so markiert wurde. '
-        + 'Nach 30 Tagen werden E-Mails hier ausgeblendet, gelöscht wird nichts.')).toBeVisible();
+    await expect(page.getByText('Ältere E-Mails sind nach 30 Tagen ausgeblendet. Gelöscht ist nichts, die Suche findet sie.')).toBeVisible();
     await page.getByRole('button', { name: 'Mehr zu: Spam' }).click();
     const infoFenster = page.getByRole('dialog', { name: 'Spam' });
+    await expect(infoFenster).toContainText('Nach 30 Tagen werden E-Mails hier ausgeblendet, gelöscht wird nichts.');
     await expect(infoFenster).toContainText('Ältere E-Mails findest du weiter über die Suche.');
     await expect(infoFenster).toContainText('kommen seine automatisch aussortierten E-Mails von selbst zurück');
     await expect(infoFenster).toBeInViewport({ ratio: 1 });

@@ -119,6 +119,16 @@ describe('InfoButton', () => {
     });
 });
 
+describe('InfoButton mit langer Erklärung', () => {
+    it('ist mit `breit` breiter, damit der Text ohne Scrollen passt', () => {
+        render(<><InfoButton titel="Kurz">Text</InfoButton><InfoButton titel="Lang" breit>Text</InfoButton></>);
+        fireEvent.click(screen.getByRole('button', { name: 'Mehr zu: Kurz' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Mehr zu: Lang' }));
+        expect(screen.getByRole('dialog', { name: 'Kurz' })).toHaveStyle({ width: '384px' });
+        expect(screen.getByRole('dialog', { name: 'Lang' })).toHaveStyle({ width: '640px' });
+    });
+});
+
 describe('HintergrundInfo', () => {
     it('zeigt die beiden Teile „Was passiert im Hintergrund?“ und „Was bewirkt das?“', () => {
         render(<HintergrundInfo titel="Lohn" hintergrund="Der Rechner nimmt den Lohn von hier." wirkung="Gebuchte Monate bleiben." />);

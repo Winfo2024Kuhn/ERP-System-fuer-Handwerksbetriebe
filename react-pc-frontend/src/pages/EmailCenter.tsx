@@ -1,14 +1,10 @@
 import { EmailNavigationGuard } from '../features/email/EmailNavigationGuard';
 import { EmailAnhangVorschau, type AnhangVorschau } from '../features/email/EmailAnhangVorschau';
 import { EmailDetailSpalte } from '../features/email/EmailDetailSpalte';
-import { EmailEntwurfZeile } from '../features/email/EmailEntwurfZeile';
-import { EmailListenZeile } from '../features/email/EmailListenZeile';
-import { EmailListeLaedt, EmailListeLeer, EmailListenEnde, EmailSuchFehler, type LeerArt } from '../features/email/EmailListenZustand';
+import { EmailListenSpalte } from '../features/email/EmailListenSpalte';
 import { EmailSammelLeiste } from '../features/email/EmailSammelLeiste';
-import { EmailSuchHinweis, EmailSuchleiste } from '../features/email/EmailSuchleiste';
-import { EmailSyncLeiste } from '../features/email/EmailSyncLeiste';
 import { EmailZiehVorschau } from '../features/email/EmailZiehVorschau';
-import { listenFussText } from '../features/email/listenFuss';
+import type { Sortierung } from '../features/email/listenAnsicht';
 import { MAX_SEITE, stillAktualisiert } from '../features/email/stilleAktualisierung';
 import { naechsteNachLoeschen, schonImPapierkorbText } from '../features/email/emailLoeschen';
 import { VERSCHIEBE_ZIELE, ablageOrdner, type VerschiebeZiel } from '../features/email/emailOrdner';
@@ -22,18 +18,15 @@ import { useEmailSuche } from '../features/email/useEmailSuche';
 import { useLoeschTaste } from '../features/email/useLoeschTaste';
 import { useSpamAktionen } from '../features/email/useSpamAktionen';
 import { useVerdachtFilter } from '../features/email/useVerdachtFilter';
-import { VerdachtFilterKnopf, VerdachtFilterLeiste } from '../features/email/VerdachtFilter';
 import { emailCenterPfad, ohneVerdacht } from '../features/email/spamVerdacht';
 import { useAbsenderPostfaecher } from '../features/email/useAbsenderPostfaecher';
 import { ermittleEmailZuordnung } from '../features/email/emailZuordnung';
 import { EmailFolderSidebar } from '../features/email/EmailFolderSidebar';
-import { UngelesenKopfzeile } from '../features/email/UngelesenKopfzeile';
 import { AssignModal, type ZuordnungsZiel } from '../features/email/EmailAssignmentDialog';
-import { OrdnerHinweis } from '../features/email/OrdnerHinweis';
 import { useOptionalAuth } from '../auth/AuthContext';
 import { useEmailPaneWidth } from '../features/email/useEmailPaneWidth';
 import {
-    buildEmailListUrl, buildReplyAddressing, emailListCacheKey, filtereEntwuerfe,
+    buildEmailListUrl, buildReplyAddressing, emailListCacheKey,
     getDisplayName, groupEmailThreads, hasFurtherRecipients, nutztServerFilterUngelesen,
     type DraftItem, type EmailItem, type EmailThreadRow, type FolderType, type ReadFilter, type ReplyMode,
 } from '../features/email/emailCenterModel';
@@ -125,8 +118,7 @@ export default function EmailCenter() {
     const spalten = useEmailSpalten(availableWidth);
     // Serverseitige Suche in beiden Modi; unter 2 Zeichen zeigt die Liste den Ordner.
     const suche = useEmailSuche(activeFolder);
-    const { aktiv: sucheAktiv, treffer: suchTreffer, aendereTreffer, mehrLaden: sucheMehrLaden,
-        neuLaden: sucheNeuLaden, nachladeFehler: sucheNachladeFehler, hatMehr: sucheHatMehr } = suche;
+    const { aktiv: sucheAktiv, treffer: suchTreffer, aendereTreffer, neuLaden: sucheNeuLaden } = suche;
     const [loading, setLoading] = useState(false);
     // Pagination – seitenweise Nachladen pro Ordner (Infinite Scroll)
     const PAGE_SIZE = 50;
@@ -153,6 +145,8 @@ export default function EmailCenter() {
     // IDs die gerade optimistisch entfernt werden (Spam, Löschen, Blockieren) – verhindert
     // dass der Deep-Link-Effect die Email via API-Fetch zurücksetzt bevor die URL gecleart ist
     const pendingRemovalsRef = useRef<Set<number>>(new Set());
+    // Mails, deren „gelesen“ gerade zum Server unterwegs ist: Doppelklick oder A → B → A schickt und zählt nur einmal.
+    const wirdGelesenRef = useRef<Set<number>>(new Set());
 
     // Sync URL when selectedEmail changes (deselection clears emailId from URL)
     const prevSelectedRef = useRef<number | null>(null);
@@ -175,11 +169,10 @@ export default function EmailCenter() {
     const [replyMode, setReplyMode] = useState<ReplyMode>('reply');
 
     const [showAssignModal, setShowAssignModal] = useState(false);
-    const { zaehler: folderCounts, gesamt: folderTotals, laden: loadStats } = useEmailOrdnerZaehler();
+    const { zaehler: folderCounts, gesamt: folderTotals, laden: loadStats,
+        alsGelesen: zaehleAlsGelesen, ungelesenIm } = useEmailOrdnerZaehler();
     const [previewAttachment, setPreviewAttachment] = useState<AnhangVorschau | null>(null);
-    // Sentinel fuer Infinite Scroll am Ende der Email-Liste
-    const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
-    const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
+    const [sortOrder, setSortOrder] = useState<Sortierung>('desc');
     const [readFilter, setReadFilter] = useState<ReadFilter>('all');
     // „Ungelesen" filtert der Server – sonst fehlten ungelesene Mails, die nicht unter
     // den ersten geladenen 50 stehen. Der Listen-Schlüssel (Ordner + Filter) schützt
@@ -517,8 +510,8 @@ export default function EmailCenter() {
         return () => window.removeEventListener(EMAILS_REFRESH_EVENT, handleEmailsRefresh);
     }, [refreshEmailsSilently, loadStats]);
 
-    // Nach „Synchronisieren“: aktuelle Liste (auch Suchtreffer), Ordnerzahlen und Glocke still neu laden.
-    const nachSynchronisierung = () => {
+    // Nach „E-Mails abrufen“: aktuelle Liste (auch Suchtreffer), Ordnerzahlen und Glocke still neu laden.
+    const nachAbruf = () => {
         folderCacheRef.current.clear();
         void refreshEmailsSilently();
         void loadStats();
@@ -747,19 +740,24 @@ export default function EmailCenter() {
             .then((full: EmailItem) => setSelectedEmail(prev => prev?.id === id ? full : prev))
             .catch(() => { /* keep list version as fallback */ });
         // Der ganze Verlauf ist jetzt sichtbar – alle ungelesenen Nachrichten darin als gelesen markieren.
-        const unreadIds = sucheAktiv
-            ? (email.isRead ? [] : [id])
-            : (threadRowByEmailId.get(id)?.members ?? [email]).filter(member => !member.isRead).map(member => member.id);
+        const unreadIds = (sucheAktiv ? [email] : threadRowByEmailId.get(id)?.members ?? [email])
+            .filter(member => !member.isRead && !wirdGelesenRef.current.has(member.id)).map(member => member.id);
         if (unreadIds.length > 0) {
+            unreadIds.forEach(unreadId => wirdGelesenRef.current.add(unreadId));
             // allSettled: Was auf dem Server gelesen ist, wird auch lokal gelesen – auch wenn
             // einzelne Aufrufe scheitern.
             void Promise.allSettled(unreadIds.map(unreadId => fetch(`/api/emails/${unreadId}/mark-read`, { method: 'POST' })
                 .then(res => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return unreadId; })))
                 .then(results => {
+                    // Auch nach einem Fehlschlag wieder frei, der nächste Klick versucht es erneut.
+                    unreadIds.forEach(unreadId => wirdGelesenRef.current.delete(unreadId));
                     const marked = new Set(results.flatMap(result => result.status === 'fulfilled' ? [result.value] : []));
                     if (marked.size > 0) {
                         setEmails(prev => prev.map(e => marked.has(e.id) ? { ...e, isRead: true } : e));
                         aendereTreffer(prev => prev.map(e => marked.has(e.id) ? { ...e, isRead: true } : e));
+                        // In „Alle Ordner“ kann die Mail woanders liegen als im geöffneten Ordner. „inquiries“ hat keinen Ordner links.
+                        const ordner = ordnerDerMail(email);
+                        if (ordner && ordner !== 'inquiries') zaehleAlsGelesen(ordner, marked.size);
                         // Refresh stats + Glocke (entfernt diese E-Mails aus dem Notification-Center)
                         loadStats();
                         refreshNotifications();
@@ -985,12 +983,15 @@ export default function EmailCenter() {
         handleMoveToFolder(ziel.id, ids);
     };
 
+    // Zahl des Servers für den ganzen Ordner; bis sie da ist, zählen die geladenen E-Mails.
+    const ungelesenImOrdner = ungelesenIm(activeFolder) ?? emails.filter(e => !e.isRead).length;
+
     const handleMarkAllRead = async () => {
-        const unreadCount = emails.filter(e => !e.isRead).length;
-        if (unreadCount === 0) { toast.info("Alle E-Mails bereits gelesen"); return; }
+        if (ungelesenImOrdner === 0) { toast.info("Alle E-Mails bereits gelesen"); return; }
 
         // Optimistic: alle lokal auf gelesen setzen
         setEmails(prev => prev.map(e => ({ ...e, isRead: true })));
+        zaehleAlsGelesen(activeFolder);
 
         try {
             const res = await fetch(`/api/emails/mark-all-read?folder=${encodeURIComponent(activeFolder)}`, { method: 'POST' });
@@ -999,6 +1000,8 @@ export default function EmailCenter() {
                 toast.success(`${data.updated} E-Mail${data.updated !== 1 ? 's' : ''} als gelesen markiert`);
                 folderCacheRef.current.delete(emailListCacheKey(activeFolder, false));
                 folderCacheRef.current.delete(emailListCacheKey(activeFolder, true));
+                // Noch einmal: Ein Abruf der Zahlen von vor dem Markieren kann inzwischen angekommen sein.
+                zaehleAlsGelesen(activeFolder);
                 loadStats();
             } else {
                 throw new Error('Fehler');
@@ -1006,25 +1009,9 @@ export default function EmailCenter() {
         } catch {
             toast.error("Fehler beim Markieren als gelesen");
             refreshEmailsSilently();
+            loadStats();
         }
     };
-
-    // IntersectionObserver: lädt nach, sobald das Listenende in Sicht kommt.
-    // Nach einem gescheiterten Nachladen der Suche nur noch per Knopf, sonst liefe es in einer Schleife.
-    useEffect(() => {
-        const node = loadMoreSentinelRef.current;
-        if (!node) return;
-        const observer = new IntersectionObserver(
-            (entries) => {
-                if (!entries[0]?.isIntersecting) return;
-                if (!sucheAktiv) loadMoreEmails();
-                else if (!sucheNachladeFehler) sucheMehrLaden();
-            },
-            { rootMargin: '200px 0px' } // Vorlaufzeit, damit's "ganz am Ende" gefuehlt asynchron startet
-        );
-        observer.observe(node);
-        return () => observer.disconnect();
-    }, [sucheAktiv, sucheNachladeFehler, sucheMehrLaden, loadMoreEmails, hasMore, sucheHatMehr, emails.length, suchTreffer.length]);
 
     // Entf/⌫ löschen die geöffnete bzw. markierten Mails – nicht beim Schreiben, in Entwürfen, im Papierkorb oder in Dialogen.
     useLoeschTaste(!isComposing && !previewAttachment && !((activeFolder === 'drafts' || activeFolder === 'trash') && !sucheAktiv),
@@ -1034,29 +1021,6 @@ export default function EmailCenter() {
     const isRowUnread = (email: EmailItem) => sucheAktiv
         ? !email.isRead
         : (threadRowByEmailId.get(email.id)?.anyUnread ?? !email.isRead);
-
-    const filteredDrafts = useMemo(() => {
-        return [...filtereEntwuerfe(drafts, suche.begriff)].sort((a, b) => {
-            const dateA = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
-            const dateB = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
-            return sortOrder === 'desc' ? dateB - dateA : dateA - dateB;
-        });
-    }, [drafts, suche.begriff, sortOrder]);
-
-    // Set von E-Mail-IDs, zu denen ein Entwurf existiert (replyEmailId → draftId)
-    const draftsByEmailId = useMemo(() => {
-        const map = new Map<number, DraftItem>();
-        for (const d of drafts) {
-            if (d.replyEmailId) map.set(d.replyEmailId, d);
-        }
-        return map;
-    }, [drafts]);
-
-    const isDraftFolderView = activeFolder === 'drafts' && !sucheAktiv;
-    const visibleItemCount = isDraftFolderView ? filteredDrafts.length : filteredEmails.length;
-    const leerArt: LeerArt = sucheAktiv ? 'suche'
-        : isDraftFolderView ? 'entwuerfe'
-            : verdacht.aktiv ? 'verdacht' : readFilter === 'unread' && activeFolder !== 'sent' ? 'ungelesen' : 'ordner';
 
     // Right Pane Content Logic
     const renderRightPane = () => {
@@ -1165,8 +1129,6 @@ export default function EmailCenter() {
         );
     };
 
-    const ungeleseneAnzahl = emails.filter(e => !e.isRead).length;
-
     return (
         <>
         {hasDataRouter && <EmailNavigationGuard active={isComposing} persist={persistComposer} />}
@@ -1198,78 +1160,38 @@ export default function EmailCenter() {
                 </div>
             )}
 
-            {/* Middle List - Email List */}
-            <div
-                style={{ width: spalten.listenBreite }}
-                className="bg-white border-r border-slate-200 flex flex-col shrink-0 min-w-[280px]"
-            >
-                <EmailSyncLeiste onSynchronisiert={nachSynchronisierung} />
-                {/* Besonderheiten des Ordners: nichts wird gelöscht (Spam, Newsletter, Papierkorb), eigene Entwürfe, „Nicht zugeordnet“ */}
-                {!(sucheAktiv && suche.modus === 'alle') && <OrdnerHinweis ordner={activeFolder} />}
-                {verdacht.aktiv && !sucheAktiv && <VerdachtFilterLeiste onAus={() => verdacht.setzen(false)} />}
-                {/* Ordner-Header mit "Alle gelesen"-Button */}
-                {!sucheAktiv && activeFolder !== 'sent' && ungeleseneAnzahl > 0 && (
-                    <UngelesenKopfzeile
-                        anzahl={ungeleseneAnzahl}
-                        onAlleGelesen={handleMarkAllRead}
-                    />
-                )}
-                <EmailSuchleiste begriff={suche.begriff} onBegriff={suche.setBegriff} modus={suche.modus} onModus={suche.setModus}
-                    sucheAktiv={sucheAktiv} sortierung={sortOrder} onSortierung={setSortOrder}
-                    leseFilter={readFilter} onLeseFilter={setReadFilter} zeigeLeseFilter={activeFolder !== 'sent' && !isDraftFolderView && !verdacht.aktiv}
-                    filterZusatz={activeFolder === 'inbox' && <VerdachtFilterKnopf onAn={() => { setReadFilter('all'); verdacht.setzen(true); }} />} />
-                <EmailSuchHinweis modus={suche.modus} begriff={suche.begriff} aktiv={sucheAktiv} laedt={suche.laedt}
-                    fehler={suche.fehler} anzahl={suchTreffer.length} hatMehr={sucheHatMehr}
-                    serverSuche={!(activeFolder === 'drafts' && suche.modus === 'ordner')} />
-
-                {/* List */}
-                <div className="flex-1 overflow-y-auto">
-                    {(sucheAktiv ? suche.laedt : loading) ? (
-                        <EmailListeLaedt />
-                    ) : sucheAktiv && suche.fehler ? (
-                        <EmailSuchFehler onErneut={sucheNeuLaden} />
-                    ) : visibleItemCount === 0 ? (
-                        <EmailListeLeer art={leerArt} begriff={suche.begriff} modus={suche.modus} onAlleOrdner={() => suche.setModus('alle')} />
-                    ) : (
-                        <div className="divide-y divide-slate-100">
-                            {isDraftFolderView ? filteredDrafts.map(draft => (
-                                <EmailEntwurfZeile key={draft.id} entwurf={draft} eigenerName={eigenerName}
-                                    onOeffnen={handleOpenDraft} onLoeschen={handleDeleteDraft} />
-                            )) : filteredEmails.map(email => (
-                                <EmailListenZeile key={email.id} email={email}
-                                    name={threadCounterparts.get(email.id) || getDisplayName(email, isOwnEmail)}
-                                    ausgewaehlt={selectedIds.has(email.id)} ungelesen={isRowUnread(email)}
-                                    zeigeOrdner={sucheAktiv && suche.modus === 'alle'} imPapierkorb={liegtImPapierkorb(email)}
-                                    ziehbar={activeFolder !== 'sent'} entwurf={draftsByEmailId.get(email.id)}
-                                    onOeffnen={handleEmailClick} onStern={(zeile) => handleToggleStar(zeile.id)}
-                                    onLoeschen={(zeile) => { void loescheZeilen([zeile]); }} onEntwurf={handleOpenDraft} />
-                            ))}
-                            {/* Listenende: lädt beim Hinscrollen nach oder per Knopf */}
-                            {!isDraftFolderView && (
-                                <EmailListenEnde ref={loadMoreSentinelRef}
-                                    laedtMehr={sucheAktiv ? suche.laedtMehr : loadingMore}
-                                    hatMehr={sucheAktiv ? sucheHatMehr : hasMore}
-                                    onMehr={sucheAktiv ? sucheMehrLaden : () => { void loadMoreEmails(); }} />
-                            )}
-                        </div>
-                    )}
-                </div>
-
-                {/* Footer Status */}
-                <div className="px-4 py-2.5 border-t border-slate-200 text-xs text-slate-500 flex items-center justify-between gap-2">
-                    <span>{listenFussText({
-                        sichtbar: visibleItemCount,
-                        // Bei „Ungelesen“ und bei Suchtreffern wäre die Gesamtzahl des Ordners irreführend.
-                        gesamt: sucheAktiv || nurUngelesen || verdacht.aktiv ? null : (folderTotals[activeFolder] ?? null),
-                        art: sucheAktiv ? 'treffer' : isDraftFolderView ? 'entwuerfe' : 'mails',
-                    })}</span>
-                    <div className="flex items-center gap-2">
-                        {!isDraftFolderView && selectedIds.size > 0 && (
-                            <span className="text-rose-600 font-medium">{selectedIds.size} ausgewählt</span>
-                        )}
-                    </div>
-                </div>
-            </div>
+            <EmailListenSpalte
+                ordner={activeFolder}
+                breite={spalten.listenBreite}
+                suche={suche}
+                ansicht={{ leseFilter: readFilter, setLeseFilter: setReadFilter, sortierung: sortOrder, setSortierung: setSortOrder, verdacht }}
+                stand={{
+                    mails: filteredEmails,
+                    entwuerfe: drafts,
+                    ungelesen: ungelesenImOrdner,
+                    gesamt: nurUngelesen || verdacht.aktiv ? null : (folderTotals[activeFolder] ?? null),
+                    laedt: loading,
+                    laedtMehr: loadingMore,
+                    hatMehr: hasMore,
+                    nachladen: loadMoreEmails,
+                }}
+                zeilen={{
+                    ausgewaehlt: selectedIds,
+                    name: email => threadCounterparts.get(email.id) || getDisplayName(email, isOwnEmail),
+                    ungelesen: isRowUnread,
+                    imPapierkorb: liegtImPapierkorb,
+                    eigenerName,
+                }}
+                aktionen={{
+                    oeffnen: handleEmailClick,
+                    stern: email => handleToggleStar(email.id),
+                    loeschen: email => { void loescheZeilen([email]); },
+                    entwurfOeffnen: handleOpenDraft,
+                    entwurfLoeschen: handleDeleteDraft,
+                    alleGelesen: handleMarkAllRead,
+                    nachAbruf,
+                }}
+            />
 
             {/* Splitter 2: List Resizer */}
             <div

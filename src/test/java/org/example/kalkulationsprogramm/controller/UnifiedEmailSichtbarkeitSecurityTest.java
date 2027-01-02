@@ -657,6 +657,9 @@ class UnifiedEmailSichtbarkeitSecurityTest {
             given(emailRepository.findProjectEmails()).willReturn(gemischt);
             given(emailRepository.findAnfrageEmails()).willReturn(gemischt);
             given(emailRepository.findLieferantEmails()).willReturn(gemischt);
+            if (ordner.equals("inbox")) {
+                given(emailRepository.findUnassigned()).willReturn(List.of());
+            }
 
             mockMvc.perform(post("/api/emails/mark-all-read").param("folder", ordner).with(csrf()))
                     .andExpect(status().isOk())

@@ -45,22 +45,32 @@ function Rahmen({ icon: Icon, titel, text, children }: { icon: typeof Mail; tite
     );
 }
 
+/** Kleiner Zusatz unter der Liste, z. B. dass ältere E-Mails ausgeblendet sind. */
+function ListenHinweis({ text }: { text: string }) {
+    return <p className="mx-auto mt-1 max-w-xs text-xs text-slate-500">{text}</p>;
+}
+
+/** Weg von der Suche im Ordner zur Suche überall, bei null Treffern und am Ende der Trefferliste. */
+function InAllenOrdnernSuchen({ onAlleOrdner }: { onAlleOrdner: () => void }) {
+    return (
+        <Button variant="outline" size="sm" onClick={onAlleOrdner} className="mt-1">
+            <Globe className="w-4 h-4" />In allen Ordnern suchen
+        </Button>
+    );
+}
+
 /** Leere Liste – bei der Suche mit Begriff und dem Angebot, in allen Ordnern zu suchen. */
-export function EmailListeLeer({ art, begriff, modus, onAlleOrdner }: {
-    art: LeerArt; begriff: string; modus: SuchModus; onAlleOrdner: () => void;
+export function EmailListeLeer({ art, begriff, modus, onAlleOrdner, hinweis }: {
+    art: LeerArt; begriff: string; modus: SuchModus; onAlleOrdner: () => void; hinweis?: string | null;
 }) {
     if (art !== 'suche') {
         const { titel, text, icon } = LEER_TEXTE[art];
-        return <Rahmen icon={icon} titel={titel} text={text} />;
+        return <Rahmen icon={icon} titel={titel} text={text}>{hinweis && <ListenHinweis text={hinweis} />}</Rahmen>;
     }
     return (
         <Rahmen icon={modus === 'alle' ? Globe : Search} titel={`Keine E-Mails zu „${begriff.trim()}“ gefunden.`}
             text={modus === 'alle' ? 'Andere oder weniger Wörter versuchen.' : 'Papierkorb, Spam und Gesendet durchsucht „Alle Ordner“.'}>
-            {modus === 'ordner' && (
-                <Button variant="outline" size="sm" onClick={onAlleOrdner} className="mt-1">
-                    <Globe className="w-4 h-4" />In allen Ordnern suchen
-                </Button>
-            )}
+            {modus === 'ordner' && <InAllenOrdnernSuchen onAlleOrdner={onAlleOrdner} />}
         </Rahmen>
     );
 }
@@ -76,9 +86,11 @@ export function EmailSuchFehler({ onErneut }: { onErneut: () => void }) {
     );
 }
 
-/** Listenende: lädt beim Hinscrollen (Beobachter am `ref`) oder per Knopf nach. */
-export function EmailListenEnde({ laedtMehr, hatMehr, onMehr, ref }: {
-    laedtMehr: boolean; hatMehr: boolean; onMehr: () => void; ref?: Ref<HTMLDivElement>;
+/** Listenende: lädt beim Hinscrollen (Beobachter am `ref`) oder per Knopf nach. `hinweis` und `onAlleOrdner` erscheinen erst, wenn alles geladen ist. */
+export function EmailListenEnde({ laedtMehr, hatMehr, onMehr, hinweis, onAlleOrdner, ref }: {
+    laedtMehr: boolean; hatMehr: boolean; onMehr: () => void; hinweis?: string | null;
+    /** Nur bei Treffern aus einem einzelnen Ordner. */
+    onAlleOrdner?: () => void; ref?: Ref<HTMLDivElement>;
 }) {
     return (
         <div ref={ref} className="px-4 py-3 text-center">
@@ -90,7 +102,11 @@ export function EmailListenEnde({ laedtMehr, hatMehr, onMehr, ref }: {
             ) : hatMehr ? (
                 <Button variant="ghost" size="sm" onClick={onMehr} className="text-xs">Weitere laden</Button>
             ) : (
-                <span className="text-xs text-slate-400">Ende der Liste</span>
+                <>
+                    <p className="text-xs text-slate-500">Ende der Liste</p>
+                    {hinweis && <ListenHinweis text={hinweis} />}
+                    {onAlleOrdner && <InAllenOrdnernSuchen onAlleOrdner={onAlleOrdner} />}
+                </>
             )}
         </div>
     );

@@ -40,6 +40,7 @@ import org.example.kalkulationsprogramm.service.einordnung.Schutzgrund;
 import org.example.kalkulationsprogramm.service.mail.SentMailArchiver;
 import org.example.kalkulationsprogramm.service.mail.VersandAnhang;
 import org.example.kalkulationsprogramm.service.mail.liste.EmailListenDtoMapper;
+import org.example.kalkulationsprogramm.service.mail.liste.Posteingang;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -511,13 +512,7 @@ public class UnifiedEmailController {
                     .map(e -> toListDto(e, filter.gelesen()))
                     .collect(Collectors.toList());
         }
-        // Get IDs of "Nicht zugeordnet" emails to exclude from inbox
-        Set<Long> unassignedIds = emailRepository.findUnassigned().stream()
-                .map(Email::getId)
-                .collect(Collectors.toSet());
-
-        return emailRepository.findInboxFiltered().stream()
-                .filter(e -> !unassignedIds.contains(e.getId())) // Exclude "Nicht zugeordnet"
+        return Posteingang.ohneNichtZugeordnete(emailRepository.findInboxFiltered(), emailRepository.findUnassigned()).stream()
                 .filter(filter)
                 .filter(filter.nurUngelesen(nurUngelesen))
                 .skip(Math.max(0, offset))
@@ -762,7 +757,8 @@ public class UnifiedEmailController {
     }
 
     /**
-     * Alle E-Mails eines Ordners für den angemeldeten Benutzer auf gelesen setzen. Spam, Newsletter
+     * Alle E-Mails eines Ordners für den angemeldeten Benutzer auf gelesen setzen, im Posteingang
+     * ohne „Nicht zugeordnet“ ({@code Posteingang}). Spam, Newsletter
      * und Papierkorb: nur die sichtbaren der letzten 30 Tage ({@code FristOrdner}).
      */
     @PostMapping("/mark-all-read")
@@ -774,7 +770,7 @@ public class UnifiedEmailController {
             return ResponseEntity.ok(Map.of("updated", fristOrdner.alleAlsGelesen(fristOrdnerSchluessel.get(), authentication)));
         }
         List<Email> alle = switch (folder) {
-            case "inbox"      -> emailRepository.findInboxFiltered();
+            case "inbox"      -> Posteingang.ohneNichtZugeordnete(emailRepository.findInboxFiltered(), emailRepository.findUnassigned());
             case "starred"    -> emailRepository.findStarred();
             case "unassigned" -> emailRepository.findUnassigned();
             case "inquiries"  -> emailRepository.findPotentialInquiries();
@@ -904,23 +900,13 @@ public class UnifiedEmailController {
         // (gefilterten) Listen gezählt; Spam, Newsletter und Papierkorb zählt die Datenbank (unten).
         ListenFilter filter = listenFilter(authentication);
 
-        // Liste der "Nicht zugeordnet"-IDs (werden aus Posteingang ausgeschlossen)
         List<Email> unassignedList = filter.anwenden(emailRepository.findUnassigned());
-        Set<Long> unassignedIds = unassignedList.stream()
-                .map(Email::getId)
-                .collect(Collectors.toSet());
 
         // Posteingang: einmal laden und sowohl Total als auch Unread daraus ableiten
-        List<Email> inboxList = filter.anwenden(emailRepository.findInboxFiltered());
-        long inboxTotal = inboxList.stream()
-                .filter(e -> !unassignedIds.contains(e.getId()))
-                .count();
-        long inboxUnread = inboxList.stream()
-                .filter(e -> !unassignedIds.contains(e.getId()))
-                .filter(filter.gelesen()::istUngelesen)
-                .count();
-        stats.setInboxCount(inboxUnread);
-        stats.setInboxTotal(inboxTotal);
+        List<Email> inboxList = Posteingang.ohneNichtZugeordnete(
+                filter.anwenden(emailRepository.findInboxFiltered()), unassignedList);
+        stats.setInboxCount(filter.ungelesen(inboxList));
+        stats.setInboxTotal(inboxList.size());
 
         List<Email> projekte = filter.anwenden(emailRepository.findProjectEmails());
         List<Email> anfragen = filter.anwenden(emailRepository.findAnfrageEmails());
