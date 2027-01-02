@@ -36,6 +36,13 @@ class DokumentDateiPruefungTest {
     }
 
     @Test
+    void endungKommtAusDerFestenListe() {
+        assertThat(DokumentDateiPruefung.endung("foto.JPEG")).isEqualTo(".jpeg");
+        assertThat(DokumentDateiPruefung.endung("a.pdf/../../x")).isEmpty();
+        assertThat(DokumentDateiPruefung.endung("schad.exe")).isEmpty();
+    }
+
+    @Test
     void xmlAuchMitBomUndLeerraum() {
         assertThat(DokumentDateiPruefung.pruefe(datei("x.xml", "\uFEFF \n<Invoice/>".getBytes(StandardCharsets.UTF_8)))).isEqualTo("x.xml");
         assertThat(DokumentDateiPruefung.pruefe(datei("x.xml", "<Invoice/>".getBytes(StandardCharsets.UTF_16)))).isEqualTo("x.xml");

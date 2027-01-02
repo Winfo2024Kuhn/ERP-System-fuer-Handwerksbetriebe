@@ -43,7 +43,7 @@ public final class DokumentDateiPruefung {
             throw new UngueltigeEingabeException("Der Dateiname ist ungültig. Bitte benenne die Datei um.");
         }
         String endung = endung(name);
-        if (name.startsWith(".") || !ENDUNGEN.contains(endung) || !inhaltPasst(datei, endung)) {
+        if (name.startsWith(".") || endung.isEmpty() || !inhaltPasst(datei, endung)) {
             throw new UngueltigeEingabeException(FALSCHE_DATEI);
         }
         return name;
@@ -57,10 +57,18 @@ public final class DokumentDateiPruefung {
         pruefe(datei);
     }
 
-    /** Endung mit Punkt in Kleinbuchstaben, leer ohne Endung. */
+    /**
+     * Erlaubte Endung des Namens mit Punkt in Kleinbuchstaben, sonst leer. Der Wert kommt aus der festen Liste und
+     * nie aus dem Namen selbst, darf also in einen Pfad.
+     */
     static String endung(String name) {
-        int punkt = name.lastIndexOf('.');
-        return punkt < 0 ? "" : name.substring(punkt).toLowerCase(Locale.ROOT);
+        String klein = name.toLowerCase(Locale.ROOT);
+        for (String erlaubt : ENDUNGEN) {
+            if (klein.endsWith(erlaubt)) {
+                return erlaubt;
+            }
+        }
+        return "";
     }
 
     private static boolean inhaltPasst(MultipartFile datei, String endung) {
