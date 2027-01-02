@@ -1,0 +1,5 @@
+import{i}from"./htmlSanitizer-Cl66_vp-.js";var t=new Set(`ADDRESS ARTICLE ASIDE BLOCKQUOTE CAPTION CENTER DD DIV DL DT FIELDSET FIGCAPTION FIGURE FOOTER H1 H2 H3 H4 H5 H6 HEADER HR LI MAIN NAV OL P PRE SECTION TABLE TBODY TFOOT THEAD TR UL`.split(` `)),n=new Set([`STYLE`,`SCRIPT`,`TITLE`,`HEAD`,`TEMPLATE`]);function r(r,{zellen:e=`leerzeichen`}={}){let a=``,o=(i,r)=>{for(let s of i.childNodes)if(s.nodeType===Node.TEXT_NODE){let i=s.textContent??``;a+=r?i:i.replace(/\s/g,` `)}else if(s.nodeName===`BR`)a+=`
+`;else if(s.nodeType===Node.ELEMENT_NODE&&!n.has(s.nodeName)){let i=s.nodeName===`TD`||s.nodeName===`TH`,n=t.has(s.nodeName)||i&&e===`zeile`?`
+`:i?` `:``;a+=n;let c=s.getAttribute(`style`)??``;o(s,r||s.nodeName===`PRE`||/white-space:\s*(?:pre|break-spaces)/i.test(c)),a+=n}};return o(i(r),!1),a.split(`
+`).map(i=>i.replace(/\s+/g,` `).trim()).filter(Boolean).join(`
+`)}export{r as t};
