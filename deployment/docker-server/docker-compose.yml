@@ -187,7 +187,8 @@ services:
       # hat keinen Port und ist von aussen nicht erreichbar. Die App selbst
       # bekommt den Socket nie.
       - /var/run/docker.sock:/var/run/docker.sock
-      # Projektordner: Skripte, .env, sicherungen/, logs/
+      # Projektordner: Skripte, .env, sicherungen/, logs/ und - nur bei einem
+      # privaten Image - registry-anmeldung/ (README, "Privates Image")
       - .:/erp
       # Ergebnis fuer die Benachrichtigungen im ERP (die App liest es nur)
       - betriebsstatus:/betriebsstatus

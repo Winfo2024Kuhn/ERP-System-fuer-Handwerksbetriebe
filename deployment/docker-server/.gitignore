@@ -10,3 +10,5 @@ logs/
 betriebsstatus/
 # Weitere ERP-Einstellungen (API-Schluessel, Verschluesselungs-Schluessel ...)
 app.env
+# Anmeldung fuer ein privates Image (enthaelt ein Token, README "Privates Image")
+registry-anmeldung/

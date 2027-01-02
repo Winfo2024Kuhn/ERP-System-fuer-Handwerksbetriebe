@@ -7,7 +7,8 @@
 # GitHub braucht keinen Zugang ins Firmennetz.
 #
 # Ablauf - erst absichern, dann schrauben:
-#   1. Neue Version aus der Registry holen. Ist es dieselbe wie aktiv -> fertig.
+#   1. Neue Version aus der Registry holen (image-holen.sh, auch aus einem
+#      privaten Image). Ist es dieselbe wie aktiv -> fertig.
 #   2. Pruefen, dass die aktuelle Version gesund laeuft (sonst kein Update).
 #   3. App stoppen, DANN Datenbank sichern. In dieser Reihenfolge, damit
 #      zwischen Sicherung und Update nichts mehr geschrieben wird, was ein
@@ -106,6 +107,24 @@ if [[ ! -f "$ENV_DATEI" ]]; then
 fi
 
 einstellungen_lesen
+
+# Wurde nur nachtupdate.sh kopiert, hoerten die Updates sonst still auf. Steht
+# noch ein unterbrochener Lauf oder NOTFALL offen, laeuft das ERP evtl. nicht.
+if [[ ! -f "$SKRIPT_DIR/image-holen.sh" ]]; then
+    unvollstaendig="Der ERP-Ordner ist unvollständig: Die Datei image-holen.sh fehlt. Bitte den ganzen Ordner neu kopieren (README, Abschnitt Alltag)."
+    if [[ -f "$LAUF_DATEI" || -f "$NOTFALL_DATEI" ]]; then
+        melden NOTFALL "NOTFALL ERP - $KUNDE_NAME" \
+            "$unvollstaendig Ein früheres Update ist noch nicht abgeschlossen - bitte prüfen, ob das ERP läuft. Nach dem Kopieren den Updater neu starten: docker compose restart updater"
+    else
+        melden FEHLER "ERP-Update nicht möglich - $KUNDE_NAME" \
+            "$unvollstaendig Es wurde nichts verändert, das ERP läuft weiter."
+    fi
+    exit 3
+fi
+# Neue Version laden (auch aus einem privaten Image), Versionen benennen
+# shellcheck source=image-holen.sh
+source "$SKRIPT_DIR/image-holen.sh"
+
 ERP_IMAGE="$(env_wert ERP_IMAGE)"
 APP_PORT="$(env_wert APP_PORT 8080)"
 # Im Updater-Container setzt docker-compose.yml HEALTH_URL (http://app:8080/...)
@@ -152,25 +171,6 @@ fehler_auszug() {
 # -----------------------------------------------------------------------------
 # Bausteine
 # -----------------------------------------------------------------------------
-
-image_version() {
-    local rev
-    rev="$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$1" 2>/dev/null || true)"
-    if [[ -z "$rev" || "$rev" == "<no value>" ]]; then
-        rev="$(docker image inspect -f '{{.Id}}' "$1" 2>/dev/null | sed 's/^sha256://' || true)"
-    fi
-    printf '%s' "${rev:0:7}"
-}
-
-# Abschnitte in der RAG-Datei der KI-Hilfe (Label vom Image-Bau, docker-image.yml).
-# Leer = Image ohne (brauchbare) RAG-Datei. Gibt immer 0 zurueck (set -e, ERR-Trap).
-ki_hilfe_abschnitte() {
-    local n
-    n="$(docker image inspect -f '{{index .Config.Labels "de.erp-handwerk.ki-hilfe.abschnitte"}}' "$1" 2>/dev/null || true)"
-    if [[ "$n" =~ ^[1-9][0-9]*$ ]]; then
-        printf '%s' "$n"
-    fi
-}
 
 # Schreibt ins Log, was die KI-Hilfe mit der neuen Version weiss, und setzt
 # KI_HILFE_TEXT fuer die Erfolgsmeldung. Nie in $(...) aufrufen (sonst landet
@@ -659,11 +659,7 @@ fi
 
 # --- 1. Neue Version holen ---
 log "Hole $ERP_IMAGE ..."
-if ! docker pull -q "$ERP_IMAGE" >/dev/null; then
-    melden FEHLER "ERP-Update: Download fehlgeschlagen - $KUNDE_NAME" \
-        "Neue Version konnte nicht geladen werden (Internet? Anmeldung an der Registry abgelaufen?). Es wurde nichts verändert."
-    exit 1
-fi
+neue_version_laden
 NEU_ID="$(docker image inspect -f '{{.Id}}' "$ERP_IMAGE")"
 # Tag sofort zurueck auf die laufende Version - die neue merkt sich erp-app:neu
 docker tag "$NEU_ID" "$NEU_TAG"
