@@ -57,7 +57,7 @@ describe('StundensatzRechner', () => {
             .mockResolvedValueOnce(antwort({ message: 'Der Stundensatz konnte nicht berechnet werden.' }, 500))
             .mockResolvedValueOnce(antwort(testErgebnis()));
         vi.stubGlobal('fetch', fetchMock);
-        zeichne('/stundensatz-rechner');
+        zeichne('/stundensatz-rechner?jahr=2026');
         await userEvent.click(await screen.findByRole('button', { name: 'Erneut versuchen' }));
         expect(await screen.findByRole('heading', { name: 'Lohnkosten pro Jahr' })).toBeVisible();
     });
