@@ -7,6 +7,8 @@ describe('leseFirmaAdresse', () => {
     it('öffnet ohne Angabe oder bei Unbekanntem das erste Thema der Firmendaten', () => {
         expect(lies('')).toEqual({ reiter: 'firma', thema: 'anschrift' });
         expect(lies('reiter=<script>&unterreiter=x')).toEqual({ reiter: 'firma', thema: 'anschrift' });
+        // Die Mahnungen stehen jetzt unter Einstellungen → Nummern & Belege.
+        expect(lies('reiter=firma&unterreiter=mahnverfahren')).toEqual({ reiter: 'firma', thema: 'anschrift' });
     });
 
     it('nimmt nur ein Thema, das zum Reiter gehört, sonst dessen erstes', () => {
@@ -55,7 +57,6 @@ describe('Reiter „Organigramm“', () => {
 
 describe('themaZuFeld', () => {
     it('sagt, wo ein geprüftes Feld steht', () => {
-        expect(themaZuFeld('tageBisErsteMahnung')).toEqual({ reiter: 'firma', thema: 'mahnverfahren' });
         expect(themaZuFeld('firmenfarbe')).toEqual({ reiter: 'firma', thema: 'logo' });
         expect(themaZuFeld('bgSatzOverride')).toEqual({ reiter: 'unfallversicherung', thema: 'gewerk' });
     });

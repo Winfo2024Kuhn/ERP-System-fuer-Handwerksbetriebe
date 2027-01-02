@@ -14,9 +14,10 @@ export function MahnungZeile({ mahnung, onVorschau, drucken }: {
     onVorschau: (url: string, titel: string) => void;
     drucken: MahnungDruck;
 }) {
-    const faellig = beschreibeFaelligkeit(mahnung.faelligkeitsdatum);
     const stufe = mahnstufeLabel(mahnung);
     const ungedruckt = mussGedrucktWerden(mahnung);
+    // Vor dem Druck läuft keine Frist, auch wenn der Server noch ein altes Datum liefert.
+    const faellig = beschreibeFaelligkeit(ungedruckt ? null : mahnung.faelligkeitsdatum);
     return (
         <tr className="bg-amber-50 align-top border-l-4 border-amber-200 hover:bg-amber-100">
             {/* Über Projekt und Kunde: Beides steht schon in der Rechnungszeile darüber. */}
@@ -35,28 +36,29 @@ export function MahnungZeile({ mahnung, onVorschau, drucken }: {
                 )}
             </td>
             <td className="px-2 py-3 2xl:px-3 text-sm text-slate-600 whitespace-nowrap">{formatDate(mahnung.rechnungsdatum)}</td>
-            <td className="px-2 py-3 2xl:px-3 text-sm text-slate-600 whitespace-nowrap"><Versandt mahnung={mahnung} ungedruckt={ungedruckt} /></td>
-            <td className="px-2 py-3 2xl:px-3 text-sm text-slate-600 whitespace-nowrap">{formatDate(mahnung.faelligkeitsdatum)}</td>
-            <td className={`px-2 py-3 2xl:px-3 text-sm ${faellig.className}`} title={faellig.label}>{tageText(faellig.diffTage)}</td>
+            <td className="px-2 py-3 2xl:px-3 text-sm text-slate-600 whitespace-nowrap"><Versandt mahnung={mahnung} /></td>
+            <td className="px-2 py-3 2xl:px-3 text-sm text-slate-600 whitespace-nowrap">{ungedruckt ? 'ab Druck' : formatDate(mahnung.faelligkeitsdatum)}</td>
+            <td className={`px-2 py-3 2xl:px-3 text-sm ${faellig.className}`} title={faellig.label || undefined}>{tageText(faellig.diffTage)}</td>
             {/* Skonto gibt es nur für die Rechnung selbst. */}
             <td />
             <td className="px-2 py-3 2xl:px-3 text-right text-sm font-semibold text-slate-900 whitespace-nowrap">
                 {mahnung.rechnungsbetrag != null ? `${formatEuro(mahnung.rechnungsbetrag)} €` : '–'}
             </td>
             <td className="px-2 py-3 2xl:px-3 text-center">
-                <PdfKnopf url={mahnung.url} titel="Mahnung öffnen" mahnung onOeffnen={url => onVorschau(url, stufe)} />
+                <PdfKnopf url={mahnung.url} titel={ungedruckt ? 'Vorschau öffnen. Datum und Frist setzt erst „Drucken“.' : 'Mahnung öffnen'} mahnung
+                    onOeffnen={url => onVorschau(url, ungedruckt ? `${stufe} (Vorschau, noch nicht gedruckt)` : stufe)} />
             </td>
             <td className="px-2 py-3 2xl:px-3 text-center text-sm text-slate-400">
-                {mahnung.perPost ? <DruckKnopf mahnung={mahnung} erneut={!ungedruckt} drucken={drucken} /> : '–'}
+                {mahnung.perPost ? <DruckKnopf mahnung={mahnung} dringend={ungedruckt} drucken={drucken} /> : '–'}
             </td>
         </tr>
     );
 }
 
-/** Versandtag der E-Mail, sonst „Nicht versendet“ bzw. das Druckdatum des Briefs. */
-function Versandt({ mahnung, ungedruckt }: { mahnung: OffenerPosten; ungedruckt: boolean }) {
-    if (!mahnung.perPost) return formatDate(mahnung.emailVersandDatum);
-    if (ungedruckt) return <ZeilenSchild ton="amber">Nicht versendet</ZeilenSchild>;
+/** Druckdatum des Briefs, sonst der Versandtag der E-Mail, sonst „Nicht versendet“. */
+function Versandt({ mahnung }: { mahnung: OffenerPosten }) {
+    if (mussGedrucktWerden(mahnung)) return <ZeilenSchild ton="amber">Nicht versendet</ZeilenSchild>;
+    if (!mahnung.perPost || !mahnung.gedrucktAm) return formatDate(mahnung.emailVersandDatum);
     return (
         <>
             {/* Darf vor dem Datum umbrechen, sonst drückt die Zeile auf 14 Zoll den Drucken-Knopf aus dem Bild. */}
@@ -66,18 +68,18 @@ function Versandt({ mahnung, ungedruckt }: { mahnung: OffenerPosten; ungedruckt:
     );
 }
 
-/** „Drucken“ in der Zeile; nach dem ersten Druck nur noch zurückhaltend für einen Nachdruck. */
-function DruckKnopf({ mahnung, erneut, drucken: { inArbeit, drucken } }: { mahnung: OffenerPosten; erneut: boolean; drucken: MahnungDruck }) {
+/** „Drucken“ in der Zeile; umrandet, solange der Brief noch raus muss, danach zurückhaltend. */
+function DruckKnopf({ mahnung, dringend, drucken: { inArbeit, drucken } }: { mahnung: OffenerPosten; dringend: boolean; drucken: MahnungDruck }) {
     const laeuft = inArbeit === mahnung.id;
     const Symbol = laeuft ? RefreshCw : Printer;
     return (
         <Button
             size="sm"
             className="px-2"
-            variant={erneut ? 'ghost' : 'outline'}
+            variant={dringend ? 'outline' : 'ghost'}
             disabled={inArbeit !== null}
             title={laeuft ? 'Wird gedruckt …' : inArbeit !== null ? 'Eine andere Mahnung wird gerade gedruckt.'
-                : erneut ? 'Noch einmal drucken, das Druckdatum bleibt' : undefined}
+                : mahnung.gedrucktAm ? 'Noch einmal drucken, das Druckdatum bleibt' : undefined}
             aria-label={`${mahnung.rechnungsnummer || mahnstufeLabel(mahnung)} drucken`}
             onClick={() => void drucken(mahnung)}
         >

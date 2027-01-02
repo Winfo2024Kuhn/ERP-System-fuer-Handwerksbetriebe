@@ -51,7 +51,7 @@ public class MahnwesenController
             case VERFAHREN_INAKTIV -> ResponseEntity.ok(antwort(
                     true, ergebnis,
                     "Das automatische Mahnverfahren ist ausgeschaltet. "
-                            + "Bitte zuerst in den Einstellungen aktivieren."));
+                            + "Schalte es unter Einstellungen → Nummern & Belege → Mahnungen ein."));
             case AUSGEFUEHRT -> ResponseEntity.ok(antwort(
                     ergebnis.fehlgeschlagen() == 0, ergebnis, ausgefuehrtMessage(ergebnis)));
         };

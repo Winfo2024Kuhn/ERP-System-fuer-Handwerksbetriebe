@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
+import { MAHNVERFAHREN } from './hilfen/einstellungen';
 import { inhalt } from './hilfen/seite';
 import { json } from './hilfen/postfaecher';
 import { KEIN_SKONTO } from './hilfen/skonto';
@@ -60,6 +61,7 @@ async function stubbe(page: Page) {
         protokoll: [] as Record<string, unknown>[],
         gespeichert: [] as Regel[],
         skonto: KEIN_SKONTO,
+        mahnungen: { ...MAHNVERFAHREN, aktiv: false },
     };
     await page.route('**/api/**', async (route) => {
         const anfrage = route.request();
@@ -70,6 +72,10 @@ async function stubbe(page: Page) {
         if (pfad === '/api/firma/skonto') {
             if (anfrage.method() === 'PUT') stand.skonto = anfrage.postDataJSON() as typeof KEIN_SKONTO;
             return json(route, stand.skonto);
+        }
+        if (pfad === '/api/firma/mahnverfahren') {
+            if (anfrage.method() === 'PUT') stand.mahnungen = anfrage.postDataJSON() as typeof MAHNVERFAHREN;
+            return json(route, stand.mahnungen);
         }
         if (pfad === '/api/settings/nummern') return json(route, { regeln: stand.regeln });
         if (pfad === '/api/settings/nummern/protokoll') {
@@ -184,4 +190,39 @@ test('Skonto: ab Werk aus, für alle gleich einschalten, auf „Je Kunde“ umst
     await expect(main.getByRole('switch', { name: 'Skonto für alle, die nichts Eigenes haben' })).toBeVisible();
     await expect(speichern).toBeEnabled();
     await designPruefung(page, info, 'skonto-einstellung-je-kunde', { primaerAktion: speichern });
+});
+
+test('Mahnungen: einschalten, Tage ändern, das Beispiel rechnet mit, falsche Zahl sperrt mit Grund', async ({ page }, info) => {
+    const stand = await stubbe(page);
+    await page.goto('/einstellungen#nummern/mahnungen');
+    const main = inhalt(page);
+    const speichern = main.getByRole('button', { name: 'Speichern' });
+    const ablauf = main.getByRole('list', { name: 'Ablauf der Mahnungen' });
+    const frist = ablauf.getByRole('textbox', { name: 'Tage Zeit zum Zahlen nach der Zahlungserinnerung' });
+    await expect(ablauf.getByText('am 20.3., zahlbar bis 27.3.')).toBeVisible();
+    await expect(speichern).toBeDisabled();
+    await designPruefung(page, info, 'mahnungen-einstellung', { primaerAktion: speichern });
+
+    // Auf anderen Rechnern laeuft die Systemschrift breiter: Die Spalten muessen das aushalten.
+    const breit = await page.addStyleTag({ content: '[aria-label="Ablauf der Mahnungen"] * { letter-spacing: 0.1em !important; }' });
+    await designPruefung(page, info, 'mahnungen-breite-schrift', { primaerAktion: speichern });
+    await breit.evaluate(stil => (stil as HTMLStyleElement).remove());
+
+    await main.getByRole('switch', { name: 'Automatisch mahnen' }).click();
+    await frist.fill('0');
+    await expect(speichern).toHaveAttribute('title', 'Trag bei jedem Schritt 1 bis 365 Tage ein.');
+    await expect(speichern).toBeDisabled();
+    await expect(ablauf.getByText(/–$/)).toHaveCount(2);
+    await designPruefung(page, info, 'mahnungen-falsche-zahl');
+
+    await frist.fill('10');
+    await expect(ablauf.getByText('am 23.3., zahlbar bis 30.3.')).toBeVisible();
+    await speichern.click();
+    await expect(page.getByText('Einstellung für Mahnungen gespeichert.')).toBeVisible();
+    expect(stand.mahnungen).toEqual({ ...MAHNVERFAHREN, fristZahlungserinnerung: 10 });
+    await expect(main.getByRole('link', { name: /^Mahnungen/ })).toContainText('eingeschaltet');
+
+    await main.getByRole('button', { name: 'Mehr zu: Mahnungen' }).click();
+    await expect(page.getByRole('dialog', { name: 'Mahnungen' })).toContainText('Bei Briefen läuft die Frist erst ab dem Tag, an dem du sie gedruckt hast.');
+    await designPruefung(page, info, 'mahnungen-info');
 });

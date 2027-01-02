@@ -17,6 +17,5 @@ export function firmaStand(firma: FirmenEntwurf): Record<FirmaThemen['firma'], s
         logo: firma.logoDateiname ? 'Logo hinterlegt' : 'Kein Logo',
         steuer: firma.kleinunternehmer ? 'Kleinunternehmer' : steuernummerDa ? 'Mit Umsatzsteuer' : 'Steuernummer fehlt',
         bank: bankStand(gefuellt(firma.iban), gefuellt(firma.bankName)),
-        mahnverfahren: firma.mahnverfahrenAktiv ? 'Eingeschaltet' : 'Ausgeschaltet',
     };
 }

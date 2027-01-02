@@ -4,11 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
 
 import org.example.email.EmailService;
 import org.example.kalkulationsprogramm.domain.Email;
 import org.example.kalkulationsprogramm.domain.EmailAttachment;
+import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
 import org.example.kalkulationsprogramm.repository.AnfrageDokumentRepository;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
@@ -82,6 +84,32 @@ class AusgangsmailServiceTest {
                         n -> assertThat(n).endsWith("_plan.pdf").doesNotContain(".."),
                         n -> assertThat(n).endsWith("_a_b.pdf"));
         assertThat(ablage.toFile().list()).hasSize(2);
+    }
+
+    /** Von Hand gemailter Brief: Der Kunde hat jetzt ein Schreiben mit Frist, also läuft sie. */
+    @Test
+    void ungedruckterMahnbriefPerMailBekommtDieFristDieDaraufSteht() {
+        LocalDate frist = LocalDate.of(2027, 1, 8);
+        ProjektGeschaeftsdokument brief = new ProjektGeschaeftsdokument();
+        brief.setPerPost(true);
+        brief.setFristLautBrief(frist);
+
+        service.vermerkeVersand(brief, null);
+
+        assertThat(brief.getEmailVersandDatum()).isNotNull();
+        assertThat(brief.getFaelligkeitsdatum()).isEqualTo(frist);
+        assertThat(brief.getGedrucktAm()).isNull();
+    }
+
+    @Test
+    void rechnungPerMailBehaeltIhreFaelligkeit() {
+        LocalDate faellig = LocalDate.of(2027, 1, 8);
+        ProjektGeschaeftsdokument rechnung = new ProjektGeschaeftsdokument();
+        rechnung.setFaelligkeitsdatum(faellig);
+
+        service.vermerkeVersand(rechnung, null);
+
+        assertThat(rechnung.getFaelligkeitsdatum()).isEqualTo(faellig);
     }
 
     @Test

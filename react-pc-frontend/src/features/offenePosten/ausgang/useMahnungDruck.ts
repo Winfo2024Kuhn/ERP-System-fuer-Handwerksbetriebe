@@ -4,14 +4,15 @@ import { useToast } from '../../../components/ui/toast';
 import { apiJson, fehlerText, KEINE_VERBINDUNG } from '../../../lib/apiFehler';
 import { druckePdfUndWarte } from '../../../lib/pdfDrucken';
 import type { OffenerPosten } from '../../../types';
-import { mahnstufeLabel, mussGedrucktWerden } from './ausgangsrechnung';
+import { mahnstufeLabel } from './ausgangsrechnung';
 
 /** Antwort von `druck-vorbereiten` und `gedruckt`. */
 interface MahnungDruckDaten {
     id: number;
     url: string;
     rechnungsdatum: string;
-    faelligkeitsdatum: string;
+    /** `null`, solange nicht gedruckt: Die Frist läuft erst ab dem Druck. */
+    faelligkeitsdatum: string | null;
     gedrucktAm: string | null;
 }
 
@@ -21,7 +22,7 @@ const sende = (id: number, schritt: 'druck-vorbereiten' | 'gedruckt', ersatz: st
 /**
  * Druckt eine Mahnung, die nicht per E-Mail rausgeht: PDF vorbereiten lassen, drucken, beim ersten
  * Druck nachfragen (der Browser meldet nicht, ob wirklich gedruckt wurde) und das Druckdatum
- * speichern. Danach lädt die Liste neu, weil schon das Vorbereiten Datum und Frist ändern kann.
+ * speichern. Danach lädt die Liste neu, weil schon das Vorbereiten das Datum ändern kann.
  */
 export function useMahnungDruck(neuLaden: () => Promise<void>) {
     const toast = useToast();
@@ -40,10 +41,11 @@ export function useMahnungDruck(neuLaden: () => Promise<void>) {
         try {
             const { url } = await sende(mahnung.id, 'druck-vorbereiten', `${nummer} konnte nicht für den Druck vorbereitet werden.`);
             await druckePdfUndWarte(url);
-            if (!mussGedrucktWerden(mahnung)) return;
+            // Auch beim schon gemailten Brief fragen: Nur ein gesetztes Druckdatum bleibt stehen.
+            if (mahnung.gedrucktAm) return;
             const gedruckt = await confirm({
                 title: `Wurde die ${stufe} gedruckt?`,
-                message: `Bei „Ja, gedruckt“ steht an ${nummer} das heutige Druckdatum. Den Brief verschickst du selbst per Post.`,
+                message: `Bei „Ja, gedruckt“ steht an ${nummer} das heutige Druckdatum. Ab heute läuft dann die Zahlungsfrist. Den Brief verschickst du selbst per Post.`,
                 confirmLabel: 'Ja, gedruckt',
                 cancelLabel: 'Noch nicht',
                 variant: 'info',

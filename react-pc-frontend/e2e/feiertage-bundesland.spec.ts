@@ -116,7 +116,7 @@ test('Feiertage: halber Tag umschalten, eigenen Feiertag anlegen und wieder lös
 
 test('Firmendaten: Bundesland aus der Postleitzahl vorschlagen, übernehmen und speichern', async ({ page }, testInfo) => {
     const puts: Record<string, unknown>[] = [];
-    await grundStubs(page, { id: 1, firmenname: 'Mustermann Metallbau GmbH', plz: '', ort: 'Musterstadt', bundesland: 'NW', tageBisZahlungserinnerung: 7, tageBisErsteMahnung: 7, tageBisZweiteMahnung: 7, mahnverfahrenNeuesZahlungszielTage: 7 });
+    await grundStubs(page, { id: 1, firmenname: 'Mustermann Metallbau GmbH', plz: '', ort: 'Musterstadt', bundesland: 'NW' });
     await page.route('**/api/firma', route => {
         if (route.request().method() === 'PUT') {
             const body = JSON.parse(route.request().postData() ?? '{}');

@@ -184,6 +184,10 @@ Erlaubt sind mehr als 0 bis 20 % und 1 bis 365 Tage. Links am Thema steht, was g
 
 Der Wert ist nur die Vorgabe für neue Angebote und für Rechnungen ohne Angebot. Entsteht ein Dokument aus einem anderen, übernimmt es, was dort steht, auch „kein Skonto“. Auf dem einzelnen Dokument lässt er sich [ändern oder abschalten](rechnungen.md#skonto-auf-der-rechnung). Bestehende Dokumente bleiben, wie sie sind, auch wenn du Skonto wieder ausschaltest. Ein Entwurf, der schon Skonto hat, behält es, bis du es dort abschaltest. Was im Angebot [zugesagt](rechnungen.md#was-im-angebot-zugesagt-ist) ist, kommt auch danach noch in die Rechnung. Was bei den Kunden eingetragen ist, bleibt gespeichert und gilt wieder, sobald du auf „Je Kunde einstellbar“ stellst.
 
+## Mahnungen einstellen
+
+Unter **Einstellungen → Nummern & Belege → Mahnungen** (nur Admin) schaltest du die automatischen Mahnungen ein und legst je Schritt eine Zahl fest: wie viele Tage das Programm nach der Fälligkeit wartet und wie viele Tage der Kunde nach jedem Schreiben Zeit zum Zahlen hat. Links am Thema steht „eingeschaltet“ oder „ausgeschaltet“. Der Ablauf mit Beispiel steht unter [Offene Posten und Mahnungen](offene-posten-und-mahnungen.md#automatisches-mahnen-einschalten-und-einstellen).
+
 ## Telefon (FRITZ!Box) anbinden
 
 Unter **Einstellungen → Telefon → FRITZ!Box**:
@@ -215,13 +219,14 @@ Was im Hintergrund passiert: Das Passwort wird verschlüsselt gespeichert (mit d
 
 Unter **Vorlagen & Stammdaten → Firma** stehen oben sechs Reiter: „Firmendaten“, „Lohn-Stammdaten“, „Unfallversicherung“, „Steuerberater“, „Steuerprüfung“ und „Organigramm“ (siehe [Organigramm und Positionen](organigramm.md)). Links steht das Verzeichnis mit den Themen des Reiters, rechts immer genau das Thema, das du gerade bearbeitest. Unter vielen Themen steht klein, was gerade eingetragen ist. In einem schmalen Fenster wird das Verzeichnis zu einer Auswahlliste über dem Inhalt.
 
-Der Reiter „Firmendaten“ hat sechs Themen:
+Der Reiter „Firmendaten“ hat fünf Themen:
 - **Name und Anschrift:** Firmenname, Geschäftsführer oder Inhaber, Adresse und das Bundesland, nach dem sich die Feiertage richten (siehe [Feiertage](arbeitszeit-urlaub-feiertage.md)).
 - **Kontakt:** Telefon, Fax, E-Mail, Website und „Bewertungs-Link (Google)“.
 - **Logo und Firmenfarbe:** Das Logo erscheint auf allen PDFs. Hochladen und Löschen wirken sofort, ohne „Speichern“.
 - **Steuer:** Steuernummer, USt-IdNr., Handelsregister und der Schalter „Kleinunternehmer (§ 19 UStG)“. Ohne Steuernummer oder USt-IdNr. lassen sich keine E-Rechnungen erstellen.
 - **Bankverbindung:** IBAN, Bank und BIC.
-- **Mahnverfahren:** automatische Mahnungen und ihre Abstände (siehe [Offene Posten und Mahnungen](offene-posten-und-mahnungen.md)).
+
+Die automatischen Mahnungen stellst du unter **Einstellungen → Nummern & Belege → Mahnungen** ein (siehe [Mahnungen einstellen](#mahnungen-einstellen)).
 
 Unten in der Karte steht „Alles gespeichert“ oder „Ungespeicherte Änderungen“. Wechselst du mit ungespeicherten Änderungen das Thema, den Reiter oder die Seite, fragt das Programm nach: „Verwerfen“ setzt alles auf den gespeicherten Stand zurück, „Abbrechen“ lässt dich weiter bearbeiten. Solange gespeichert wird, sind die Felder gesperrt, und ein Wechsel wartet, bis das Speichern fertig ist. Fehlt beim Speichern etwas in einem anderen Thema, öffnet das Programm dieses Thema.
 

@@ -84,27 +84,27 @@ public class Firmeninformation {
     @Column(name = "google_bewertungs_link", length = 500)
     private String googleBewertungsLink;
 
-    // --- Automatisches Mahnverfahren ---
-    // Opt-In: erst aktivieren, wenn die Tage-Schwellen vom Inhaber bestaetigt sind.
+    // --- Automatisches Mahnverfahren (Einstellungen → Nummern & Belege) ---
+    // Je Schreiben eine Frist; ist sie abgelaufen, folgt die nächste Stufe (service/mahnwesen/Mahnfolge).
+    // Lesen nur über mahnfristTage(Mahnstufe): Die Spaltennamen stammen aus der Zeit, als Abstand und
+    // Zahlungsziel getrennt eingestellt wurden.
+    // Opt-In: erst aktivieren, wenn die Tage vom Inhaber bestätigt sind.
     @Column(name = "mahnverfahren_aktiv", nullable = false)
     private boolean mahnverfahrenAktiv = false;
 
-    // Tage nach Faelligkeitsdatum der Rechnung, bis die Zahlungserinnerung
-    // automatisch ausgeloest wird.
+    // Tage nach Fälligkeit der Rechnung bis zur Zahlungserinnerung.
     @Column(name = "tage_bis_zahlungserinnerung", nullable = false)
     private int tageBisZahlungserinnerung = 7;
 
-    // Abstand in Tagen NACH dem Versand der Zahlungserinnerung, bis die
-    // 1. Mahnung folgt (nicht: Tage nach Faelligkeit der Rechnung).
+    // Frist auf der Zahlungserinnerung in Tagen.
     @Column(name = "tage_bis_erste_mahnung", nullable = false)
     private int tageBisErsteMahnung = 7;
 
-    // Abstand in Tagen NACH dem Versand der 1. Mahnung, bis die 2. Mahnung
-    // folgt (nicht: Tage nach Faelligkeit der Rechnung).
+    // Frist auf der 1. Mahnung in Tagen.
     @Column(name = "tage_bis_zweite_mahnung", nullable = false)
     private int tageBisZweiteMahnung = 7;
 
-    // Neues Zahlungsziel, das jede ausgeloeste Mahnung dem Kunden setzt.
+    // Frist auf der 2. Mahnung in Tagen.
     @Column(name = "mahnverfahren_neues_zahlungsziel_tage", nullable = false)
     private int mahnverfahrenNeuesZahlungszielTage = 7;
 
@@ -134,5 +134,24 @@ public class Firmeninformation {
     /** Skonto aus beiden Feldern; nie {@code null}. */
     public Skonto skonto() {
         return new Skonto(skontoProzent, skontoTage);
+    }
+
+    /**
+     * Frist in Tagen auf dem Schreiben dieser Stufe, mindestens 1. Einzige Stelle, die sagt, welche Spalte zu
+     * welchem Schreiben gehört (Gegenstück {@link #setzeMahnfristen}).
+     */
+    public int mahnfristTage(Mahnstufe stufe) {
+        return Math.max(1, switch (stufe) {
+            case ZAHLUNGSERINNERUNG -> tageBisErsteMahnung;
+            case ERSTE_MAHNUNG -> tageBisZweiteMahnung;
+            case ZWEITE_MAHNUNG -> mahnverfahrenNeuesZahlungszielTage;
+        });
+    }
+
+    /** Schreibt die Fristen auf Zahlungserinnerung, 1. und 2. Mahnung (Tage). */
+    public void setzeMahnfristen(int zahlungserinnerung, int ersteMahnung, int zweiteMahnung) {
+        this.tageBisErsteMahnung = zahlungserinnerung;
+        this.tageBisZweiteMahnung = ersteMahnung;
+        this.mahnverfahrenNeuesZahlungszielTage = zweiteMahnung;
     }
 }

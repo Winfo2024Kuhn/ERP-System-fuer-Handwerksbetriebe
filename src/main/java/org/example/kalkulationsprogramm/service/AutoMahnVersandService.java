@@ -36,14 +36,12 @@ import lombok.extern.slf4j.Slf4j;
  * zum Drucken bereit ({@code perPost}) und wird nicht verschickt. Drucken:
  * {@link org.example.kalkulationsprogramm.service.mahnwesen.MahnungDruckService}.</p>
  *
- * <p>Die Stufen eskalieren mit <strong>garantierten Abstaenden</strong>: nur
- * die Zahlungserinnerung haengt an der Faelligkeit der Original-Rechnung
- * ({@code tageBisZahlungserinnerung}); die 1. Mahnung folgt fruehestens
- * {@code tageBisErsteMahnung} Tage nach dem <em>Versand</em> der
- * Zahlungserinnerung, die 2. Mahnung fruehestens {@code tageBisZweiteMahnung}
- * Tage nach dem Versand der 1. Mahnung. Bei Mahnungen per Post zaehlt der
- * Druck; ungedruckt halten sie die naechste Stufe an ({@link Mahnfolge}). So folgen die Stufen auch bei einer
- * bereits lange ueberfaelligen Rechnung nicht im Tagesabstand aufeinander.</p>
+ * <p>Nur die Zahlungserinnerung haengt an der Faelligkeit der Original-Rechnung
+ * ({@code tageBisZahlungserinnerung}). Jede weitere Stufe folgt erst am Tag nach
+ * Ablauf der Frist, die auf dem vorigen Schreiben steht. Bei Mahnungen per Post
+ * laeuft sie ab dem Druck; weder gedruckt noch gemailt halten sie die naechste Stufe an
+ * ({@link Mahnfolge}). So folgen die Stufen auch bei einer bereits lange
+ * ueberfaelligen Rechnung nicht im Tagesabstand aufeinander.</p>
  *
  * <p>Im Gegensatz zur ereignisgetriebenen Auto-Auftragsbestaetigung laeuft die
  * Mahnung zeit-getrieben: ein taeglicher Cron pruefst alle offenen Rechnungen

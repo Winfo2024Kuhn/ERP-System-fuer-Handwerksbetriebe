@@ -29,6 +29,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -73,7 +75,9 @@ class MahnungDruckServiceTest
         mahnung.setFaelligkeitsdatum(HEUTE.minusDays(2));
         mahnung.setGespeicherterDateiname("alt.pdf");
         Files.write(ordner.resolve("alt.pdf"), ALT);
-        firma.setMahnverfahrenNeuesZahlungszielTage(10);
+        firma.setTageBisErsteMahnung(10);
+        firma.setTageBisZweiteMahnung(20);
+        firma.setMahnverfahrenNeuesZahlungszielTage(30);
 
         lenient().when(dokumente.findGeschaeftsdokumentByIdForUpdate(5L)).thenReturn(Optional.of(mahnung));
         lenient().when(firmen.findById(1L)).thenReturn(Optional.of(firma));
@@ -107,8 +111,9 @@ class MahnungDruckServiceTest
         MahnungDruckDto dto = service.druckVorbereiten(5L);
 
         assertThat(dto.rechnungsdatum()).isEqualTo(HEUTE);
-        assertThat(dto.faelligkeitsdatum()).isEqualTo(HEUTE.plusDays(10));
-        // Vorbereiten ist noch kein Druck.
+        // Vorbereiten ist noch kein Druck: Die Frist steht auf dem Brief, läuft aber noch nicht.
+        assertThat(dto.faelligkeitsdatum()).isNull();
+        assertThat(mahnung.getFaelligkeitsdatum()).isNull();
         assertThat(dto.gedrucktAm()).isNull();
         assertThat(dto.id()).isEqualTo(5L);
         assertThat(dto.url()).isEqualTo("/api/dokumente/" + mahnung.getGespeicherterDateiname());
@@ -121,6 +126,7 @@ class MahnungDruckServiceTest
         verify(pdfBau).entwurf(angaben.capture());
         assertThat(angaben.getValue().perPost()).isTrue();
         assertThat(angaben.getValue().nummer()).isEqualTo("RE-2026/12/0001-Z");
+        assertThat(angaben.getValue().faelligAm()).isEqualTo(HEUTE.plusDays(10));
         assertThat(angaben.getValue().tageUeberfaellig()).isEqualTo(30);
     }
 
@@ -129,6 +135,7 @@ class MahnungDruckServiceTest
     {
         mahnung.setGedrucktAm(HEUTE.minusDays(8));
         MahnungDruckDto dto = service.druckVorbereiten(5L);
+        assertThat(dto.faelligkeitsdatum()).isEqualTo(HEUTE.minusDays(2));
         assertThat(dto.rechnungsdatum()).isEqualTo(HEUTE.minusDays(9));
         assertThat(dto.gedrucktAm()).isEqualTo(HEUTE.minusDays(8));
 
@@ -147,7 +154,7 @@ class MahnungDruckServiceTest
         assertThat(dto.url()).isNotEqualTo("/api/dokumente/alt.pdf");
         assertThat(Files.readAllBytes(ordner.resolve(mahnung.getGespeicherterDateiname()))).isEqualTo(NEU);
         assertThat(dto.rechnungsdatum()).isEqualTo(HEUTE);
-        assertThat(dto.faelligkeitsdatum()).isEqualTo(HEUTE.plusDays(10));
+        assertThat(dto.faelligkeitsdatum()).isNull();
     }
 
     @Test
@@ -226,12 +233,14 @@ class MahnungDruckServiceTest
     @Test
     void ohneFirmendatenMindestensEinTagFrist()
     {
-        firma.setMahnverfahrenNeuesZahlungszielTage(0);
-        assertThat(service.druckVorbereiten(5L).faelligkeitsdatum()).isEqualTo(HEUTE.plusDays(1));
+        firma.setTageBisErsteMahnung(0);
+        service.druckVorbereiten(5L);
+        assertThat(service.alsGedrucktMerken(5L).faelligkeitsdatum()).isEqualTo(HEUTE.plusDays(1));
 
-        mahnung.setRechnungsdatum(HEUTE.minusDays(1));
+        mahnung.setGedrucktAm(null);
         when(firmen.findById(1L)).thenReturn(Optional.empty());
-        assertThat(service.druckVorbereiten(5L).faelligkeitsdatum()).isAfter(HEUTE);
+        service.druckVorbereiten(5L);
+        assertThat(service.alsGedrucktMerken(5L).faelligkeitsdatum()).isAfter(HEUTE);
     }
 
     @Test
@@ -240,7 +249,73 @@ class MahnungDruckServiceTest
         assertThat(service.alsGedrucktMerken(5L).gedrucktAm()).isEqualTo(HEUTE);
 
         mahnung.setGedrucktAm(HEUTE.minusDays(3));
-        assertThat(service.alsGedrucktMerken(5L).gedrucktAm()).isEqualTo(HEUTE.minusDays(3));
+        mahnung.setFaelligkeitsdatum(HEUTE.plusDays(4));
+        MahnungDruckDto zweiterAufruf = service.alsGedrucktMerken(5L);
+        assertThat(zweiterAufruf.gedrucktAm()).isEqualTo(HEUTE.minusDays(3));
+        assertThat(zweiterAufruf.faelligkeitsdatum()).isEqualTo(HEUTE.plusDays(4));
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "ZAHLUNGSERINNERUNG,10", "ERSTE_MAHNUNG,20", "ZWEITE_MAHNUNG,30" })
+    void gedrucktSetztGenauDieFristDieAufDemBriefSteht(Mahnstufe stufe, int tage)
+    {
+        mahnung.setMahnstufe(stufe);
+        service.druckVorbereiten(5L);
+        ArgumentCaptor<MahnungAngaben> angaben = ArgumentCaptor.forClass(MahnungAngaben.class);
+        verify(pdfBau).entwurf(angaben.capture());
+
+        MahnungDruckDto dto = service.alsGedrucktMerken(5L);
+
+        assertThat(dto.faelligkeitsdatum()).isEqualTo(angaben.getValue().faelligAm()).isEqualTo(HEUTE.plusDays(tage));
+        assertThat(mahnung.getFaelligkeitsdatum()).isEqualTo(HEUTE.plusDays(tage));
+    }
+
+    /** Auf dem Papier stehen 14 Tage; eine inzwischen kürzere Einstellung ändert daran nichts. */
+    @Test
+    void geaenderteEinstellungAendertDieFristAufDemPapierNicht()
+    {
+        firma.setTageBisErsteMahnung(14);
+        service.druckVorbereiten(5L);
+        firma.setTageBisErsteMahnung(7);
+
+        MahnungDruckDto dto = service.alsGedrucktMerken(5L);
+
+        assertThat(dto.faelligkeitsdatum()).isEqualTo(HEUTE.plusDays(14));
+        rechnung.getMahnungen().add(mahnung);
+        assertThat(Mahnfolge.naechsteStufe(rechnung, firma, 44, HEUTE.plusDays(14))).isNull();
+        assertThat(Mahnfolge.naechsteStufe(rechnung, firma, 45, HEUTE.plusDays(15))).isEqualTo(Mahnstufe.ERSTE_MAHNUNG);
+    }
+
+    /** Ohne neues Vorbereiten gilt, was der Mahnlauf auf den Brief geschrieben hat. */
+    @Test
+    void gedrucktOhneVorbereitenNimmtDieFristDesAbgelegtenBriefs()
+    {
+        mahnung.setFristLautBrief(HEUTE.plusDays(5));
+
+        assertThat(service.alsGedrucktMerken(5L).faelligkeitsdatum()).isEqualTo(HEUTE.plusDays(5));
+    }
+
+    /** Der Kunde hat schon eine Fassung per E-Mail: Deren Frist bleibt, bis der neue Brief hinausgeht. */
+    @Test
+    void vorbereitenNachVersandVonHandLaesstDieGenannteFristStehen()
+    {
+        mahnung.setEmailVersandDatum(HEUTE.minusDays(3));
+
+        assertThat(service.druckVorbereiten(5L).faelligkeitsdatum()).isEqualTo(HEUTE.minusDays(2));
+        assertThat(service.alsGedrucktMerken(5L).faelligkeitsdatum()).isEqualTo(HEUTE.plusDays(10));
+    }
+
+    /** Gestern vorbereitet, heute abgehakt: Auf dem Papier steht das Briefdatum von gestern samt Frist. */
+    @Test
+    void fristRechnetAbDemBriefdatumNichtAbDemHaken()
+    {
+        mahnung.setRechnungsdatum(HEUTE.minusDays(1));
+        mahnung.setFaelligkeitsdatum(null);
+
+        MahnungDruckDto dto = service.alsGedrucktMerken(5L);
+
+        assertThat(dto.gedrucktAm()).isEqualTo(HEUTE);
+        assertThat(dto.faelligkeitsdatum()).isEqualTo(HEUTE.plusDays(9));
     }
 
     @Test

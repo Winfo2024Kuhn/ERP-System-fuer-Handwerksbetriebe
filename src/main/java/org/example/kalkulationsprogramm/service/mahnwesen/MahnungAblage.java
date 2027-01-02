@@ -20,7 +20,10 @@ public class MahnungAblage
     private final DateiSpeicherService dateiSpeicherService;
     private final ProjektDokumentRepository projektDokumentRepository;
 
-    /** Speichert PDF und Eintrag. Eine schon vergebene Mahnnummer wird abgelehnt (keine doppelte Stufe). */
+    /**
+     * Speichert PDF und Eintrag. Eine schon vergebene Mahnnummer wird abgelehnt (keine doppelte Stufe). Ein Brief
+     * bekommt noch kein Fälligkeitsdatum: Die Frist läuft erst ab dem Druck ({@link MahnungDruckService}).
+     */
     @Transactional
     public ProjektGeschaeftsdokument speichere(MahnungAngaben angaben, Path pdf)
     {
@@ -39,6 +42,11 @@ public class MahnungAblage
                 pdf, angaben.dateiname(), rechnung.getProjekt().getId(), daten);
         // In derselben Transaktion: ein Brief ist nie ohne die Kennzeichnung sichtbar.
         mahnung.setPerPost(angaben.perPost());
+        if (angaben.perPost())
+        {
+            mahnung.setFristLautBrief(angaben.faelligAm());
+            mahnung.setFaelligkeitsdatum(null);
+        }
         return mahnung;
     }
 

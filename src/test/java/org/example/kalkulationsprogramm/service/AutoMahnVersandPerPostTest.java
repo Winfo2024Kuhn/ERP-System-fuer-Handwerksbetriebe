@@ -72,9 +72,9 @@ class AutoMahnVersandPerPostTest
     {
         firma.setMahnverfahrenAktiv(true);
         firma.setTageBisZahlungserinnerung(7);
-        firma.setTageBisErsteMahnung(7);
-        firma.setTageBisZweiteMahnung(7);
-        firma.setMahnverfahrenNeuesZahlungszielTage(10);
+        firma.setTageBisErsteMahnung(10);
+        firma.setTageBisZweiteMahnung(20);
+        firma.setMahnverfahrenNeuesZahlungszielTage(30);
         kunde.setName("Max Mustermann");
         Projekt projekt = new Projekt();
         projekt.setId(42L);
@@ -112,6 +112,8 @@ class AutoMahnVersandPerPostTest
     @Test
     void ohneEmailLiegtDieMahnungZumDruckenBereit() throws Exception
     {
+        gespeichert.setFaelligkeitsdatum(HEUTE.plusDays(10));
+
         assertThat(service.verarbeiteRechnung(rechnung, firma, HEUTE)).isEqualTo(Erledigung.ZUM_DRUCKEN);
 
         ArgumentCaptor<ZugferdDaten> daten = ArgumentCaptor.forClass(ZugferdDaten.class);
@@ -122,9 +124,11 @@ class AutoMahnVersandPerPostTest
         assertThat(daten.getValue().getReferenzDokumentId()).isEqualTo(23L);
         assertThat(daten.getValue().getBetrag()).isEqualByComparingTo("100.00");
         assertThat(daten.getValue().getRechnungsdatum()).isEqualTo(HEUTE);
-        assertThat(daten.getValue().getFaelligkeitsdatum()).isEqualTo(HEUTE.plusDays(10));
         assertThat(gespeichert.isPerPost()).isTrue();
         assertThat(gespeichert.getGedrucktAm()).isNull();
+        // Die Frist läuft erst ab dem Druck.
+        assertThat(gespeichert.getFaelligkeitsdatum()).isNull();
+        assertThat(gespeichert.getFristLautBrief()).isEqualTo(HEUTE.plusDays(10));
         assertThat(gespeichert.getEmailVersandDatum()).isNull();
         nichtsVerschickt();
     }
@@ -159,9 +163,10 @@ class AutoMahnVersandPerPostTest
         ProjektGeschaeftsdokument gedruckt = new ProjektGeschaeftsdokument();
         gedruckt.setMahnstufe(Mahnstufe.ZAHLUNGSERINNERUNG);
         gedruckt.setPerPost(true);
-        gedruckt.setGedrucktAm(HEUTE.minusDays(7));
+        gedruckt.setGedrucktAm(HEUTE.minusDays(11));
         rechnung.getMahnungen().add(gedruckt);
         kunde.setKundenEmails(List.of("max.mustermann@example.org"));
+        gespeichert.setFaelligkeitsdatum(HEUTE.plusDays(20));
         when(emailTextTemplateService.render(eq("ERSTE_MAHNUNG"), any()))
                 .thenReturn(new EmailService.EmailContent("Betreff", "<p>Text</p>"));
         when(emailSignatureService.appendSystemSignatureIfConfigured(anyString())).thenAnswer(i -> i.getArgument(0));
@@ -176,8 +181,10 @@ class AutoMahnVersandPerPostTest
         assertThat(ausgabe).contains("RE-2026/12/0001 versendet").doesNotContain("max.mustermann@example.org");
         assertThat(gespeichert.isPerPost()).isFalse();
         assertThat(gespeichert.getEmailVersandDatum()).isEqualTo(HEUTE);
+        assertThat(gespeichert.getFaelligkeitsdatum()).isEqualTo(HEUTE.plusDays(20));
+        assertThat(gespeichert.getFristLautBrief()).isNull();
         assertThat(gedruckt.isPerPost()).isTrue();
-        assertThat(gedruckt.getGedrucktAm()).isEqualTo(HEUTE.minusDays(7));
+        assertThat(gedruckt.getGedrucktAm()).isEqualTo(HEUTE.minusDays(11));
     }
 
     @Test

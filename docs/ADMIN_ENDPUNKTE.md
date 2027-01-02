@@ -303,6 +303,8 @@ Hand bereinigt sind. Erledigt ist der Lauf, wenn in den System-Einstellungen
 Verschickt **echte** Zahlungserinnerungen/Mahnungen an Kunden, wie der
 tägliche Lauf. Bei Kunden ohne E-Mail-Adresse liegt die Mahnung danach zum
 Drucken in den Offenen Posten (`zumDrucken`). Läuft schon einer, kommt `409`.
+Ob überhaupt gemahnt wird und mit welchen Fristen, steht unter Einstellungen →
+Nummern & Belege (`GET`/`PUT /api/firma/mahnverfahren`, nur Admin).
 ```js
 await fetch('/api/mahnwesen/lauf',{method:'POST',headers:{'X-XSRF-TOKEN':document.cookie.match(/XSRF-TOKEN=([^;]+)/)[1]}}).then(r=>r.json())
 ```
@@ -336,7 +338,7 @@ await fetch('/api/zeitverwaltung/saldo-cache/warmup',{method:'POST',headers:{'X-
   - `POST /api/lieferant-dokumente/relink-all`,
     `POST /api/lieferant-dokumente/lieferant/{lieferantId}/relink` und
     `POST /api/lieferant-dokumente/lieferant/{lieferantId}/reanalyze`
-  - `POST /api/mahnwesen/lauf`
+  - `POST /api/mahnwesen/lauf` und `/api/firma/mahnverfahren`
   - die Massenläufe (`SecurityConfig.ADMIN_MASSENLAEUFE`, jede Methode):
     Postfach-Abruf `POST /api/emails/import`, `scan-*`, `backfill-parents`,
     die `process-*`-Läufe der

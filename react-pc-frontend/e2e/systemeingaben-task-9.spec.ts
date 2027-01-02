@@ -81,9 +81,9 @@ test('Systemeingaben Task9: Arbeitszeit mit Kommawerten und eigener Zeitauswahl'
     expect(nativeDialogs).toEqual([]);
 });
 
-test('Systemeingaben Task9: Firmenfarbe und ganze Mahntage', async ({ page }, testInfo) => {
+test('Systemeingaben Task9: Firmenfarbe und eigener BG-Satz', async ({ page }, testInfo) => {
     const saves: Record<string, unknown>[] = [];
-    const firma = { id: 1, firmenname: 'Testbetrieb', firmenfarbe: '#500010', mahnverfahrenAktiv: true, tageBisZahlungserinnerung: 7, tageBisErsteMahnung: 7, tageBisZweiteMahnung: 7, mahnverfahrenNeuesZahlungszielTage: 7, bgSatzOverride: 0 };
+    const firma = { id: 1, firmenname: 'Testbetrieb', firmenfarbe: '#500010', bgSatzOverride: 0 };
     await page.route('**/api/**', route => {
         const path = new URL(route.request().url()).pathname;
         if (path === '/api/auth/me') return json(route, { id: 1, username: 'test', displayName: 'Test Büro', active: true, roles: ['ADMIN'], admin: true, requiresInitialSetup: false });
@@ -96,13 +96,7 @@ test('Systemeingaben Task9: Firmenfarbe und ganze Mahntage', async ({ page }, te
         if (path === '/api/firma/bg-beitraege') return json(route, { eintraege: [], gesamt: 0, seite: 0, seitenGroesse: 10 });
         return json(route, []);
     });
-    await page.goto('/firma?reiter=firma&unterreiter=mahnverfahren');
-    const days = page.getByRole('textbox', { name: 'Tage nach Fälligkeit' });
-    await days.fill(''); await page.getByRole('button', { name: 'Speichern', exact: true }).click(); expect(saves).toHaveLength(0);
-    await days.fill('8,5'); await page.getByRole('button', { name: 'Speichern', exact: true }).click(); expect(saves).toHaveLength(0);
-    await days.fill('8'); await page.getByRole('button', { name: 'Speichern', exact: true }).click();
-    await expect.poll(() => saves.length).toBe(1); expect(saves[0]).toMatchObject({ tageBisZahlungserinnerung: 8, firmenfarbe: '#500010' });
-    await expect(page.getByText('Alles gespeichert')).toBeVisible();
+    await page.goto('/firma');
     await firmaThema(page, /^Logo und Firmenfarbe/).click();
     await page.getByRole('button', { name: 'Firmenfarbe wählen', exact: true }).click();
     const palette = page.getByRole('dialog', { name: 'Firmenfarbe wählen auswählen' });
@@ -111,7 +105,7 @@ test('Systemeingaben Task9: Firmenfarbe und ganze Mahntage', async ({ page }, te
     await page.screenshot({ path: testInfo.outputPath('firmenfarbe.png') });
     await palette.getByRole('button', { name: 'Rose (#e11d48)' }).click();
     await page.getByRole('button', { name: 'Speichern', exact: true }).click();
-    await expect.poll(() => saves.length).toBe(2); expect(saves[1]).toMatchObject({ tageBisZahlungserinnerung: 8, firmenfarbe: '#e11d48' });
+    await expect.poll(() => saves.length).toBe(1); expect(saves[0]).toMatchObject({ firmenfarbe: '#e11d48' });
     await expect(page.getByText('Alles gespeichert')).toBeVisible();
     await page.getByRole('tab', { name: /Unfallversicherung/ }).click();
     const percent = page.getByRole('textbox', { name: 'Eigener Satz, solange kein Bescheid vorliegt' });

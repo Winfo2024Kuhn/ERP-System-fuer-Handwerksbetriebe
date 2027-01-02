@@ -25,6 +25,7 @@ function server() {
         protokollGesamt: 12,
         regelnKaputt: false,
         skontoKaputt: false,
+        mahnungenKaputt: false,
     };
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = new URL(String(input), 'http://localhost');
@@ -46,6 +47,11 @@ function server() {
         if (url.pathname === '/api/firma/skonto') {
             if (s.skontoKaputt) return antwort({ message: 'Skonto gerade nicht erreichbar.' }, 500);
             return antwort(init?.body ? JSON.parse(String(init.body)) : { modus: 'FUER_ALLE', prozent: 2, tage: 10 });
+        }
+        if (url.pathname === '/api/firma/mahnverfahren') {
+            if (s.mahnungenKaputt) return antwort({ message: 'Mahnungen gerade nicht erreichbar.' }, 500);
+            return antwort(init?.body ? JSON.parse(String(init.body))
+                : { aktiv: true, tageBisZahlungserinnerung: 3, fristZahlungserinnerung: 7, fristErsteMahnung: 7, fristZweiteMahnung: 7 });
         }
         const regel = JSON.parse(String(init?.body)) as NummernRegel;
         if (url.pathname.endsWith('/vorschau')) return antwort(s.vorschau(regel));
@@ -101,7 +107,7 @@ describe('NummernSettingsSection', () => {
         s.regelnKaputt = true;
         zeige();
         expect(await screen.findByText('Nummern gerade nicht erreichbar.', { selector: '[role=alert]' })).toBeInTheDocument();
-        const skonto = within(screen.getByRole('list', { name: 'Skonto' })).getByRole('link');
+        const skonto = within(screen.getByRole('list', { name: 'Kundenrechnungen' })).getByRole('link', { name: /^Skonto/ });
         expect(skonto).toHaveTextContent(/Für alle: 2\s% in 10\sTagen/);
         expect(within(screen.getByRole('list', { name: 'Nummern' })).getAllByRole('link')).toHaveLength(4);
 
@@ -121,6 +127,33 @@ describe('NummernSettingsSection', () => {
         s.skontoKaputt = false;
         fireEvent.click(screen.getByRole('button', { name: 'Neu laden' }));
         expect(await screen.findByRole('radio', { name: /Für alle Kunden gleich/ })).toBeChecked();
+    });
+
+    it('hat Mahnungen nach Skonto als eigenes Thema, auch wenn Nummern und Skonto nicht geladen werden können', async () => {
+        s.regelnKaputt = true;
+        s.skontoKaputt = true;
+        zeige('mahnungen');
+        const mahnungen = screen.getByRole('link', { name: /^Mahnungen/ });
+        expect(screen.getAllByRole('link').filter(link => link.closest('nav')).at(-1)).toBe(mahnungen);
+        const schalter = await screen.findByRole('switch', { name: 'Automatisch mahnen' });
+        expect(schalter).toBeChecked();
+        expect(mahnungen).toHaveTextContent('eingeschaltet');
+        fireEvent.click(schalter);
+        fireEvent.click(speichernKnopf());
+        expect(await screen.findByText('Einstellung für Mahnungen gespeichert.')).toBeInTheDocument();
+        expect(mahnungen).toHaveTextContent('ausgeschaltet');
+    });
+
+    it('zeigt Nummern und Skonto, wenn die Mahnungen nicht geladen werden können', async () => {
+        s.mahnungenKaputt = true;
+        zeige();
+        expect(await screen.findByRole('heading', { name: 'Nummern für Aufträge' })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: /^Skonto/ })).toHaveTextContent(/Für alle/);
+        fireEvent.click(screen.getByRole('link', { name: 'Mahnungen' }));
+        expect(await screen.findByText('Mahnungen gerade nicht erreichbar.', { selector: '[role=alert]' })).toBeInTheDocument();
+        s.mahnungenKaputt = false;
+        fireEvent.click(screen.getByRole('button', { name: 'Neu laden' }));
+        expect(await screen.findByRole('switch', { name: 'Automatisch mahnen' })).toBeChecked();
     });
 
     it('füllt „Als eigenes Muster anpassen“ mit genau dem heutigen Auftrags-Schema vor', async () => {

@@ -33,13 +33,6 @@ public class FirmeninformationDto {
     /** Hausfarbe als Hex mit fuehrendem #, z.B. "#500010". Leer = Standardfarbe. */
     private String firmenfarbe;
 
-    // Mahnverfahren — siehe Firmeninformation
-    private boolean mahnverfahrenAktiv;
-    private int tageBisZahlungserinnerung;
-    private int tageBisErsteMahnung;
-    private int tageBisZweiteMahnung;
-    private int mahnverfahrenNeuesZahlungszielTage;
-
     // Gewerk + Unfallversicherung
     private Long gewerkId;
     private String gewerkName;

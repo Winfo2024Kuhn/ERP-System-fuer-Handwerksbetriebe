@@ -10,17 +10,17 @@ describe('firmaStand', () => {
     it('zeigt kurz, was eingetragen ist', () => {
         expect(stand({
             firmenname: 'Mustermann Metallbau', ort: 'Musterstadt', email: 'info@example.org', telefon: '0123 456', logoDateiname: 'logo.png',
-            steuernummer: '123/456', bankName: 'Musterbank', iban: 'DE02 1203 0000 0000 2020 51', mahnverfahrenAktiv: true,
+            steuernummer: '123/456', bankName: 'Musterbank', iban: 'DE02 1203 0000 0000 2020 51',
         })).toEqual({
             anschrift: 'Musterstadt', kontakt: 'info@example.org', logo: 'Logo hinterlegt',
-            steuer: 'Mit Umsatzsteuer', bank: 'Musterbank', mahnverfahren: 'Eingeschaltet',
+            steuer: 'Mit Umsatzsteuer', bank: 'Musterbank',
         });
     });
 
     it('nennt, was fehlt', () => {
         expect(stand()).toEqual({
             anschrift: 'Firmenname fehlt', kontakt: 'Noch nichts eingetragen', logo: 'Kein Logo',
-            steuer: 'Steuernummer fehlt', bank: 'IBAN fehlt', mahnverfahren: 'Ausgeschaltet',
+            steuer: 'Steuernummer fehlt', bank: 'IBAN fehlt',
         });
         expect(stand({ firmenname: 'Mustermann Metallbau' }).anschrift).toBe('Ort fehlt');
         expect(stand({ bankName: 'Musterbank' }).bank).toBe('IBAN fehlt');

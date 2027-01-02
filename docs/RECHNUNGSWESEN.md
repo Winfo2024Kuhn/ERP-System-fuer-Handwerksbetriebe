@@ -394,7 +394,7 @@ Für jede gebuchte Rechnung (mit Projekt) wird automatisch ein `ProjektGeschaeft
 
 ### 9.3 Mahnwesen
 
-Unbezahlte Rechnungen können automatisch gemahnt werden (Zahlungserinnerung → 1. Mahnung → 2. Mahnung, `Mahnstufe`-Enum). Mahnungen werden als `ProjektGeschaeftsdokument` mit `referenzDokument` → Original-Rechnung gespeichert. Ohne E-Mail-Adresse des Kunden liegt die Mahnung zum Drucken unter der Rechnung und geht per Post. Details: `ZAHLUNGSVERKEHR.md`.
+Unbezahlte Rechnungen können automatisch gemahnt werden (Zahlungserinnerung → 1. Mahnung → 2. Mahnung, `Mahnstufe`-Enum). Mahnungen werden als `ProjektGeschaeftsdokument` mit `referenzDokument` → Original-Rechnung gespeichert. Ohne E-Mail-Adresse des Kunden liegt die Mahnung zum Drucken unter der Rechnung und geht per Post; ihre Zahlungsfrist läuft erst ab dem Druck. Die nächste Stufe folgt, wenn die Frist auf dem vorigen Schreiben abgelaufen ist. Details: `ZAHLUNGSVERKEHR.md`.
 
 ---
 

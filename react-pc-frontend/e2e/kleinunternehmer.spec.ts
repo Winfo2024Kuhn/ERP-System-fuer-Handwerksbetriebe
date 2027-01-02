@@ -27,8 +27,7 @@ test('Firma: Kleinunternehmer einschalten, nachfragen und speichern', async ({ p
     let firma: Record<string, unknown> = {
         id: 1, firmenname: 'Mustermann Metallbau', geschaeftsfuehrer: 'Max Mustermann',
         strasse: 'Musterstraße 1', plz: '12345', ort: 'Musterstadt', bundesland: 'BY', steuernummer: '123/456/78901',
-        mahnverfahrenAktiv: false, tageBisZahlungserinnerung: 7, tageBisErsteMahnung: 14, tageBisZweiteMahnung: 14,
-        mahnverfahrenNeuesZahlungszielTage: 7, kleinunternehmer: false,
+        kleinunternehmer: false,
     };
     const gespeichert: Record<string, unknown>[] = [];
     await page.route('**/api/**', route => {

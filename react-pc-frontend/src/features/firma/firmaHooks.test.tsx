@@ -34,18 +34,18 @@ describe('useFirmaDaten', () => {
         vi.stubGlobal('fetch', fetchMock);
         const { result } = renderHook(() => useFirmaDaten(), { wrapper });
         await act(() => result.current.ladeFirma());
-        expect(result.current.firma?.tageBisZahlungserinnerung).toBe('7');
+        expect(result.current.firma?.bgSatzOverride).toBe('');
 
-        act(() => result.current.aendern({ tageBisZahlungserinnerung: '' }));
+        act(() => result.current.aendern({ bgSatzOverride: '101' }));
         await act(() => result.current.speichern());
         expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
-        expect(await screen.findByText('Bitte Tage nach Fälligkeit eingeben.')).toBeVisible();
+        expect(await screen.findByText('Eigener BG-Satz darf höchstens 100 sein.')).toBeVisible();
 
-        act(() => result.current.aendern({ tageBisZahlungserinnerung: '10' }));
+        act(() => result.current.aendern({ bgSatzOverride: '2,5' }));
         await act(() => result.current.speichern());
         const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT');
         expect(put?.[0]).toBe('/api/firma');
-        expect(JSON.parse(put?.[1].body)).toMatchObject({ firmenname: 'Mustermann GmbH', tageBisZahlungserinnerung: 10, bgSatzOverride: null });
+        expect(JSON.parse(put?.[1].body)).toMatchObject({ firmenname: 'Mustermann GmbH', bgSatzOverride: 2.5 });
         expect(await screen.findByText('Firmendaten gespeichert.')).toBeVisible();
     });
 });

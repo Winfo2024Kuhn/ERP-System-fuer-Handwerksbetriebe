@@ -76,11 +76,11 @@ describe('Firma: mehrere Wechsel während des Speicherns', () => {
         const orte: string[] = [];
         router.subscribe(({ location }) => { orte.push(location.search); });
         await thema(/^Kontakt/);
-        await thema(/^Mahnverfahren/);
+        await thema(/^Steuer/);
         await antworte();
-        expect(await screen.findByRole('switch', { name: 'Automatisch mahnen' })).toBeVisible();
+        expect(await screen.findByRole('textbox', { name: 'Steuernummer' })).toBeVisible();
         expect(orte.some(o => o.includes('kontakt'))).toBe(false);
-        expect(router.state.location.search).toBe('?reiter=firma&unterreiter=mahnverfahren');
+        expect(router.state.location.search).toBe('?reiter=firma&unterreiter=steuer');
         expect(warntBeimSchliessen()).toBe(false);
     });
 

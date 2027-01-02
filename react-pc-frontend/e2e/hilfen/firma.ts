@@ -9,8 +9,7 @@ export const FIRMA = {
     strasse: 'Musterstraße 1', plz: '97070', ort: 'Würzburg', bundesland: 'BY',
     telefon: '0931 123456', email: 'info@example.org', website: 'www.example.org',
     steuernummer: '123/456/78901', ustIdNr: 'DE123456789', bankName: 'Musterbank', iban: 'DE00 0000 0000 0000 0000 00', bic: 'MUSTDEFFXXX',
-    firmenfarbe: '#500010', logoDateiname: '', mahnverfahrenAktiv: true,
-    tageBisZahlungserinnerung: 7, tageBisErsteMahnung: 14, tageBisZweiteMahnung: 14, mahnverfahrenNeuesZahlungszielTage: 7,
+    firmenfarbe: '#500010', logoDateiname: '',
     gewerkId: 4, gewerkName: 'Metallbau', bgName: 'BGHM', bgSatzVorschlag: 3.6, bgSatzOverride: null,
 };
 

@@ -11,9 +11,9 @@ export function mahnstufeLabel(mahnung: Pick<OffenerPosten, 'mahnstufe'>): strin
     return (mahnung.mahnstufe && MAHNSTUFE_LABELS[mahnung.mahnstufe]) || 'Mahnung';
 }
 
-/** Mahnung ohne E-Mail-Adresse, die noch niemand gedruckt hat. */
-export function mussGedrucktWerden(mahnung: Pick<OffenerPosten, 'perPost' | 'gedrucktAm'>): boolean {
-    return mahnung.perPost === true && !mahnung.gedrucktAm;
+/** Mahnung ohne E-Mail-Adresse, die noch niemand gedruckt oder von Hand per E-Mail verschickt hat. */
+export function mussGedrucktWerden(mahnung: Pick<OffenerPosten, 'perPost' | 'gedrucktAm' | 'emailVersandDatum'>): boolean {
+    return mahnung.perPost === true && !mahnung.gedrucktAm && !mahnung.emailVersandDatum;
 }
 
 export interface Faelligkeit {

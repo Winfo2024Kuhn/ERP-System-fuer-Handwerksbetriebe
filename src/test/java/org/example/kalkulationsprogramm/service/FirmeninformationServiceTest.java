@@ -2,6 +2,7 @@ package org.example.kalkulationsprogramm.service;
 
 import org.openpdf.text.Image;
 import org.example.kalkulationsprogramm.domain.Firmeninformation;
+import org.example.kalkulationsprogramm.domain.Mahnstufe;
 import org.example.kalkulationsprogramm.dto.FirmeninformationDto;
 import org.example.kalkulationsprogramm.repository.FirmeninformationRepository;
 import org.example.kalkulationsprogramm.repository.GewerkRepository;
@@ -63,6 +64,24 @@ class FirmeninformationServiceTest {
 
         service = new FirmeninformationService(repository, gewerkRepository, feiertagService);
         ReflectionTestUtils.setField(service, "logoUploadDir", tmp.toString());
+    }
+
+    /** Die Mahneinstellungen haben einen eigenen Endpunkt; Firmendaten speichern darf sie nicht zurücksetzen. */
+    @Test
+    void firmendatenSpeichernLaesstMahneinstellungenStehen() {
+        firma.setMahnverfahrenAktiv(true);
+        firma.setTageBisZahlungserinnerung(3);
+        firma.setzeMahnfristen(4, 5, 6);
+        FirmeninformationDto dto = new FirmeninformationDto();
+        dto.setFirmenname("Musterbetrieb");
+
+        service.speichern(dto);
+
+        assertTrue(firma.isMahnverfahrenAktiv());
+        assertEquals(3, firma.getTageBisZahlungserinnerung());
+        assertEquals(4, firma.mahnfristTage(Mahnstufe.ZAHLUNGSERINNERUNG));
+        assertEquals(5, firma.mahnfristTage(Mahnstufe.ERSTE_MAHNUNG));
+        assertEquals(6, firma.mahnfristTage(Mahnstufe.ZWEITE_MAHNUNG));
     }
 
     @Test

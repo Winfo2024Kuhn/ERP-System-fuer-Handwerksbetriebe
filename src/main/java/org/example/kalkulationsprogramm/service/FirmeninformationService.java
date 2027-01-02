@@ -108,12 +108,6 @@ public class FirmeninformationService {
         fi.setGoogleBewertungsLink(normalizeUrl(dto.getGoogleBewertungsLink()));
         fi.setFirmenfarbe(normalisiereFarbe(dto.getFirmenfarbe()));
 
-        fi.setMahnverfahrenAktiv(dto.isMahnverfahrenAktiv());
-        fi.setTageBisZahlungserinnerung(positivOrDefault(dto.getTageBisZahlungserinnerung(), 7));
-        fi.setTageBisErsteMahnung(positivOrDefault(dto.getTageBisErsteMahnung(), 14));
-        fi.setTageBisZweiteMahnung(positivOrDefault(dto.getTageBisZweiteMahnung(), 21));
-        fi.setMahnverfahrenNeuesZahlungszielTage(positivOrDefault(dto.getMahnverfahrenNeuesZahlungszielTage(), 7));
-
         if (dto.getGewerkId() != null) {
             Gewerk g = gewerkRepository.findById(dto.getGewerkId())
                     .orElseThrow(() -> new IllegalArgumentException("Gewerk nicht gefunden: " + dto.getGewerkId()));
@@ -278,10 +272,6 @@ public class FirmeninformationService {
         }
     }
 
-    private static int positivOrDefault(int wert, int fallback) {
-        return wert > 0 ? wert : fallback;
-    }
-
     private static String normalizeUrl(String url) {
         if (url == null) {
             return null;
@@ -344,11 +334,6 @@ public class FirmeninformationService {
         dto.setFusszeileText(fi.getFusszeileText());
         dto.setGoogleBewertungsLink(fi.getGoogleBewertungsLink());
         dto.setFirmenfarbe(fi.getFirmenfarbe());
-        dto.setMahnverfahrenAktiv(fi.isMahnverfahrenAktiv());
-        dto.setTageBisZahlungserinnerung(fi.getTageBisZahlungserinnerung());
-        dto.setTageBisErsteMahnung(fi.getTageBisErsteMahnung());
-        dto.setTageBisZweiteMahnung(fi.getTageBisZweiteMahnung());
-        dto.setMahnverfahrenNeuesZahlungszielTage(fi.getMahnverfahrenNeuesZahlungszielTage());
         if (fi.getGewerk() != null) {
             Gewerk g = fi.getGewerk();
             dto.setGewerkId(g.getId());

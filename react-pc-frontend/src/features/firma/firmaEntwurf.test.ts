@@ -3,28 +3,19 @@ import { firmenEntwurf, istGeaendert, pruefeFirmenEntwurf } from './firmaEntwurf
 import type { FirmenEntwurf, Firmeninformation } from './firmaTypen';
 
 const FIRMA = {
-    id: 1, firmenname: 'Mustermann Metallbau GmbH', firmenfarbe: '#500010', mahnverfahrenAktiv: true,
-    tageBisZahlungserinnerung: 7, tageBisErsteMahnung: 14, tageBisZweiteMahnung: 21, mahnverfahrenNeuesZahlungszielTage: 10,
-    bgSatzOverride: 2.5,
+    id: 1, firmenname: 'Mustermann Metallbau GmbH', firmenfarbe: '#500010', bgSatzOverride: 2.5,
 } as Firmeninformation;
 
 const entwurf = (teil: Partial<FirmenEntwurf> = {}): FirmenEntwurf => ({ ...firmenEntwurf(FIRMA), ...teil });
 
 describe('firmenEntwurf', () => {
-    it('macht aus den Zahlen Eingabetexte mit Dezimalkomma', () => {
-        expect(firmenEntwurf(FIRMA)).toMatchObject({
-            firmenname: 'Mustermann Metallbau GmbH',
-            tageBisZahlungserinnerung: '7', tageBisErsteMahnung: '14', tageBisZweiteMahnung: '21',
-            mahnverfahrenNeuesZahlungszielTage: '10', bgSatzOverride: '2,5',
-        });
+    it('macht aus dem BG-Satz einen Eingabetext mit Dezimalkomma', () => {
+        expect(firmenEntwurf(FIRMA)).toMatchObject({ firmenname: 'Mustermann Metallbau GmbH', bgSatzOverride: '2,5' });
     });
 
-    it('setzt fehlende Mahntage auf 7 und lässt einen fehlenden BG-Satz leer', () => {
+    it('lässt einen fehlenden BG-Satz leer', () => {
         const leer = { id: 1, firmenname: 'Testbetrieb' } as Firmeninformation;
-        expect(firmenEntwurf(leer)).toMatchObject({
-            tageBisZahlungserinnerung: '7', tageBisErsteMahnung: '7', tageBisZweiteMahnung: '7',
-            mahnverfahrenNeuesZahlungszielTage: '7', bgSatzOverride: '',
-        });
+        expect(firmenEntwurf(leer).bgSatzOverride).toBe('');
         expect(firmenEntwurf({ ...leer, bgSatzOverride: null }).bgSatzOverride).toBe('');
         expect(firmenEntwurf({ ...leer, bgSatzOverride: 0 }).bgSatzOverride).toBe('0');
     });
@@ -36,9 +27,7 @@ describe('pruefeFirmenEntwurf', () => {
         expect(ergebnis).toEqual({
             ok: true,
             payload: expect.objectContaining({
-                id: 1, firmenname: 'Mustermann Metallbau GmbH', firmenfarbe: '#500010',
-                tageBisZahlungserinnerung: 7, tageBisErsteMahnung: 14, tageBisZweiteMahnung: 21,
-                mahnverfahrenNeuesZahlungszielTage: 10, bgSatzOverride: 8.5,
+                id: 1, firmenname: 'Mustermann Metallbau GmbH', firmenfarbe: '#500010', bgSatzOverride: 8.5,
             }),
         });
     });
@@ -49,25 +38,11 @@ describe('pruefeFirmenEntwurf', () => {
         expect(ergebnis.ok && 'bgSatzOverride' in ergebnis.payload).toBe(true);
     });
 
-    it('lehnt leere Mahntage mit Feldnamen ab', () => {
-        expect(pruefeFirmenEntwurf(entwurf({ tageBisZahlungserinnerung: '' })))
-            .toEqual({ ok: false, feld: 'tageBisZahlungserinnerung', meldung: 'Bitte Tage nach Fälligkeit eingeben.' });
-        expect(pruefeFirmenEntwurf(entwurf({ mahnverfahrenNeuesZahlungszielTage: ' ' })))
-            .toEqual({ ok: false, feld: 'mahnverfahrenNeuesZahlungszielTage', meldung: 'Bitte Neues Zahlungsziel eingeben.' });
-    });
-
-    it('verlangt ganze Tage ab 1', () => {
-        expect(pruefeFirmenEntwurf(entwurf({ tageBisErsteMahnung: '8,5' })))
-            .toEqual({ ok: false, feld: 'tageBisErsteMahnung', meldung: 'Bitte Tage nach der Zahlungserinnerung als gültige ganze Zahl eingeben.' });
-        expect(pruefeFirmenEntwurf(entwurf({ tageBisZweiteMahnung: '0' })))
-            .toEqual({ ok: false, feld: 'tageBisZweiteMahnung', meldung: 'Tage nach der 1. Mahnung muss mindestens 1 sein.' });
-    });
-
     it('lehnt unvollständige Dezimalzahlen ab und nimmt führende Nullen an', () => {
         expect(pruefeFirmenEntwurf(entwurf({ bgSatzOverride: '8,' })))
             .toEqual({ ok: false, feld: 'bgSatzOverride', meldung: 'Bitte Eigener BG-Satz als vollständige Zahl mit Dezimalkomma eingeben (z. B. 12,5).' });
-        const ergebnis = pruefeFirmenEntwurf(entwurf({ tageBisZahlungserinnerung: '007' }));
-        expect(ergebnis.ok && ergebnis.payload.tageBisZahlungserinnerung).toBe(7);
+        const ergebnis = pruefeFirmenEntwurf(entwurf({ bgSatzOverride: '007' }));
+        expect(ergebnis.ok && ergebnis.payload.bgSatzOverride).toBe(7);
     });
 
     it('begrenzt den BG-Satz auf 0 bis 100', () => {
@@ -87,9 +62,9 @@ describe('pruefeFirmenEntwurf', () => {
         }
     });
 
-    it('meldet zuerst die Zahlenfelder, dann die Farbe', () => {
-        expect(pruefeFirmenEntwurf(entwurf({ tageBisZahlungserinnerung: '', firmenfarbe: 'rot' })))
-            .toEqual({ ok: false, feld: 'tageBisZahlungserinnerung', meldung: 'Bitte Tage nach Fälligkeit eingeben.' });
+    it('meldet zuerst den BG-Satz, dann die Farbe', () => {
+        expect(pruefeFirmenEntwurf(entwurf({ bgSatzOverride: '101', firmenfarbe: 'rot' })))
+            .toEqual({ ok: false, feld: 'bgSatzOverride', meldung: 'Eigener BG-Satz darf höchstens 100 sein.' });
     });
 });
 

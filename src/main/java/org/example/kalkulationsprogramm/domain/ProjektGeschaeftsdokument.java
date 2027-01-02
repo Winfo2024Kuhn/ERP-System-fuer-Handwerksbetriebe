@@ -29,6 +29,10 @@ public class ProjektGeschaeftsdokument extends ProjektDokument
     @Column(nullable = false)
     private String geschaeftsdokumentart;
     private LocalDate rechnungsdatum;
+    /**
+     * Bei Mahnungen das Ende der Frist auf dem Schreiben; leer, solange ein {@link #perPost}-Brief weder gedruckt
+     * noch gemailt ist.
+     */
     private LocalDate faelligkeitsdatum;
     private BigDecimal bruttoBetrag;
     @Column(nullable = false)
@@ -61,6 +65,20 @@ public class ProjektGeschaeftsdokument extends ProjektDokument
     /** Tag des ersten Drucks einer {@link #perPost}-Mahnung; {@code null} = noch nicht gedruckt. */
     @Column(name = "gedruckt_am")
     private LocalDate gedrucktAm;
+
+    /**
+     * Fristende, das auf der gespeicherten PDF einer {@link #perPost}-Mahnung steht (V497). Erst wenn der Brief
+     * hinausgeht, wird es zum {@link #faelligkeitsdatum}.
+     */
+    @Column(name = "frist_laut_brief")
+    private LocalDate fristLautBrief;
+
+    /** Ein noch nicht gedruckter Brief ging per E-Mail hinaus: Ab jetzt gilt die Frist, die darauf steht. */
+    public void uebernimmFristNachMailversand() {
+        if (perPost && gedrucktAm == null && fristLautBrief != null) {
+            faelligkeitsdatum = fristLautBrief;
+        }
+    }
 
     /** Skonto der Rechnung, beim Buchen übernommen; {@code null} = keines. */
     @Column(name = "skonto_prozent", precision = 5, scale = 2)
