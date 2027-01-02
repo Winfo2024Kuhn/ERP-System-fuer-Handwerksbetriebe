@@ -23,10 +23,10 @@ Erstellt ZUGFeRD-konforme Hybrid-PDFs, die sowohl menschenlesbares PDF als auch 
 
 ### 1.2 Technologie
 
-- **Mustang-Bibliothek** (`org.mustangproject:library` 2.26.0), Klasse `ZUGFeRDExporterFromA3`
+- **Mustang-Bibliothek** (`org.mustangproject:library` 2.27.0), Klasse `ZUGFeRDExporterFromA3`
 - Profil: Das Profil wird im Code nicht ausdrücklich gesetzt; es gilt die Vorgabe der Mustang-Bibliothek: **EN 16931 (COMFORT)**, Kennung `urn:cen.eu:en16931:2017`, ZUGFeRD 2 / Factur-X, Syntax CII
 - Ergebnis: PDF/A-3 mit eingebettetem XML
-- Version: `org.mustangproject:library` und `org.mustangproject:validator` stehen beide auf **2.26.0** (`pom.xml`).
+- Version: `org.mustangproject:library` und `org.mustangproject:validator` stehen beide auf **2.27.0** (`pom.xml`).
 
 ### 1.3 Ablauf
 

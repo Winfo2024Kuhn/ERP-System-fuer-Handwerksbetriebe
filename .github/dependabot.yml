@@ -71,6 +71,17 @@ updates:
       # tailwind.config), kein automatisches Update.
       - dependency-name: "tailwindcss"
         versions: [">=4"]
+      # scanic 2 rechnet mit eigener Engine statt ONNX und braucht andere
+      # Modell-Dateien (scanic-ml 0.3). Nur beide zusammen, mit Anpassung in
+      # DocumentEdgeDetector.ts und einem Scan-Test am iPhone.
+      - dependency-name: "scanic"
+        versions: [">=2"]
+      - dependency-name: "scanic-ml"
+        versions: [">=0.3"]
+      # jsdom ab 31.1 zurueckgehalten: mit 31.3 kann Vitest 5.1.2 keine Blobs
+      # mehr lesen ("This is a Vitest bug"). Mit dem naechsten Vitest neu pruefen.
+      - dependency-name: "jsdom"
+        versions: [">=31.1"]
 
   # Basis-Images der Dockerfiles. Major-Spruenge (Java 23 -> 25, Node 24 -> 26)
   # nicht automatisch: Die Java-Version haengt an pom.xml, Node an der CI.

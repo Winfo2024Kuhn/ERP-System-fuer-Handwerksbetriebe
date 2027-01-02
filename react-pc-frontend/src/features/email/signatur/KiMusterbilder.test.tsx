@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { verkleinereMusterbild } from './musterBild';
@@ -81,6 +81,8 @@ describe('Musterbilder für die KI', () => {
         await waitFor(() => expect(knopf()).toBeEnabled());
         fireEvent.paste(wunsch(), { clipboardData: { files: [bild('image.png')], getData: () => '' } });
         expect(await screen.findByRole('img', { name: 'Musterbild image.png' })).toBeInTheDocument();
+        // Die Ablage am Dokument bekommt ihren neuen Stand erst per Effekt, kurz nachdem das Bild zu sehen ist.
+        await act(async () => {});
         fireEvent.drop(document.body, { dataTransfer: { types: ['Files'], files: [bild('briefpapier.png')] } });
         expect(await screen.findByRole('img', { name: 'Musterbild briefpapier.png' })).toBeInTheDocument();
         // Aus Word oder Excel kommt Text mit Bild zusammen: dann ist der Text gemeint.
