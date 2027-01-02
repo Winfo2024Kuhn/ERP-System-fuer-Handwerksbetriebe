@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { FileBadge, FileDown, Loader2, Plus } from 'lucide-react';
 import DocumentPreviewModal from '../../components/DocumentPreviewModal';
+import { WarnHinweis } from '../../components/pdfDialog/WarnHinweis';
 import { Button } from '../../components/ui/button';
 import { HintergrundInfo } from '../../components/ui/info-button';
 import { SegmentAuswahl } from '../../components/ui/segment-auswahl';
@@ -13,14 +14,14 @@ import { ProjektZeugnisTabelle } from './ProjektZeugnisTabelle';
 import type { ProjektZeugnisseStand } from './useProjektZeugnisse';
 import { ZeugnisHinzufuegenDialog } from './ZeugnisHinzufuegenDialog';
 import { ladeAlleAlsPdf } from './zeugnisApi';
-import { wartendeText } from './zeugnisTexte';
+import { neuAufteilenText, wartendeText } from './zeugnisTexte';
 import type { ProjektZeugnis } from './zeugnisTypen';
 
 /** Werkstoffzeugnisse eines Projekts im Ordner „Zertifizierungsunterlagen“, über den hochgeladenen Dateien. */
 export function ProjektZeugnisse({ stand, projektId }: { stand: ProjektZeugnisseStand; projektId: number }) {
     const titelId = useId();
     const toast = useToast();
-    const { liste, darfBearbeiten, offeneVorschlaege, positionenOhneZeugnis, ansicht, aktualisiere } = stand;
+    const { liste, darfBearbeiten, offeneVorschlaege, rechnungenNeuAufteilen = 0, positionenOhneZeugnis, ansicht, aktualisiere } = stand;
     const [dialog, setDialog] = useState<'hinzufuegen' | 'zuordnen' | null>(null);
     const [vorschau, setVorschau] = useState<ProjektZeugnis | null>(null);
     const [pdfLaedt, setPdfLaedt] = useState(false);
@@ -57,6 +58,8 @@ export function ProjektZeugnisse({ stand, projektId }: { stand: ProjektZeugnisse
                     )}
                 </div>
             </div>
+
+            {rechnungenNeuAufteilen > 0 && <WarnHinweis text={neuAufteilenText(rechnungenNeuAufteilen)} />}
 
             {offeneVorschlaege > 0 && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-sm text-slate-800">

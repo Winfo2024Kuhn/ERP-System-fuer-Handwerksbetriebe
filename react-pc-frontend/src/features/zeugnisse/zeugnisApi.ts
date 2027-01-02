@@ -17,6 +17,8 @@ export const SUCHE_BIS = 200;
 export interface ProjektZeugnisse {
     zeugnisse: ListenSeite<ProjektZeugnis>;
     offeneVorschlaege: number;
+    /** Neu ausgelesene Rechnungen des Projekts, deren Aufteilung noch zu speichern ist. */
+    rechnungenNeuAufteilen?: number;
     /** `null` = kein Recht auf Rechnungen, dann gibt es diese Ansicht nicht. */
     positionenOhneZeugnis: number | null;
     darfBearbeiten: boolean;

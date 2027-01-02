@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentPosition;
@@ -65,7 +66,7 @@ class ProjektZeugnisRechner {
         }
     }
 
-    /** Eine Zeile, die noch jemand ansehen muss: ein Vorschlag, oder es fehlt die Position auf der Rechnung. */
+    /** Eine Zeile, die noch jemand ansehen muss: ein Vorschlag, oder es fehlt die Rechnungsposition oder ihr Ziel. */
     record Offen(LieferantDokument dokument, ZeugnisZeile zeile, Ergebnis ergebnis) {
     }
 
@@ -102,7 +103,7 @@ class ProjektZeugnisRechner {
                     gezeigt.add(zeile);
                 }
                 boolean vorschlag = e.stand() == Stand.VORSCHLAG && trifft(e.moeglicheRechnungspositionen(), eigene);
-                if (vorschlag || nachPositionen && ohneRechnungsposition(e)) {
+                if (vorschlag || nachPositionen && ohneRechnungsposition(e) || betrifftPositionOhneZiel(e, eigene)) {
                     offen.add(new Offen(teil.getAufteilung().getDokument(), zeile, e));
                 }
             }
@@ -134,6 +135,16 @@ class ProjektZeugnisRechner {
                 && e.positionen().stream().noneMatch(LieferbelegPosition::istRechnung);
     }
 
+    /**
+     * Nach erneutem Auslesen kann in einer aufgeteilten Rechnung eine Position ohne Ziel stehen. Das Zeugnis dazu ist
+     * bei allen Projekten dieser Rechnung offen, aus demselben Grund wie {@link #ohneRechnungsposition}.
+     */
+    private static boolean betrifftPositionOhneZiel(Ergebnis e, ProjektPositionen eigene) {
+        return Stream.concat(e.positionen().stream(), e.stand() == Stand.VORSCHLAG
+                ? e.moeglicheRechnungspositionen().stream() : Stream.empty())
+                .anyMatch(p -> eigene.ohneZiel().contains(p.id()));
+    }
+
     private static boolean trifft(List<LieferbelegPosition> positionen, ProjektPositionen eigene) {
         return positionen.stream().anyMatch(p -> eigene.mengen().containsKey(p.id()));
     }
@@ -147,10 +158,11 @@ class ProjektZeugnisRechner {
     }
 
     /**
-     * @param nachPositionen Rechnungen, bei denen jede Position ihr eigenes Ziel hat
+     * @param nachPositionen Rechnungen, die nach Positionen aufgeteilt sind
      * @param mengen         Warenpositionen, die (auch) auf dieses Projekt gehen, mit seinem Anteil
+     * @param ohneZiel       Warenpositionen dieser Rechnungen, die noch zu keinem Projekt und keiner Kostenstelle gehören
      */
-    private record ProjektPositionen(Set<Long> nachPositionen, Map<Long, BigDecimal> mengen) {
+    private record ProjektPositionen(Set<Long> nachPositionen, Map<Long, BigDecimal> mengen, Set<Long> ohneZiel) {
     }
 
     private ProjektPositionen eigenePositionen(Long projektId, List<Long> rechnungen) {
@@ -158,17 +170,20 @@ class ProjektZeugnisRechner {
         Set<Long> nachPositionen = alle.stream().filter(LieferantDokumentPosition::istZugeordnet)
                 .map(p -> p.getGeschaeftsdokument().getId()).collect(Collectors.toSet());
         Map<Long, BigDecimal> mengen = new HashMap<>();
+        Set<Long> ohneZiel = new HashSet<>();
         for (LieferantDokumentPosition p : alle) {
             if (p.getPositionsArt() != PositionsArt.WARE) {
                 continue;
             }
             if (!nachPositionen.contains(p.getGeschaeftsdokument().getId())) {
                 mengen.put(p.getId(), p.getMenge());
+            } else if (!p.istZugeordnet()) {
+                ohneZiel.add(p.getId());
             } else {
                 p.anteilFuerProjekt(projektId).ifPresent(a -> mengen.put(p.getId(), a.menge()));
             }
         }
-        return new ProjektPositionen(nachPositionen, mengen);
+        return new ProjektPositionen(nachPositionen, mengen, ohneZiel);
     }
 
     /** Lagerware und Reststücke; was schon über eine Rechnung da ist, erscheint nicht doppelt. */

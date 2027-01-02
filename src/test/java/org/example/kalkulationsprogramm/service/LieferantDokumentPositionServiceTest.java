@@ -39,12 +39,14 @@ class LieferantDokumentPositionServiceTest {
     private LieferantDokumentPositionRepository repository;
     @Mock
     private ApplicationEventPublisher ereignisse;
+    @Mock
+    private AufteilungsUebernahme uebernahme;
 
     private LieferantDokumentPositionService service;
 
     @BeforeEach
     void setUp() {
-        service = new LieferantDokumentPositionService(repository, ereignisse);
+        service = new LieferantDokumentPositionService(repository, ereignisse, uebernahme);
     }
 
     private static LieferantGeschaeftsdokument gd() {
@@ -77,8 +79,10 @@ class LieferantDokumentPositionServiceTest {
 
         @Test
         void ohneAusleseBleibtAllesWieEsIst() {
-            assertThat(service.ersetzePositionen(gd(), LieferantDokumentTyp.RECHNUNG, null)).isZero();
+            LieferantGeschaeftsdokument gd = gd();
+            assertThat(service.ersetzePositionen(gd, LieferantDokumentTyp.RECHNUNG, null)).isZero();
             verifyNoInteractions(repository);
+            verify(uebernahme).pruefeBetraege(gd);
         }
 
         @ParameterizedTest

@@ -66,6 +66,8 @@ export interface PositionsUebersicht {
     abweichung: number | null;
     abweichungAuffaellig: boolean;
     nachPositionenAufgeteilt: boolean;
+    /** Fertiger Satz, solange die neu ausgelesene Rechnung neu aufzuteilen ist. Nach dem Speichern leer. */
+    neuAufteilenHinweis?: string | null;
     positionen: DokumentPosition[];
 }
 

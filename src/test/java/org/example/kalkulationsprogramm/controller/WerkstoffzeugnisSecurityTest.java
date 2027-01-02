@@ -130,7 +130,7 @@ class WerkstoffzeugnisSecurityTest {
         max.setId(2L);
         given(angemeldet.bearbeiter(any())).willReturn(max);
         given(angemeldet.handelnderMitarbeiter(any())).willReturn(Optional.of(max));
-        given(ordner.liste(any(), any(), any())).willReturn(new ProjektZeugnisse(new Seite<>(List.of(), 0, 0, 50), 0, 0,
+        given(ordner.liste(any(), any(), any())).willReturn(new ProjektZeugnisse(new Seite<>(List.of(), 0, 0, 50), 0, 0, 2,
                 true));
         given(pdf.teil(any())).willReturn(datei("teil.pdf", "Zeugnis_Rohr.pdf", true));
         given(pdf.dokument(any(), any())).willReturn(datei("original.pdf", "original.pdf", false));
@@ -244,7 +244,8 @@ class WerkstoffzeugnisSecurityTest {
     @DisplayName("Riesige und negative Seiten werden begrenzt")
     void seitenGrenzen() throws Exception {
         mockMvc.perform(get(PFAD + "/projekt/7").param("seite", "-1").param("groesse", "100000"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.zeugnisse.eintraege").isArray());
+                .andExpect(status().isOk()).andExpect(jsonPath("$.zeugnisse.eintraege").isArray())
+                .andExpect(jsonPath("$.rechnungenNeuAufteilen").value(2));
         ArgumentCaptor<Pageable> seite = ArgumentCaptor.forClass(Pageable.class);
         verify(ordner).liste(eq(7L), seite.capture(), any());
         assertThat(seite.getValue().getPageSize()).isEqualTo(100);

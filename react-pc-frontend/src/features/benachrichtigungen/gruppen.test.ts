@@ -1,4 +1,4 @@
-import { Stethoscope } from 'lucide-react';
+import { Split, Stethoscope } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 import { kategorieFuerEintrag, type NotificationSummary, type RecentItemDto } from '../../components/layout/notification-helpers';
 import { EINTRAG_AKTIONEN, EINTRAG_FARBEN, EINTRAG_ICONS, GRUPPEN, gruppeZuId, gruppiere, themaAusAdresse } from './gruppen';
@@ -66,6 +66,18 @@ describe('Werkstoffzeugnisse prüfen', () => {
     });
 });
 
+describe('Rechnungen neu aufteilen', () => {
+    it('steht unter Lieferanten, nennt die Handlung und bleibt, bis die Aufteilung gespeichert ist', () => {
+        const offen = eintrag('RECHNUNG_NEU_AUFTEILEN:42', 'RECHNUNG_NEU_AUFTEILEN', '/lieferanten?lieferantId=7&tab=dokumente&dokument=42');
+        expect(kategorieFuerEintrag(offen)).toBe('RECHNUNGEN_NEU_AUFTEILEN');
+        const [gruppe] = gruppiere({ totalCount: 1, categories: [{ type: 'RECHNUNGEN_NEU_AUFTEILEN', label: 'Rechnungen neu aufteilen', count: 1, icon: 'Split', link: '/lieferanten' }], recentItems: [offen] });
+        expect(gruppe).toMatchObject({ gruppe: { id: 'lieferanten' }, anzahl: 1, reste: [] });
+        expect(EINTRAG_ICONS.RECHNUNG_NEU_AUFTEILEN).toBe(Split);
+        expect(EINTRAG_FARBEN.RECHNUNG_NEU_AUFTEILEN).toBe('text-amber-600');
+        expect(EINTRAG_AKTIONEN.RECHNUNG_NEU_AUFTEILEN).toEqual({ text: 'Neu aufteilen', wegklicken: 'Ausblenden', bleibtBeimOeffnen: true });
+    });
+});
+
 describe('Lange Krankheit', () => {
     const TYPEN = ['LK_VIER_WOCHEN', 'LK_LOHNFORTZAHLUNG_ENDET', 'LK_UMSTELLEN', 'LK_URLAUB', 'LK_GESPRAECH'];
 
@@ -106,7 +118,7 @@ describe('GRUPPEN', () => {
         expect([...alle].sort()).toEqual([
             'ANFRAGEN_WEBSEITE', 'AUSGANG_UEBERFAELLIG', 'BANKVERBINDUNG_NEU', 'BAUTAGEBUCH', 'EHEGATTENGEHALT_FEHLT', 'EINGANG_FAELLIG', 'EMAILS',
             'EMAILS_OFFERS', 'EMAILS_PROJECTS', 'EMAILS_SPAM_VERDACHT', 'EMAILS_SUPPLIERS', 'FREIGABEN_ANGENOMMEN', 'LANGE_KRANKHEIT', 'LIEFERSCHEINE',
-            'MEIN_URLAUB', 'MONATSABSCHLUSS', 'ORGANIGRAMM', 'RECHNUNGEN', 'REKLAMATIONEN', 'SICHERUNG', 'SPRACHNACHRICHTEN', 'TERMINE', 'UPDATE',
+            'MEIN_URLAUB', 'MONATSABSCHLUSS', 'ORGANIGRAMM', 'RECHNUNGEN', 'RECHNUNGEN_NEU_AUFTEILEN', 'REKLAMATIONEN', 'SICHERUNG', 'SPRACHNACHRICHTEN', 'TERMINE', 'UPDATE',
             'URLAUBSANTRAEGE', 'VERPASSTE_ANRUFE', 'WERKSTOFFZEUGNISSE_PRUEFEN', 'ZEITEN_AUTO_BEENDET', 'ZEITEN_UEBERSCHNEIDUNG',
         ]);
     });

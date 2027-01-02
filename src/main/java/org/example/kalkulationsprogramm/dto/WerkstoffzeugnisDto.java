@@ -106,9 +106,11 @@ public final class WerkstoffzeugnisDto {
      * @param offeneVorschlaege    Zeilen, die noch jemand bestätigen muss
      * @param positionenOhneZeugnis Warenpositionen dieses Projekts ohne Zeugnis; {@code null} ohne das Recht,
      *                              Rechnungen zu sehen
+     * @param rechnungenNeuAufteilen Rechnungen dieses Projekts, deren Aufteilung nach erneutem Auslesen noch jemand
+     *                              nachsehen muss
      */
     public record ProjektZeugnisse(Seite<ProjektZeugnis> zeugnisse, long offeneVorschlaege,
-            Integer positionenOhneZeugnis, boolean darfBearbeiten) {
+            Integer positionenOhneZeugnis, long rechnungenNeuAufteilen, boolean darfBearbeiten) {
     }
 
     /** Ein Teil, wie ihn der Projektordner zeigt; verschiedene Werte mehrerer Zeilen mit Komma verbunden. */

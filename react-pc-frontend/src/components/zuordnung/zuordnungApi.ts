@@ -1,7 +1,8 @@
 /** Laden und Speichern der Zuordnung eines Lieferanten-Dokuments oder Kassenbelegs. */
 import { apiAnfrage, leseFehlermeldung } from '../../lib/apiFehler';
 import type { BelegVorschlag } from '../../types';
-import { zieleAusPositionen, zielSchluessel, type PositionsUebersicht } from './positionen';
+import { zieleAusPositionen, zielSchluessel, type DokumentPosition, type PositionsUebersicht } from './positionen';
+import { freierFarbIndex } from './zielFarben';
 import { anteileAusZuordnungen, anteileFuerSpeichern, ohneMinus, type ProjektAnteil, type VerteilModus } from './zuordnungAnteile';
 
 const BASIS = '/api/bestellungen-uebersicht';
@@ -41,6 +42,20 @@ function alsAnzeige(daten: Geschaeftsdaten): Geschaeftsdaten {
     return { ...daten, betragNetto: ohneVorzeichen(daten.betragNetto), betragBrutto: ohneVorzeichen(daten.betragBrutto) };
 }
 
+/** Nimmt Projekte und Kostenstellen dazu, die nur an den Positionen hängen. */
+export function mitZielenDerPositionen(anteile: ProjektAnteil[], positionen: DokumentPosition[]): ProjektAnteil[] {
+    const ergebnis = [...anteile];
+    const vorhanden = new Set(anteile.map(zielSchluessel));
+    for (const ziel of zieleAusPositionen(positionen)) {
+        if (vorhanden.has(zielSchluessel(ziel))) continue;
+        ergebnis.push({
+            ...ziel, betrag: 0, prozentanteil: null, beschreibung: '', streckungJahre: ziel.kostenstelleId != null ? 1 : undefined,
+            farbIndex: freierFarbIndex(ergebnis.map(a => a.farbIndex)),
+        });
+    }
+    return ergebnis;
+}
+
 /** Wirft nur ohne Verbindung; was der Server ablehnt, steht in `fehler`. */
 export async function ladeZuordnung({ id, istBeleg }: ZuordnungsGegenstand, positionen: Promise<PositionsUebersicht | null>): Promise<GeladeneZuordnung> {
     const [datenRes, zuordnungRes, uebersicht] = await Promise.all([
@@ -62,15 +77,12 @@ export async function ladeZuordnung({ id, istBeleg }: ZuordnungsGegenstand, posi
         ergebnis.fehler.push(await leseFehlermeldung(zuordnungRes, 'Die gespeicherte Zuordnung konnte nicht geladen werden.'));
     }
 
-    // Gespeicherte Aufteilung nach Positionen: gleich in diesem Modus starten
-    // und jedes Ziel der Positionen auch als Ziel in der Liste zeigen.
-    if (uebersicht?.nachPositionenAufgeteilt) {
+    // Gespeicherte Aufteilung nach Positionen: gleich in diesem Modus starten und jedes Ziel
+    // der Positionen auch als Ziel in der Liste zeigen. Nach dem erneuten Auslesen ebenso,
+    // auch wenn keine Position ihr Ziel behalten hat.
+    if (uebersicht && (uebersicht.nachPositionenAufgeteilt || (uebersicht.neuAufteilenHinweis && uebersicht.positionen.length > 0))) {
         ergebnis.modus = 'positionen';
-        const vorhanden = new Set(ergebnis.anteile.map(zielSchluessel));
-        for (const ziel of zieleAusPositionen(uebersicht.positionen)) {
-            if (vorhanden.has(zielSchluessel(ziel))) continue;
-            ergebnis.anteile.push({ ...ziel, betrag: 0, prozentanteil: null, beschreibung: '', streckungJahre: ziel.kostenstelleId != null ? 1 : undefined });
-        }
+        ergebnis.anteile = mitZielenDerPositionen(ergebnis.anteile, uebersicht.positionen);
     }
     // Kennfarben in Listenreihenfolge fest vergeben
     ergebnis.anteile = ergebnis.anteile.map((a, idx) => ({ ...a, farbIndex: idx }));

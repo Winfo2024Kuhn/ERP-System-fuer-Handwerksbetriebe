@@ -9,6 +9,7 @@ import { BelegDaten } from './zuordnung/BelegDaten';
 import { BelegVorschau } from './zuordnung/BelegVorschau';
 import { belegWoerter } from './zuordnung/belegWoerter';
 import { ModusAuswahl } from './zuordnung/ModusAuswahl';
+import { NeuAufteilenHinweis } from './zuordnung/NeuAufteilenHinweis';
 import { PositionsBereich } from './zuordnung/PositionsBereich';
 import { useZuordnung } from './zuordnung/useZuordnung';
 
@@ -90,6 +91,7 @@ export function ZuordnungModal({ geschaeftsdokumentId, belegId, dokumentTyp, dok
                         ) : (
                             // `inert` hält auch das Ziehen von Positionen an, das `disabled` nicht kennt
                             <fieldset disabled={speichert} inert={speichert} className={`min-w-0 ${nachPositionen ? 'space-y-4' : 'space-y-6'}`}>
+                                {zuordnung.neuAufteilenHinweis && <NeuAufteilenHinweis text={zuordnung.neuAufteilenHinweis} />}
                                 <BelegDaten daten={daten} woerter={woerter} einzeilig={nachPositionen} />
                                 <ModusAuswahl modus={zuordnung.modus} onWechsel={zuordnung.wechsleModus} belegName={woerter.name} mitPositionen={!istBeleg && zuordnung.positionen.verfuegbar} />
                                 <div className="flex gap-2">

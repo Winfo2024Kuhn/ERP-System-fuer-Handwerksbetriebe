@@ -105,6 +105,7 @@ public class LieferantDokumentZuordnungService {
         LieferantGeschaeftsdokument gd = ladeGeschaeftsdokument(geschaeftsdokumentId);
         int anzahl = schreibeAnteile(gd, anteile, zugeordnetVon);
         positionRepository.entferneZuordnungen(gd.getId());
+        gd.setAufteilungPruefenSeit(null);
         return anzahl;
     }
 
@@ -117,6 +118,7 @@ public class LieferantDokumentZuordnungService {
         }
         positionRepository.entferneZuordnungen(gd.getId());
         gd.setLagerbestellung(false);
+        gd.setAufteilungPruefenSeit(null);
         geschaeftsdokumentRepository.save(gd);
     }
 
@@ -149,6 +151,7 @@ public class LieferantDokumentZuordnungService {
                 abweichung,
                 istAuffaellig(abweichung, netto),
                 nachPositionen,
+                NeuAufteilenHinweis.text(gd, positionen),
                 positionen.stream().map(p -> alsDto(p, ansicht)).toList());
     }
 
@@ -222,6 +225,7 @@ public class LieferantDokumentZuordnungService {
                     detail != null ? detail.beschreibung() : null,
                     detail != null ? detail.streckungJahre() : null));
         }
+        gd.setAufteilungPruefenSeit(null);
         return schreibeAnteile(gd, anteile, zugeordnetVon);
     }
 

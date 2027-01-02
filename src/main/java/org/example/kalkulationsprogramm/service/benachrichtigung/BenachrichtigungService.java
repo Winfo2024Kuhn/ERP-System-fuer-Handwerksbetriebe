@@ -69,7 +69,8 @@ import lombok.RequiredArgsConstructor;
  * {@link FreigabeBenachrichtigungen}, {@link ZeitenBenachrichtigungen},
  * {@link EhegattengehaltBenachrichtigungen}, {@link MeinUrlaubBenachrichtigungen},
  * {@link LangeKrankheitBenachrichtigungen}, {@link OrganigrammBenachrichtigungen},
- * {@link BankverbindungBenachrichtigungen}, {@link ZeugnisBenachrichtigungen}.
+ * {@link BankverbindungBenachrichtigungen}, {@link ZeugnisBenachrichtigungen},
+ * {@link RechnungsAufteilungBenachrichtigungen}.
  */
 @Service
 @RequiredArgsConstructor
@@ -87,7 +88,7 @@ public class BenachrichtigungService {
             "AUSGANG_UEBERFAELLIG", "RECHNUNGEN", "TERMINE", "LIEFERSCHEINE", "REKLAMATIONEN",
             "FREIGABEN_ANGENOMMEN", "ZEITEN_AUTO_BEENDET", "ZEITEN_UEBERSCHNEIDUNG", "MONATSABSCHLUSS", "SPRACHNACHRICHTEN",
             "VERPASSTE_ANRUFE", "SICHERUNG", "UPDATE", "EHEGATTENGEHALT_FEHLT", BankverbindungBenachrichtigungen.TYP, MeinUrlaubBenachrichtigungen.TYP,
-            OrganigrammBenachrichtigungen.TYP, ZeugnisBenachrichtigungen.TYP);
+            OrganigrammBenachrichtigungen.TYP, ZeugnisBenachrichtigungen.TYP, RechnungsAufteilungBenachrichtigungen.TYP);
 
     /** Art der Mail-Einträge; ihr Schlüssel ist {@code EMAIL:<id>}. */
     static final String EMAIL_ART = "EMAIL";
@@ -112,6 +113,7 @@ public class BenachrichtigungService {
     private final LieferantenBenachrichtigungen lieferantenBenachrichtigungen;
     private final BankverbindungBenachrichtigungen bankverbindungBenachrichtigungen;
     private final ZeugnisBenachrichtigungen zeugnisBenachrichtigungen;
+    private final RechnungsAufteilungBenachrichtigungen rechnungsAufteilungBenachrichtigungen;
     private final FreigabeBenachrichtigungen freigabeBenachrichtigungen;
     private final ZeitenBenachrichtigungen zeitenBenachrichtigungen;
     private final EhegattengehaltBenachrichtigungen ehegattengehaltBenachrichtigungen;
@@ -405,6 +407,10 @@ public class BenachrichtigungService {
         }
         if (zeugnisBenachrichtigungen.darfSehen(authentication)) {
             quellen.add(new QuellenAufruf(ZeugnisBenachrichtigungen.TYP, zeugnisBenachrichtigungen::zeugnisse));
+        }
+        if (rechnungsAufteilungBenachrichtigungen.darfSehen(authentication)) {
+            quellen.add(new QuellenAufruf(RechnungsAufteilungBenachrichtigungen.TYP,
+                    () -> rechnungsAufteilungBenachrichtigungen.rechnungen(authentication)));
         }
         quellen.add(new QuellenAufruf("FREIGABEN_ANGENOMMEN", freigabeBenachrichtigungen::freigaben));
         if (zeiterfassung) {

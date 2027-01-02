@@ -61,6 +61,9 @@ public class BenachrichtigungErledigtService {
     /** Auch ein nicht gelesenes Zeugnis bleibt ohne Zeitfenster stehen; ein neuer Fehlschlag hat einen neuen Schlüssel. */
     static final String ZEUGNIS_MUSTER = ZeugnisBenachrichtigungen.EINTRAG + ":%";
 
+    /** Ebenso eine neu aufzuteilende Rechnung, bis jemand die Aufteilung speichert. */
+    static final String AUFTEILUNG_MUSTER = RechnungsAufteilungBenachrichtigungen.EINTRAG + ":%";
+
     /**
      * Arten, die offen bleiben, bis jemand sie bearbeitet – sie erinnern nach einer Woche erneut.
      * SICHERUNG/UPDATE: Eine weggeklickte Meldung „seit über einem Tag keine Sicherung“ darf nicht
@@ -137,7 +140,7 @@ public class BenachrichtigungErledigtService {
     public void aufraeumen() {
         int geloescht = repository.deleteAelterAls(
                 LocalDateTime.now().minusDays(AUFBEWAHREN_TAGE), WEBSEITEN_ANFRAGEN_MUSTER, ABWESENHEIT_VORSCHLAG_MUSTER,
-                ORGANIGRAMM_MUSTER, ZEUGNIS_MUSTER);
+                ORGANIGRAMM_MUSTER, ZEUGNIS_MUSTER, AUFTEILUNG_MUSTER);
         if (geloescht > 0) {
             log.info("Glocke: {} alte erledigte Einträge gelöscht", geloescht);
         }

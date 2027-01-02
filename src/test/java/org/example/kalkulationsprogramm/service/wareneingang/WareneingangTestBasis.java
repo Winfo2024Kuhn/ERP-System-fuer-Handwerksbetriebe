@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.example.kalkulationsprogramm.service.AufteilungsUebernahme;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentPosition;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
@@ -64,7 +65,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import({WareneingangEinstellung.class, WareneingangZugriff.class, LieferungsPositionen.class, GeltendeBestellung.class, LieferungAbfrage.class,
         KontrolleErfassung.class, KontrolleFotos.class, MangelReklamation.class, ReklamationErfassung.class,
-        LieferantDokumentPositionNachtrag.class, LieferantDokumentPositionService.class, SystemSettingsService.class,
+        LieferantDokumentPositionNachtrag.class, LieferantDokumentPositionService.class, AufteilungsUebernahme.class, SystemSettingsService.class,
         LieferantDateiablage.class, LaufendesNachlesen.class, WareneingangSchutz.class, BelegnetzLader.class,
         RechnungsRueckstellung.class, KontrolleSperre.class, WareneingangVerlaufBuch.class,
         MangelKlaerung.class, KontrolleBerichtigung.class,

@@ -1345,6 +1345,7 @@ public class DokumentAnalyseService {
         LieferantDokumentTyp belegTyp = istOffenerTyp(partnerTyp) ? eigenerTyp : partnerTyp;
         DokumentBetragsvorzeichen.normalisiereGutschrift(partner, belegTyp);
         lieferantGeschaeftsdokumentRepository.saveAndFlush(partner);
+        positionService.pruefeAufteilung(partner);
         if (positionen == null || !LieferantDokumentPositionService.hatPositionen(partnerTyp)) {
             return;
         }

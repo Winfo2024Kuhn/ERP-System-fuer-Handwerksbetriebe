@@ -90,6 +90,7 @@ class BenachrichtigungServiceTest {
     @org.mockito.Mock private LangeKrankheitBenachrichtigungen langeKrankheitBenachrichtigungen;
     @org.mockito.Mock private OrganigrammBenachrichtigungen organigrammBenachrichtigungen;
     @Mock private ZeugnisBenachrichtigungen zeugnisBenachrichtigungen;
+    @Mock private RechnungsAufteilungBenachrichtigungen rechnungsAufteilungBenachrichtigungen;
     private BenachrichtigungService service;
 
     @org.junit.jupiter.api.BeforeEach
@@ -112,6 +113,7 @@ class BenachrichtigungServiceTest {
                         org.mockito.Mockito.mock(org.example.kalkulationsprogramm.repository.WareneingangKontrolleRepository.class)),
                 org.mockito.Mockito.mock(BankverbindungBenachrichtigungen.class),
                 zeugnisBenachrichtigungen,
+                rechnungsAufteilungBenachrichtigungen,
                 new FreigabeBenachrichtigungen(dokumentFreigabeRepository, ausgangsGeschaeftsDokumentRepository,
                         anfrageDokumentRepository, anfrageRepository),
                 zeitenBenachrichtigungen, ehegattengehaltBenachrichtigungen, meinUrlaubBenachrichtigungen, frontendUserProfileService,
@@ -139,10 +141,11 @@ class BenachrichtigungServiceTest {
     void werkstoffzeugnisseNurMitRecht() {
         var auth = org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated("max", null, List.of());
         org.assertj.core.api.Assertions.assertThat(service.quellen(1L, auth)).extracting(q -> q.typ())
-                .doesNotContain("WERKSTOFFZEUGNISSE_PRUEFEN");
+                .doesNotContain("WERKSTOFFZEUGNISSE_PRUEFEN", "RECHNUNGEN_NEU_AUFTEILEN");
         given(zeugnisBenachrichtigungen.darfSehen(auth)).willReturn(true);
+        given(rechnungsAufteilungBenachrichtigungen.darfSehen(auth)).willReturn(true);
         org.assertj.core.api.Assertions.assertThat(service.quellen(1L, auth)).extracting(q -> q.typ())
-                .contains("WERKSTOFFZEUGNISSE_PRUEFEN");
+                .contains("WERKSTOFFZEUGNISSE_PRUEFEN", "RECHNUNGEN_NEU_AUFTEILEN");
     }
 
     @Test

@@ -160,6 +160,26 @@ class GutschriftAufteilungTest {
     }
 
     @Test
+    @DisplayName("Nach neuem Auslesen passt auch eine Position ohne Ziel: unklar, das Ziel der anderen gilt nicht")
+    void passtAuchZuPositionOhneZiel() {
+        rechnungNachPositionen();
+        position(rechnung, PositionsArt.WARE, "Rundrohr 42x2 verzinkt lang", "50.00", null);
+        position(gutschrift, PositionsArt.WARE, "Rundrohr 42x2 verzinkt", "-200.00", null);
+
+        assertUnklar(ergebnis());
+    }
+
+    @Test
+    @DisplayName("Eine Position ohne Ziel, die nicht passt, stört nicht")
+    void andereWareOhneZiel() {
+        rechnungNachPositionen();
+        position(rechnung, PositionsArt.WARE, "Edelstahlblech geschliffen 2mm", "50.00", null);
+        position(gutschrift, PositionsArt.WARE, "Rundrohr 42x2 verzinkt", "-200.00", null);
+
+        assertThat(ergebnis().art()).isEqualTo(Art.POSITION);
+    }
+
+    @Test
     @DisplayName("Rechnung nach Prozent geteilt, Ware gutgeschrieben: unklar, weil die Positionen kein Ziel haben")
     void wareOhnePositionsziele() {
         anteil(rechnung, eins, null, "714.00", 60);
