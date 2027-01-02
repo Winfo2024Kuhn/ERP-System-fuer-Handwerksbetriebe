@@ -399,6 +399,8 @@ jobs:
           for f in src/main/resources/openfile-launcher/launcher-mac.sh src/main/resources/openfile-launcher/einrichten-mac.command \
                    scripts/claude-haupt-checkout-pruefen.sh scripts/claude-haupt-checkout-pruefen.test.sh \
                    deployment/docker-server/dateifreigabe-aktualisieren.sh deployment/docker-server/dateifreigabe-aktualisieren.test.sh \
+                   deployment/docker-server/nachtupdate.sh deployment/docker-server/image-holen.sh \
+                   deployment/docker-server/image-holen.test.sh \
                    deployment/docker-server/updater/start.sh deployment/docker-server/updater/zeitplan.sh \
                    deployment/docker-server/updater/zeitplan.test.sh; do
             if bash -n "$f"; then echo "OK $f"; else echo "::error file=$f::Syntaxfehler"; fehler=1; fi
@@ -413,6 +415,11 @@ jobs:
       # aendert nichts an Docker im Runner)
       - name: Update der Ordner-Freigabe testen
         run: bash deployment/docker-server/dateifreigabe-aktualisieren.test.sh
+
+      # Nachtupdate beim Kunden: neue Version laden, auch aus einem privaten Image
+      # (gefaelschtes docker, keine echte Registry)
+      - name: Laden neuer Versionen testen
+        run: bash deployment/docker-server/image-holen.test.sh
 
       - name: Zeitplaene des Updaters testen
         run: bash deployment/docker-server/updater/zeitplan.test.sh
