@@ -97,6 +97,13 @@ public class AusgangsDokumentStand {
     @Column(name = "zahlungsziel_tage")
     private Integer zahlungszielTage;
 
+    /** Skonto in Prozent; {@code null} = keines. Immer zusammen mit {@link #skontoTage}. */
+    @Column(name = "skonto_prozent", precision = 5, scale = 2)
+    private BigDecimal skontoProzent;
+
+    @Column(name = "skonto_tage")
+    private Integer skontoTage;
+
     /** Tag oder Beginn der Arbeiten; {@code null} = nichts eingetragen (auch bei älteren Ständen). */
     @Column(name = "leistungsdatum")
     private LocalDate leistungsdatum;
@@ -115,4 +122,15 @@ public class AusgangsDokumentStand {
     @JdbcTypeCode(SqlTypes.LONG32VARCHAR)
     @Column(name = "html_inhalt")
     private String htmlInhalt;
+
+    /** Skonto aus beiden Feldern; nie {@code null}. */
+    public Skonto skonto() {
+        return new Skonto(skontoProzent, skontoTage);
+    }
+
+    /** Schreibt beide Felder; {@link Skonto#KEINES} leert sie. */
+    public void uebernimmSkonto(Skonto skonto) {
+        this.skontoProzent = skonto.prozent();
+        this.skontoTage = skonto.tage();
+    }
 }

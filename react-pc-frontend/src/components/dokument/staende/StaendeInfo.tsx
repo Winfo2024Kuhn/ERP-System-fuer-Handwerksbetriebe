@@ -29,7 +29,7 @@ export function WiederherstellenInfoButton({ variante }: { variante?: 'standard'
             <InfoAbschnitt titel="Was passiert im Hintergrund?">
                 <p>
                     Der Inhalt dieses Stands wird wieder der aktuelle Inhalt: Positionen, Preise, Rabatt, Betreff,
-                    Leistungsdatum, Zahlungsziel und Rechnungsadresse. Das Datum des Dokuments bleibt. Gespeicherte,
+                    Leistungsdatum, Zahlungsziel, Skonto und Rechnungsadresse. Das Datum des Dokuments bleibt. Gespeicherte,
                     noch nicht exportierte Änderungen speichert das Programm vorher als eigenen Stand.
                 </p>
             </InfoAbschnitt>

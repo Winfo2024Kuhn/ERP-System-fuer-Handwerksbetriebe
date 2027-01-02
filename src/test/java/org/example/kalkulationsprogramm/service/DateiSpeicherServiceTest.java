@@ -40,7 +40,6 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.junit.jupiter.api.extension.ExtendWith;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -78,8 +77,7 @@ class DateiSpeicherServiceTest {
         String path = localRoot.toString();
         return new DateiSpeicherService(path, path, path, path, "",
                 dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
-                settingsMock(path, networkUrl), mock(AusgangsGeschaeftsDokumentService.class),
-                mock(ProjektpreisService.class),
+                settingsMock(path, networkUrl), mock(ProjektpreisService.class),
                 mock(StaendeVerwaltung.class));
     }
 
@@ -92,7 +90,7 @@ class DateiSpeicherServiceTest {
                 mock(AnfrageDokumentRepository.class), mock(AnfrageRepository.class),
                 mock(ProduktkategorieRepository.class),
                 mock(ZugferdExtractorService.class), mock(ProduktkategorieMapper.class),
-                settingsMock(path, ""), mock(AusgangsGeschaeftsDokumentService.class), preisAutomatik,
+                settingsMock(path, ""), preisAutomatik,
                 mock(StaendeVerwaltung.class));
     }
 
@@ -122,19 +120,16 @@ class DateiSpeicherServiceTest {
         final DateiSpeicherService service;
         final ProjektDokumentRepository dokumentRepository;
         final ProjektRepository projektRepository;
-        final AusgangsGeschaeftsDokumentService preisAutomatik;
         /** Ablage der Projektdokumente (Temp-Ordner). */
         final Path dokumentenOrdner;
 
         ServiceSetup(DateiSpeicherService service,
                 ProjektDokumentRepository dokumentRepository,
                 ProjektRepository projektRepository,
-                AusgangsGeschaeftsDokumentService preisAutomatik,
                 Path dokumentenOrdner) {
             this.service = service;
             this.dokumentRepository = dokumentRepository;
             this.projektRepository = projektRepository;
-            this.preisAutomatik = preisAutomatik;
             this.dokumentenOrdner = dokumentenOrdner;
         }
     }
@@ -153,16 +148,15 @@ class DateiSpeicherServiceTest {
         ProduktkategorieRepository prodRepo = mock(ProduktkategorieRepository.class);
         ZugferdExtractorService zugferd = mock(ZugferdExtractorService.class);
         ProduktkategorieMapper mapper = mock(ProduktkategorieMapper.class);
-        AusgangsGeschaeftsDokumentService preisAutomatik = mock(AusgangsGeschaeftsDokumentService.class);
 
         DateiSpeicherService service = new DateiSpeicherService(
                 docRoot.toString(), offerRoot.toString(), iconRoot.toString(),
                 iconRoot.toString(), "",
                 dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
-                settingsMock(hicadRoot.toString(), networkUrl), preisAutomatik,
+                settingsMock(hicadRoot.toString(), networkUrl),
                 mock(ProjektpreisService.class),
                 mock(StaendeVerwaltung.class));
-        return new ServiceSetup(service, dokRepo, projRepo, preisAutomatik, docRoot);
+        return new ServiceSetup(service, dokRepo, projRepo, docRoot);
     }
 
     @Test
@@ -221,8 +215,7 @@ class DateiSpeicherServiceTest {
         String path = temp.toString();
         DateiSpeicherService service = new DateiSpeicherService(path, path, path, path, "",
                 dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
-                settingsMock(path, networkUrl), mock(AusgangsGeschaeftsDokumentService.class),
-                mock(ProjektpreisService.class),
+                settingsMock(path, networkUrl), mock(ProjektpreisService.class),
                 mock(StaendeVerwaltung.class));
 
         Projekt projekt = new Projekt();
@@ -279,8 +272,7 @@ class DateiSpeicherServiceTest {
                 docRoot.toString(), offerRoot.toString(), iconRoot.toString(),
                 iconRoot.toString(), "",
                 dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
-                settingsMock(hicadRoot.toString(), networkUrl), mock(AusgangsGeschaeftsDokumentService.class),
-                mock(ProjektpreisService.class),
+                settingsMock(hicadRoot.toString(), networkUrl), mock(ProjektpreisService.class),
                 mock(StaendeVerwaltung.class));
 
         MockMultipartFile file = new MockMultipartFile(
@@ -323,8 +315,7 @@ class DateiSpeicherServiceTest {
                 docRoot.toString(), offerRoot.toString(), iconRoot.toString(),
                 iconRoot.toString(), "",
                 dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
-                settingsMock(hicadRoot.toString(), networkUrl), mock(AusgangsGeschaeftsDokumentService.class),
-                mock(ProjektpreisService.class),
+                settingsMock(hicadRoot.toString(), networkUrl), mock(ProjektpreisService.class),
                 mock(StaendeVerwaltung.class));
 
         MockMultipartFile file = new MockMultipartFile(
@@ -353,8 +344,7 @@ class DateiSpeicherServiceTest {
                 mock(ProjektDokumentRepository.class), mock(ProjektRepository.class), anfrageDokRepo, anfrageRepo,
                 mock(ProduktkategorieRepository.class),
                 mock(ZugferdExtractorService.class), mock(ProduktkategorieMapper.class),
-                settingsMock(iconRoot.toString(), ""), mock(AusgangsGeschaeftsDokumentService.class),
-                mock(ProjektpreisService.class),
+                settingsMock(iconRoot.toString(), ""), mock(ProjektpreisService.class),
                 mock(StaendeVerwaltung.class));
 
         Mitarbeiter maxMustermann = new Mitarbeiter();
@@ -398,8 +388,7 @@ class DateiSpeicherServiceTest {
                 docRoot.toString(), offerRoot.toString(), iconRoot.toString(),
                 iconRoot.toString(), "",
                 dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
-                settingsMock(hicadRoot.toString(), networkUrl), mock(AusgangsGeschaeftsDokumentService.class),
-                mock(ProjektpreisService.class),
+                settingsMock(hicadRoot.toString(), networkUrl), mock(ProjektpreisService.class),
                 mock(StaendeVerwaltung.class));
 
         MockMultipartFile file = new MockMultipartFile(
@@ -451,8 +440,7 @@ class DateiSpeicherServiceTest {
                 docRoot.toString(), offerRoot.toString(), iconRoot.toString(),
                 iconRoot.toString(), "",
                 dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
-                settingsMock(hicadRoot.toString(), networkUrl), mock(AusgangsGeschaeftsDokumentService.class),
-                mock(ProjektpreisService.class),
+                settingsMock(hicadRoot.toString(), networkUrl), mock(ProjektpreisService.class),
                 mock(StaendeVerwaltung.class));
 
         MockMultipartFile file = new MockMultipartFile(
@@ -490,8 +478,7 @@ class DateiSpeicherServiceTest {
         DateiSpeicherService service = new DateiSpeicherService(path, path, path, path, "",
                 dokRepo, projRepo, mock(AnfrageDokumentRepository.class), mock(AnfrageRepository.class),
                 mock(ProduktkategorieRepository.class), zugferd,
-                mock(ProduktkategorieMapper.class), settingsMock(path, ""), mock(AusgangsGeschaeftsDokumentService.class),
-                mock(ProjektpreisService.class),
+                mock(ProduktkategorieMapper.class), settingsMock(path, ""), mock(ProjektpreisService.class),
                 mock(StaendeVerwaltung.class));
 
         ProjektDokument gespeichert = service.speichereDatei(new MockMultipartFile(
@@ -538,8 +525,7 @@ class DateiSpeicherServiceTest {
                 docRoot.toString(), offerRoot.toString(), iconRoot.toString(),
                 iconRoot.toString(), "",
                 dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
-                settingsMock(hicadRoot.toString(), networkUrl), mock(AusgangsGeschaeftsDokumentService.class),
-                mock(ProjektpreisService.class),
+                settingsMock(hicadRoot.toString(), networkUrl), mock(ProjektpreisService.class),
                 mock(StaendeVerwaltung.class));
 
         MockMultipartFile file = new MockMultipartFile(
@@ -582,8 +568,7 @@ class DateiSpeicherServiceTest {
                 docRoot.toString(), offerRoot.toString(), iconRoot.toString(),
                 iconRoot.toString(), "",
                 dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
-                settingsMock(hicadRoot.toString(), networkUrl), mock(AusgangsGeschaeftsDokumentService.class),
-                mock(ProjektpreisService.class),
+                settingsMock(hicadRoot.toString(), networkUrl), mock(ProjektpreisService.class),
                 mock(StaendeVerwaltung.class));
 
         MockMultipartFile file = new MockMultipartFile(
@@ -630,8 +615,7 @@ class DateiSpeicherServiceTest {
         DateiSpeicherService service = new DateiSpeicherService(
                 docRoot.toString(), docRoot.toString(), iconRoot.toString(), iconRoot.toString(), "",
                 dokRepo, projRepo, anfrageDokRepo, anfrageRepo, prodRepo, zugferd, mapper,
-                settings, mock(AusgangsGeschaeftsDokumentService.class),
-                mock(ProjektpreisService.class),
+                settings, mock(ProjektpreisService.class),
                 mock(StaendeVerwaltung.class));
 
         MockMultipartFile datei1 = new MockMultipartFile(
@@ -921,85 +905,6 @@ class DateiSpeicherServiceTest {
                 () -> setup.service.speichereZugferdDatei(tmp, "mahnung.pdf", 6L, daten));
     }
 
-    // --- Tests: setzeGeschaeftsdokumentBezahlt ---
-    // Haken setzen und Projektstatus nachziehen erledigt der gemeinsame Weg in
-    // AusgangsGeschaeftsDokumentService (getestet in AusgangsGeschaeftsDokumentServiceBezahltTest).
-
-    @Test
-    void setzeGeschaeftsdokumentBezahltLaesstProjektStatusZentralNeuBerechnen() throws IOException {
-        ServiceSetup setup = createMahnungService();
-
-        Projekt projekt = new Projekt();
-        projekt.setId(10L);
-
-        ProjektGeschaeftsdokument rechnung = new ProjektGeschaeftsdokument();
-        rechnung.setId(100L);
-        rechnung.setProjekt(projekt);
-        rechnung.setBezahlt(false);
-
-        when(setup.dokumentRepository.findById(100L)).thenReturn(Optional.of(rechnung));
-
-        setup.service.setzeGeschaeftsdokumentBezahlt(100L, true);
-
-        verify(setup.preisAutomatik).setzeOffenenPostenBezahlt(rechnung, true);
-        // Keine zweite, eigene Abschluss-Regel mehr – das Projekt fasst nur die Zentrale an.
-        org.mockito.Mockito.verifyNoInteractions(setup.projektRepository);
-    }
-
-    @Test
-    void setzeGeschaeftsdokumentUnbezahltLaesstProjektStatusZentralNeuBerechnen() throws IOException {
-        ServiceSetup setup = createMahnungService();
-
-        Projekt projekt = new Projekt();
-        projekt.setId(11L);
-
-        ProjektGeschaeftsdokument rechnung = new ProjektGeschaeftsdokument();
-        rechnung.setId(101L);
-        rechnung.setProjekt(projekt);
-        rechnung.setBezahlt(true);
-
-        when(setup.dokumentRepository.findById(101L)).thenReturn(Optional.of(rechnung));
-
-        setup.service.setzeGeschaeftsdokumentBezahlt(101L, false);
-
-        verify(setup.preisAutomatik).setzeOffenenPostenBezahlt(rechnung, false);
-    }
-
-    @Test
-    void stornierteRechnungLaesstSichNichtWiederOeffnen() throws IOException {
-        ServiceSetup setup = createMahnungService();
-
-        ProjektGeschaeftsdokument rechnung = new ProjektGeschaeftsdokument();
-        rechnung.setId(102L);
-        rechnung.setDokumentid("RE-2026-0042");
-        rechnung.setBezahlt(true);
-
-        when(setup.dokumentRepository.findById(102L)).thenReturn(Optional.of(rechnung));
-        when(setup.dokumentRepository.istStorniert("RE-2026-0042")).thenReturn(true);
-
-        ResponseStatusException fehler = assertThrows(ResponseStatusException.class,
-                () -> setup.service.setzeGeschaeftsdokumentBezahlt(102L, false));
-        assertEquals(HttpStatus.BAD_REQUEST, fehler.getStatusCode());
-        assertEquals("Diese Rechnung wurde storniert und bleibt deshalb erledigt.", fehler.getReason());
-        verify(setup.preisAutomatik, never()).setzeOffenenPostenBezahlt(any(), anyBoolean());
-    }
-
-    @Test
-    void stornierteRechnungDarfWeiterAlsBezahltMarkiertWerden() throws IOException {
-        ServiceSetup setup = createMahnungService();
-
-        ProjektGeschaeftsdokument rechnung = new ProjektGeschaeftsdokument();
-        rechnung.setId(103L);
-        rechnung.setDokumentid("RE-2026-0043");
-
-        when(setup.dokumentRepository.findById(103L)).thenReturn(Optional.of(rechnung));
-
-        setup.service.setzeGeschaeftsdokumentBezahlt(103L, true);
-
-        verify(setup.preisAutomatik).setzeOffenenPostenBezahlt(rechnung, true);
-        verify(setup.dokumentRepository, never()).istStorniert(any());
-    }
-
     @Test
     void bezahlteRechnungenDerLetztenZwoelfMonate() throws IOException {
         ServiceSetup setup = createMahnungService();
@@ -1011,32 +916,6 @@ class DateiSpeicherServiceTest {
         org.mockito.ArgumentCaptor<java.time.LocalDate> seit = org.mockito.ArgumentCaptor.forClass(java.time.LocalDate.class);
         verify(setup.dokumentRepository).findBezahlteRechnungenSeit(seit.capture());
         assertEquals(java.time.LocalDate.now().minusMonths(12), seit.getValue());
-    }
-
-    @Test
-    void setzeGeschaeftsdokumentBezahltWirftExceptionFuerNichtGeschaeftsdokument() throws IOException {
-        ServiceSetup setup = createMahnungService();
-
-        ProjektDokument normalDoc = new ProjektDokument();
-        normalDoc.setId(200L);
-
-        when(setup.dokumentRepository.findById(200L)).thenReturn(Optional.of(normalDoc));
-
-        ResponseStatusException fehler = assertThrows(ResponseStatusException.class,
-                () -> setup.service.setzeGeschaeftsdokumentBezahlt(200L, true));
-        assertEquals(HttpStatus.BAD_REQUEST, fehler.getStatusCode());
-        verify(setup.preisAutomatik, never()).setzeOffenenPostenBezahlt(any(), anyBoolean());
-    }
-
-    @Test
-    void setzeGeschaeftsdokumentBezahltWirftExceptionWennDokumentNichtGefunden() throws IOException {
-        ServiceSetup setup = createMahnungService();
-
-        when(setup.dokumentRepository.findById(999L)).thenReturn(Optional.empty());
-
-        ResponseStatusException fehler = assertThrows(ResponseStatusException.class,
-                () -> setup.service.setzeGeschaeftsdokumentBezahlt(999L, true));
-        assertEquals(HttpStatus.NOT_FOUND, fehler.getStatusCode());
     }
 
     @Test

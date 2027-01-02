@@ -12,6 +12,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.Map;
 import java.util.Optional;
 
+import org.example.kalkulationsprogramm.service.skonto.SkontoMailtexte;
+import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
 import org.example.email.EmailService;
 import org.example.kalkulationsprogramm.dto.FirmeninformationDto;
 import org.example.kalkulationsprogramm.service.DokumentFreigabeService;
@@ -36,7 +38,8 @@ class EmailTemplateControllerLueckenTest {
 
     @BeforeEach
     void setUp() {
-        mvc = MockMvcBuilders.standaloneSetup(new EmailTemplateController(vorlagen, freigabe, firma)).build();
+        mvc = MockMvcBuilders.standaloneSetup(new EmailTemplateController(vorlagen, freigabe, firma,
+                new SkontoMailtexte(mock(AusgangsGeschaeftsDokumentRepository.class)))).build();
     }
 
     private org.springframework.test.web.servlet.ResultActions sende(String json) throws Exception {

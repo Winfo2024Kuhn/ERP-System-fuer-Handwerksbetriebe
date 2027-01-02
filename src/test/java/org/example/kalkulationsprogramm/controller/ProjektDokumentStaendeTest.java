@@ -16,6 +16,7 @@ import java.util.List;
 
 import org.example.kalkulationsprogramm.domain.ProjektDokument;
 import org.example.kalkulationsprogramm.dto.dateistaende.DokumentMitStaenden;
+import org.example.kalkulationsprogramm.mapper.ProjektDokumentMapper;
 import org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService;
 import org.example.kalkulationsprogramm.service.DateiSpeicherService;
 import org.example.kalkulationsprogramm.service.dateistaende.DokumentStaende;
@@ -26,6 +27,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -43,6 +45,7 @@ class ProjektDokumentStaendeTest {
 
     @BeforeEach
     void setUp() {
+        ReflectionTestUtils.setField(controller, "projektDokumentMapper", new ProjektDokumentMapper(dateien, null));
         mvc = MockMvcBuilders.standaloneSetup(controller).build();
         tabelle.setId(5L);
         tabelle.setOriginalDateiname("Kalkulation.xlsx");

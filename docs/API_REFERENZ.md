@@ -8,8 +8,8 @@ Unterpaket `miete`) und der `SecurityConfig`.
 
 - **Port:** `8080` (`server.port` in `application.properties`, im Docker-Image
   ebenso). Lokal also `http://localhost:8080`.
-- **Umfang:** 164 Controller mit zusammen 929 Endpunkt-Methoden
-  (Stand 27.12.2026; einige Pfade gibt es zweimal, getrennt nach JSON oder multipart bzw. nach
+- **Umfang:** 166 Controller mit zusammen 932 Endpunkt-Methoden
+  (Stand 02.01.2027; einige Pfade gibt es zweimal, getrennt nach JSON oder multipart bzw. nach
   Query-Parameter). Dazu kommt `RestExceptionHandler` (`@ControllerAdvice`,
   wandelt Fehler in Antworten um, keine eigenen Endpunkte).
 - `ZeiterfassungController` und `SpaErrorController` sind `@Controller` und
@@ -76,7 +76,7 @@ Die `SecurityConfig` hat fünf Filterketten, geprüft in dieser Reihenfolge:
 - `POST /api/abteilungen`, `PUT /api/abteilungen/*`, `DELETE /api/abteilungen/*` (Abteilungen anlegen, umbenennen, löschen)
 - `POST`, `PUT`, `DELETE /api/positionen/**` und alles unter `/api/organigramm` außer `GET /api/organigramm` und `GET /api/organigramm/pdf` (Vertrag in [`organigramm-api.md`](organigramm-api.md))
 - `GET` und `PUT /api/firmendokumente/ordner/*/rechte` (wer welchen obersten Ordner der Firmendokumente sehen oder ändern darf; Vertrag in [`firmendokumente-api.md`](firmendokumente-api.md))
-- `/api/firma/**` – außer lesend `GET /api/firma`, `GET /api/firma/umsatzsteuer`, `GET /api/firma/logo`,
+- `/api/firma/**` – außer lesend `GET /api/firma`, `GET /api/firma/umsatzsteuer`, `GET /api/firma/skonto`, `GET /api/firma/logo`,
   `GET /api/firma/steuerberater` und `GET /api/firma/steuerberater/*`, die dürfen alle Angemeldeten
 - `/api/settings/**`, `/api/frontend-users/**`, `/api/postfaecher/**`
 - `/api/email/signatures/firmenstandard`, `/benutzer/**`, `/automatische-mails`, `/eigenes-html/**`, `/ki/**`
@@ -325,13 +325,12 @@ Antworten mit einem Projekt tragen neben `bruttoPreis` auch `nettoPreis`; beim K
 | `GET` | `/{projektID}/dokumente` | Dokumente des Projekts |
 | `GET` | `/{projektID}/rechnungen` | Rechnungen des Projekts |
 | `GET` | `/{projektID}/eingangsrechnungen` | Zugeordnete Lieferanten-Rechnungen (Nachkalkulation „Materialkosten“) und Belege ohne Dokument (Kassenbon, Ersatzbeleg). Bei Belegen ist `dokumentId` leer und `belegId` gesetzt; `pdfUrl` steht dort nur mit dem Recht „Belege sehen“. In `dokumentenKette` stehen Werkstoffzeugnisse nur, wenn ein Teil zum Projekt gehört ([WERKSTOFFZEUGNISSE.md](WERKSTOFFZEUGNISSE.md)) |
-| `GET` | `/{projektID}/nachkalkulation` | Ergebnis laut Nachkalkulation: `{netto, arbeitskosten, material, ergebnis}`, netto mit zwei Nachkommastellen. Rechte wie `/eingangsrechnungen` (ohne Anmeldung 401, für die Handy-App nicht freigegeben). Ohne Recht auf Lieferantenrechnungen sind `material` und `ergebnis` `null`, sonst immer die volle Summe. Unbekanntes Projekt 404. Regeln: `docs/erfolgsanalyse-finanzen-api.md` |
+| `GET` | `/{projektID}/nachkalkulation` | Ergebnis laut Nachkalkulation: `{netto, arbeitskosten, material, kundenabzuege, ergebnis}` (`kundenabzuege` = Skonto und Nachlässe netto, im Ergebnis schon abgezogen), netto mit zwei Nachkommastellen. Rechte wie `/eingangsrechnungen` (ohne Anmeldung 401, für die Handy-App nicht freigegeben). Ohne Recht auf Lieferantenrechnungen sind `material` und `ergebnis` `null`, sonst immer die volle Summe. Unbekanntes Projekt 404. Regeln: `docs/erfolgsanalyse-finanzen-api.md` |
 | `GET` | `/{projektID}/email-dokumente` | Versendbare Dokumente für den Mail-Dialog |
-| `GET` | `/offene-posten` | Offene Geschäftsdokumente aller Projekte; Mahnungen mit `perPost` (ohne E-Mail, zum Drucken) und `gedrucktAm` |
-| `GET` | `/umsatz/statistiken` | Erfolgsanalyse für Jahr/Monat (`jahr`, optional `monat`). Umsatz überall netto aus allen gestellten Rechnungen (wie die Rechnungsübersicht, egal ob bezahlt; Gutschrift/Storno mindern). `monatsUmsaetze[]`: `diesesJahr`/`letztesJahr` (Umsatz netto nach Rechnungsdatum), `lieferantenkosten`/`…Vorjahr` (bezahlte Eingangsrechnungen netto, je einmal), `belegausgaben`/`belegausgabenVorjahr` („Kassenbons & Barausgaben“: geprüfte Belege ohne Lieferantenrechnung nach Belegdatum, netto, beim Kleinunternehmer brutto; nie `null`), `lohnkosten`/`lohnkostenVorjahr` (Brutto laut Lohnabrechnungen + AG-Anteil SV + BG). `fehlendeLohnabrechnungen[]` = `{mitarbeiterId, mitarbeiterName, jahr, monat}`, sortiert nach Monat, dann Name; nur das angefragte Jahr, mit `monat` nur Januar bis dahin. Fehlt = Monat vorbei, Mitarbeiter aktiv, Mensch, nicht „Geschäftsführer sozialversicherungsfrei“, mit Haken „Geschäftsführer“ nur bei „Geschäftsführer sozialversicherungspflichtig“ (Inhaber zählt nicht), zu Monatsende eingetreten, keine Abrechnung mit Bruttolohn, kein Vermerk „Kein Lohn“. `keineLohnabrechnungenImJahr` = vergangenes Jahr ohne eine einzige Abrechnung mit Bruttolohn (Liste dann leer). Ohne Lohnrecht (Admin, Geschäftsführung oder Abteilung mit „Löhne sehen“, `LohnZugriff`) sind `lohnkosten*`, `fehlendeLohnabrechnungen` und `keineLohnabrechnungenImJahr` `null`. Nur mit Finanzen-Recht: `monatsUmsaetze[].festeKosten`/`festeKostenVorjahr` (feste Kosten gleichmäßig je Monat), `offeneKundenrechnungen {anzahl, summeBrutto}` und `bwaAbgleich {jahr, bisMonat, ergebnisVorSteuern} \| null`, sonst `null` – Details in `docs/erfolgsanalyse-finanzen-api.md`. `topKunden[].umsatzNetto` = Nettosumme der Rechnungen je Kunde (kein `umsatzBrutto` mehr), `ortHeatmap[].umsatz` netto; `topKunden[].ergebnisNachkalkulation` = Summe der Projektergebnisse, dieselbe Zahl wie `/{projektID}/nachkalkulation` |
+| `GET` | `/offene-posten` | Offene Geschäftsdokumente aller Projekte; Mahnungen mit `perPost` (ohne E-Mail, zum Drucken) und `gedrucktAm`; Rechnungen mit Skonto, Frist und Zahlung ([skonto-kundenrechnungen-api.md](skonto-kundenrechnungen-api.md)) |
+| `GET` | `/umsatz/statistiken` | Erfolgsanalyse für Jahr/Monat (`jahr`, optional `monat`). Umsatz überall netto aus allen gestellten Rechnungen (wie die Rechnungsübersicht, egal ob bezahlt; Gutschrift/Storno mindern). `monatsUmsaetze[]`: `diesesJahr`/`letztesJahr` (Umsatz netto nach Rechnungsdatum), `lieferantenkosten`/`…Vorjahr` (bezahlte Eingangsrechnungen netto, je einmal), `belegausgaben`/`belegausgabenVorjahr` („Kassenbons & Barausgaben“: geprüfte Belege ohne Lieferantenrechnung nach Belegdatum, netto, beim Kleinunternehmer brutto; nie `null`), `kundenabzuege`/`kundenabzuegeVorjahr` (Skonto und Nachlässe netto im Monat der Zahlung), `lohnkosten`/`lohnkostenVorjahr` (Brutto laut Lohnabrechnungen + AG-Anteil SV + BG). `fehlendeLohnabrechnungen[]` = `{mitarbeiterId, mitarbeiterName, jahr, monat}`, sortiert nach Monat, dann Name; nur das angefragte Jahr, mit `monat` nur Januar bis dahin. Fehlt = Monat vorbei, Mitarbeiter aktiv, Mensch, nicht „Geschäftsführer sozialversicherungsfrei“, mit Haken „Geschäftsführer“ nur bei „Geschäftsführer sozialversicherungspflichtig“ (Inhaber zählt nicht), zu Monatsende eingetreten, keine Abrechnung mit Bruttolohn, kein Vermerk „Kein Lohn“. `keineLohnabrechnungenImJahr` = vergangenes Jahr ohne eine einzige Abrechnung mit Bruttolohn (Liste dann leer). Ohne Lohnrecht (Admin, Geschäftsführung oder Abteilung mit „Löhne sehen“, `LohnZugriff`) sind `lohnkosten*`, `fehlendeLohnabrechnungen` und `keineLohnabrechnungenImJahr` `null`. Nur mit Finanzen-Recht: `monatsUmsaetze[].festeKosten`/`festeKostenVorjahr` (feste Kosten gleichmäßig je Monat), `offeneKundenrechnungen {anzahl, summeBrutto}` und `bwaAbgleich {jahr, bisMonat, ergebnisVorSteuern} \| null`, sonst `null` – Details in `docs/erfolgsanalyse-finanzen-api.md`. `topKunden[].umsatzNetto` = Nettosumme der Rechnungen je Kunde (kein `umsatzBrutto` mehr), `ortHeatmap[].umsatz` netto; `topKunden[].ergebnisNachkalkulation` = Summe der Projektergebnisse, dieselbe Zahl wie `/{projektID}/nachkalkulation` |
 | `GET` | `/umsatz/lieferantenkosten-jahresuebersicht` | Lieferantenkosten je Jahr (Erfolgsanalyse) |
 | `GET` | `/umsatz/lieferanten-performance` | Lieferanten-Auswertung (optional Jahr/Monat) |
-| `PATCH` | `/dokumente/{dokumentID}/bezahlt` | Geschäftsdokument als bezahlt/unbezahlt markieren |
 | `DELETE` | `/{projektID}/dokumente/{dokumentID}` | Dokument des Projekts löschen |
 | `GET` | `/` | Projekte suchen und filtern (`page`, `size`) |
 | `GET` | `/jahre` | Jahre mit Projekten (Jahres-Filter) |
@@ -348,6 +347,14 @@ Antworten mit einem Projekt tragen neben `bruttoPreis` auch `nettoPreis`; beim K
 | `DELETE` | `/{projektId}/notizen/{notizId}` | Notiz löschen |
 | `POST` | `/{projektId}/notizen/{notizId}/bilder` | Bild zu einer Notiz hochladen |
 | `DELETE` | `/{projektId}/notizen/{notizId}/bilder/{bildId}` | Bild einer Notiz löschen |
+
+### KundenzahlungController
+
+**Basis-URL:** `/api/projekte/dokumente`
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `PUT` | `/{id}/bezahlt` | Zahlung einer Ausgangsrechnung erfassen, ändern oder zurücknehmen: `{bezahlt, bezahltAm, gezahltBrutto, restErlassen}`. Mahnungen: `400`. Rechte wie Offene Posten (Finanzen). Felder, Skonto-Regel und Meldungen: [skonto-kundenrechnungen-api.md](skonto-kundenrechnungen-api.md) |
 
 ### DateiStaendeController
 
@@ -417,6 +424,8 @@ Feld `geburtstag` (`YYYY-MM-DD` oder `null`): schreiben über Anlegen/Ändern (`
 - Anonymisieren leert USt-IdNr. und Leitweg-ID; die Kundenart bleibt. Die Datenschutz-Sperre lässt beide stehen (wie die Anschrift).
 - Die ausgehende E-Rechnung nimmt beide aus dem Kunden des Dokuments (`ZUGFERD_E_INVOICING.md`).
 
+**Skonto (V495):** Felder `skontoRegel` (`STANDARD` | `EIGENES` | `KEIN`), `skontoProzent`, `skontoTage` in Liste, Details und Anlegen/Ändern. Änderbar nur, wenn in den Einstellungen „je Kunde“ gilt, sonst 403; unveränderte Werte gehen immer durch ([skonto-kundenrechnungen-api.md](skonto-kundenrechnungen-api.md)).
+
 ---
 
 ### KundeAnsprechpartnerController
@@ -456,13 +465,13 @@ Angebote, Auftragsbestätigungen, Rechnungen, Mahnungen usw. als Ausgangsdokumen
 |---|---|---|
 | `GET` | `/freigabe-status` | Jüngste digitale Freigabe je Dokument (`ids`) |
 | `GET` | `/{id}/freigabe-audit` | Nachweis einer angenommenen Freigabe (E-Mail, IP, Zeit, Hash) |
-| `GET` | `/{id}` | Einzelnes Dokument. Leistungsdatum: `leistungsdatum` (Tag oder Beginn) und `leistungsdatumBis` (Ende; `null` = einzelner Tag), ISO `JJJJ-MM-TT`, beide `null` = nichts eingetragen. Wie alle Antworten mit diesem Dokument (auch die Listen) mit `ersatzFuerId`/`ersatzFuerNummer` bzw. `ersetztDurchId`/`ersetztDurchNummer` („Neue Rechnung aus Storno“; `ersetztDurch…` auch an der Stornorechnung; sonst `null`). Umsatzsteuer: `steuerart` (`REGEL`, `KLEINUNTERNEHMER`, `BAULEISTUNG_13B`), `mwstSatz` (Anteil, nie `null`), `steuerHinweis` (Pflichttext oder `null`). Nur hier und in Antworten auf `POST`/`PUT`: `steuerartVorschlag` (worauf sich das noch änderbare Dokument umstellen lässt, sonst `null`), `steuerartVorschlagGrund` (`VORGANG`: die gestellte Rechnung im Auftrag hat diese Steuerart; `ERSATZRECHNUNG` bzw. `FIRMENEINSTELLUNG`: kommt aus der Einstellung unter Firma; `null` ohne Vorschlag), `steuerartSperrgrund` (warum das Umstellen nicht geht) und `bauleistung` (Schalter „Bauleistung an Baubetrieb (§ 13b)“: `{aktiv, sperrgrund}`; `sperrgrund` = warum er sich gerade nicht umlegen lässt, sonst `null`; `bauleistung` selbst ist `null`, wenn es keinen Schalter gibt: Betrieb ist Kleinunternehmer (auch bei einem § 13b-Dokument), Storno/Gutschrift, nicht mehr änderbar) |
+| `GET` | `/{id}` | Einzelnes Dokument. Leistungsdatum: `leistungsdatum` (Tag oder Beginn) und `leistungsdatumBis` (Ende; `null` = einzelner Tag), ISO `JJJJ-MM-TT`, beide `null` = nichts eingetragen. Wie alle Antworten mit diesem Dokument (auch die Listen) mit `ersatzFuerId`/`ersatzFuerNummer` bzw. `ersetztDurchId`/`ersetztDurchNummer` („Neue Rechnung aus Storno“; `ersetztDurch…` auch an der Stornorechnung; sonst `null`). Umsatzsteuer: `steuerart` (`REGEL`, `KLEINUNTERNEHMER`, `BAULEISTUNG_13B`), `mwstSatz` (Anteil, nie `null`), `steuerHinweis` (Pflichttext oder `null`). Nur hier und in Antworten auf `POST`/`PUT`: `steuerartVorschlag` (worauf sich das noch änderbare Dokument umstellen lässt, sonst `null`), `steuerartVorschlagGrund` (`VORGANG`: die gestellte Rechnung im Auftrag hat diese Steuerart; `ERSATZRECHNUNG` bzw. `FIRMENEINSTELLUNG`: kommt aus der Einstellung unter Firma; `null` ohne Vorschlag), `steuerartSperrgrund` (warum das Umstellen nicht geht) und `bauleistung` (Schalter „Bauleistung an Baubetrieb (§ 13b)“: `{aktiv, sperrgrund}`; `sperrgrund` = warum er sich gerade nicht umlegen lässt, sonst `null`; `bauleistung` selbst ist `null`, wenn es keinen Schalter gibt: Betrieb ist Kleinunternehmer (auch bei einem § 13b-Dokument), Storno/Gutschrift, nicht mehr änderbar) Skonto: `skontoProzent`, `skontoTage`, `skontoZusage` ([skonto-kundenrechnungen-api.md](skonto-kundenrechnungen-api.md)) |
 | `GET` | `/projekt/{projektId}` | Alle Dokumente eines Projekts |
 | `GET` | `/anfrage/{anfrageId}` | Alle Dokumente einer Anfrage |
 | `GET` | `/projekt/{projektId}/geerbte-rechnungsadresse` | Zuletzt bearbeitete Rechnungsanschrift im Projekt (zum Vorbelegen) |
 | `GET` | `/anfrage/{anfrageId}/geerbte-rechnungsadresse` | Dasselbe für eine Anfrage |
 | `POST` | `/` | Dokument anlegen; holt gleich die Bearbeitungssperre. Die Umsatzsteuer bestimmt der Server (`SteuerartErmittlung`), ein `mwstSatz` im Body wird nicht beachtet (auch nicht bei `PUT`). Optional `leistungsdatum`, `leistungsdatumBis` (gleiches Ende wie Beginn wird zum einzelnen Tag); `400` `{message}`: „Bitte auch den Beginn der Arbeiten eintragen.“ bzw. „Das Ende der Arbeiten liegt vor dem Beginn. Bitte die Daten prüfen.“ Gutschrift ohne Angabe: Wert der Rechnung |
-| `PUT` | `/{id}` | Dokument ändern (nur ungebucht und mit Bearbeitungssperre, sonst `409`). Erzeugt keinen Stand, merkt sich nur den Bearbeiter für den nächsten Stand. Optional `wiederherstellungsZaehler` (Wert aus `GET /{id}`): weicht er ab, wurde das Dokument inzwischen auf einen älteren Stand zurückgesetzt → `409` `{message}`, nichts gespeichert. Antwort und `GET /{id}` liefern `wiederherstellungsZaehler`. `leistungsdatum` und `leistungsdatumBis`: der gesendete Wert gilt immer, `null` oder fehlend löscht; `400` wie bei `POST` |
+| `PUT` | `/{id}` | Dokument ändern (nur ungebucht und mit Bearbeitungssperre, sonst `409`). Erzeugt keinen Stand, merkt sich nur den Bearbeiter für den nächsten Stand. Optional `wiederherstellungsZaehler` (Wert aus `GET /{id}`): weicht er ab, wurde das Dokument inzwischen auf einen älteren Stand zurückgesetzt → `409` `{message}`, nichts gespeichert. Antwort und `GET /{id}` liefern `wiederherstellungsZaehler`. `leistungsdatum` und `leistungsdatumBis`: der gesendete Wert gilt immer, `null` oder fehlend löscht; `400` wie bei `POST` Weniger Skonto als dem Kunden zugesagt: `409` `{message}` ohne `skontoAbweichungBestaetigt: true`, ebenso bei `POST` |
 | `POST` | `/{id}/buchen` | Dokument buchen, danach ist es gesperrt. `400` „In diesem Auftrag gibt es schon eine Rechnung mit anderer Umsatzsteuer. Stell die Umsatzsteuer erst um.“, wenn die Rechnung davon abweicht (nicht bei Storno und Gutschrift); es wird nichts gespeichert |
 | `POST` | `/{id}/email-versendet` | Nach dem Mail-Versand buchen und Versanddatum setzen. `400` wie bei `/buchen`; der Editor bucht deshalb schon vor dem Senden |
 | `DELETE` | `/{id}` | Entwurf mit Begründung (`begruendung`) löschen, Eintrag im Prüfprotokoll (nicht wenn gebucht, versandt, digital angenommen oder storniert) |
@@ -504,7 +513,7 @@ Storno von Rechnungen und „Neue Rechnung aus Storno“.
 
 **Basis-URL:** `/api/ausgangs-dokumente/{id}/staende`
 
-Versionsverlauf eines Ausgangsdokuments („Stände wie bei git“). Ein Stand entsteht nur beim Export (`POST /{id}/pdf-speichern` bei Rechnungstypen und E-Mail-Versand, `POST /{id}/staende/festhalten` bei Druck/PDF von Angebot, Nachtragsangebot, AB) und nur, wenn sich Betreff, Positionen, Netto, MwSt, Zahlungsziel, Leistungsdatum oder Rechnungsadresse seit dem letzten Stand geändert haben (das Datum zählt nicht). Automatisches Speichern erzeugt keinen Stand. Stände werden nie geändert oder gelöscht – einzige Ausnahme: Hat der neueste Stand noch kein PDF und wird derselbe Inhalt mit PDF exportiert, bekommt er dieses PDF nachgetragen. Der Hard-Delete eines Entwurfs nimmt sie mit. GoBD-Quelle bleibt das Prüfprotokoll. Rechte wie `GET /api/ausgangs-dokumente/{id}`.
+Versionsverlauf eines Ausgangsdokuments („Stände wie bei git“). Ein Stand entsteht nur beim Export (`POST /{id}/pdf-speichern` bei Rechnungstypen und E-Mail-Versand, `POST /{id}/staende/festhalten` bei Druck/PDF von Angebot, Nachtragsangebot, AB) und nur, wenn sich Betreff, Positionen, Netto, MwSt, Zahlungsziel, Skonto, Leistungsdatum oder Rechnungsadresse seit dem letzten Stand geändert haben (das Datum zählt nicht). Automatisches Speichern erzeugt keinen Stand. Stände werden nie geändert oder gelöscht – einzige Ausnahme: Hat der neueste Stand noch kein PDF und wird derselbe Inhalt mit PDF exportiert, bekommt er dieses PDF nachgetragen. Der Hard-Delete eines Entwurfs nimmt sie mit. GoBD-Quelle bleibt das Prüfprotokoll. Rechte wie `GET /api/ausgangs-dokumente/{id}`.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
@@ -2428,7 +2437,7 @@ Beleglisten der Seiten „Kasse“ und „Belege“. Teilt sich die Basis-URL mi
 | `GET` | `/abschluss/vorschau` | Was ein Monatsabschluss bewirken würde und was ihn noch blockiert; `anzahlUngeprueft` aufgeteilt in `anzahlUngeprueftBar` und `anzahlUngeprueftSonstige`, beide blockieren. `anzahlFestzuschreiben` enthält auch nicht bare Belege aus schon abgeschlossenen Monaten. Ebenso blockiert `anzahlOhneDatum` (davon bar: `anzahlOhneDatumBar`): ungeprüfte Belege und geprüfte mit Geldwirkung ohne Datum, auch ein mit Karte bezahlter Lieferschein, Liste unter `GET /api/buchhaltung/belege?ansicht=ohnedatum` |
 | `GET` | `/abschluesse` | Bisherige Monatsabschlüsse |
 | `POST` | `/abschluss` | Monat abschließen: vergibt laufende Nummern, nicht umkehrbar |
-| `POST` | `/belege/{id}/storno` | Festgeschriebenen Beleg per Gegenbuchung stornieren; sein Dokument in den Bestellungen geht samt Zuordnung heraus. 409 `{message}`, wenn die Rechnung genehmigt oder der Lieferschein reklamiert ist |
+| `POST` | `/belege/{id}/storno` | Festgeschriebenen Beleg per Gegenbuchung stornieren; `hinweis` in der Antwort, wenn die Kundenrechnung wegen einer anderen Zahlung bezahlt bleibt; sein Dokument in den Bestellungen geht samt Zuordnung heraus. 409 `{message}`, wenn die Rechnung genehmigt oder der Lieferschein reklamiert ist |
 | `POST` | `/zaehlungen` | Kassenzählung erfassen |
 | `GET` | `/zaehlungen` | Kassenzählungen (optional Zeitraum) |
 | `GET` | `/zaehlungen/erwartet` | Was laut Kassenbuch in der Kasse liegen müsste (Stichtag) |
@@ -2688,7 +2697,7 @@ Bereich „Aktuelles“ der Firmen-Website; ganzer Pfad nur für Admins. Ganze B
 
 **Basis-URL:** `/api/firma`
 
-`/api/firma/**` ist Admin-Sache. Lesen dürfen alle Angemeldeten nur `GET /api/firma`, `GET /api/firma/umsatzsteuer`, `GET /api/firma/logo`, `GET /api/firma/steuerberater` und `GET /api/firma/steuerberater/{id}`.
+`/api/firma/**` ist Admin-Sache. Lesen dürfen alle Angemeldeten nur `GET /api/firma`, `GET /api/firma/umsatzsteuer`, `GET /api/firma/skonto`, `GET /api/firma/logo`, `GET /api/firma/steuerberater` und `GET /api/firma/steuerberater/{id}`.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
@@ -2712,6 +2721,16 @@ Bereich „Aktuelles“ der Firmen-Website; ganzer Pfad nur für Admins. Ganze B
 | `DELETE` | `/steuerberater/{id}` | Steuerberater löschen *(nur Admin)* |
 
 `FirmeninformationDto` hat kein `bgSatzEffektiv` mehr: Welcher BG-Satz tatsächlich rechnet, liefert `GET /api/firma/bg-satz`. `bgSatzOverride` (eigener Satz) gilt nur, solange kein Bescheid eingetragen ist.
+
+### SkontoController
+
+Skonto auf Kundenrechnungen. Felder, Regeln und Meldungen: [skonto-kundenrechnungen-api.md](skonto-kundenrechnungen-api.md).
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/api/firma/skonto` | Vorgabe der Firma: `{modus, prozent, tage}`, `modus` = `AUS`, `FUER_ALLE` oder `JE_KUNDE` (alle Angemeldeten) |
+| `PUT` | `/api/firma/skonto` | Vorgabe speichern *(nur Admin am PC)*; wirkt nur auf neue Dokumente ohne Vorgänger |
+| `GET` | `/api/kunden/{id}/skonto` | Was für ein neues Dokument ohne Vorgänger an diesen Kunden gilt: `{prozent, tage, herkunft}`; 404 ohne Kunden |
 
 ### BgBescheidController (BG-Beitrag laut Bescheid)
 
@@ -2761,7 +2780,7 @@ Ganzer Pfad `/api/settings/**` nur für Admins.
 
 ### NummernEinstellungenController
 
-**Basis-URL:** `/api/settings/nummern` *(nur Admin)*. Einstellungen → „Nummern für Belege“. `{bereich}`: `AUFTRAG`, `DOKUMENT`, `ANFRAGE`.
+**Basis-URL:** `/api/settings/nummern` *(nur Admin)*. Einstellungen → „Nummern & Belege“. `{bereich}`: `AUFTRAG`, `DOKUMENT`, `ANFRAGE`.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
@@ -2914,7 +2933,7 @@ Digitale Freigabe von Angeboten durch Kunden über die Website.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `GET` | `/{uuid}` | Daten für die Freigabe-Seite (Status `PENDING`, `ACCEPTED`, `EXPIRED`, `REVOKED`). `steuerHinweis`: Pflichttext statt der Umsatzsteuer-Zeile (Kleinunternehmer oder § 13b, wie beim Versand) oder `null` |
+| `GET` | `/{uuid}` | Daten für die Freigabe-Seite (Status `PENDING`, `ACCEPTED`, `EXPIRED`, `REVOKED`). `steuerHinweis`: Pflichttext statt der Umsatzsteuer-Zeile (Kleinunternehmer oder § 13b, wie beim Versand) oder `null`. `skontoHinweis`: Skontosatz wie beim Versand oder `null` |
 | `GET` | `/{uuid}/pdf` | PDF zur Freigabe (nur solange sie nicht abgelaufen ist) |
 | `DELETE` | `/{uuid}/pdf` | PDF vom abgelaufenen oder zurückgezogenen Link lösen (`204`); die Datei bleibt im ERP. Offen oder angenommen: `409`, unbekannt: `404` |
 | `POST` | `/{uuid}/code` | Sechsstelligen Bestätigungscode an den Kunden schicken |
@@ -2992,6 +3011,7 @@ Alphabetisch, noch nicht alle Controller sind eingetragen. „Endpunkte“ zähl
 | 36 | `FaviconController` | `/favicon.ico` (ohne Klassen-Mapping) | 1 | 19 |
 | 37 | `FirmaController` | `/api/firma` | 18 | 18 |
 | 37a | `BgBescheidController` | `/api/firma` (`/bg-beitraege/**`, `/bg-satz`, `/bg-bescheide/**`) | 9 | 18 |
+| 37b | `SkontoController` | `/api/firma/skonto`, `/api/kunden/{id}/skonto` (ohne Klassen-Mapping) | 3 | 18 |
 | 38 | `FormularTemplateController` | `/api/formulare` (ohne Klassen-Mapping) | 17 | 5 |
 | 39 | `FreigabeInternalController` | `/api/internal/freigabe` | 5 | 20 |
 | 40 | `FrontendUserController` | `/api/frontend-users` | 3 | 1 |
@@ -3040,7 +3060,8 @@ Alphabetisch, noch nicht alle Controller sind eingetragen. „Endpunkte“ zähl
 | 70 | `EmailAbwesenheitController` | `/api/email/abwesenheit` | 13 | 9 |
 | 71 | `PostfachController` | `/api/postfaecher` | 7 | 9 |
 | 72 | `ProduktkategorieController` | `/api/produktkategorien` | 14 | 8 |
-| 73 | `ProjektController` | `/api/projekte` | 50 | 3 |
+| 73 | `ProjektController` | `/api/projekte` | 49 | 3 |
+| 73a | `KundenzahlungController` | `/api/projekte/dokumente` | 1 | 3 |
 | 74 | `ProjektWartungController` | `/api/admin/projekte` | 2 | 3 |
 | 75 | `PushSubscriptionController` | `/api/push` | 3 | 10 |
 | 76 | `RaumVerbrauchController` | `/api/miete` | 13 | 15 |

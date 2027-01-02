@@ -13,6 +13,7 @@ import { cn } from '../lib/utils';
 import { KUNDEN_ANREDE_AUSWAHL, KUNDENART_TEXTE } from '../features/kunden/kundenArt';
 import { KundenArtAuswahl } from '../features/kunden/KundenArtAuswahl';
 import { KundenSteuerFelder } from '../features/kunden/KundenSteuerFelder';
+import { KundenSkontoFelder } from '../features/kunden/skonto/KundenSkontoFelder';
 import { useKundeAnlegen } from '../features/kunden/useKundeAnlegen';
 
 interface KundeAnlegenFormProps {
@@ -163,17 +164,20 @@ export const KundeAnlegenForm: React.FC<KundeAnlegenFormProps> = ({
                     onChange={next => f.setDaten(prev => ({ ...prev, strasse: next.strasse, plz: next.plz, ort: next.ort }))}
                 />
 
-                <div className="md:w-1/3">
-                    <Label htmlFor="kunde-anlegen-zahlungsziel">Zahlungsziel (Tage)</Label>
-                    <Input
-                        id="kunde-anlegen-zahlungsziel"
-                        type="text"
-                        inputMode="numeric"
-                        value={daten.zahlungsziel}
-                        onChange={e => setFeld('zahlungsziel', e.target.value)}
-                        placeholder="8"
-                        className="rounded-lg"
-                    />
+                <div className="grid gap-4 md:grid-cols-3">
+                    <div>
+                        <Label htmlFor="kunde-anlegen-zahlungsziel">Zahlungsziel (Tage)</Label>
+                        <Input
+                            id="kunde-anlegen-zahlungsziel"
+                            type="text"
+                            inputMode="numeric"
+                            value={daten.zahlungsziel}
+                            onChange={e => setFeld('zahlungsziel', e.target.value)}
+                            placeholder="8"
+                            className="rounded-lg"
+                        />
+                    </div>
+                    <div className="md:col-span-2"><KundenSkontoFelder skonto={f.skonto} /></div>
                 </div>
 
                 <div className="flex justify-end gap-3 pt-2">

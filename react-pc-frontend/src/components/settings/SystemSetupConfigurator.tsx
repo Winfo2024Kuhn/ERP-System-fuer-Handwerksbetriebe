@@ -39,7 +39,7 @@ const TABS: TabDefinition[] = [
     { id: 'ki', label: 'KI-Funktionen', icon: <Brain className="h-4 w-4" aria-hidden="true" /> },
     { id: 'zeiterfassung', label: 'Zeiterfassung', icon: <Clock className="h-4 w-4" aria-hidden="true" /> },
     { id: 'kalender', label: 'Kalender', icon: <CalendarDays className="h-4 w-4" aria-hidden="true" />, nurAdmin: true },
-    { id: 'nummern', label: 'Nummern für Belege', icon: <Hash className="h-4 w-4" aria-hidden="true" />, nurAdmin: true },
+    { id: 'nummern', label: 'Nummern & Belege', icon: <Hash className="h-4 w-4" aria-hidden="true" />, nurAdmin: true },
     { id: 'telefon', label: 'Telefon', icon: <Phone className="h-4 w-4" aria-hidden="true" /> },
     { id: 'ids', label: 'Lieferanten-Shops', icon: <ShoppingCart className="h-4 w-4" aria-hidden="true" />, nurAdmin: true },
     { id: 'berechtigungen', label: 'Abteilungen & Rechte', icon: <Shield className="h-4 w-4" aria-hidden="true" /> },

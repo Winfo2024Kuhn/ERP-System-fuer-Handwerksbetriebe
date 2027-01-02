@@ -83,7 +83,7 @@ export const DUMMY_PROJEKT = {
  * Nachkalkulation vom Server. Die Zahlen gehen absichtlich nicht aus DUMMY_PROJEKT und der
  * Eingangsrechnung hervor: Zeigt der Kopf etwas anderes, rechnet der Browser wieder selbst.
  */
-export const DUMMY_NACHKALKULATION = { netto: 105042.02, arbeitskosten: 61000, material: 40042.02, ergebnis: 4000 };
+export const DUMMY_NACHKALKULATION = { netto: 105042.02, arbeitskosten: 61000, material: 40042.02, kundenabzuege: 0, ergebnis: 4000 };
 
 /** Stubbt alle /api-Routen fuer den Deep-Link auf die Projekt-Detailseite (Vorbild: Task 2). */
 export async function stubProjektApi(page: Page) {

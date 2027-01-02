@@ -118,4 +118,21 @@ public class Firmeninformation {
     // Default-Satz aus dem zugeordneten Gewerk.
     @Column(name = "bg_satz_override", precision = 5, scale = 2)
     private BigDecimal bgSatzOverride;
+
+    // --- Skonto auf Kundenrechnungen (Issue #472); geändert nur über SkontoEinstellungService ---
+    @Enumerated(EnumType.STRING)
+    @Column(name = "skonto_modus", nullable = false, length = 20)
+    private SkontoModus skontoModus = SkontoModus.AUS;
+
+    /** Vorgabe in Prozent; {@code null} = keine. */
+    @Column(name = "skonto_prozent", precision = 5, scale = 2)
+    private BigDecimal skontoProzent;
+
+    @Column(name = "skonto_tage")
+    private Integer skontoTage;
+
+    /** Skonto aus beiden Feldern; nie {@code null}. */
+    public Skonto skonto() {
+        return new Skonto(skontoProzent, skontoTage);
+    }
 }

@@ -157,6 +157,25 @@ public class DokumentFreigabe
     private Steuerart steuerart;
 
     /**
+     * Seit V495 wird das Skonto beim Versand eingefroren, auch „keines“. {@code false} = ältere Freigabe, bei der
+     * unbekannt ist, was der Kunde gesehen hat.
+     */
+    @Column(name = "skonto_festgelegt", nullable = false)
+    private boolean skontoFestgelegt;
+
+    /** Skonto zum Versand-Zeitpunkt (V495); beide {@code null} = keines. */
+    @Column(name = "skonto_prozent", precision = 5, scale = 2)
+    private BigDecimal skontoProzent;
+
+    @Column(name = "skonto_tage")
+    private Integer skontoTage;
+
+    /** Skonto, das der Kunde mit dem Dokument gesehen hat; nie {@code null}. */
+    public Skonto skonto() {
+        return new Skonto(skontoProzent, skontoTage);
+    }
+
+    /**
      * HMAC-SHA256 über UUID und den zuletzt verschickten Bestätigungscode. Der Code
      * selbst wird nie gespeichert. NULL = kein gültiger Code offen (nie angefordert,
      * bereits verbraucht oder nach zu vielen Fehlversuchen gesperrt).

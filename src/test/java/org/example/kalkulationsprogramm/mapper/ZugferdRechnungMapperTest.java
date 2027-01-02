@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.example.kalkulationsprogramm.domain.Skonto;
 import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdAbzug;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdArtikelPosition;
@@ -108,6 +109,27 @@ class ZugferdRechnungMapperTest {
             }
             assertThat(MAPPER.ausRechnung(rechnung(kopf("Rechnung", null, 14), wartung, null, null, null))
                     .getZahlungsbedingung()).isNull();
+        }
+
+        @Test
+        void skontoNurAufRechnungenMitZahlbetrag() {
+            ZugferdDaten rechnung = MAPPER.ausRechnung(rechnung(mitSkonto("Rechnung"), wartung, null, null, null));
+            assertThat(rechnung.getSkontoProzent()).isEqualByComparingTo("2");
+            assertThat(rechnung.getSkontoTage()).isEqualTo(10);
+
+            for (ZugferdDaten ohne : List.of(
+                    MAPPER.ausRechnung(rechnung(mitSkonto("Gutschrift"), wartung, null, null, null)),
+                    MAPPER.ausRechnung(rechnung(mitSkonto("Rechnung"), List.of(), null, null, null)),
+                    MAPPER.ausRechnung(rechnung(kopf("Rechnung", null, 14), wartung, null, null, null)))) {
+                assertThat(ohne.getSkontoProzent()).isNull();
+                assertThat(ohne.getSkontoTage()).isNull();
+            }
+        }
+
+        private static KopfdatenDto mitSkonto(String dokumentTyp) {
+            return new KopfdatenDto("RE-2026-0042", RECHNUNGSDATUM, Leistungszeitraum.tag(LEISTUNGSDATUM),
+                    "Max Mustermann", null, "Bad", "K-1001", dokumentTyp, null, null, null, null, null, 14,
+                    new Skonto(new BigDecimal("2"), 10), false);
         }
 
         @Test

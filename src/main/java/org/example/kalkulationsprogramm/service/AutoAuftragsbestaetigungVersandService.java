@@ -26,7 +26,10 @@ import org.example.kalkulationsprogramm.service.RechnungPdfService.RechnungDto;
 import org.example.kalkulationsprogramm.service.leistungsdatum.Leistungszeitraum;
 import org.example.kalkulationsprogramm.service.mail.SentMailArchiver;
 import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
+import org.example.kalkulationsprogramm.service.skonto.SkontoAnlass;
+import org.example.kalkulationsprogramm.service.skonto.SkontoTexte;
 import org.example.kalkulationsprogramm.util.Briefanrede;
+import org.example.kalkulationsprogramm.util.Platzhalter;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Element;
 import org.springframework.stereotype.Service;
@@ -72,8 +75,7 @@ public class AutoAuftragsbestaetigungVersandService
     private static final ObjectMapper OBJECT_MAPPER = JsonMapper.builderWithJackson2Defaults().build();
     private static final DateTimeFormatter DATUM_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     /** Einzel-Platzhalter in Textbausteinen: Groß/klein egal, wie im Frontend-DocumentEditor. */
-    private static final Briefanrede.Muster PLATZHALTER =
-            Briefanrede.muster("\\{\\{\\s*+([a-zA-Z0-9_äöüÄÖÜß]++)\\s*+\\}\\}");
+    private static final Briefanrede.Muster PLATZHALTER = Briefanrede.muster(Platzhalter.REGEX);
 
     private final RechnungPdfService rechnungPdfService;
     private final SystemSettingsService systemSettingsService;
@@ -387,8 +389,10 @@ public class AutoAuftragsbestaetigungVersandService
                 return;
             }
 
-            String neuesJson = baueJsonMitStandardtexten(
-                    ab.getPositionenJson(), defaults, bauePlatzhalterKontext(ab));
+            Map<String, String> ctx = bauePlatzhalterKontext(ab);
+            // Skonto bleibt als Platzhalter gespeichert; eingesetzt wird es erst beim Drucken
+            ctx.keySet().removeAll(SkontoTexte.leer().keySet());
+            String neuesJson = baueJsonMitStandardtexten(ab.getPositionenJson(), defaults, ctx);
             if (neuesJson == null) return;
 
             ab.setPositionenJson(neuesJson);
@@ -544,9 +548,13 @@ public class AutoAuftragsbestaetigungVersandService
 
     private byte[] generierePdfFuerAB(AusgangsGeschaeftsDokument ab)
     {
-        KopfdatenDto kopfdaten = buildKopfdaten(ab);
         String templateName = ladeTemplateName(ab).orElse(null);
-        List<ContentBlockDto> contentBlocks = baueContentBlocks(ab, templateName);
+        List<ContentBlockDto> roh = baueContentBlocks(ab, templateName);
+        KopfdatenDto kopfdaten = buildKopfdaten(ab, roh.stream()
+                .anyMatch(AutoAuftragsbestaetigungVersandService::enthaeltSkontoPlatzhalter));
+        Map<String, String> ctx = bauePlatzhalterKontext(ab);
+        List<ContentBlockDto> contentBlocks = roh.stream().filter(b -> !istLeererSkontoText(b, ctx))
+                .map(b -> loeseBlockAuf(b, ctx)).toList();
         VorlagenDaten vorlage = ladeVorlagenDaten(templateName);
         return buildPdfBytes(ab, kopfdaten, contentBlocks, vorlage);
     }
@@ -562,17 +570,15 @@ public class AutoAuftragsbestaetigungVersandService
      * ergänzt — sonst stünden Anrede und Schlussformel doppelt im PDF. Der
      * Defaults-Pfad bleibt als Fallback für Alt-ABs erhalten, die noch ohne
      * Standardtexte gespeichert wurden.</p>
+     *
+     * @return Blöcke mit unaufgelösten Platzhaltern
      */
     private List<ContentBlockDto> baueContentBlocks(AusgangsGeschaeftsDokument ab, String templateName)
     {
         List<ContentBlockDto> kern = parsePositionenJsonZuContentBlocks(ab.getPositionenJson());
         if (templateName == null) return kern;
 
-        if (enthaeltStandardTextbausteine(ab.getPositionenJson()))
-        {
-            Map<String, String> vorhandenerKontext = bauePlatzhalterKontext(ab);
-            return kern.stream().map(b -> loeseBlockAuf(b, vorhandenerKontext)).toList();
-        }
+        if (enthaeltStandardTextbausteine(ab.getPositionenJson())) return kern;
 
         FormularTextbausteinDefaultService.DefaultsForDokumenttyp defaults;
         try
@@ -585,15 +591,25 @@ public class AutoAuftragsbestaetigungVersandService
             return kern;
         }
 
-        Map<String, String> ctx = bauePlatzhalterKontext(ab);
         List<ContentBlockDto> result = new ArrayList<>();
-        for (Textbaustein tb : defaults.vortexte()) result.add(textbausteinAlsBlock(tb, ctx));
-        // Auch Freitexte aus dem positionenJson können Platzhalter enthalten
-        // (z.B. wenn der Sachbearbeiter im DocumentEditor TEXT-Blöcke mit
-        // {{KUNDENNAME}} oder {{BEZUGSDOKUMENTNUMMER}} eingefügt hat).
-        for (ContentBlockDto kb : kern) result.add(loeseBlockAuf(kb, ctx));
-        for (Textbaustein tb : defaults.nachtexte()) result.add(textbausteinAlsBlock(tb, ctx));
+        for (Textbaustein tb : defaults.vortexte()) result.add(textbausteinAlsBlock(tb));
+        result.addAll(kern);
+        for (Textbaustein tb : defaults.nachtexte()) result.add(textbausteinAlsBlock(tb));
         return result;
+    }
+
+    /** Ein Text nur aus Skonto-Platzhaltern ist ohne Skonto leer und soll im PDF keine Lücke lassen. */
+    private static boolean istLeererSkontoText(ContentBlockDto b, Map<String, String> ctx)
+    {
+        return "TEXT".equals(b.type()) && SkontoTexte.enthaeltPlatzhalter(b.text())
+                && aufloesePlatzhalter(b.text(), ctx).isBlank();
+    }
+
+    private static boolean enthaeltSkontoPlatzhalter(ContentBlockDto b)
+    {
+        return SkontoTexte.enthaeltPlatzhalter(b.text()) || SkontoTexte.enthaeltPlatzhalter(b.beschreibung())
+                || SkontoTexte.enthaeltPlatzhalter(b.beschreibungHtml())
+                || SkontoTexte.enthaeltPlatzhalter(b.sectionLabel());
     }
 
     /**
@@ -621,9 +637,9 @@ public class AutoAuftragsbestaetigungVersandService
                 b.alternativGruppe());
     }
 
-    private static ContentBlockDto textbausteinAlsBlock(Textbaustein tb, Map<String, String> ctx)
+    private static ContentBlockDto textbausteinAlsBlock(Textbaustein tb)
     {
-        String html = aufloesePlatzhalter(tb.getHtml() != null ? tb.getHtml() : "", ctx);
+        String html = tb.getHtml() != null ? tb.getHtml() : "";
         return new ContentBlockDto("TEXT", html, false, 10,
                 null, null, null, null, null, null, null, false, null, null, null);
     }
@@ -638,8 +654,8 @@ public class AutoAuftragsbestaetigungVersandService
      */
     public static String aufloesePlatzhalter(String text, Map<String, String> ctx)
     {
-        return Briefanrede.ersetze(text, ctx, PLATZHALTER,
-                token -> ctx.get(token.toUpperCase(Locale.GERMAN)), UnaryOperator.identity());
+        return Briefanrede.ersetze(SkontoTexte.ohneLeereAbsaetze(text, ctx), ctx, PLATZHALTER,
+                token -> ctx.get(Platzhalter.schluessel(token)), UnaryOperator.identity());
     }
 
     /**
@@ -663,6 +679,7 @@ public class AutoAuftragsbestaetigungVersandService
         ctx.put("PROJEKTNUMMER", nullSafe(ermittleProjektnummer(ab)));
         ctx.put("ZAHLUNGSZIEL_TAGE", ab.getZahlungszielTage() != null ? ab.getZahlungszielTage().toString() : "8");
         ctx.put("ZAHLUNGSZIEL", berechneZahlungszielDatum(ab));
+        ctx.putAll(SkontoTexte.platzhalter(ab.skonto(), SkontoAnlass.ANGEBOT, null, null));
 
         if (kunde != null)
         {
@@ -920,7 +937,7 @@ public class AutoAuftragsbestaetigungVersandService
         public static VorlagenDaten leer() { return new VorlagenDaten(null, null, List.of()); }
     }
 
-    private KopfdatenDto buildKopfdaten(AusgangsGeschaeftsDokument ab)
+    private KopfdatenDto buildKopfdaten(AusgangsGeschaeftsDokument ab, boolean skontoImText)
     {
         Kunde kunde = effektiverKunde(ab);
         String kundenAdresse = ab.getRechnungsadresseOverride();
@@ -945,7 +962,9 @@ public class AutoAuftragsbestaetigungVersandService
                         ? typLabel(ab.getVorgaenger().getTyp()) : null,
                 ab.getVorgaenger() != null && ab.getVorgaenger().getDatum() != null
                         ? ab.getVorgaenger().getDatum().format(DATUM_FORMAT) : null,
-                ab.getZahlungszielTage());
+                ab.getZahlungszielTage(),
+                ab.skonto(),
+                skontoImText);
     }
 
     private static String baueAdresseAusKunde(Kunde kunde)

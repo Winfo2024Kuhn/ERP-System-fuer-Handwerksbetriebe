@@ -22,23 +22,25 @@ public final class ProjektErgebnisRechnung {
     }
 
     /**
-     * Netto − Stunden × Stundensatz − Material. Bei Artikeln zählt nur Ware aus dem eigenen Lager: Bestellte
-     * Ware kommt über die Lieferantenrechnung ins Projekt und würde sonst doppelt zählen.
+     * Netto − Stunden × Stundensatz − Material − Kundenabzüge. Bei Artikeln zählt nur Ware aus dem eigenen Lager:
+     * Bestellte Ware kommt über die Lieferantenrechnung ins Projekt und würde sonst doppelt zählen.
      *
      * @param projekt mit Zeitbuchungen und Handeinträgen
      * @param netto   Auftragspreis netto, {@code null} zählt als 0
      * @param artikel Artikel des Projekts
      * @param anteile Lieferantendokumente des Projekts, nach ID sortiert
+     * @param kundenabzuege Skonto und Nachlässe netto, {@code null} zählt als 0
      */
     public static ProjektErgebnis berechne(Projekt projekt, BigDecimal netto, Collection<ArtikelInProjekt> artikel,
-            Collection<LieferantenanteilZeile> anteile) {
+            Collection<LieferantenanteilZeile> anteile, BigDecimal kundenabzuege) {
         BigDecimal preis = netto == null ? BigDecimal.ZERO : netto;
         BigDecimal arbeit = arbeitskosten(projekt.getZeitbuchungen());
         BigDecimal material = handeintraege(projekt.getMaterialkosten())
                 .add(lagerware(artikel))
                 .add(Lieferantenanteile.summe(anteile));
-        return new ProjektErgebnis(cent(preis), cent(arbeit), cent(material),
-                cent(preis.subtract(arbeit).subtract(material)));
+        BigDecimal abzuege = kundenabzuege == null ? BigDecimal.ZERO : kundenabzuege;
+        return new ProjektErgebnis(cent(preis), cent(arbeit), cent(material), cent(abzuege),
+                cent(preis.subtract(arbeit).subtract(material).subtract(abzuege)));
     }
 
     private static BigDecimal arbeitskosten(List<Zeitbuchung> zeiten) {

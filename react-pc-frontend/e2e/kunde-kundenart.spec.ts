@@ -1,6 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
+import { KEIN_SKONTO } from './hilfen/skonto';
 
 /**
  * Kundenart, USt-IdNr. und Leitweg-ID: Ein öffentlicher Auftraggeber wird angelegt.
@@ -27,6 +28,7 @@ async function stubbeKundenApi(page: Page, angelegt: Record<string, unknown>[], 
         const url = new URL(route.request().url());
         const pfad = url.pathname;
         const methode = route.request().method();
+        if (pfad === '/api/firma/skonto') return json(route, KEIN_SKONTO);
         if (pfad === '/api/auth/me') {
             return json(route, {
                 id: 1, username: 'anna.buero', displayName: 'Anna Büro',

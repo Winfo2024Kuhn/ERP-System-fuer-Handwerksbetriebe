@@ -59,7 +59,7 @@ class ProjektNachkalkulationControllerTest {
 
     private void projektMitErgebnis() {
         when(nachkalkulation.fuerProjekt(99L)).thenReturn(Optional.of(new ProjektErgebnis(new BigDecimal("1000.00"),
-                new BigDecimal("360.00"), new BigDecimal("210.00"), new BigDecimal("430.00"))));
+                new BigDecimal("360.00"), new BigDecimal("210.00"), new BigDecimal("20.00"), new BigDecimal("410.00"))));
     }
 
     @Test
@@ -70,11 +70,12 @@ class ProjektNachkalkulationControllerTest {
         projektMitErgebnis();
 
         mockMvc.perform(get(PFAD)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$.length()").value(5))
                 .andExpect(jsonPath("$.netto").value(1000.00))
                 .andExpect(jsonPath("$.arbeitskosten").value(360.00))
+                .andExpect(jsonPath("$.kundenabzuege").value(20.00))
                 .andExpect(jsonPath("$.material").value(210.00))
-                .andExpect(jsonPath("$.ergebnis").value(430.00));
+                .andExpect(jsonPath("$.ergebnis").value(410.00));
     }
 
     @Test
@@ -85,9 +86,10 @@ class ProjektNachkalkulationControllerTest {
         projektMitErgebnis();
 
         mockMvc.perform(get(PFAD)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$.length()").value(5))
                 .andExpect(jsonPath("$.netto").value(1000.00))
                 .andExpect(jsonPath("$.arbeitskosten").value(360.00))
+                .andExpect(jsonPath("$.kundenabzuege").value(20.00))
                 .andExpect(jsonPath("$.material").value(nullValue()))
                 .andExpect(jsonPath("$.ergebnis").value(nullValue()));
     }

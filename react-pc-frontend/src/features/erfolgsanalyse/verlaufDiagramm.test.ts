@@ -4,7 +4,7 @@ import type { MonatsumsatzDto } from './erfolgsanalyseTypen';
 
 const monat = (m: number, lohnkosten: number | null, diesesJahr = 10_000, festeKosten = 0, belegausgaben = 0): MonatsumsatzDto => ({
     monat: m, letztesJahr: 5_000, diesesJahr, lieferantenkosten: 1_000, lieferantenkostenVorjahr: 0,
-    belegausgaben, belegausgabenVorjahr: 0,
+    belegausgaben, belegausgabenVorjahr: 0, kundenabzuege: 0, kundenabzuegeVorjahr: 0,
     lohnkosten, lohnkostenVorjahr: lohnkosten, festeKosten, festeKostenVorjahr: 0,
 });
 

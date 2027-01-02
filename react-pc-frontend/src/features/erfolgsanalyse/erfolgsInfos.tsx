@@ -1,6 +1,6 @@
 import { HintergrundInfo } from '../../components/ui/info-button';
 
-/** Info-Knöpfe der Erfolgsanalyse: Umsatz-Verlauf, Kassenbons & Barausgaben, feste Kosten, offene Rechnungen, Vergleich mit dem Steuerberater. */
+/** Info-Knöpfe der Erfolgsanalyse: Umsatz-Verlauf, Skonto & Nachlässe, Kassenbons & Barausgaben, feste Kosten, offene Rechnungen, Vergleich mit dem Steuerberater. */
 
 export function UmsatzVerlaufInfo() {
     return (
@@ -8,6 +8,16 @@ export function UmsatzVerlaufInfo() {
             titel="Wie wird der Umsatz gezählt?"
             hintergrund="Als Umsatz zählen alle Kundenrechnungen, die gebucht oder verschickt sind. Jede zählt mit ihrem Nettobetrag im Monat des Rechnungsdatums, auch wenn sie noch nicht bezahlt ist. Gutschriften ziehen ab. Wird eine Rechnung storniert, zieht die Stornorechnung den Betrag im Monat des Stornos wieder ab."
             wirkung="Die Summe eines Monats ist dieselbe wie in der Rechnungsübersicht (netto). Welche Rechnungen noch nicht bezahlt sind, siehst du unter „Offene Posten“. Umsatzsteuer ist nie enthalten. Als Kleinunternehmer berechnest du keine, dann zählt der volle Rechnungsbetrag."
+        />
+    );
+}
+
+export function KundenabzuegeInfo() {
+    return (
+        <HintergrundInfo
+            titel="Skonto & Nachlässe"
+            hintergrund="Hier steht netto, was Kunden bei der Zahlung abgezogen haben: Skonto und Beträge, die du erlassen hast."
+            wirkung="Der Umsatz bleibt so hoch wie berechnet, der Abzug mindert „Bleibt übrig“ in dem Monat, in dem der Kunde gezahlt hat."
         />
     );
 }

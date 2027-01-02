@@ -9,6 +9,8 @@ export interface Nachkalkulation {
     arbeitskosten: number;
     /** `null`: Der Benutzer darf keine Rechnungen sehen. */
     material: number | null;
+    /** Skonto und Nachlässe der Kunden, netto; in `ergebnis` schon abgezogen. */
+    kundenabzuege: number;
     /** `null`: Der Benutzer darf keine Rechnungen sehen. */
     ergebnis: number | null;
 }

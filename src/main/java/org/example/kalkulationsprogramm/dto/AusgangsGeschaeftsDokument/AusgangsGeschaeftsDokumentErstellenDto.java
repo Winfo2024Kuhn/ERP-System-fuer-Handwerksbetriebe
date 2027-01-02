@@ -17,6 +17,12 @@ public class AusgangsGeschaeftsDokumentErstellenDto {
     private String betreff;
     private BigDecimal betragNetto;
     private Integer zahlungszielTage;
+    /** Skonto an oder aus; leer = wie im Vorgänger, sonst Vorgabe des Kunden. {@code true} verlangt Prozent und Tage. */
+    private Boolean skontoAktiv;
+    private BigDecimal skontoProzent;
+    private Integer skontoTage;
+    /** {@code true} = darf schlechter sein als dem Kunden zugesagt; sonst 409. */
+    private Boolean skontoAbweichungBestaetigt;
     /** Tag oder Beginn der Arbeiten; {@code null} = nichts eingetragen. */
     private LocalDate leistungsdatum;
     /** Ende der Arbeiten; {@code null} = einzelner Tag. */

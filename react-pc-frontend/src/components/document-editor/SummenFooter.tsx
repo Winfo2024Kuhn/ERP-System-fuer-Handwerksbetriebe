@@ -4,6 +4,7 @@ import { Calendar, User, Hash, Building2, ChevronLeft, ChevronRight } from 'luci
 import { cn } from '../../lib/utils';
 import type { Umsatzsteuer } from '../../lib/umsatzsteuer';
 import { FooterSummen } from './steuer/FooterSummen';
+import { SkontoFuss, type SkontoFussProps } from './skonto/SkontoFuss';
 import { LeistungsdatumFuss, type LeistungsdatumFussProps } from './leistung/LeistungsdatumFuss';
 
 const MONTHS = [
@@ -42,6 +43,10 @@ interface SummenFooterProps {
     onZahlungszielChange?: (tage: number) => Promise<boolean>;
     /** Leistungsdatum, nur bei Rechnungen, Gutschrift und Storno; fehlt = nicht anzeigen. */
     leistung?: LeistungsdatumFussProps;
+    /** Skonto der Rechnung; fehlt = nicht anzeigen. */
+    skonto?: SkontoFussProps;
+    /** „bis 12.01.2027: 1.166,20 €“. */
+    skontoVorschau?: string | null;
     /**
      * Gutschrift: Positionen werden positiv erfasst, der Server speichert die
      * Beträge aber als Minus. Der Hinweis erklärt, warum hier kein Minus steht.
@@ -49,7 +54,7 @@ interface SummenFooterProps {
     istGutschrift?: boolean;
 }
 
-export function SummenFooter({ nettosumme, steuer, steuerFehler = false, blockCount, dokumentTypLabel, datum, kundennummer, projektnummer, betreff, isLocked, gesperrt = false, onDatumChange, globalRabatt, istRestbetrag, zahlungsziel, zahlungszielDatum, onZahlungszielChange, leistung, istGutschrift }: SummenFooterProps) {
+export function SummenFooter({ nettosumme, steuer, steuerFehler = false, blockCount, dokumentTypLabel, datum, kundennummer, projektnummer, betreff, isLocked, gesperrt = false, onDatumChange, globalRabatt, istRestbetrag, zahlungsziel, zahlungszielDatum, onZahlungszielChange, leistung, skonto, skontoVorschau, istGutschrift }: SummenFooterProps) {
     const formattedDatum = datum ? new Date(datum).toLocaleDateString('de-DE') : '–';
 
     // Inline calendar state (opens upward)
@@ -166,6 +171,13 @@ export function SummenFooter({ nettosumme, steuer, steuerFehler = false, blockCo
                         <LeistungsdatumFuss {...leistung} />
                     </>
                 )}
+                {/* Vor dem Zahlungsziel: dessen „= fällig …“ steht gleich dahinter und gehört nicht zum Skonto. */}
+                {skonto && (
+                    <>
+                        <span className="text-slate-300">|</span>
+                        <SkontoFuss {...skonto} />
+                    </>
+                )}
                 {zahlungsziel !== undefined && (
                     <>
                         <span className="text-slate-300">|</span>
@@ -191,6 +203,9 @@ export function SummenFooter({ nettosumme, steuer, steuerFehler = false, blockCo
                     <span aria-hidden="true" className="h-9 w-0" />
                     {zahlungsziel !== undefined && zahlungszielDatum && (
                         <span className="flex h-9 flex-shrink-0 items-center whitespace-nowrap text-slate-400">= fällig {zahlungszielDatum}</span>
+                    )}
+                    {skonto && skontoVorschau && (
+                        <Nebenangabe><span className="tabular-nums">mit Skonto {skontoVorschau}</span></Nebenangabe>
                     )}
                     {kundennummer && (
                         <Nebenangabe>

@@ -51,7 +51,7 @@ class BelegHandyEigentumTest {
     void mobileAnmeldung() {
         BelegMapper mapper = BelegTestBau.mapper(dokumente, mock(SachkontoRepository.class), positionen, vorschlaege);
         abfrage = new BelegAbfrage(belege, new BelegZugriff(null, null, null, null), mapper);
-        bearbeitung = new BelegBearbeitung(belege, null, null, split, null, null, null, mock(BelegKette.class), null,
+        bearbeitung = new BelegBearbeitung(belege, null, null, split, null, null, null, mock(BelegKette.class), null, null,
                 abfrage, mapper);
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(new MobilePrincipal(7L), null, List.of()));

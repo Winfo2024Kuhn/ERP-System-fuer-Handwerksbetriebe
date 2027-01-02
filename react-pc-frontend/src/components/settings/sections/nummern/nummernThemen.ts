@@ -9,13 +9,14 @@ const THEMEN: readonly { id: string; bereich: NummernBereich }[] = [
     { id: 'anfragen', bereich: 'ANFRAGE' },
 ];
 
-/** Themen des Reiters „Nummern für Belege“: je Bereich das gewählte Format, dazu das Protokoll. */
+/** Gruppe „Nummern“ im Reiter „Nummern & Belege“: je Bereich das gewählte Format, dazu das Protokoll. */
 export function nummernThemen(regeln: NummernRegel[] | null, aenderungen: number | null, jahr: number): ThemenGruppe[] {
     const formatName = (bereich: NummernBereich) => {
         const regel = regeln?.find((r) => r.bereich === bereich);
         return regel && formatOptionen(bereich, jahr).find((o) => o.value === formatVon(regel))?.label;
     };
     return [{
+        titel: 'Nummern',
         eintraege: [
             ...THEMEN.map(({ id, bereich }) => ({ id, label: BEREICH_NAMEN[bereich], stand: formatName(bereich) })),
             { id: 'protokoll', label: 'Protokoll der Änderungen', stand: aenderungenText(aenderungen) },

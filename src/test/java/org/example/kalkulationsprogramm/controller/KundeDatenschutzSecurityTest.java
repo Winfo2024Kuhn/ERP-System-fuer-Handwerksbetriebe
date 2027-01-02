@@ -23,6 +23,7 @@ import org.example.kalkulationsprogramm.service.KundeDatenschutzService;
 import org.example.kalkulationsprogramm.service.KundeDuplikatService;
 import org.example.kalkulationsprogramm.service.KundenDetailService;
 import org.example.kalkulationsprogramm.service.KundennummerService;
+import org.example.kalkulationsprogramm.service.skonto.SkontoVorgaben;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,6 +60,7 @@ class KundeDatenschutzSecurityTest {
     @MockitoBean private FrontendUserDetailsService frontendUserDetailsService;
     @MockitoBean private MitarbeiterRepository mitarbeiterRepository;
     @MockitoBean private KundeRepository kundeRepository;
+    @MockitoBean private SkontoVorgaben skontoVorgaben;
     @MockitoBean private KundeMapper kundeMapper;
     @MockitoBean private KundenDetailService kundenDetailService;
     @MockitoBean private org.springframework.context.ApplicationEventPublisher eventPublisher;

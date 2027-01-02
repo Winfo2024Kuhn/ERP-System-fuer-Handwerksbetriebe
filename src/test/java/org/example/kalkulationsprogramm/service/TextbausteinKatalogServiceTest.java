@@ -40,7 +40,7 @@ class TextbausteinKatalogServiceTest {
     void platzhalterVollstaendig() {
         List<TextbausteinPlatzhalterDto> liste = katalog.platzhalter();
 
-        assertThat(liste).hasSize(17);
+        assertThat(liste).hasSize(23);
         assertThat(liste).allSatisfy(p -> {
             assertThat(p.token()).matches("\\{\\{[A-Za-z_]++}}");
             assertThat(p.label()).isNotBlank();

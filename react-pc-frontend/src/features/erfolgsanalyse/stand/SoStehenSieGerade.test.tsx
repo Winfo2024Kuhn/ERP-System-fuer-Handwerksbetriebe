@@ -6,7 +6,7 @@ import type { ErfolgsSumme } from '../erfolgsRechnung';
 import type { StandSpalten } from './standUebersicht';
 
 const summe = (werte: Partial<ErfolgsSumme> = {}): ErfolgsSumme => ({
-    netto: 20_000, einkauf: 4_000, belegausgaben: 500, loehne: 3_000, festeKosten: 1_000,
+    netto: 20_000, einkauf: 4_000, belegausgaben: 500, kundenabzuege: 0, loehne: 3_000, festeKosten: 1_000,
     ausgaben: 8_500, bleibtUebrig: 11_500, ...werte,
 });
 
@@ -43,6 +43,12 @@ describe('SoStehenSieGerade', () => {
         expect(screen.queryByText(/Kommt noch rein/)).toBeNull();
         expect(screen.queryByText(/Steuerberater/)).toBeNull();
         expect(screen.queryByText(/Debitoren|Gemeinkosten|BWA|Kostenart/)).toBeNull();
+    });
+
+    it('zeigt „Skonto & Nachlässe“ gleich unter dem Umsatz, sobald eine Spalte etwas hat', () => {
+        render(<SoStehenSieGerade spalten={{ ...SPALTEN, bisHeute: summe({ kundenabzuege: 400 }) }} laedt={false} offene={null} bwaAbgleich={null} />);
+        expect(zeile(/– Skonto & Nachlässe/)).toHaveTextContent(/von Kunden abgezogen, netto.*0,00\s€.*400,00\s€/);
+        expect(screen.getAllByRole('rowheader')[1]).toHaveTextContent('Skonto & Nachlässe');
     });
 
     it('zeigt ohne Lohnrecht „nicht sichtbar“ statt Lohn und Ergebnis', () => {

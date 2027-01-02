@@ -1,12 +1,13 @@
 import { useCallback, useId, useState, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/core';
-import { Save, Trash2 } from 'lucide-react';
+import { Info, Save, Trash2 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { useConfirm } from '../ui/confirm-dialog';
 import { useToast } from '../ui/toast';
+import { hatHandgeschriebenesSkonto } from '../../lib/skontoPlatzhalter';
 import { TiptapEditor } from '../TiptapEditor';
 import { DokumentartSchalter } from './DokumentartSchalter';
 import { PlatzhalterLeiste } from './PlatzhalterLeiste';
@@ -172,6 +173,12 @@ export function TextbausteinBearbeitenDialog({
                         <div className="[&_.tiptap-editor-content]:min-h-[15rem]">
                             <p className="mb-1.5 text-sm font-semibold text-slate-800">Text</p>
                             {hinweis}
+                            {hatHandgeschriebenesSkonto([chipHtmlZuKuerzel(chipHtml)]) && (
+                                <p className="mb-2 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+                                    Hier steht von Hand geschriebenes Skonto. Das Programm ändert es nicht mit. Ist Skonto eingeschaltet, steht es automatisch unter der Summe.
+                                </p>
+                            )}
                             <TiptapEditor
                                 value={chipHtml}
                                 onChange={(html) => setChipHtml(html)}

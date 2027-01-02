@@ -120,8 +120,9 @@ Gerechnet wird in `service/erfolgsanalyse/` (früher `DateiSpeicherService.holeU
 | --- | --- |
 | `ErfolgsanalyseStatistik` | Einstieg, lesende Transaktion, Monatsfilter |
 | `ErfolgsanalyseRechnungen` → `UmsatzRechnung` | gestellte Rechnungen eines Jahres laden (Datum, netto, Projekt, Kunde) |
-| `ErfolgsanalyseMonate` | `monatsUmsaetze[]` (`diesesJahr`/`letztesJahr` netto, Einkauf, Kassenbons & Barausgaben, Löhne) |
+| `ErfolgsanalyseMonate` | `monatsUmsaetze[]` (`diesesJahr`/`letztesJahr` netto, Einkauf, Kassenbons & Barausgaben, Kundenabzüge, Löhne) |
 | `ErfolgsanalyseBelegausgaben` → `BelegausgabenRepository` | `belegausgaben`/`belegausgabenVorjahr`: eine Summen-Abfrage je Jahr, wählt netto oder brutto |
+| `KundenabzugRepository` | `kundenabzuege`/`kundenabzuegeVorjahr`: eine Summen-Abfrage je Jahr, legt als einzige Stelle fest, welche Abzüge zählen |
 | `TopKundenRechnung` | `topKunden[]`: `umsatzNetto` = Nettosumme je Kunde (Kunde des Dokuments, sonst des Projekts), sortiert danach, höchstens 10; Rechnungen laufender Projekte zählen nicht, Rechnungen ohne Projekt schon. `ergebnisNachkalkulation` = Summe der Projektergebnisse aus `ProjektNachkalkulationService` (siehe unten), zwei Nachkommastellen |
 | `OrtHeatmapRechnung` | `ortHeatmap[].umsatz` netto je Ort des Projektkunden, nur Rechnungen mit Projekt |
 | `KategorieAnzahlRechnung` | `kategorien[]`: Projekte der Rechnungen je Oberkategorie |
@@ -151,13 +152,21 @@ Was zählt, steht nur in `repository/BelegausgabenRepository`. Es muss alles zut
 Betrag: wie `Beleg.getBuchungsbetragNetto()`, beim gemischten Bon also nur der Firmenanteil und ohne Nettobetrag der
 Bruttobetrag. Kleinunternehmer: brutto, für alle Jahre nach der heutigen Einstellung. Gutschriften ziehen ab.
 
+### Skonto und Nachlässe der Kunden
+
+`monatsUmsaetze[].kundenabzuege` / `kundenabzuegeVorjahr` (Zahl, nie `null`, 0 ohne Abzug): was Kunden weniger gezahlt
+haben, netto, im Monat des Geldeingangs (§ 17 UStG). Beispiel: Rechnung 1.190 € vom Januar, am 03.02. mit 2 % Skonto
+bezahlt → 20,00 im Februar. Der Umsatz bleibt unverändert, „Bleibt übrig“ zieht den Abzug extra ab. Es zählen nur
+bezahlte, nicht stornierte Rechnungen; alte Zahlungen ohne Datum haben keinen Abzug. Ohne Umsatzsteuer
+(Kleinunternehmer, § 13b) ist der Abzug netto gleich brutto.
+
 ### Projektergebnis: eine Rechnung für alle Seiten
 
 `service/nachkalkulation/` rechnet das Ergebnis eines Projekts für Projektseite
 (`GET /api/projekte/{projektID}/nachkalkulation`), Top-Kunden (`topKunden[].ergebnisNachkalkulation`) und
 Kundenakte (`statistik.gesamtErgebnis`, Summe über alle Projekte des Kunden):
 
-`ergebnis = netto − arbeitskosten − material`
+`ergebnis = netto − arbeitskosten − material − kundenabzuege`
 
 - **netto:** Auftragspreis des Projekts netto (`Nettopreise`).
 - **arbeitskosten:** Stunden × Stundensatz des Arbeitsgangs. Buchungen ohne Stunden (laufen noch) oder ohne
@@ -168,6 +177,7 @@ Kundenakte (`statistik.gesamtErgebnis`, Summe über alle Projekte des Kunden):
   nach Betrag der gespeicherte Betrag. Dieselbe Regel (`Lieferantenanteile.betrag`) gilt für die Liste
   `GET /api/projekte/{projektID}/eingangsrechnungen`. Alle Dokumenttypen zählen; steht ein Dokument zweimal am
   selben Projekt, zählt wie in der Liste die letzte Zuordnung.
+- **kundenabzuege:** Skonto und Nachlässe auf den Rechnungen des Projekts, netto, dieselbe Auswahl wie oben.
 - Gerundet wird erst am Ende auf zwei Stellen, nichts wird gespeichert.
 - Die Top-Kunden rechnen nur mit abgeschlossenen Projekten, die Kundenakte mit allen.
 

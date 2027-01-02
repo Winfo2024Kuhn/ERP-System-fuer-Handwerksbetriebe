@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument;
 
 import lombok.Data;
+import org.example.kalkulationsprogramm.dto.Skonto.SkontoZusageDto;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp;
 import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.domain.SteuerartVorschlagGrund;
@@ -40,6 +41,11 @@ public class AusgangsGeschaeftsDokumentResponseDto {
     private BigDecimal mwstBetrag;
     private Integer abschlagsNummer;
     private Integer zahlungszielTage;
+    /** Skonto; beide {@code null} = keines. */
+    private BigDecimal skontoProzent;
+    private Integer skontoTage;
+    /** Was dem Kunden im Vorgang zugesagt ist; nur beim Abruf eines einzelnen Dokuments, sonst {@code null}. */
+    private SkontoZusageDto skontoZusage;
     /** Tag oder Beginn der Arbeiten; {@code null} = nichts eingetragen. */
     private LocalDate leistungsdatum;
     /** Ende der Arbeiten; {@code null} = einzelner Tag. */

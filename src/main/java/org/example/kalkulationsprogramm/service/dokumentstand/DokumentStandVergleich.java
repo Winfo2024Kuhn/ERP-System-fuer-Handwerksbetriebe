@@ -10,7 +10,7 @@ import java.util.Objects;
  * hat – z. B. „Pos. 3 „Geländer“ gelöscht“, „Rabatt 5 % gegeben“, „Preis Pos. 2: 120,00 € → 95,00 €“.
  *
  * <p>Reine Klasse ohne Spring und Datenbank. Reihenfolge der Sätze: Kopfdaten (Betreff,
- * Zahlungsziel, Leistungsdatum, Umsatzsteuer, Rechnungsadresse), Bauabschnitte, Positionen, Texte,
+ * Zahlungsziel, Skonto, Leistungsdatum, Umsatzsteuer, Rechnungsadresse), Bauabschnitte, Positionen, Texte,
  * Reihenfolge, Gesamtrabatt. Höchstens {@value #MAX_SAETZE} Sätze, der Rest wird gezählt; eine geänderte
  * Netto-Summe steht immer als letzte Zeile. Kaputtes JSON führt nie zu einer Ausnahme.</p>
  */
@@ -64,6 +64,9 @@ public final class DokumentStandVergleich {
         }
         if (!Objects.equals(a.zahlungszielTage(), n.zahlungszielTage())) {
             saetze.add("Zahlungsziel: " + tage(a.zahlungszielTage()) + " → " + tage(n.zahlungszielTage()) + " Tage");
+        }
+        if (!a.skonto().equals(n.skonto())) {
+            saetze.add("Skonto: " + a.skonto().text() + " → " + n.skonto().text());
         }
         if (!a.leistung().equals(n.leistung())) {
             saetze.add("Leistungsdatum: " + leistung(a) + " → " + leistung(n));

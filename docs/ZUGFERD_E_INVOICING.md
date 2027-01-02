@@ -96,6 +96,7 @@ ZugferdDaten ausRechnung(RechnungDto rechnung)
 | Schlussrechnung | Abrechnungsverlauf mit Basisdokument | jede bereits gestellte Rechnung wird ein Abzug auf Belegebene („Bereits berechnet: Abschlagsrechnung Nr. …“) und ein Verweis auf die Vorrechnung (BG-3, Nummer und Datum) – wie im PDF nur mit Basisdokument. |
 | Käufer (BG-7/BG-8) | Kundenname, Kundennummer, Rechnungsanschrift | Die Anschrift ist im Editor Freitext; der Mapper zerlegt sie: letzte Zeile mit PLZ + Ort, darüber die Straße, alle übrigen Zeilen werden Adresszusatz. Land aus Kennzeichen (`A-1010 Wien`, `E-28001 Madrid`) oder einer Länderzeile direkt unter dem Ort (`Schweiz`), sonst **DE** (BR-11). Eine erste Zeile gleich dem Kundennamen wird übersprungen; fehlt der Name: „Kunde“. |
 | Fälligkeit (BT-9) | `zahlungszielTage` | Rechnungsdatum + Zahlungsziel; ohne Angabe **8 Tage** wie der Editor (`DEFAULT_ZAHLUNGSZIEL_TAGE`). Zahlungsbedingung (BT-20) auf Deutsch: „Zahlbar bis 11.11.2026.“ Nur für Rechnung, Teil-, Abschlags- und Schlussrechnung und nur, wenn etwas zu zahlen ist. Gutschrift und Storno mit positivem Betrag bekommen stattdessen „Keine Zahlung fällig.“ (BR-CO-25 verlangt eine der beiden Angaben). |
+| Skonto (in BT-20) | `skontoProzent`, `skontoTage` | Eigene Zeile nach „Zahlbar bis …“ in der Form der XRechnung (BR-DE-18): `#SKONTO#TAGE=10#PROZENT=2.00#`, mit Zeilenumbruch am Ende. `ApplicableTradePaymentDiscountTerms` gibt es nur im Profil EXTENDED, EN 16931 erlaubt es nicht. Zahlbetrag (BT-115) bleibt der volle Betrag. Nur auf Rechnungen mit Zahlbetrag. |
 | Leistungsdatum, ein Tag (BT-72) | `leistungsDatum` | `ActualDeliverySupplyChainEvent`, kein `BillingSpecifiedPeriod`. Nichts eingetragen: Rechnungsdatum (Rückfall nur in `ZugferdRechnungMapper`). |
 | Leistungszeitraum (BG-14, BT-73/BT-74) | `leistungsDatum`, `leistungsDatumBis` | `BillingSpecifiedPeriod` mit `StartDateTime` und `EndDateTime` auf Belegebene, kein `ActualDeliverySupplyChainEvent`. |
 | Käuferreferenz (BT-10) | Leitweg-ID des Kunden (nur öffentlicher Auftraggeber) | `BuyerReference` über `Invoice.setReferenceNumber`. Ohne sie lehnen Behördenportale die Rechnung ab. Fehlt sie, fehlt das Element; die E-Rechnung entsteht trotzdem. |
@@ -264,6 +265,7 @@ Der Dateiname wird nur genutzt, um den Dokumenttyp zu erraten – er ist keine e
 | Rechnungsdatum | Issue Date (BT-2) |
 | Leistungsdatum | Actual Delivery Date (BT-72) oder Invoicing Period (BG-14) |
 | Rechnungsdatum + Zahlungsziel | Due Date (BT-9), Payment Terms (BT-20) |
+| Skonto | `#SKONTO#`-Zeile in den Payment Terms (BT-20) |
 | Kundenname, Kundennummer | Buyer Name (BT-44), Buyer ID (BT-46) |
 | Leitweg-ID des Kunden (gespeichert) | Buyer Reference (BT-10) |
 | USt-IdNr. des Kunden (gespeichert) | Buyer VAT identifier (BT-48) |
@@ -363,7 +365,7 @@ Rechnungen an Privatkunden (B2C) sind nicht betroffen. Fristen und Ausnahmen (z.
 | `bestellnummer` | `String` | Eigene Bestellnummer |
 | `referenzNummer` | `String` | Referenz des Lieferanten |
 | `bereitsGezahlt` | `Boolean` | Laut XML bereits bezahlt |
-| `skontoProzent` | `BigDecimal` | Skonto-Prozentsatz |
+| `skontoProzent` | `BigDecimal` | Skonto-Prozentsatz, beim Erstellen `null` = kein Skonto |
 | `skontoTage` | `Integer` | Skontotage |
 | `nettoTage` | `Integer` | Netto-Zahlungsziel |
 | `referenzDokumentId`, `mahnstufe` | `Long`, `String` | Für Mahnungen (`service/mahnwesen/MahnungAblage`) |

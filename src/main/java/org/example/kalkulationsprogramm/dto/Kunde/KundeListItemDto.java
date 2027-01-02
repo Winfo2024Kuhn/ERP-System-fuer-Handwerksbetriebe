@@ -1,5 +1,7 @@
 package org.example.kalkulationsprogramm.dto.Kunde;
 
+import java.math.BigDecimal;
+import org.example.kalkulationsprogramm.domain.KundenSkontoRegel;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -28,6 +30,10 @@ public class KundeListItemDto {
     private String telefon;
     private String mobiltelefon;
     private Integer zahlungsziel;
+    private KundenSkontoRegel skontoRegel;
+    /** Nur bei {@link KundenSkontoRegel#EIGENES}. */
+    private BigDecimal skontoProzent;
+    private Integer skontoTage;
     private List<String> kundenEmails;
     private boolean hatProjekte;
     /** Aus Datenschutzgründen gesperrt (Issue #264). */

@@ -5,7 +5,7 @@ import { CHIP_SORTEN, chipVariante, type ChipSorte } from './chipPlatzhalter';
 
 /**
  * Geschützter Inline-Chip für einen Platzhalter in Textbausteinen (Zahlungsziel,
- * Leistungsdatum). Erzeugt wird sein HTML in `chipPlatzhalter.ts`.
+ * Leistungsdatum, Skonto). Erzeugt wird sein HTML in `chipPlatzhalter.ts`.
  *
  * Atom-Node: Der Cursor kann nicht hinein, der Inhalt ist nicht editierbar. Ein
  * ProseMirror-Plugin verwirft zusätzlich jede Transaktion, die die Anzahl der

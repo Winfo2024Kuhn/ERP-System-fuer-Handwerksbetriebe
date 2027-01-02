@@ -26,6 +26,8 @@ import org.example.kalkulationsprogramm.dto.bgbescheid.BgSatzHerkunft;
 import org.example.kalkulationsprogramm.service.lohn.LohnnebenkostenSaetze;
 import org.example.kalkulationsprogramm.service.lohn.SvSaetze;
 import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
+import org.example.kalkulationsprogramm.repository.KundenabzugJeMonat;
+import org.example.kalkulationsprogramm.repository.KundenabzugRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -36,6 +38,7 @@ class ErfolgsanalyseMonateTest {
     private ErfolgsanalyseLohnkosten lohnkosten;
     private FehlendeLohnabrechnungenLader luecken;
     private BelegausgabenRepository belege;
+    private KundenabzugRepository kundenabzuege;
     private ErfolgsanalyseMonate erfolgsanalyse;
 
     @BeforeEach
@@ -44,6 +47,7 @@ class ErfolgsanalyseMonateTest {
         lohnkosten = mock(ErfolgsanalyseLohnkosten.class);
         luecken = mock(FehlendeLohnabrechnungenLader.class);
         belege = mock(BelegausgabenRepository.class);
+        kundenabzuege = mock(KundenabzugRepository.class);
         erfolgsanalyse = erfolgsanalyse(Steuerart.REGEL);
         when(luecken.fuer(anyInt(), org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new FehlendeLohnabrechnungen.Ergebnis(List.of(), false));
@@ -53,7 +57,7 @@ class ErfolgsanalyseMonateTest {
 
     private ErfolgsanalyseMonate erfolgsanalyse(Steuerart steuerart) {
         return new ErfolgsanalyseMonate(eingangsrechnungen, lohnkosten, luecken,
-                new ErfolgsanalyseBelegausgaben(belege), TestSteuer.ermittlung(steuerart));
+                new ErfolgsanalyseBelegausgaben(belege), TestSteuer.ermittlung(steuerart), kundenabzuege);
     }
 
     private void belegeImJahr(int jahr, BelegausgabenJeMonat... zeilen) {
@@ -343,5 +347,21 @@ class ErfolgsanalyseMonateTest {
         assertThat(statistik.getKeineLohnabrechnungenImJahr()).isNull();
         verify(lohnkosten, never()).fuerJahr(anyInt());
         verify(luecken, never()).fuer(anyInt(), org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void kundenabzuegeJeMonatStehenNebenDemUmsatz() {
+        when(kundenabzuege.summeJeMonat(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)))
+                .thenReturn(List.of(new KundenabzugJeMonat(3, new BigDecimal("20.00"))));
+        when(kundenabzuege.summeJeMonat(LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31)))
+                .thenReturn(List.of(new KundenabzugJeMonat(3, new BigDecimal("5.50"))));
+
+        List<MonatsumsatzDto> ergebnis = monate(2026, null, List.of(ausgangsrechnung(2026, 3, "1000.00")), List.of(),
+                false);
+
+        assertThat(ergebnis.get(2).getKundenabzuege()).isEqualTo(20.00, offset(0.001));
+        assertThat(ergebnis.get(2).getKundenabzuegeVorjahr()).isEqualTo(5.50, offset(0.001));
+        assertThat(ergebnis.get(2).getDiesesJahr()).isEqualTo(1000.00, offset(0.001));
+        assertThat(ergebnis.get(3).getKundenabzuege()).isZero();
     }
 }

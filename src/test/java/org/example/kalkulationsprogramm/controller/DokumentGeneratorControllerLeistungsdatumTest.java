@@ -80,7 +80,8 @@ class DokumentGeneratorControllerLeistungsdatumTest {
     private static GeneratePdfRequest anfrage(String von, String bis, FormBlockRequest... vorlage) {
         return new GeneratePdfRequest("RECHNUNG", "Standard",
                 new KopfdatenRequest("RE-2026-0042", "2026-12-20", von, bis, "Max Mustermann",
-                        "Musterweg 7\n54321 Beispielstadt", "Badsanierung", "K-1001", null, null, null, null, null, 14),
+                        "Musterweg 7\n54321 Beispielstadt", "Badsanierung", "K-1001", null, null, null, null, null, 14, null, null,
+                        null),
                 List.of(vorlage),
                 List.of(new DocBlockRequest("1", "SERVICE", null, "1", "Geländer", 1.0, "psch", 100.0, null, false,
                         null, null, null, null, null)),

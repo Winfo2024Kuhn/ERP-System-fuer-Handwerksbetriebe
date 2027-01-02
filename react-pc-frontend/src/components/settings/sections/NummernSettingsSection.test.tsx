@@ -23,11 +23,14 @@ function server() {
         gespeichert: [] as NummernRegel[],
         ladeAufrufe: 0,
         protokollGesamt: 12,
+        regelnKaputt: false,
+        skontoKaputt: false,
     };
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = new URL(String(input), 'http://localhost');
         if (url.pathname === '/api/settings/nummern') {
             s.ladeAufrufe += 1;
+            if (s.regelnKaputt) return antwort({ message: 'Nummern gerade nicht erreichbar.' }, 500);
             return antwort({ regeln: Object.values(s.regeln) });
         }
         if (url.pathname.endsWith('/protokoll')) {
@@ -39,6 +42,10 @@ function server() {
                     id: page * 10 + i + 1, zeitpunkt: '2026-12-23T10:15:00', benutzer: 'Max Mustermann', bereich: 'DOKUMENT', beschreibung: `Änderung ${page * 10 + i + 1}`,
                 })),
             });
+        }
+        if (url.pathname === '/api/firma/skonto') {
+            if (s.skontoKaputt) return antwort({ message: 'Skonto gerade nicht erreichbar.' }, 500);
+            return antwort(init?.body ? JSON.parse(String(init.body)) : { modus: 'FUER_ALLE', prozent: 2, tage: 10 });
         }
         const regel = JSON.parse(String(init?.body)) as NummernRegel;
         if (url.pathname.endsWith('/vorschau')) return antwort(s.vorschau(regel));
@@ -88,6 +95,32 @@ describe('NummernSettingsSection', () => {
         expect(screen.queryByLabelText('Nächste Nummer')).not.toBeInTheDocument();
         expect(speichernKnopf()).toBeDisabled();
         expect(speichernKnopf()).toHaveAttribute('title', 'Du hast noch nichts geändert.');
+    });
+
+    it('hat Skonto als eigenes Thema, auch wenn die Nummern nicht geladen werden können', async () => {
+        s.regelnKaputt = true;
+        zeige();
+        expect(await screen.findByText('Nummern gerade nicht erreichbar.', { selector: '[role=alert]' })).toBeInTheDocument();
+        const skonto = within(screen.getByRole('list', { name: 'Skonto' })).getByRole('link');
+        expect(skonto).toHaveTextContent(/Für alle: 2\s% in 10\sTagen/);
+        expect(within(screen.getByRole('list', { name: 'Nummern' })).getAllByRole('link')).toHaveLength(4);
+
+        fireEvent.click(skonto);
+        fireEvent.click(await screen.findByRole('radio', { name: /Kein Skonto/ }));
+        fireEvent.click(speichernKnopf());
+        expect(await screen.findByText('Skonto gespeichert.')).toBeInTheDocument();
+        expect(skonto).toHaveTextContent('Kein Skonto');
+    });
+
+    it('zeigt die Nummern, wenn das Skonto nicht geladen werden kann', async () => {
+        s.skontoKaputt = true;
+        zeige();
+        expect(await screen.findByRole('heading', { name: 'Nummern für Aufträge' })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('link', { name: 'Skonto' }));
+        expect(await screen.findByText('Skonto gerade nicht erreichbar.', { selector: '[role=alert]' })).toBeInTheDocument();
+        s.skontoKaputt = false;
+        fireEvent.click(screen.getByRole('button', { name: 'Neu laden' }));
+        expect(await screen.findByRole('radio', { name: /Für alle Kunden gleich/ })).toBeChecked();
     });
 
     it('füllt „Als eigenes Muster anpassen“ mit genau dem heutigen Auftrags-Schema vor', async () => {

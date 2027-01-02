@@ -4,6 +4,7 @@ import org.example.kalkulationsprogramm.domain.*;
 import org.example.kalkulationsprogramm.dto.KassenbuchungDto;
 import org.example.kalkulationsprogramm.repository.*;
 import org.example.kalkulationsprogramm.service.beleg.BarausgabeKosten;
+import org.example.kalkulationsprogramm.service.kundenzahlung.KundenzahlungService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -40,7 +41,7 @@ class KassenbuchungServiceTest {
     @Mock BelegAuditService audit;
     @Mock BelegPdfService pdf;
     @Mock KasseEinstellungRepository einstellungen;
-    @Mock AusgangsGeschaeftsDokumentService ausgangsDokumente;
+    @Mock KundenzahlungService kundenzahlungen;
     @Mock BarausgabeKosten kosten;
     @TempDir Path upload;
     KassenbuchungService service;
@@ -48,7 +49,7 @@ class KassenbuchungServiceTest {
 
     @BeforeEach void setup() {
         service = new KassenbuchungService(belege, konten, dokumente,
-                saldo, schutz, audit, pdf, einstellungen, ausgangsDokumente, kosten);
+                saldo, schutz, audit, pdf, einstellungen, kundenzahlungen, kosten);
         ReflectionTestUtils.setField(service, "uploadPath", upload.toString());
         ersteller = new Mitarbeiter();
         ersteller.setId(42L);
@@ -204,8 +205,8 @@ class KassenbuchungServiceTest {
         speichern();
         Beleg b = service.buche(req, null, ersteller);
         assertThat(b.getAusgangsrechnungId()).isEqualTo(7L);
-        // Über den gemeinsamen Weg, damit das Projekt sofort "Bezahlt" zeigt.
-        verify(ausgangsDokumente).setzeOffenenPostenBezahlt(rechnung, true);
+        // Belegdatum und Kassenbetrag werden zur Zahlung, das Projekt zeigt sofort "Bezahlt".
+        verify(kundenzahlungen).bucheBar(rechnung, b, ersteller);
         var daten = ArgumentCaptor.forClass(BelegPdfService.QuittungDaten.class);
         verify(pdf).erzeugeQuittung(daten.capture());
         assertThat(daten.getValue().rechnungsNummer()).isEqualTo("R-MUSTER-7");
@@ -219,7 +220,7 @@ class KassenbuchungServiceTest {
         lenient().when(konten.findByNummer("8400")).thenReturn(Optional.of(konto("8400")));
         assertThatThrownBy(() -> service.buche(req, null, ersteller)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("bereits bezahlt");
-        verifyNoInteractions(pdf, belege, audit, ausgangsDokumente);
+        verifyNoInteractions(pdf, belege, audit, kundenzahlungen);
     }
 
     @ParameterizedTest @ValueSource(strings = {"../../beleg.pdf", "a\\b.pdf", "x.exe", "x.svg", "x.js"})

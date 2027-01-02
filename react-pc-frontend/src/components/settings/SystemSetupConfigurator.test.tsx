@@ -40,6 +40,7 @@ function stubFetch(options: StubOptions = {}) {
         if (url.includes('/api/settings/datei-ordner'))
             return json({ pfad: 'C:\\Zeichnungen', networkUrl: '', konfiguriert: false, windowsServer: true });
         if (url.includes('/api/settings/nummern/protokoll')) return json({ eintraege: [], page: 0, size: 10, gesamt: 0 });
+        if (url.includes('/api/firma/skonto')) return json({ modus: 'AUS', prozent: null, tage: null });
         if (url.includes('/vorschau')) return json(testVorschau());
         if (url.includes('/api/settings/nummern'))
             return json({ regeln: [testRegel('AUFTRAG'), testRegel('DOKUMENT'), testRegel('ANFRAGE')] });
@@ -207,7 +208,7 @@ describe('SystemSetupConfigurator – Telefon', () => {
     });
 });
 
-describe('SystemSetupConfigurator – Nummern für Belege', () => {
+describe('SystemSetupConfigurator – Nummern & Belege', () => {
     afterEach(() => {
         vi.unstubAllGlobals();
         vi.mocked(useOptionalAuth).mockReturnValue(null);
@@ -217,7 +218,7 @@ describe('SystemSetupConfigurator – Nummern für Belege', () => {
     it('zeigt den Reiter nur Administratoren', () => {
         stubFetch();
         renderConfigurator();
-        expect(screen.queryByRole('tab', { name: 'Nummern für Belege' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('tab', { name: 'Nummern & Belege' })).not.toBeInTheDocument();
     });
 
     it('fragt beim Reiterwechsel nach, wenn Änderungen nicht gespeichert sind', async () => {
@@ -225,13 +226,13 @@ describe('SystemSetupConfigurator – Nummern für Belege', () => {
         stubFetch();
         const router = createMemoryRouter([{ path: '/', element: <SystemSetupConfigurator /> }]);
         render(<ToastProvider><ConfirmProvider><RouterProvider router={router} /></ConfirmProvider></ToastProvider>);
-        await oeffneReiter(/Nummern für Belege/);
+        await oeffneReiter(/Nummern & Belege/);
         expect(window.location.hash).toBe('#nummern');
         fireEvent.click(await screen.findByRole('button', { name: 'Als eigenes Muster anpassen' }));
 
         await oeffneReiter(/Telefon/);
         expect(await screen.findByRole('dialog', { name: 'Änderungen verwerfen?' })).toBeInTheDocument();
-        expect(screen.getByRole('tab', { name: /Nummern für Belege/ })).toHaveAttribute('aria-selected', 'true');
+        expect(screen.getByRole('tab', { name: /Nummern & Belege/ })).toHaveAttribute('aria-selected', 'true');
         fireEvent.click(screen.getByRole('button', { name: 'Verwerfen' }));
         expect(await screen.findByText('Telefon (FRITZ!Box)')).toBeInTheDocument();
     });

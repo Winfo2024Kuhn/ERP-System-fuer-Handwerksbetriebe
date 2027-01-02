@@ -1,6 +1,6 @@
 # Einstellungen, Firma und Benutzer
 
-Die Grundeinrichtung des Programms darf nur ein Admin vornehmen. Er findet sie unter **Vorlagen & Stammdaten → Einstellungen** (Reiter „E-Mail“, „Dateien“, „KI-Funktionen“, „Zeiterfassung“, „Kalender“, „Nummern für Belege“, „Telefon“, „Lieferanten-Shops“, „Abteilungen & Rechte“), unter **Vorlagen & Stammdaten → Firma** und oben rechts im Benutzermenü unter „Benutzer verwalten“. Für alle anderen Benutzer sind diese Menüpunkte ausgeblendet. Ein grünes Häkchen am Reiter heißt „Eingerichtet“.
+Die Grundeinrichtung des Programms darf nur ein Admin vornehmen. Er findet sie unter **Vorlagen & Stammdaten → Einstellungen** (Reiter „E-Mail“, „Dateien“, „KI-Funktionen“, „Zeiterfassung“, „Kalender“, „Nummern & Belege“, „Telefon“, „Lieferanten-Shops“, „Abteilungen & Rechte“), unter **Vorlagen & Stammdaten → Firma** und oben rechts im Benutzermenü unter „Benutzer verwalten“. Für alle anderen Benutzer sind diese Menüpunkte ausgeblendet. Ein grünes Häkchen am Reiter heißt „Eingerichtet“.
 
 **So ist die Seite aufgebaut:** Oben wählst du den Reiter, links das Thema, rechts steht immer genau dieses eine Thema. Unter vielen Themen steht links klein der gespeicherte Stand, z. B. „seit 01.03.2025“. Im schmalen Fenster wird aus der Liste links eine Auswahl über dem Thema. „Speichern“ sitzt unten an der Karte und gilt für dieses Thema; links daneben steht „Alles gespeichert“ oder „Ungespeicherte Änderungen“. Wechselst du mit ungespeicherten Änderungen das Thema, den Reiter oder die Seite, fragt das Programm vorher nach. Wird gerade noch gespeichert, wartet der Wechsel, bis das fertig ist; mit „Hier bleiben“ brichst du nur den Wechsel ab, nicht das Speichern. Die Adresse oben im Browser zeigt auf das offene Thema (z. B. `…/einstellungen#zeiterfassung/datev`), du kannst sie als Lesezeichen speichern.
 
@@ -140,7 +140,7 @@ Die Info-Knöpfe neben „Website-Anfragen“ und „Wer sieht was im Kalender�
 
 ## Nummern für Belege festlegen
 
-Unter **Einstellungen → Nummern für Belege** (nur Admin) legst du fest, wie neue Nummern aussehen und wie sie hochzählen. Aufträge, Dokumente (Angebote, Rechnungen usw.) und Anfragen stellst du getrennt ein. Wer nichts ändert, bekommt weiter dieselben Nummern wie bisher.
+Unter **Einstellungen → Nummern & Belege** (nur Admin) legst du fest, wie neue Nummern aussehen und wie sie hochzählen. Aufträge, Dokumente (Angebote, Rechnungen usw.) und Anfragen stellst du getrennt ein. Wer nichts ändert, bekommt weiter dieselben Nummern wie bisher.
 
 1. Links „Aufträge“, „Dokumente“ oder „Anfragen“ wählen.
 2. Bei „Format“ ein fertiges Format wählen:
@@ -169,6 +169,20 @@ Unter **Einstellungen → Nummern für Belege** (nur Admin) legst du fest, wie n
 **Folgedokumente übernehmen die Nummer** (nur Dokumente): Angebot, Auftragsbestätigung und Rechnung, die auseinander entstehen, bekommen dieselbe Zahl und nur einen anderen Text davor. Gibt es die Nummer schon, etwa bei der zweiten Teilrechnung, kommt hinten `-2` dran.
 
 Jede Nummer wird nur einmal vergeben, auch wenn du einen Entwurf löschst. Lücken sind erlaubt, wenn du sie erklären kannst. Links unter „Protokoll der Änderungen“ steht, wer wann was umgestellt hat. Dieses Protokoll lässt sich nicht ändern oder löschen und gehört zum Prüfpaket für das Finanzamt.
+
+## Skonto für Kunden einstellen
+
+Unter **Einstellungen → Nummern & Belege → Skonto** (nur Admin) legst du fest, ob Kunden weniger zahlen dürfen, wenn sie schnell zahlen. Ab Werk ist Skonto ausgeschaltet.
+
+| Auswahl | Was gilt |
+| --- | --- |
+| „Kein Skonto“ | Im ganzen Betrieb gibt es kein Skonto. Beim Kunden, auf neuen Angeboten und Rechnungen steht dazu nichts. |
+| „Für alle Kunden gleich“ | Jedes neue Angebot und jede neue Rechnung bekommt dasselbe Skonto. Prozent und Tage trägst du hier ein. Beim Kunden steht der Wert, er lässt sich dort aber nicht ändern. |
+| „Je Kunde einstellbar“ | Beim Kunden legst du eigenes Skonto oder kein Skonto fest (siehe [Skonto beim Kunden](kunden.md#skonto-beim-kunden)). Mit „Skonto für alle, die nichts Eigenes haben“ gibst du einen Wert für alle übrigen vor. |
+
+Erlaubt sind mehr als 0 bis 20 % und 1 bis 365 Tage. Links am Thema steht, was gerade gilt, zum Beispiel „Für alle: 2 % in 10 Tagen“.
+
+Der Wert ist nur die Vorgabe für neue Dokumente ab dem Angebot. Auftragsbestätigung und Rechnung übernehmen, was im Angebot steht. Auf dem einzelnen Dokument lässt er sich [ändern oder abschalten](rechnungen.md#skonto-auf-der-rechnung). Bestehende Dokumente bleiben, wie sie sind, auch wenn du Skonto wieder ausschaltest. Ein Entwurf, der schon Skonto hat, behält es, bis du es dort abschaltest. Was im Angebot [zugesagt](rechnungen.md#was-im-angebot-zugesagt-ist) ist, kommt auch danach noch in die Rechnung. Was bei den Kunden eingetragen ist, bleibt gespeichert und gilt wieder, sobald du auf „Je Kunde einstellbar“ stellst.
 
 ## Telefon (FRITZ!Box) anbinden
 

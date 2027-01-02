@@ -99,21 +99,21 @@ class TopKundenRechnungTest {
     }
 
     @Test
-    @DisplayName("Top-Kunde und Projekt zeigen dasselbe Ergebnis, mit Handeintrag, Lagerware und Lieferantenrechnung")
+    @DisplayName("Top-Kunde und Projekt zeigen dasselbe Ergebnis, mit Handeintrag, Lagerware, Lieferantenrechnung und Skonto")
     void ergebnisIstDasDesProjekts() {
         Kunde max = kunde(1L, "Max Mustermann");
         Projekt projekt = projekt(10L, max, true, "1190.00");
         projekt.setZeitbuchungen(List.of(zeit("5", "60.00")));
         projekt.setMaterialkosten(List.of(handeintrag("100.00")));
         ProjektErgebnis amProjekt = ProjektErgebnisRechnung.berechne(projekt, new BigDecimal("1000.00"),
-                List.of(lagerartikel(4, "2.50")), List.of(anteil(10, 7, 50, "119.00", "200.00")));
+                List.of(lagerartikel(4, "2.50")), List.of(anteil(10, 7, 50, "119.00", "200.00")), new BigDecimal("20.00"));
 
         TopKundeDto top = TopKundenRechnung.berechne(
                 List.of(rechnung(600.00, projekt, max), rechnung(400.00, projekt, max)),
                 projekte -> Map.of(10L, amProjekt)).get(0);
 
-        // 1000 netto − 5 h × 60 € − 100 € Handeintrag − 4 × 2,50 € Lager − 50 % von 200 € netto
-        assertThat(top.getErgebnisNachkalkulation()).isEqualTo(490.00);
+        // 1000 netto − 5 h × 60 € − 100 € Handeintrag − 4 × 2,50 € Lager − 50 % von 200 € netto − 20 € Skonto
+        assertThat(top.getErgebnisNachkalkulation()).isEqualTo(470.00);
         assertThat(top.getErgebnisNachkalkulation()).isEqualTo(amProjekt.ergebnis().doubleValue());
     }
 
@@ -150,6 +150,6 @@ class TopKundenRechnungTest {
     }
 
     private static ProjektErgebnis ergebnis(String betrag) {
-        return new ProjektErgebnis(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal(betrag));
+        return new ProjektErgebnis(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal(betrag));
     }
 }

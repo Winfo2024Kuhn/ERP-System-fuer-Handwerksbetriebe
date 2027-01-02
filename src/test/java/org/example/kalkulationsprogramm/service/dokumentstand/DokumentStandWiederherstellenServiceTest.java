@@ -32,6 +32,8 @@ import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentAuditS
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
 import org.example.kalkulationsprogramm.service.DatensatzLockService;
 import org.example.kalkulationsprogramm.service.steuer.SteuerartErmittlung;
+import org.example.kalkulationsprogramm.service.skonto.TestSkonto;
+import org.example.kalkulationsprogramm.domain.SkontoModus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -62,7 +64,8 @@ class DokumentStandWiederherstellenServiceTest {
     @BeforeEach
     void setUp() {
         service = new DokumentStandWiederherstellenService(standRepository, dokumentRepository, benutzerRepository,
-                standService, dokumentService, auditService, lockService, steuerartErmittlung);
+                standService, dokumentService, auditService, lockService, steuerartErmittlung,
+                TestSkonto.vorgaben(SkontoModus.JE_KUNDE, null, null));
         dokument = new AusgangsGeschaeftsDokument();
         dokument.setId(7L);
         dokument.setTyp(AusgangsGeschaeftsDokumentTyp.ANGEBOT);
@@ -130,6 +133,28 @@ class DokumentStandWiederherstellenServiceTest {
         assertThat(dokument.getLeistungsdatumBis()).isNull();
         assertThat(dokument.getDatum()).isEqualTo(LocalDate.of(2026, 11, 17));
         assertThat(dokument.getWiederherstellungsZaehler()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Skonto des Stands kommt zurück; ist Skonto ausgeschaltet, fällt es ohne Fehler weg")
+    void skontoDesStands() {
+        standGefunden();
+        dokument.setTyp(AusgangsGeschaeftsDokumentTyp.RECHNUNG);
+        stand.setSkontoProzent(new BigDecimal("2.00"));
+        stand.setSkontoTage(10);
+        stand.setInhaltFingerabdruck(DokumentStandInhalt.von(stand).fingerabdruck());
+        when(dokumentService.aktualisieren(eq(7L), any())).thenReturn(dokument);
+
+        service.wiederherstellen(7L, 11L, 42L, null);
+        assertThat(dokument.skonto()).isEqualTo(stand.skonto());
+
+        dokument.setSkontoProzent(null);
+        dokument.setSkontoTage(null);
+        new DokumentStandWiederherstellenService(standRepository, dokumentRepository, benutzerRepository, standService,
+                dokumentService, auditService, lockService, steuerartErmittlung, TestSkonto.aus())
+                .wiederherstellen(7L, 11L, 42L, null);
+        assertThat(dokument.getSkontoProzent()).isNull();
+        assertThat(dokument.getSkontoTage()).isNull();
     }
 
     @Test

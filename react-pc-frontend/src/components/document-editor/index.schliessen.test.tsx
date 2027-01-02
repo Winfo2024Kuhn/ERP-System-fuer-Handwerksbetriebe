@@ -78,6 +78,7 @@ const fetchMock = vi.fn((url: string, init?: RequestInit) => {
         // Betrieb später als das Dokument (es rechnet beim Laden seine Summen neu).
         return new Promise(fertig => setTimeout(fertig, 15)).then(() => jsonAntwort({ id: 5, bauvorhaben: 'Neubau Musterstraße', kunde: 'Max Mustermann', kundenEmails: [] }));
     }
+    if (url === '/api/firma/skonto') return jsonAntwort({ modus: 'AUS', prozent: null, tage: null });
     if (url.startsWith('/api/formulare/templates/selection')) return Promise.resolve({ ok: true, status: 204, text: () => Promise.resolve('') });
     if (url.startsWith('/api/dokument-generator/')) {
         return Promise.resolve({ ok: true, status: 200, blob: () => Promise.resolve(new Blob(['%PDF-1.4'])), arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) });

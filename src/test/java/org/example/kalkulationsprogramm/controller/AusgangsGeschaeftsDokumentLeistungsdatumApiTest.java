@@ -84,7 +84,7 @@ class AusgangsGeschaeftsDokumentLeistungsdatumApiTest {
     void speichern() throws Exception {
         AusgangsGeschaeftsDokument dokument = new AusgangsGeschaeftsDokument();
         dokument.setId(1L);
-        given(service.aktualisieren(eq(1L), any())).willReturn(dokument);
+        given(service.aktualisieren(eq(1L), any(), any(), any())).willReturn(dokument);
         given(service.findById(1L)).willReturn(antwort(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 15)));
 
         mvc.perform(put(PFAD).principal(max()).contentType(MediaType.APPLICATION_JSON)
@@ -95,7 +95,7 @@ class AusgangsGeschaeftsDokumentLeistungsdatumApiTest {
 
         ArgumentCaptor<AusgangsGeschaeftsDokumentUpdateDto> dto =
                 ArgumentCaptor.forClass(AusgangsGeschaeftsDokumentUpdateDto.class);
-        verify(service).aktualisieren(eq(1L), dto.capture());
+        verify(service).aktualisieren(eq(1L), dto.capture(), any(), any());
         assertThat(dto.getValue().getLeistungsdatum()).isEqualTo(LocalDate.of(2026, 12, 1));
         assertThat(dto.getValue().getLeistungsdatumBis()).isEqualTo(LocalDate.of(2026, 12, 15));
     }
@@ -112,7 +112,7 @@ class AusgangsGeschaeftsDokumentLeistungsdatumApiTest {
     @Test
     @DisplayName("Ungültiger Zeitraum: 400 mit message")
     void ungueltig() throws Exception {
-        given(service.aktualisieren(eq(1L), any())).willThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST,
+        given(service.aktualisieren(eq(1L), any(), any(), any())).willThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "Bitte auch den Beginn der Arbeiten eintragen."));
         mvc.perform(put(PFAD).principal(max()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"leistungsdatumBis\":\"2026-12-15\"}"))

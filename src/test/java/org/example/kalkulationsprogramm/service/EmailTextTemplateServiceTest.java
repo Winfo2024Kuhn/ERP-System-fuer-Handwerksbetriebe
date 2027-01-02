@@ -102,6 +102,19 @@ class EmailTextTemplateServiceTest {
         assertThat(result.htmlBody()).isEqualTo("<p>Bank: , IBAN: </p>");
     }
 
+    @Test
+    void platzhalterGeltenInJederSchreibweise() {
+        given(firmeninformationService.getFirmeninformation()).willReturn(firma);
+        given(repository.findByDokumentTyp("RECHNUNG")).willReturn(Optional.of(aktiveVorlage(
+                "{{ dokumentnummer }}", "<p>{{ skonto }}</p><p>{{Skonto_Tage}} Tage</p>")));
+
+        EmailService.EmailContent result = service.render("RECHNUNG",
+                Map.of("DOKUMENTNUMMER", "RE-1", "SKONTO", "2 % Skonto", "SKONTO_TAGE", "10"));
+
+        assertThat(result.subject()).isEqualTo("RE-1");
+        assertThat(result.htmlBody()).isEqualTo("<p>2 % Skonto</p><p>10 Tage</p>");
+    }
+
     private static final String BEWERTUNGS_BUTTON =
             "<table data-email-button=\"\" role=\"presentation\"><tbody><tr><td bgcolor=\"#500010\">"
                     + "<a href=\"{{REVIEW_URL}}\">Jetzt Bewertung abgeben</a></td></tr></tbody></table>";

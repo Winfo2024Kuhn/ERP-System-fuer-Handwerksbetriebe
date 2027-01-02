@@ -1,7 +1,12 @@
 package org.example.kalkulationsprogramm.service;
 
+import org.example.kalkulationsprogramm.domain.Skonto;
 import org.example.kalkulationsprogramm.service.leistungsdatum.Leistungszeitraum;
+import org.example.kalkulationsprogramm.service.rechnungpdf.SkontoSatz;
+import org.example.kalkulationsprogramm.service.skonto.SkontoAnlass;
+import org.example.kalkulationsprogramm.service.skonto.SkontoTexte;
 import org.example.kalkulationsprogramm.util.PdfWriterFabrik;
+import org.example.kalkulationsprogramm.util.Platzhalter;
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
@@ -234,10 +239,33 @@ public class RechnungPdfService {
             String bauvorhaben,
             String bezugsdokumentTyp,
             String bezugsdokumentDatum,
-            Integer zahlungszielTage) {
+            Integer zahlungszielTage,
+            Skonto skonto,
+            boolean skontoImText) {
 
         public KopfdatenDto {
             leistung = leistung == null ? Leistungszeitraum.LEER : leistung;
+            skonto = skonto == null ? Skonto.KEINES : skonto;
+        }
+
+        /** Dokument ohne Skonto. */
+        public KopfdatenDto(String rechnungsnummer, LocalDate rechnungsDatum, Leistungszeitraum leistung,
+                            String kundenName, String kundenAdresse, String betreff, String kundennummer,
+                            String dokumentTyp, String bezugsdokument, String projektnummer, String bauvorhaben,
+                            String bezugsdokumentTyp, String bezugsdokumentDatum, Integer zahlungszielTage) {
+            this(rechnungsnummer, rechnungsDatum, leistung, kundenName, kundenAdresse, betreff, kundennummer,
+                    dokumentTyp, bezugsdokument, projektnummer, bauvorhaben, bezugsdokumentTyp, bezugsdokumentDatum,
+                    zahlungszielTage, null, false);
+        }
+
+        /** Rechnung, Teil-, Abschlags- oder Schlussrechnung: fordert Geld und kann Skonto nennen. */
+        public boolean istRechnung() {
+            return skontoAnlass() == SkontoAnlass.RECHNUNG;
+        }
+
+        /** Was dieses Dokument über Skonto sagen kann. */
+        public SkontoAnlass skontoAnlass() {
+            return SkontoAnlass.fuer(dokumentTyp);
         }
 
         /** Zahlungserinnerung oder Mahnung: verweist nur auf eine Rechnung, ist selbst keine. */
@@ -257,6 +285,8 @@ public class RechnungPdfService {
 
     // ======================= FONTS =======================
 
+    private static final Pattern SEITENZAHL =
+            Pattern.compile(Platzhalter.regex("SEITENZAHL"), Pattern.CASE_INSENSITIVE);
     private static final Font FONT_NORMAL = PdfSchriften.brieftext(10, Font.NORMAL, PdfSchriften.TEXTFARBE);
     private static final Font FONT_BOLD = PdfSchriften.brieftext(10, Font.BOLD, PdfSchriften.TEXTFARBE);
     private static final Font FONT_SMALL = PdfSchriften.brieftext(8, Font.NORMAL, PdfSchriften.TEXTFARBE);
@@ -298,6 +328,7 @@ public class RechnungPdfService {
             PdfTemplate totalPages = cb.createTemplate(50, 16);
             BaseFont[] totalPagesBaseFontHolder = new BaseFont[1];
             float[] totalPagesFontSizeHolder = new float[] { 10f };
+            java.util.Map<String, String> skontoTexte = SkontoSatz.platzhalter(data);
 
             // ===== Custom Form-Blöcke rendern (Overlay über Hintergrund) =====
             // Wenn Custom Blocks vorhanden sind (mehr als nur 'table'), nutzen wir diese für das Layout.
@@ -317,7 +348,7 @@ public class RechnungPdfService {
             
             if (hasCustomBlocks) {
                 // Seite 1: Page 1 Blocks rendern
-                renderFormBlocks(cb, data.formBlocks(), 1, totalPages, 595f, 842f, data.kopfdaten(), totalPagesBaseFontHolder, totalPagesFontSizeHolder);
+                renderFormBlocks(cb, data.formBlocks(), 1, totalPages, 595f, 842f, data.kopfdaten(), skontoTexte, totalPagesBaseFontHolder, totalPagesFontSizeHolder);
             } else {
                 renderBriefkopf(cb, data.kopfdaten(), data.layout());
             }
@@ -383,7 +414,7 @@ public class RechnungPdfService {
 
                 // Custom Blocks für Folgeseiten rendern (Page 2+ nutzt Template Page 2)
                 if (hasCustomBlocks) {
-                    renderFormBlocks(cb, data.formBlocks(), pageNum, totalPages, 595f, 842f, data.kopfdaten(), totalPagesBaseFontHolder, totalPagesFontSizeHolder);
+                    renderFormBlocks(cb, data.formBlocks(), pageNum, totalPages, 595f, 842f, data.kopfdaten(), skontoTexte, totalPagesBaseFontHolder, totalPagesFontSizeHolder);
                 } else {
                     renderFolgeSeitenKopf(cb, data.kopfdaten().rechnungsnummer(), pageNum, totalPages, totalPagesBaseFontHolder, totalPagesFontSizeHolder);
                 }
@@ -1798,14 +1829,15 @@ public class RechnungPdfService {
      *   {{PROJEKTNUMMER}}        → Projektnummer
      *   {{BAUVORHABEN}}          → Bauvorhaben-Bezeichnung
      *   {{BETREFF}}              → Betreff des Dokuments
+     *   {{SKONTO}}, {{SKONTO_…}} → Skonto des Dokuments, leer ohne Skonto
      *   {{SEITENZAHL}}           → Wird separat in renderFormBlocks behandelt
      * 
      * @param text         Text mit {{PLATZHALTER}}-Tokens
      * @param kopf         Kopfdaten des Dokuments
-     * @param currentPage  Aktuelle Seitennummer (für zukünftige Seitenzahl-Auflösung)
+     * @param skontoTexte  Werte der Skonto-Platzhalter ({@link SkontoTexte})
      * @return Text mit aufgelösten Platzhaltern
      */
-    private String resolvePlaceholders(String text, KopfdatenDto kopf, int currentPage) {
+    private String resolvePlaceholders(String text, KopfdatenDto kopf, java.util.Map<String, String> skontoTexte) {
         if (text == null || !text.contains("{{")) return text;
 
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("d.M.yyyy");
@@ -1829,12 +1861,9 @@ public class RechnungPdfService {
         placeholders.put("BETREFF",              nullSafe(kopf.betreff()));
         placeholders.put("ZAHLUNGSZIEL_TAGE",    kopf.zahlungszielTage() != null ? String.valueOf(kopf.zahlungszielTage()) : "");
         placeholders.put("ANSPRECHPARTNER",      ""); // Kunden-Ansprechpartner – wird ggf. vom Frontend befüllt
+        placeholders.putAll(skontoTexte);
 
-        String result = text;
-        for (var entry : placeholders.entrySet()) {
-            result = result.replace("{{" + entry.getKey() + "}}", entry.getValue());
-        }
-        return result;
+        return Platzhalter.ersetze(SkontoTexte.ohneLeereAbsaetze(text, skontoTexte), placeholders);
     }
 
     /** Null-sicherer String: null → "" */
@@ -1859,7 +1888,7 @@ public class RechnungPdfService {
      */
     private void renderFormBlocks(PdfContentByte cb, List<FormBlockDto> blocks, int currentPage,
                                   PdfTemplate totalPages, float pageWidthPt, float pageHeightPt,
-                                  KopfdatenDto kopfdaten,
+                                  KopfdatenDto kopfdaten, java.util.Map<String, String> skontoTexte,
                                   BaseFont[] totalPagesBaseFontHolder,
                                   float[] totalPagesFontSizeHolder) {
         if (blocks == null) return;
@@ -1886,7 +1915,7 @@ public class RechnungPdfService {
 
                 // Content holen und Platzhalter auflösen
                 String text = block.content() != null ? block.content() : "";
-                text = resolvePlaceholders(text, kopfdaten, currentPage);
+                text = resolvePlaceholders(text, kopfdaten, skontoTexte);
 
                 log.debug("Block rendern: id={}, type={}, page={}, pos=({},{} {}x{}), rect=({},{},{},{}), content='{}'",
                         block.id(), block.type(), block.page(),
@@ -1903,7 +1932,7 @@ public class RechnungPdfService {
                     renderWatermark(cb, text, rect);
                 } else if ("seitenzahl".equals(block.type())) {
                     renderSeitenzahl(cb, rect, font, currentPage, totalPages, totalPagesBaseFontHolder, totalPagesFontSizeHolder);
-                } else if (text.contains("{{SEITENZAHL}}")) {
+                } else if (SEITENZAHL.matcher(text).find()) {
                     renderTextWithSeitenzahl(cb, text, rect, font, currentPage, totalPages, totalPagesBaseFontHolder, totalPagesFontSizeHolder);
                 } else {
                     renderTextBlock(cb, text, rect, font);
@@ -1920,7 +1949,7 @@ public class RechnungPdfService {
      * Unterstützt fontSize, color (hex) und fontWeight (bold/700).
      */
     private Font parseBlockFont(FormBlockDto block) {
-        boolean istBetreff = block.content() != null && block.content().contains("{{BETREFF}}");
+        boolean istBetreff = Platzhalter.enthaelt(block.content(), java.util.Set.of("BETREFF"));
         if (block.styles() == null || block.styles().isEmpty()) {
             return istBetreff
                     ? PdfSchriften.betreff(PdfSchriften.BETREFF_GROESSE, PdfSchriften.TEXTFARBE)
@@ -1992,7 +2021,7 @@ public class RechnungPdfService {
                                           BaseFont[] totalPagesBaseFontHolder,
                                           float[] totalPagesFontSizeHolder)
             throws DocumentException {
-        String[] parts = text.split("\\{\\{SEITENZAHL\\}\\}", -1);
+        String[] parts = SEITENZAHL.split(text, -1);
         if (parts.length == 2) {
             String normalizedPrefix = parts[0];
             String trimmedPrefix = normalizedPrefix.trim();
@@ -2022,7 +2051,7 @@ public class RechnungPdfService {
 
         Paragraph p = new Paragraph();
         p.setLeading(leading);
-        String fallback = text.replace("{{SEITENZAHL}}", currentPage + " / ");
+        String fallback = SEITENZAHL.matcher(text).replaceAll(currentPage + " / ");
         p.add(new Chunk(fallback, font));
         ct.setAlignment(Element.ALIGN_RIGHT);
         ct.addElement(p);

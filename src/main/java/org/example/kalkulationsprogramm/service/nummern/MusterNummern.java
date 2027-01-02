@@ -77,7 +77,7 @@ class MusterNummern {
     }
 
     private static ResponseStatusException nichtsFrei() {
-        return NummernFehler.meldung("Es ist keine freie Nummer zu finden. Bitte lege unter Einstellungen → Nummern für Belege "
+        return NummernFehler.meldung("Es ist keine freie Nummer zu finden. Bitte lege unter Einstellungen → Nummern & Belege "
                 + "eine höhere nächste Nummer fest.");
     }
 

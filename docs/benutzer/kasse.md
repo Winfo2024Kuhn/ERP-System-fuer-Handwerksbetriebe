@@ -15,7 +15,7 @@ Reicht das Bargeld nicht, sagt das Fenster, wie viel fehlt. Trag dann zuerst ein
 
 ## Geld eingenommen und alles Weitere
 
-- **„Geld eingenommen“:** Die offene Rechnung auswählen, die der Kunde bar bezahlt, oder „Ohne Rechnung“. Bei vielen Rechnungen hilft die Suche nach Kunde, Nummer oder Betrag. Eine ausgewählte Rechnung steht danach als bezahlt in den Offenen Posten.
+- **„Geld eingenommen“:** Die offene Rechnung auswählen, die der Kunde bar bezahlt, oder „Ohne Rechnung“. Bei vielen Rechnungen hilft die Suche nach Kunde, Nummer oder Betrag. Eine ausgewählte Rechnung steht danach als bezahlt in den Offenen Posten. Hat der Kunde weniger gezahlt, gilt der Unterschied als [Skonto oder Nachlass](offene-posten-und-mahnungen.md#barzahlung-über-die-kasse-buchen).
 - **„Weitere“:** Geld von der Bank geholt, Geld zur Bank gebracht, eigenes Geld eingelegt, Geld privat entnommen, Monats-Export (PDF), Kassen-Einstellungen und die Anleitung.
 
 ## Bar-Bons vom Handy prüfen
@@ -26,7 +26,7 @@ Gescannte Bar-Bons zählen erst nach der Prüfung, in der Kasse und in der [Erfo
 
 - Mit den Pfeilen wechselst du den Monat. Die Suche findet Laden, Kunde und Zweck im gezeigten Monat.
 - Ein Klick auf eine Zeile öffnet die Buchung mit Beleg und allen Dateien. Dort kannst du auch später noch ein Foto anhängen, sogar nach dem Monatsabschluss. Löschen lässt sich eine angehängte Datei nicht. Im Paket für den Steuerberater ist sie nicht dabei.
-- **Falsch gebucht:** Solange die Buchung nicht fest ist, „Bearbeiten“ oder „Verwerfen“. Ist sie fest gebucht, „Stornieren“ mit Grund. Eine Gegenbuchung hebt den Betrag auf, das Original bleibt sichtbar. War die Ausgabe einem Projekt oder einer Kostenstelle zugeordnet, fällt diese Zuordnung mit weg.
+- **Falsch gebucht:** Solange die Buchung nicht fest ist, „Bearbeiten“ oder „Verwerfen“. Ist sie fest gebucht, „Stornieren“ mit Grund. Eine Gegenbuchung hebt den Betrag auf, das Original bleibt sichtbar. War die Ausgabe einem Projekt oder einer Kostenstelle zugeordnet, fällt diese Zuordnung mit weg. Gehört die Einnahme zu einer Rechnung, zieht die Rechnung mit: Geänderter Betrag oder geändertes Datum gilt auch dort, nach „Verwerfen“ oder „Stornieren“ ist sie wieder offen. Steht dort inzwischen eine andere Zahlung, bleibt sie nach dem Storno bezahlt, und du bekommst einen Hinweis.
 - **Eingenommenes Bargeld bleibt bar.** Auf Karte oder Bank umstellen geht nicht. War es kein Bargeld, verwirf die Buchung, nach dem Monatsabschluss storniere sie.
 
 ## Kasse zählen

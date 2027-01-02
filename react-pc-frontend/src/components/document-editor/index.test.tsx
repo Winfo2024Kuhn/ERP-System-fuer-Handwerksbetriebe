@@ -282,13 +282,7 @@ function mockFetchNeuesDokument() {
         if (url === '/api/ausgangs-dokumente/42' && init?.method === 'PUT') {
             const veraltetSeitMs = letzterHeartbeatMs == null ? Infinity : Date.now() - letzterHeartbeatMs;
             if (veraltetSeitMs > STALE_AFTER_MS) {
-                return Promise.resolve({
-                    ok: false,
-                    status: 409,
-                    statusText: 'Conflict',
-                    headers: new Headers({ 'content-type': 'text/plain' }),
-                    text: () => Promise.resolve('Dokument wird gerade von einem anderen Benutzer bearbeitet.'),
-                });
+                return Promise.resolve(new Response('Dokument wird gerade von einem anderen Benutzer bearbeitet.', { status: 409, headers: { 'content-type': 'text/plain' } }));
             }
             const gesendet = JSON.parse(init.body as string);
             dokument = { ...dokument, ...gesendet };
@@ -1238,18 +1232,11 @@ describe('DocumentEditor – 409 beim Speichern: zwei verschiedene Ursachen', ()
         const basis = mockFetch();
         fetchMock = vi.fn((url: string, init?: RequestInit) => {
             if (url === '/api/ausgangs-dokumente/1' && init?.method === 'PUT') {
-                return Promise.resolve({
-                    ok: false,
+                return Promise.resolve(Response.json({
                     status: 409,
-                    statusText: 'Conflict',
-                    headers: new Headers({ 'content-type': 'application/json' }),
-                    json: () => Promise.resolve({
-                        status: 409,
-                        message: 'Jemand anders hat diese Daten gerade gespeichert. Deine Änderungen wurden nicht übernommen — bitte neu laden.',
-                        field: null, fields: [], details: null,
-                    }),
-                    text: () => Promise.resolve('{"status":409,"message":"..."}'),
-                });
+                    message: 'Jemand anders hat diese Daten gerade gespeichert. Deine Änderungen wurden nicht übernommen — bitte neu laden.',
+                    field: null, fields: [], details: null,
+                }, { status: 409 }));
             }
             return basis(url, init);
         });
@@ -1270,13 +1257,7 @@ describe('DocumentEditor – 409 beim Speichern: zwei verschiedene Ursachen', ()
         const basis = mockFetch();
         fetchMock = vi.fn((url: string, init?: RequestInit) => {
             if (url === '/api/ausgangs-dokumente/1' && init?.method === 'PUT') {
-                return Promise.resolve({
-                    ok: false,
-                    status: 409,
-                    statusText: 'Conflict',
-                    headers: new Headers({ 'content-type': 'text/plain' }),
-                    text: () => Promise.resolve('Dokument wird gerade von einem anderen Benutzer bearbeitet.'),
-                });
+                return Promise.resolve(new Response('Dokument wird gerade von einem anderen Benutzer bearbeitet.', { status: 409, headers: { 'content-type': 'text/plain' } }));
             }
             return basis(url, init);
         });

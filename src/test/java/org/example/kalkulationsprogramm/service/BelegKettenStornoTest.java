@@ -40,7 +40,7 @@ class BelegKettenStornoTest extends BelegKettenTestBasis {
         ordneDokumentZu(datenZu(falsch).getId(), fuhrpark, 100, null);
         assertThat(summe(fuhrpark, 2026)).isEqualByComparingTo("100.00");
 
-        Long gegenbuchung = abschluss.storniere(falsch, "Falsch erfasst", null, null).getId();
+        Long gegenbuchung = abschluss.storniere(falsch, "Falsch erfasst", null, null).gegenbuchung().getId();
 
         assertThat(summe(fuhrpark, 2026)).isEqualByComparingTo("0");
         assertThat(dokumentRepository.count()).isZero();

@@ -33,7 +33,7 @@ function ErgebnisKasten({ ergebnis }: { ergebnis?: number | null }) {
                 Ergebnis
                 <HintergrundInfo
                     titel="Ergebnis"
-                    hintergrund="Zusammengezählt werden die Ergebnisse aller Projekte des Kunden, auch der laufenden: Nettopreis minus Stunden mal Stundensatz minus Material."
+                    hintergrund="Zusammengezählt werden die Ergebnisse aller Projekte des Kunden, auch der laufenden: Nettopreis minus Stunden mal Stundensatz, Material, Skonto und Nachlässe."
                     wirkung="Der Gesamtumsatz daneben ist brutto, das Ergebnis rechnet netto. In der Erfolgsanalyse zählen nur fertige Projekte mit einer Rechnung im gewählten Zeitraum, deshalb kann die Zahl dort anders sein."
                 />
             </p>

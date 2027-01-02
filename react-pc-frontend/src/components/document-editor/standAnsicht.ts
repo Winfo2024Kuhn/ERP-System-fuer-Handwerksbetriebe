@@ -22,7 +22,7 @@ function eingefrorenePositionen(positionenJson: string): string {
 /**
  * Legt den Inhalt eines Stands über das frisch geladene Dokument, damit der Editor
  * den Stand genau so zeigt, wie er exportiert wurde: Positionen (samt Rabatt),
- * Betreff, Datum, Umsatzsteuer, Leistungsdatum, Zahlungsziel und Rechnungsadresse. Stammdaten (Kunde,
+ * Betreff, Datum, Umsatzsteuer, Leistungsdatum, Zahlungsziel, Skonto und Rechnungsadresse. Stammdaten (Kunde,
  * Projekt, Nummer, Status) bleiben die des Dokuments. Ohne Stand kommt das Dokument
  * unverändert zurück.
  */
@@ -43,6 +43,9 @@ export function ueberlagereDokumentMitStand(
         leistungsdatum: stand.leistungsdatum ?? null,
         leistungsdatumBis: stand.leistungsdatumBis ?? null,
         zahlungszielTage: stand.zahlungszielTage ?? dokument.zahlungszielTage,
+        // Leer im Stand heißt: damals ohne Skonto.
+        skontoProzent: stand.skontoProzent ?? null,
+        skontoTage: stand.skontoTage ?? null,
         // Leer im Stand heißt: damals galt die Adresse aus dem Kundenstamm.
         rechnungsadresseOverride: stand.rechnungsadresseOverride ?? undefined,
         // Dokumente ohne Kunde und Projekt zeigen die gespeicherte Adresse direkt an.

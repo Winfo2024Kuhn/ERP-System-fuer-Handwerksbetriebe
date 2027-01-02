@@ -29,6 +29,8 @@ import org.example.kalkulationsprogramm.repository.ZeitbuchungRepository;
 import org.example.kalkulationsprogramm.service.nummern.TestNummern;
 import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
 import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
+import org.example.kalkulationsprogramm.service.kundenzahlung.TestKundenzahlung;
+import org.example.kalkulationsprogramm.service.skonto.TestSkonto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -65,7 +67,8 @@ class AusgangsGeschaeftsDokumentServiceLeistungsdatumTest {
                 projektDokumentRepository, zeitbuchungRepository, auditService,
                 new ProjektpreisService(dokumentRepository, projektRepository, anfrageRepository,
                         projektDokumentRepository),
-                TestSteuer.ermittlung(Steuerart.REGEL, dokumentRepository));
+                TestSteuer.ermittlung(Steuerart.REGEL, dokumentRepository), TestSkonto.aus(),
+                TestKundenzahlung.gutschriften(projektDokumentRepository, dokumentRepository, new ProjektpreisService(dokumentRepository, projektRepository, anfrageRepository, projektDokumentRepository)));
         lenient().when(dokumentRepository.save(any())).thenAnswer(i -> i.getArgument(0));
     }
 

@@ -14,6 +14,7 @@ import {
 import type { DocBlock } from './types';
 import type { AbschlussZeilen } from './abschluss/abschlussZeilen';
 import type { Leistungszeit } from './leistung/leistungszeit';
+import type { SkontoWerte } from '../../lib/skonto';
 
 /**
  * Bindet den generischen Aenderungsverlauf (`src/lib/aenderungsVerlauf.ts`) an
@@ -34,6 +35,8 @@ export interface DokumentStand {
     /** Eigene Texte bzw. ausgeblendete Zeilen im Abrechnungsstand; {} = automatisch. */
     abschlussZeilen: AbschlussZeilen;
     leistung: Leistungszeit;
+    /** `null` = kein Skonto. */
+    skonto: SkontoWerte | null;
 }
 
 /** Wohin die UI nach einem Rueckgaengig/Wiederholen scrollen bzw. welches Feld sie fokussieren soll. */

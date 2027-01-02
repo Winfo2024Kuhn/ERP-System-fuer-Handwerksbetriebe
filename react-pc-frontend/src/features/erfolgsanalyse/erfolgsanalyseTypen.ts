@@ -23,6 +23,9 @@ export interface MonatsumsatzDto {
      */
     belegausgaben: number;
     belegausgabenVorjahr: number;
+    /** Skonto und Nachlässe der Kunden, netto im Monat der Zahlung. Im Umsatz nicht verrechnet. */
+    kundenabzuege: number;
+    kundenabzuegeVorjahr: number;
     /**
      * Gezahlte Löhne laut Lohnabrechnung (Brutto + Arbeitgeberanteil + BG; BG für Jahre mit Bescheid genau laut Bescheid, nach Löhnen verteilt).
      * `0` ohne Abrechnung, `null`, wenn der Nutzer keine Löhne sehen darf (weder Admin noch Geschäftsführer).
@@ -66,7 +69,7 @@ export interface TopKundeDto {
     /** Rechnungssumme ohne Umsatzsteuer aus Rechnungen fertiger Projekte und Rechnungen ohne Projekt. */
     umsatzNetto: number;
     projektAnzahl: number;
-    /** Summe der Projektergebnisse fertiger Projekte: Auftragspreis netto − Stunden × Stundensatz − Material. */
+    /** Summe der Projektergebnisse fertiger Projekte: Auftragspreis netto − Stunden × Stundensatz − Material − Skonto und Nachlässe. */
     ergebnisNachkalkulation: number;
 }
 

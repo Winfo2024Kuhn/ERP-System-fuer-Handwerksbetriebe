@@ -111,6 +111,8 @@ public class BelegDto {
          * UNVERAENDERT, siehe {@code service/beleg/BelegUebernahme}.
          */
         private String uebernahme;
+        /** Nur in der Antwort auf das Storno: was danach zu prüfen ist, sonst null. */
+        private String hinweis;
         /** Auf welcher Seite der Beleg liegt: KASSE (bar) oder BELEGE. */
         private String seite;
         /** Wohin er nach dem Prüfen gehört bzw. wo er steht, siehe {@code service/beleg/BelegPlatz}. */

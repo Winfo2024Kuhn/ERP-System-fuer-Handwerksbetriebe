@@ -8,11 +8,11 @@ import org.example.kalkulationsprogramm.domain.BelegKategorie;
 import org.example.kalkulationsprogramm.domain.BelegStatus;
 import org.example.kalkulationsprogramm.domain.KassenbuchMonatsabschluss;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
-import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
 import org.example.kalkulationsprogramm.dto.KassenbuchAbschlussDto;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
 import org.example.kalkulationsprogramm.repository.KassenbuchMonatsabschlussRepository;
-import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
+import org.example.kalkulationsprogramm.service.kundenzahlung.Barstorno;
+import org.example.kalkulationsprogramm.service.kundenzahlung.KundenzahlungService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -61,8 +61,7 @@ class KassenbuchAbschlussServiceTest {
     @Mock private KassenbuchMonatsabschlussRepository abschlussRepository;
     @Mock private BelegAuditService auditService;
     @Mock private KasseSaldoService kasseSaldoService;
-    @Mock private ProjektDokumentRepository projektDokumentRepository;
-    @Mock private AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService;
+    @Mock private KundenzahlungService kundenzahlungService;
 
     @Mock private org.example.kalkulationsprogramm.service.beleg.BelegKette belegKette;
 
@@ -267,7 +266,7 @@ class KassenbuchAbschlussServiceTest {
         given(kasseSaldoService.projiziereSaldo(any(), any(), any(), any()))
                 .willReturn(new BigDecimal("500.00"));
 
-        Beleg storno = service.storniere(5L, "Betrag falsch erfasst", maxMustermann, null);
+        Beleg storno = service.storniere(5L, "Betrag falsch erfasst", maxMustermann, null).gegenbuchung();
 
         assertThat(storno.getBelegKategorie()).isEqualTo(BelegKategorie.KASSE_EINNAHME);
         assertThat(storno.getBetragBrutto()).isEqualByComparingTo("44.00");
@@ -296,7 +295,7 @@ class KassenbuchAbschlussServiceTest {
             return b;
         });
 
-        Beleg storno = service.storniere(6L, "Doppelt erfasst", maxMustermann, null);
+        Beleg storno = service.storniere(6L, "Doppelt erfasst", maxMustermann, null).gegenbuchung();
 
         assertThat(storno.getBelegKategorie()).isEqualTo(BelegKategorie.BANK);
         assertThat(storno.getBetragBrutto()).isEqualByComparingTo("-200.00");
@@ -356,7 +355,7 @@ class KassenbuchAbschlussServiceTest {
         original.setGegenpartei("Musterbetrieb GmbH");
         bereiteStornoVor(original);
 
-        Beleg storno = service.storniere(51L, "Doppelt erfasst", maxMustermann, null);
+        Beleg storno = service.storniere(51L, "Doppelt erfasst", maxMustermann, null).gegenbuchung();
 
         assertThat(storno.getQuelle()).isEqualTo(quelle);
         assertThat(storno.getGegenpartei()).isEqualTo("Musterbetrieb GmbH");
@@ -383,7 +382,7 @@ class KassenbuchAbschlussServiceTest {
         original.setBetragFirmaMwst(new BigDecimal("5.70"));
         bereiteStornoVor(original);
 
-        Beleg storno = service.storniere(51L, "Doppelt erfasst", maxMustermann, null);
+        Beleg storno = service.storniere(51L, "Doppelt erfasst", maxMustermann, null).gegenbuchung();
 
         assertThat(storno.getAufteilungsModus()).isEqualTo(BelegAufteilungsModus.TEILWEISE);
         assertThat(storno.getBelegKategorie()).isEqualTo(stornoKategorie);
@@ -407,7 +406,7 @@ class KassenbuchAbschlussServiceTest {
         original.setBetragFirmaBrutto(new BigDecimal("35.70"));
         bereiteStornoVor(original);
 
-        Beleg storno = service.storniere(51L, "Doppelt erfasst", maxMustermann, null);
+        Beleg storno = service.storniere(51L, "Doppelt erfasst", maxMustermann, null).gegenbuchung();
 
         assertThat(storno.getBuchungsbetragBrutto()).isEqualByComparingTo("-35.70");
         assertThat(storno.getBuchungsbetragNetto()).isEqualByComparingTo("-35.70");
@@ -421,18 +420,32 @@ class KassenbuchAbschlussServiceTest {
         Beleg original = beleg(51L, BelegKategorie.KASSE_EINNAHME, "119.00");
         original.setAusgangsrechnungId(61L);
         bereiteStornoVor(original);
-        ProjektGeschaeftsdokument rechnung = bezahlteKundenrechnung();
-        given(projektDokumentRepository.findById(61L)).willReturn(Optional.of(rechnung));
+        given(kundenzahlungService.nimmBarzahlungZurueck(original, maxMustermann, null))
+                .willReturn(new Barstorno(Barstorno.Art.WIEDER_OFFEN, 61L, "RE-1"));
 
-        Beleg storno = service.storniere(51L, "Zahlung falsch erfasst", maxMustermann, null);
+        Beleg storno = service.storniere(51L, "Zahlung falsch erfasst", maxMustermann, null).gegenbuchung();
 
         assertThat(storno.getAusgangsrechnungId()).isEqualTo(61L);
         assertThat(original.getAusgangsrechnungId()).isEqualTo(61L);
-        // Über den gemeinsamen Weg, damit auch das Projekt nicht weiter "Bezahlt" zeigt.
-        verify(ausgangsGeschaeftsDokumentService).setzeOffenenPostenBezahlt(rechnung, false);
         ArgumentCaptor<String> grund = ArgumentCaptor.forClass(String.class);
         verify(auditService).protokolliereStornierung(eq(original), eq(maxMustermann), grund.capture(), isNull());
         assertThat(grund.getValue()).contains("Zahlung falsch erfasst", "Kundenrechnung ID 61", "bezahlt", "nein");
+    }
+
+    @Test
+    @DisplayName("Steht an der Kundenrechnung inzwischen eine andere Zahlung, sagen es Antwort und Verlauf")
+    void stornoBarzahlungMitAndererZahlungStehtImProtokoll() {
+        Beleg original = beleg(51L, BelegKategorie.KASSE_EINNAHME, "119.00");
+        original.setAusgangsrechnungId(61L);
+        bereiteStornoVor(original);
+        given(kundenzahlungService.nimmBarzahlungZurueck(original, maxMustermann, null))
+                .willReturn(new Barstorno(Barstorno.Art.ANDERE_ZAHLUNG, 61L, "RE-1"));
+
+        String hinweis = service.storniere(51L, "Doppelt erfasst", maxMustermann, null).hinweis();
+
+        assertThat(hinweis).isEqualTo("Die Rechnung RE-1 bleibt bezahlt, weil dort eine andere Zahlung steht. "
+                + "Prüf sie in den Offenen Posten.");
+        verify(auditService).protokolliereStornierung(original, maxMustermann, "Doppelt erfasst " + hinweis, null);
     }
 
     @Test
@@ -442,7 +455,7 @@ class KassenbuchAbschlussServiceTest {
         original.setMwstSatz(new BigDecimal("0.19"));
         bereiteStornoVor(original);
 
-        Beleg storno = service.storniere(51L, "Doppelt erfasst", maxMustermann, null);
+        Beleg storno = service.storniere(51L, "Doppelt erfasst", maxMustermann, null).gegenbuchung();
 
         assertThat(storno.getMwstSatz()).isEqualByComparingTo("19");
         assertThat(original.getMwstSatz()).isEqualTo(new BigDecimal("0.19"));
@@ -454,10 +467,10 @@ class KassenbuchAbschlussServiceTest {
         Beleg original = beleg(51L, BelegKategorie.KASSE_EINNAHME, "119.00");
         bereiteStornoVor(original);
 
-        Beleg storno = service.storniere(51L, "Doppelt erfasst", maxMustermann, null);
+        Beleg storno = service.storniere(51L, "Doppelt erfasst", maxMustermann, null).gegenbuchung();
 
         assertThat(storno.getAusgangsrechnungId()).isNull();
-        org.mockito.Mockito.verifyNoInteractions(projektDokumentRepository);
+        org.mockito.Mockito.verifyNoInteractions(kundenzahlungService);
         verify(auditService).protokolliereStornierung(original, maxMustermann, "Doppelt erfasst", null);
     }
 
@@ -470,10 +483,10 @@ class KassenbuchAbschlussServiceTest {
         original.setAusgangsrechnungId(61L);
         bereiteStornoVor(original);
 
-        Beleg storno = service.storniere(51L, "Doppelt erfasst", maxMustermann, null);
+        Beleg storno = service.storniere(51L, "Doppelt erfasst", maxMustermann, null).gegenbuchung();
 
         assertThat(storno.getAusgangsrechnungId()).isEqualTo(61L);
-        org.mockito.Mockito.verifyNoInteractions(projektDokumentRepository);
+        org.mockito.Mockito.verifyNoInteractions(kundenzahlungService);
         verify(auditService).protokolliereStornierung(original, maxMustermann, "Doppelt erfasst", null);
     }
 
@@ -483,25 +496,12 @@ class KassenbuchAbschlussServiceTest {
         Beleg original = beleg(51L, BelegKategorie.KASSE_EINNAHME, "119.00");
         original.setAusgangsrechnungId(61L);
         bereiteStornoVor(original);
-        ProjektGeschaeftsdokument rechnung = bezahlteKundenrechnung();
-        rechnung.setBezahlt(false);
-        given(projektDokumentRepository.findById(61L)).willReturn(Optional.of(rechnung));
+        given(kundenzahlungService.nimmBarzahlungZurueck(original, maxMustermann, null))
+                .willReturn(new Barstorno(Barstorno.Art.UNVERAENDERT, 61L, "RE-1"));
 
         service.storniere(51L, "Doppelt erfasst", maxMustermann, null);
 
-        assertThat(rechnung.isBezahlt()).isFalse();
-        verify(projektDokumentRepository, never()).save(any());
-        org.mockito.Mockito.verifyNoInteractions(ausgangsGeschaeftsDokumentService);
         verify(auditService).protokolliereStornierung(original, maxMustermann, "Doppelt erfasst", null);
-    }
-
-    private static ProjektGeschaeftsdokument bezahlteKundenrechnung() {
-        ProjektGeschaeftsdokument rechnung = new ProjektGeschaeftsdokument();
-        rechnung.setId(61L);
-        rechnung.setDokumentid("R-MUSTER-61");
-        rechnung.setGeschaeftsdokumentart("Rechnung");
-        rechnung.setBezahlt(true);
-        return rechnung;
     }
 
     private void bereiteStornoVor(Beleg original) {

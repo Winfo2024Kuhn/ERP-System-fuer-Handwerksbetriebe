@@ -7,6 +7,7 @@ import java.util.List;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.dto.Projekt.MonatsumsatzDto;
 import org.example.kalkulationsprogramm.dto.Projekt.UmsatzStatistikDto;
+import org.example.kalkulationsprogramm.repository.KundenabzugRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.service.steuer.SteuerartErmittlung;
 import org.example.kalkulationsprogramm.util.MwstSatz;
@@ -28,6 +29,8 @@ import lombok.RequiredArgsConstructor;
  *   <li>Kassenbons und Barausgaben ({@link ErfolgsanalyseBelegausgaben}): geprüfte Belege nach Belegdatum,
  *       die nicht als Lieferantenrechnung im Programm stehen, netto, beim Kleinunternehmer brutto. Steht
  *       eine Ausgabe als Lieferantenrechnung da, zählt sie nur dort, und erst wenn sie bezahlt ist.</li>
+ *   <li>Kundenabzüge netto: Skonto und Nachlässe nach dem Tag des Geldeingangs ({@link KundenabzugRepository}). Sie
+ *       stehen neben dem Umsatz und sind darin nicht verrechnet.</li>
  *   <li>Lohnkosten: tatsächlich gezahlte Löhne aus den Lohnabrechnungen ({@link LohnkostenJahr}),
  *       nur für Admins und Geschäftsführung.</li>
  *   <li>Fehlende Lohnabrechnungen je Mitarbeiter und Monat ({@link FehlendeLohnabrechnungen}),
@@ -45,6 +48,7 @@ public class ErfolgsanalyseMonate {
     private final FehlendeLohnabrechnungenLader fehlendeLohnabrechnungen;
     private final ErfolgsanalyseBelegausgaben erfolgsanalyseBelegausgaben;
     private final SteuerartErmittlung steuerartErmittlung;
+    private final KundenabzugRepository kundenabzuege;
 
     /**
      * Füllt die Monatswerte und – nur mit Lohnrecht – die fehlenden Lohnabrechnungen in die Statistik.
@@ -81,6 +85,8 @@ public class ErfolgsanalyseMonate {
         double[] eingangVorjahr = eingangsrechnungenJeMonat(jahr - 1, brutto);
         double[] belege = erfolgsanalyseBelegausgaben.jeMonat(jahr, brutto);
         double[] belegeVorjahr = erfolgsanalyseBelegausgaben.jeMonat(jahr - 1, brutto);
+        double[] abzuege = kundenabzuegeJeMonat(jahr);
+        double[] abzuegeVorjahr = kundenabzuegeJeMonat(jahr - 1);
         LohnkostenJahr lohn = mitLohn ? erfolgsanalyseLohnkosten.fuerJahr(jahr) : null;
         LohnkostenJahr lohnVorjahr = mitLohn ? erfolgsanalyseLohnkosten.fuerJahr(jahr - 1) : null;
 
@@ -95,6 +101,8 @@ public class ErfolgsanalyseMonate {
             dto.setLieferantenkostenVorjahr(eingangVorjahr[m]);
             dto.setBelegausgaben(belege[m]);
             dto.setBelegausgabenVorjahr(belegeVorjahr[m]);
+            dto.setKundenabzuege(abzuege[m]);
+            dto.setKundenabzuegeVorjahr(abzuegeVorjahr[m]);
             if (lohn != null) {
                 dto.setLohnkosten(lohn.betrag(m));
                 dto.setLohnkostenVorjahr(lohnVorjahr.betrag(m));
@@ -116,6 +124,14 @@ public class ErfolgsanalyseMonate {
                 jeMonat[rechnung.datum().getMonthValue()] += rechnung.netto();
             }
         }
+        return jeMonat;
+    }
+
+    /** Schon je Rechnung netto gespeichert; beim Kleinunternehmer ist das der volle Abzug. */
+    private double[] kundenabzuegeJeMonat(int jahr) {
+        double[] jeMonat = new double[13];
+        kundenabzuege.summeJeMonat(LocalDate.of(jahr, 1, 1), LocalDate.of(jahr, 12, 31))
+                .forEach(zeile -> jeMonat[zeile.monat()] = zeile.netto().doubleValue());
         return jeMonat;
     }
 

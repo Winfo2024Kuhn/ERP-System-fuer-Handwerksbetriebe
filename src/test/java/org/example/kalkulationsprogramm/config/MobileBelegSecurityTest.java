@@ -59,6 +59,7 @@ class MobileBelegSecurityTest {
     @MockitoBean private BelegKette kette;
     @MockitoBean private org.example.kalkulationsprogramm.service.beleg.BarausgabeKosten kosten;
     @MockitoBean private KasseSaldoService kasseSaldo;
+    @MockitoBean private org.example.kalkulationsprogramm.service.beleg.Rechnungszahlung rechnungszahlung;
     @MockitoBean private BelegAuditService audit;
     @MockitoBean private KassenbuchSchreibschutz schreibschutz;
     // Echte Prüfmethoden (Handy-Eigentum, 403); nur Aufrufer und Rechte sind festgelegt.

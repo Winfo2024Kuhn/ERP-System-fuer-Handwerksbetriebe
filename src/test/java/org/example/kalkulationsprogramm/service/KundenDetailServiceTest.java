@@ -101,7 +101,7 @@ class KundenDetailServiceTest {
 
         private ProjektErgebnis ergebnis(String betrag) {
             BigDecimal egal = BigDecimal.ZERO;
-            return new ProjektErgebnis(egal, egal, egal, new BigDecimal(betrag));
+            return new ProjektErgebnis(egal, egal, egal, egal, new BigDecimal(betrag));
         }
 
         @Test

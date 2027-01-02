@@ -1,5 +1,6 @@
 import type { Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
+import { KEIN_SKONTO } from './hilfen/skonto';
 
 /**
  * Ein Angebot, das direkt am Kunden hängt (ohne Projekt und ohne Anfrage), steht in
@@ -38,6 +39,7 @@ const AKTE = {
 test('Dokument ohne Projekt steht in der Kundenakte und öffnet den Dokument-Editor', async ({ page }) => {
     await page.context().route('**/api/**', (route) => {
         const pfad = new URL(route.request().url()).pathname;
+        if (pfad === '/api/firma/skonto') return json(route, KEIN_SKONTO);
         if (pfad === '/api/auth/me') {
             return json(route, {
                 id: 1, username: 'max.admin', displayName: 'Max Mustermann',

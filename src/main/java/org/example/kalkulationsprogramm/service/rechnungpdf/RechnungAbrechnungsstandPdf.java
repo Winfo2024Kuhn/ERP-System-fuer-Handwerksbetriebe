@@ -74,9 +74,15 @@ public final class RechnungAbrechnungsstandPdf {
                 eingabe.steuer().satz());
     }
 
-    /** Haengt „Abrechnungsstand“ und „Zu zahlen“ an die dreispaltige Summentabelle an. */
-    public static void fuelle(PdfPTable sumTable, Eingabe eingabe) {
-        new RechnungAbrechnungsstandPdf(eingabe).fuelle(sumTable);
+    /**
+     * Haengt „Abrechnungsstand“ und „Zu zahlen“ an die dreispaltige Summentabelle an.
+     *
+     * @return gedruckter Zahlbetrag
+     */
+    public static BigDecimal fuelle(PdfPTable sumTable, Eingabe eingabe) {
+        RechnungAbrechnungsstandPdf block = new RechnungAbrechnungsstandPdf(eingabe);
+        block.fuelle(sumTable);
+        return block.rechnung.dieseBrutto();
     }
 
     private void fuelle(PdfPTable sumTable) {

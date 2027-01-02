@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Einstellungen → Nummern für Belege: Muster der Auftrags-, Dokument- und Anfragenummern. Nur für Admins
+ * Einstellungen → Nummern & Belege: Muster der Auftrags-, Dokument- und Anfragenummern. Nur für Admins
  * ({@code /api/settings/**} in der SecurityConfig). Das Protokoll ist nur lesbar.
  */
 @RestController

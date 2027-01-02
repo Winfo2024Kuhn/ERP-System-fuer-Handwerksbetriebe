@@ -8,6 +8,7 @@ import java.util.HexFormat;
 
 import org.example.kalkulationsprogramm.domain.AusgangsDokumentStand;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
+import org.example.kalkulationsprogramm.domain.Skonto;
 import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.service.leistungsdatum.Leistungszeitraum;
 
@@ -17,7 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Der Teil eines Ausgangsdokuments, der einen Stand ausmacht: Betreff, Netto, Umsatzsteuer,
- * Zahlungsziel, Leistungsdatum, abweichende Rechnungsadresse und die Positionen.
+ * Zahlungsziel, Skonto, Leistungsdatum, abweichende Rechnungsadresse und die Positionen.
  *
  * <p>Bewusst ohne Datum (ändert sich beim Versand ohnehin) und ohne {@code htmlInhalt}
  * (wird aus den Positionen erzeugt). Zwei Inhalte mit gleichem {@link #fingerabdruck()} gelten
@@ -25,7 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public record DokumentStandInhalt(String betreff, BigDecimal betragNetto, BigDecimal mwstSatz,
         Steuerart steuerart, Integer zahlungszielTage, String rechnungsadresseOverride, String positionenJson,
-        Leistungszeitraum leistung) {
+        Leistungszeitraum leistung, Skonto skonto) {
 
     private static final ObjectMapper MAPPER = JsonMapper.builderWithJackson2Defaults().build();
     private static final String TRENNER = "\u001f";
@@ -33,13 +34,13 @@ public record DokumentStandInhalt(String betreff, BigDecimal betragNetto, BigDec
     public static DokumentStandInhalt von(AusgangsGeschaeftsDokument d) {
         return new DokumentStandInhalt(d.getBetreff(), d.getBetragNetto(), d.getMwstSatz(), d.getSteuerart(),
                 d.getZahlungszielTage(), d.getRechnungsadresseOverride(), d.getPositionenJson(),
-                Leistungszeitraum.von(d));
+                Leistungszeitraum.von(d), d.skonto());
     }
 
     public static DokumentStandInhalt von(AusgangsDokumentStand s) {
         return new DokumentStandInhalt(s.getBetreff(), s.getBetragNetto(), s.getMwstSatz(), s.getSteuerart(),
                 s.getZahlungszielTage(), s.getRechnungsadresseOverride(), s.getPositionenJson(),
-                Leistungszeitraum.von(s));
+                Leistungszeitraum.von(s), s.skonto());
     }
 
     /**
@@ -47,7 +48,7 @@ public record DokumentStandInhalt(String betreff, BigDecimal betragNetto, BigDec
      * JSON ohne Leerraum-Unterschiede. Leerer Text und {@code null} zählen gleich. Die Steuerart
      * zählt nur mit, wenn sie von der Regelbesteuerung abweicht (Kleinunternehmer, § 13b UStG):
      * Fingerabdrücke von Ständen aus der Zeit vor der Kleinunternehmer-Einstellung bleiben so gültig.
-     * Aus demselben Grund zählt das Leistungsdatum nur, wenn etwas eingetragen ist.
+     * Aus demselben Grund zählen Leistungsdatum und Skonto nur, wenn etwas eingetragen ist.
      */
     public String fingerabdruck() {
         String text = String.join(TRENNER,
@@ -59,6 +60,9 @@ public record DokumentStandInhalt(String betreff, BigDecimal betragNetto, BigDec
         }
         if (!leistung.istLeer()) {
             text += TRENNER + "leistung:" + leistung.von() + "/" + leistung.bis();
+        }
+        if (skonto.istVorhanden()) {
+            text += TRENNER + "skonto:" + zahl(skonto.prozent()) + "/" + skonto.tage();
         }
         try {
             byte[] hash = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));

@@ -43,6 +43,9 @@ class MobileDocumentContractTest {
     @InjectMocks LieferantBildController supplierPictures;
 
     @BeforeEach void mobile() {
+        // Echter Mapper: Die Liste soll zeigen, was das Handy wirklich bekommt.
+        org.springframework.test.util.ReflectionTestUtils.setField(projects, "projektDokumentMapper",
+            new org.example.kalkulationsprogramm.mapper.ProjektDokumentMapper(files, null));
         // Echte Dateisuche: Lieferanten-Dokumente liegen direkt im Upload-Ordner storage.
         org.springframework.test.util.ReflectionTestUtils.setField(supplierDocuments, "dokumentDateiService",
             new LieferantDokumentDateiService(storage.toString(), storage.toString(), storage.toString(), storage.toString(),

@@ -207,7 +207,7 @@ Angebote, Nachtragsangebote, Auftragsbestätigungen und Gutschriften können **n
 
 1. **Original-Dokument**: `storniert = true`, `storniertAm` gesetzt → dauerhaft gesperrt
 2. **Storno-Dokument**: Sofort gebucht und gesperrt → kann nie gelöscht werden
-3. **Offene Posten**: Zugehöriger Eintrag wird als bezahlt markiert
+3. **Offene Posten**: Zugehöriger Eintrag wird als erledigt markiert. Eine schon erfasste Zahlung bleibt stehen, zählt aber in keiner Auswertung mehr
 4. **Kaskade**: Wird eine Abschlagsrechnung storniert, werden nicht stornierte, gebuchte Schlussrechnungen am selben Vorgänger automatisch mitstorniert; ein Schlussrechnungs-Entwurf bleibt stehen. Der Nutzer bekommt zu beidem einen Hinweis (Antwortfeld `hinweise`)
 5. **Projekt-Preis**: Wird automatisch aus verbleibenden Dokumenten neu berechnet
 6. **Anfrage-Betrag**: Wird automatisch aktualisiert (falls das Dokument noch an einer Anfrage hängt)
@@ -237,6 +237,7 @@ Uniqueness-Constraint: `(zeitbuchung_id, version)` − keine doppelten Versionen
 | Aktion | Beschreibung |
 |---|---|
 | `ERSTELLT` | Initiale Erfassung (Stempelung am Handy oder manuelle Anlage) |
+| `ZAHLUNG_ERFASST`, `ZAHLUNG_GEAENDERT`, `ZAHLUNG_ZURUECK` | Zahlung des Kunden erfasst, geändert oder zurückgenommen (Büro, Kasse, Gutschrift nach der Zahlung). Der Grund nennt Betrag, Datum und Abzug, bei Änderungen beide Stände. Die Rechnung ändert sich dadurch nicht | gebuchte Rechnungen |
 | `GEAENDERT` | Nachträgliche Korrektur (z.B. Endzeit angepasst) |
 | `STORNIERT` | Stornierung / Löschung der Buchung |
 
@@ -320,7 +321,7 @@ Jede Zeitbuchung enthält einen `idempotencyKey` (UUID). Vor dem Speichern wird 
 
 ## 7. Fortlaufende Nummerierung
 
-Muster und Zählweise legt der Betrieb selbst fest (Einstellungen → **„Nummern für Belege“**, nur Admins). Ohne Änderung gilt das mitgelieferte Muster.
+Muster und Zählweise legt der Betrieb selbst fest (Einstellungen → **„Nummern & Belege“**, nur Admins). Ohne Änderung gilt das mitgelieferte Muster.
 
 ### 7.1 Mitgeliefertes Muster
 
@@ -497,9 +498,13 @@ Weitere Endpunkte: `GET /api/ausgangs-dokumente/audit/export?von=…&bis=…` (n
 | `STORNIERT` | Stornierung des Originals | Rechnungstypen |
 | `GELOESCHT` | Löschen eines Entwurfs (mit Begründung) | alle Typen |
 | `DIGITAL_ANGENOMMEN` | Digitale Annahme durch den Kunden | Angebot, Nachtragsangebot, Auto-Auftragsbestätigung |
-| `GEAENDERT` | Nachträgliche Korrektur mit Begründung (derzeit nur durch den Admin-Wartungslauf `POST /api/admin/projekte/rabatt-betraege-korrigieren`, der Altbeträge mit Pauschalrabatt nachrechnet – auch bei gebuchten Rechnungen) | betroffene Dokumente |
+| `GEAENDERT` | Nachträgliche Korrektur mit Begründung (Admin-Wartungslauf `POST /api/admin/projekte/rabatt-betraege-korrigieren`, der Altbeträge mit Pauschalrabatt nachrechnet – auch bei gebuchten Rechnungen) oder eine bestätigte Abweichung vom zugesagten Skonto, mit altem und neuem Wert und dem Dokument der Zusage | betroffene Dokumente |
 
-Bearbeitungen von Entwürfen vor der Buchung werden nicht einzeln protokolliert – sie sind noch nicht festgeschrieben. Den Verlauf eines Dokuments zeigt das Aktionsmenü → **„Verlauf anzeigen“** (`GET /api/ausgangs-dokumente/{id}/historie`).
+Zahlungen auf Rechnungen, die nicht im Programm geschrieben wurden (hochgeladen oder nacherfasst), haben kein Dokument für die Hash-Kette. Sie stehen mit denselben Aktionen in der Tabelle `kundenzahlung_protokoll` (V495, ohne Hash-Kette); sie bleibt auch nach dem Löschen der Rechnung stehen.
+
+Die Werte, aus denen der Hash entsteht, sind unverändert: Skonto steht nicht darin, damit alle älteren Einträge prüfbar bleiben. Das Skonto einer gebuchten Rechnung belegen das archivierte PDF und der festgehaltene Stand.
+
+Bearbeitungen von Entwürfen vor der Buchung werden, bis auf die bestätigte Skonto-Abweichung, nicht einzeln protokolliert – sie sind noch nicht festgeschrieben. Den Verlauf eines Dokuments zeigt das Aktionsmenü → **„Verlauf anzeigen“** (`GET /api/ausgangs-dokumente/{id}/historie`).
 
 ---
 

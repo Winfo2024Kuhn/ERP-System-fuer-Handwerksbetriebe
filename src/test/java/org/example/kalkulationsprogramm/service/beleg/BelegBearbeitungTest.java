@@ -45,12 +45,14 @@ class BelegBearbeitungTest {
     @Mock private KassenbuchSchreibschutz schreibschutz;
     @Mock private BelegKette kette;
     @Mock private BelegAbfrage abfrage;
+    @Mock private Rechnungszahlung rechnungszahlung;
     @Mock private BelegMapper mapper;
 
     @InjectMocks private BelegBearbeitung bearbeitung;
 
     @BeforeEach
     void setUp() {
+        lenient().when(rechnungszahlung.gleicheAb(any(), any(), any())).thenReturn("");
         lenient().when(mapper.toDto(any(Beleg.class))).thenReturn(new BelegDto.Response());
     }
 

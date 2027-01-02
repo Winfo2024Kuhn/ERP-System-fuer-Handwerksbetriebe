@@ -104,7 +104,7 @@ public class DokumentNummern {
     static String pruefeLaenge(String nummer) {
         if (nummer.length() > NummernRegelPruefung.MAX_NUMMER) {
             throw NummernFehler.meldung("Die Nummer würde länger als " + NummernRegelPruefung.MAX_NUMMER
-                    + " Zeichen. Bitte kürze die Kundennummer oder das Muster unter Einstellungen → Nummern für Belege.");
+                    + " Zeichen. Bitte kürze die Kundennummer oder das Muster unter Einstellungen → Nummern & Belege.");
         }
         return nummer;
     }

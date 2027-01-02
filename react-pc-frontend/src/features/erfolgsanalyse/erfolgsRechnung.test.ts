@@ -11,6 +11,8 @@ function monatMit(monat: number, werte: Partial<MonatsumsatzDto> = {}): Monatsum
         lieferantenkostenVorjahr: 0,
         belegausgaben: 0,
         belegausgabenVorjahr: 0,
+        kundenabzuege: 0,
+        kundenabzuegeVorjahr: 0,
         lohnkosten: 0,
         lohnkostenVorjahr: 0,
         festeKosten: 0,
@@ -41,6 +43,15 @@ describe('berechneErfolg', () => {
         expect(erfolg.loehne).toBeCloseTo(4_000);
         expect(erfolg.ausgaben).toBeCloseTo(10_000);
         expect(erfolg.bleibtUebrig).toBeCloseTo(10_000);
+    });
+
+    it('zieht Skonto und Nachlässe von „Bleibt übrig“ ab, Umsatz und Ausgaben bleiben', () => {
+        const monate = [
+            monatMit(3, { diesesJahr: 20_000, kundenabzuege: 400, lieferantenkosten: 6_000, lohnkosten: 4_000 }),
+            monatMit(4, { diesesJahr: 1_000, kundenabzuege: 20 }),
+        ];
+        expect(berechneErfolg(monate, null)).toMatchObject({ netto: 21_000, kundenabzuege: 420, ausgaben: 10_000, bleibtUebrig: 10_580 });
+        expect(bleibtUebrigJeMonat(monate)).toEqual([9_600, 980]);
     });
 
     it('summiert übers ganze Jahr, wenn kein Monat gewählt ist', () => {
@@ -80,7 +91,7 @@ describe('berechneErfolg', () => {
     it('liefert ohne Monate lauter Nullen', () => {
         const erfolg = berechneErfolg([], null);
         expect(erfolg).toEqual({
-            netto: 0, einkauf: 0, belegausgaben: 0, loehne: 0, festeKosten: 0, ausgaben: 0, bleibtUebrig: 0,
+            netto: 0, einkauf: 0, belegausgaben: 0, kundenabzuege: 0, loehne: 0, festeKosten: 0, ausgaben: 0, bleibtUebrig: 0,
         });
     });
 });

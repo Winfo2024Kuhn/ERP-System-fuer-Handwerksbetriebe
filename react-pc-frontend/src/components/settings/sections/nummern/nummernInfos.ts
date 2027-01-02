@@ -1,4 +1,4 @@
-/** Texte der Info-Knöpfe im Reiter „Nummern für Belege“. */
+/** Texte der Info-Knöpfe im Reiter „Nummern & Belege“. */
 export const NUMMERN_INFOS = {
     zaehlung: {
         titel: 'So zählt das Programm',

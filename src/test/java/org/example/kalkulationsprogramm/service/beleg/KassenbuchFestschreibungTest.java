@@ -58,6 +58,7 @@ class KassenbuchFestschreibungTest {
     @Mock private BelegPositionRepository belegPositionRepository;
     @Mock private KasseSaldoService kasseSaldoService;
     @Mock private BelegAuditService auditService;
+    @Mock private org.example.kalkulationsprogramm.service.kundenzahlung.KundenzahlungService kundenzahlungen;
     @Mock private KassenbuchSchreibschutz schreibschutz;
 
     private BelegBearbeitung bearbeitung;
@@ -70,7 +71,8 @@ class KassenbuchFestschreibungTest {
         BelegMapper mapper = BelegTestBau.mapper(lieferantDokumentRepository, sachkontoRepository,
                 belegPositionRepository, new BelegVorschlagService(belegRepository, sachkontoRepository));
         bearbeitung = new BelegBearbeitung(belegRepository, lieferantenRepository, sachkontoRepository,
-                belegSplitService, kasseSaldoService, auditService, schreibschutz, kette, null, null, mapper);
+                belegSplitService, kasseSaldoService, auditService, schreibschutz, kette, null,
+                new Rechnungszahlung(kundenzahlungen), null, mapper);
         umbuchung = new BelegUmbuchung(belegRepository, sachkontoRepository, kasseSaldoService, auditService, schreibschutz);
 
         maxMustermann = new Mitarbeiter();

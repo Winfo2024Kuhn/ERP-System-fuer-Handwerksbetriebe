@@ -30,7 +30,7 @@ Im Kopf stehen Bauvorhaben, Anfragenummer, Kunde, Adresse, Anlagedatum, Brutto- 
 
 **Status in der Liste:** „Offen“ oder „Beendet“. Bei älteren Datensätzen mit verknüpftem Projekt erscheint „Projekt erstellt“.
 
-**Anfragenummer (`anfragenummer`):** Mitgeliefert hat eine Anfrage keine eigene Nummer. Als Anfragenummer erscheint dann die Dokumentnummer ihres Angebots (`anfragesnummer`, z. B. `AG-2026/10/00012`); ohne Angebot bleibt sie leer. Legt der Betrieb unter Einstellungen → „Nummern für Belege“ ein Muster für Anfragen fest (z. B. `AN-2026-0001`), bekommt jede **neue** Anfrage beim Anlegen eine eigene Nummer, im Büro und über das Webseiten-Formular. Bestehende Anfragen bleiben ohne.
+**Anfragenummer (`anfragenummer`):** Mitgeliefert hat eine Anfrage keine eigene Nummer. Als Anfragenummer erscheint dann die Dokumentnummer ihres Angebots (`anfragesnummer`, z. B. `AG-2026/10/00012`); ohne Angebot bleibt sie leer. Legt der Betrieb unter Einstellungen → „Nummern & Belege“ ein Muster für Anfragen fest (z. B. `AN-2026-0001`), bekommt jede **neue** Anfrage beim Anlegen eine eigene Nummer, im Büro und über das Webseiten-Formular. Bestehende Anfragen bleiben ohne.
 
 Braucht das Muster die Kundennummer und sie fehlt, meldet das Büro „Bitte zuerst einen Kunden auswählen.“. Das Webseiten-Formular scheitert nie daran: Die Anfrage kommt dann ohne Nummer an.
 

@@ -13,6 +13,8 @@ export interface ConfirmOptions {
     variant?: ConfirmVariant;
     /** Welcher Knopf beim Öffnen den Fokus hat. „abbrechen“ für Rückfragen, bei denen Enter nichts überschreiben soll. */
     standardFokus?: 'bestaetigen' | 'abbrechen';
+    /** Warndreieck statt Papierkorb: für `danger`-Rückfragen, bei denen nichts gelöscht wird. */
+    loeschtNichts?: boolean;
 }
 
 interface ConfirmDialogState extends ConfirmOptions {
@@ -34,6 +36,12 @@ export function useConfirm() {
 }
 
 // --- Styling maps ---
+const GEFAHR_OHNE_LOESCHEN = (
+    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100">
+        <AlertTriangle className="h-6 w-6 text-red-600" />
+    </div>
+);
+
 const iconMap: Record<ConfirmVariant, React.ReactNode> = {
     danger: (
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100">
@@ -145,7 +153,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                             className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-6 animate-in fade-in zoom-in-95 duration-200"
                         >
                             <div className="flex flex-col items-center text-center gap-4">
-                                {iconMap[variant]}
+                                {variant === 'danger' && dialog.loeschtNichts ? GEFAHR_OHNE_LOESCHEN : iconMap[variant]}
 
                                 <div>
                                     {dialog.title && (

@@ -442,7 +442,7 @@ class AusgangsGeschaeftsDokumentControllerTest {
         void aktualisiertDokumentErfolgreich() throws Exception {
             AusgangsGeschaeftsDokument entity = new AusgangsGeschaeftsDokument();
             entity.setId(1L);
-            given(service.aktualisieren(eq(1L), any(AusgangsGeschaeftsDokumentUpdateDto.class))).willReturn(entity);
+            given(service.aktualisieren(eq(1L), any(AusgangsGeschaeftsDokumentUpdateDto.class), any(), any())).willReturn(entity);
             given(service.findById(1L)).willReturn(buildResponseDto(1L, "RE-2026-001"));
 
             AusgangsGeschaeftsDokumentUpdateDto dto = new AusgangsGeschaeftsDokumentUpdateDto();
@@ -473,7 +473,26 @@ class AusgangsGeschaeftsDokumentControllerTest {
                             .content(objectMapper.writeValueAsString(dto)))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.startsWith("Dieses Dokument wurde inzwischen")));
-            verify(service, never()).aktualisieren(anyLong(), any());
+            verify(service, never()).aktualisieren(anyLong(), any(), any(), any());
+        }
+
+        @Test
+        @DisplayName("Weniger Skonto als zugesagt: 409 mit Meldung beim Anlegen und Ändern")
+        void gebrocheneSkontoZusageGibt409MitMeldung() throws Exception {
+            String meldung = "Im Angebot AN-2027-001 sind dem Kunden 2 % Skonto bei Zahlung in 10 Tagen zugesagt.";
+            var konflikt = new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT, meldung);
+            given(service.aktualisieren(anyLong(), any(), any(), any())).willThrow(konflikt);
+            given(service.erstellen(any(AusgangsGeschaeftsDokumentErstellenDto.class), any(), any()))
+                    .willThrow(konflikt);
+
+            mockMvc.perform(put("/api/ausgangs-dokumente/1").principal(testAuth())
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"skontoAktiv\":false}"))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.message").value(meldung));
+            mockMvc.perform(post("/api/ausgangs-dokumente").principal(testAuth())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"typ\":\"RECHNUNG\",\"skontoAktiv\":false}"))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.message").value(meldung));
         }
 
         @Test
@@ -481,7 +500,7 @@ class AusgangsGeschaeftsDokumentControllerTest {
         void vormerkFehlerBrichtSpeichernNichtAb() throws Exception {
             AusgangsGeschaeftsDokument entity = new AusgangsGeschaeftsDokument();
             entity.setId(1L);
-            given(service.aktualisieren(eq(1L), any(AusgangsGeschaeftsDokumentUpdateDto.class))).willReturn(entity);
+            given(service.aktualisieren(eq(1L), any(AusgangsGeschaeftsDokumentUpdateDto.class), any(), any())).willReturn(entity);
             given(service.findById(1L)).willReturn(buildResponseDto(1L, "RE-2026-001"));
             doThrow(new org.springframework.dao.DataIntegrityViolationException("uk"))
                     .when(standService).merkeBearbeitung(1L, 42L);
@@ -511,7 +530,7 @@ class AusgangsGeschaeftsDokumentControllerTest {
         @Test
         @DisplayName("Update eines gebuchten Dokuments gibt 400 zurück")
         void updateGebuchtesDokumentGibt400() throws Exception {
-            given(service.aktualisieren(eq(1L), any(AusgangsGeschaeftsDokumentUpdateDto.class)))
+            given(service.aktualisieren(eq(1L), any(AusgangsGeschaeftsDokumentUpdateDto.class), any(), any()))
                     .willThrow(new RuntimeException("Dokument ist gebucht"));
 
             AusgangsGeschaeftsDokumentUpdateDto dto = new AusgangsGeschaeftsDokumentUpdateDto();
@@ -544,7 +563,7 @@ class AusgangsGeschaeftsDokumentControllerTest {
         void lockPruefungNutztSperrbarerTypAusgang() throws Exception {
             AusgangsGeschaeftsDokument entity = new AusgangsGeschaeftsDokument();
             entity.setId(1L);
-            given(service.aktualisieren(eq(1L), any(AusgangsGeschaeftsDokumentUpdateDto.class))).willReturn(entity);
+            given(service.aktualisieren(eq(1L), any(AusgangsGeschaeftsDokumentUpdateDto.class), any(), any())).willReturn(entity);
             given(service.findById(1L)).willReturn(buildResponseDto(1L, "RE-2026-001"));
 
             AusgangsGeschaeftsDokumentUpdateDto dto = new AusgangsGeschaeftsDokumentUpdateDto();
@@ -574,7 +593,7 @@ class AusgangsGeschaeftsDokumentControllerTest {
         @Test
         @DisplayName("Versionskonflikt beim Speichern gibt 409 mit Handwerker-Meldung zurück")
         void versionskonfliktGibt409() throws Exception {
-            given(service.aktualisieren(eq(1L), any(AusgangsGeschaeftsDokumentUpdateDto.class)))
+            given(service.aktualisieren(eq(1L), any(AusgangsGeschaeftsDokumentUpdateDto.class), any(), any()))
                     .willThrow(new org.springframework.orm.ObjectOptimisticLockingFailureException(
                             AusgangsGeschaeftsDokument.class, 1L));
 
@@ -595,7 +614,7 @@ class AusgangsGeschaeftsDokumentControllerTest {
         @Test
         @DisplayName("Gewöhnlicher Service-Fehler liefert weiterhin 400 (kein Verschlucken des catch)")
         void gewoehnlicherFehlerGibtWeiterhin400() throws Exception {
-            given(service.aktualisieren(eq(1L), any(AusgangsGeschaeftsDokumentUpdateDto.class)))
+            given(service.aktualisieren(eq(1L), any(AusgangsGeschaeftsDokumentUpdateDto.class), any(), any()))
                     .willThrow(new IllegalArgumentException("Betrag muss positiv sein"));
 
             AusgangsGeschaeftsDokumentUpdateDto dto = new AusgangsGeschaeftsDokumentUpdateDto();

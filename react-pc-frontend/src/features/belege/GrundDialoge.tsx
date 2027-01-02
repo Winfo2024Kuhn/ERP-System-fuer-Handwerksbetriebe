@@ -6,23 +6,23 @@ import { Input } from '../../components/ui/input';
 import { useToast } from '../../components/ui/toast';
 import { fehlerText } from '../../lib/apiFehler';
 import { formatEur } from '../../lib/dezimalZahl';
-import { storniereBeleg, verwerfeBeleg } from './belegeApi';
+import { storniereBeleg, verwerfeBeleg, type StornoAntwort } from './belegeApi';
 
-interface GrundProps {
+interface GrundProps<T> {
     titel: string;
     platzhalter: string;
     /** Häufige Gründe zum Anklicken. */
     vorschlaege: string[];
     knopf: string;
     ersatzFehler: string;
-    senden: (grund: string) => Promise<unknown>;
+    senden: (grund: string) => Promise<T>;
     onClose: () => void;
-    onFertig: () => void;
+    onFertig: (antwort: T) => void;
     children: ReactNode;
 }
 
 /** Rückfrage mit Pflicht-Grund: Er steht dauerhaft im Protokoll, sonst wüsste später niemand, warum. */
-function GrundDialog({ titel, platzhalter, vorschlaege, knopf, ersatzFehler, senden, onClose, onFertig, children }: GrundProps) {
+function GrundDialog<T>({ titel, platzhalter, vorschlaege, knopf, ersatzFehler, senden, onClose, onFertig, children }: GrundProps<T>) {
     const toast = useToast();
     const id = useId();
     const [grund, setGrund] = useState('');
@@ -64,7 +64,7 @@ export function VerwerfenDialog({ belegId, name, onClose, onVerworfen }: { beleg
     );
 }
 
-export function StornoDialog({ belegId, name, betrag, onClose, onStorniert }: { belegId: number; name?: string | null; betrag: number | null; onClose: () => void; onStorniert: () => void }) {
+export function StornoDialog({ belegId, name, betrag, onClose, onStorniert }: { belegId: number; name?: string | null; betrag: number | null; onClose: () => void; onStorniert: (antwort: StornoAntwort) => void }) {
     return (
         <GrundDialog titel="Buchung stornieren?" platzhalter="z. B. doppelt eingetragen" knopf="Buchung stornieren" ersatzFehler="Die Buchung konnte nicht storniert werden."
             vorschlaege={['Doppelt eingetragen', 'Falscher Betrag', 'Ist privat']} senden={(grund) => storniereBeleg(belegId, grund)} onClose={onClose} onFertig={onStorniert}>

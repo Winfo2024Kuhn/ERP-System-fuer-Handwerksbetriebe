@@ -10,6 +10,7 @@ import org.example.kalkulationsprogramm.dto.Kunde.KundeDuplikatTrefferDto;
 import org.example.kalkulationsprogramm.dto.Kunde.KundeListItemDto;
 import org.example.kalkulationsprogramm.mapper.KundeMapper;
 import org.example.kalkulationsprogramm.repository.KundeRepository;
+import org.example.kalkulationsprogramm.service.skonto.SkontoVorgaben;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -53,6 +54,7 @@ class KundeControllerTest {
 
     @MockitoBean
     private KundeRepository kundeRepository;
+    @MockitoBean private SkontoVorgaben skontoVorgaben;
 
     @MockitoBean
     private KundeMapper kundeMapper;

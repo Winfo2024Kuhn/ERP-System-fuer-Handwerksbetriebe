@@ -1,6 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
+import { KEIN_SKONTO } from './hilfen/skonto';
 
 /**
  * Issue #264 Punkt 5: Kunde aus dem System bringen (Datenschutz).
@@ -59,6 +60,7 @@ async function stubbeApi(page: Page, loeschbar: boolean): Promise<Mitschrift> {
         const pfad = new URL(route.request().url()).pathname;
         const methode = route.request().method();
 
+        if (pfad === '/api/firma/skonto') return json(route, KEIN_SKONTO);
         if (pfad === '/api/auth/me') {
             return json(route, {
                 id: 1, username: 'max.admin', displayName: 'Max Mustermann',
@@ -106,6 +108,7 @@ async function stubbeAnonymisieren(page: Page): Promise<{ anonymisiert: number }
     await page.route('**/api/**', (route) => {
         const pfad = new URL(route.request().url()).pathname;
         const methode = route.request().method();
+        if (pfad === '/api/firma/skonto') return json(route, KEIN_SKONTO);
         if (pfad === '/api/auth/me') {
             return json(route, {
                 id: 1, username: 'max.admin', displayName: 'Max Mustermann',

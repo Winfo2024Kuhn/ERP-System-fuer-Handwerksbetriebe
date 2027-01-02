@@ -3,9 +3,10 @@ import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
 import { inhalt } from './hilfen/seite';
 import { json } from './hilfen/postfaecher';
+import { KEIN_SKONTO } from './hilfen/skonto';
 
 /**
- * System-Einstellungen › „Nummern für Belege“: Format wählen, Vorschau prüfen,
+ * System-Einstellungen › „Nummern & Belege“: Format wählen, Vorschau prüfen,
  * speichern, Protokoll. Backend gestubbt, nur Dummy-Daten (DSGVO).
  */
 
@@ -58,12 +59,17 @@ async function stubbe(page: Page) {
         ],
         protokoll: [] as Record<string, unknown>[],
         gespeichert: [] as Regel[],
+        skonto: KEIN_SKONTO,
     };
     await page.route('**/api/**', async (route) => {
         const anfrage = route.request();
         const pfad = new URL(anfrage.url()).pathname;
         if (pfad === '/api/auth/me') {
             return json(route, { id: 1, username: 'max.admin', displayName: 'Max Mustermann', active: true, roles: ['ADMIN'], admin: true, requiresInitialSetup: false });
+        }
+        if (pfad === '/api/firma/skonto') {
+            if (anfrage.method() === 'PUT') stand.skonto = anfrage.postDataJSON() as typeof KEIN_SKONTO;
+            return json(route, stand.skonto);
         }
         if (pfad === '/api/settings/nummern') return json(route, { regeln: stand.regeln });
         if (pfad === '/api/settings/nummern/protokoll') {
@@ -152,4 +158,30 @@ test('Eigenes Muster: Bausteine an der Schreibmarke, ungültig sperrt Speichern 
     await main.getByRole('button', { name: '. einfügen' }).click();
     await expect(muster).toHaveValue('{KN}.{JJJJ}/{MM}/{KJ:3}-{NR:4}');
     await expect(speichern).toBeEnabled();
+});
+
+test('Skonto: ab Werk aus, für alle gleich einschalten, auf „Je Kunde“ umstellen', async ({ page }, info) => {
+    const stand = await stubbe(page);
+    await page.goto('/einstellungen#nummern/skonto');
+    const main = inhalt(page);
+    const speichern = main.getByRole('button', { name: 'Speichern' });
+    const wahl = (name: RegExp) => main.getByRole('radio', { name });
+    await expect(wahl(/^Kein Skonto/)).toBeChecked();
+    await expect(main.getByLabel('Skonto in Prozent')).toHaveCount(0);
+    await expect(speichern).toBeDisabled();
+    await designPruefung(page, info, 'skonto-einstellung-aus', { primaerAktion: speichern });
+
+    await wahl(/^Für alle Kunden gleich/).click();
+    await expect(speichern).toBeDisabled();
+    await main.getByLabel('Skonto in Prozent').fill('2');
+    await main.getByLabel('Tage für Skonto').fill('10');
+    await speichern.click();
+    await expect(page.getByText('Skonto gespeichert.')).toBeVisible();
+    expect(stand.skonto).toEqual({ modus: 'FUER_ALLE', prozent: 2, tage: 10 });
+    await expect(main.getByRole('link', { name: /Skonto/ })).toContainText(/Für alle: 2\s% in 10\sTagen/);
+
+    await wahl(/^Je Kunde einstellbar/).click();
+    await expect(main.getByRole('switch', { name: 'Skonto für alle, die nichts Eigenes haben' })).toBeVisible();
+    await expect(speichern).toBeEnabled();
+    await designPruefung(page, info, 'skonto-einstellung-je-kunde', { primaerAktion: speichern });
 });

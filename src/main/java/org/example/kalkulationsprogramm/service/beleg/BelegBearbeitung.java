@@ -38,7 +38,8 @@ import java.util.Set;
  * speichern und Fehlscans verwerfen. Festgeschriebene Belege ändern nur ihre Kontierung
  * ({@link FestgeschriebenerBeleg}), Bargeld kommt nie in einen abgeschlossenen Monat, und die Kasse fällt
  * nie unter den Mindestbestand. Jede echte Änderung steht im Beleg-Verlauf. Das Lieferanten-Dokument in der
- * Bestellkette zieht {@link BelegKette} in derselben Transaktion nach.
+ * Bestellkette zieht {@link BelegKette} in derselben Transaktion nach, die Zahlung an der Kundenrechnung
+ * {@link Rechnungszahlung}.
  */
 @Service
 @RequiredArgsConstructor
@@ -59,6 +60,7 @@ public class BelegBearbeitung {
     private final KassenbuchSchreibschutz schreibschutz;
     private final BelegKette kette;
     private final BarausgabeKosten kosten;
+    private final Rechnungszahlung rechnungszahlung;
     private final BelegAbfrage abfrage;
     private final BelegMapper mapper;
 
@@ -116,6 +118,7 @@ public class BelegBearbeitung {
         LocalDate altesDatum = beleg.getBelegDatum();
         boolean kontoFehlteVorher = Zahlungsregeln.fehltKonto(beleg);
         KettenStand vorher = KettenStand.von(beleg);
+        Rechnungszahlung.Stand zahlungVorher = Rechnungszahlung.Stand.von(beleg);
         BelegAenderungen aenderungen = new BelegAenderungen();
 
         uebernehmeArtUndStatus(beleg, req, validierer, aenderungen);
@@ -142,6 +145,11 @@ public class BelegBearbeitung {
             if (zeile != null) {
                 aenderungen.vermerke(zeile);
             }
+        }
+
+        String zahlung = rechnungszahlung.gleicheAb(beleg, zahlungVorher, validierer);
+        if (!zahlung.isEmpty()) {
+            aenderungen.vermerke(zahlung);
         }
 
         boolean wurdeGeprueft = alterStatus != BelegStatus.VALIDIERT && beleg.getStatus() == BelegStatus.VALIDIERT;
@@ -188,7 +196,8 @@ public class BelegBearbeitung {
 
     /**
      * Verwirft einen Beleg (Schrott, Duplikat, Fehlscan) – nur solange er nicht festgeschrieben ist. Die Datei bleibt
-     * liegen; ein Steuerprüfer darf auch sehen, was aussortiert wurde. Aus der Bestellkette verschwindet er.
+     * liegen; ein Steuerprüfer darf auch sehen, was aussortiert wurde. Aus der Bestellkette verschwindet er,
+     * und eine damit bar bezahlte Kundenrechnung ist wieder offen.
      *
      * @param grund ohne Begründung steht „keine Begründung angegeben“ im Verlauf
      * @return {@code false}, wenn es den Beleg nicht gibt
@@ -219,10 +228,12 @@ public class BelegBearbeitung {
             throw new IllegalArgumentException("Begründung zu lang (max. 500 Zeichen)");
         }
         KettenStand vorher = KettenStand.von(beleg);
+        Rechnungszahlung.Stand zahlungVorher = Rechnungszahlung.Stand.von(beleg);
         beleg.setStatus(BelegStatus.VERWORFEN);
         belegRepository.save(beleg);
         kette.gleicheAb(beleg, vorher, null, new BelegAenderungen());
-        auditService.protokolliereVerwerfen(beleg, bearbeiter, begruendung, null);
+        String zahlung = rechnungszahlung.gleicheAb(beleg, zahlungVorher, bearbeiter);
+        auditService.protokolliereVerwerfen(beleg, bearbeiter, (begruendung + " " + zahlung).trim(), null);
         return true;
     }
 

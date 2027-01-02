@@ -75,6 +75,12 @@ public class EmailTextTemplateController {
             Map.of("token", "{{RECHNUNGSDATUM}}", "label", "Rechnungsdatum"),
             Map.of("token", "{{FAELLIGKEITSDATUM}}", "label", "Fälligkeitsdatum"),
             Map.of("token", "{{BETRAG}}", "label", "Betrag (formatiert)"),
+            Map.of("token", "{{SKONTO}}", "label", "Skonto als ganzer Satz (leer ohne Skonto)"),
+            Map.of("token", "{{SKONTO_PROZENT}}", "label", "Skonto in Prozent"),
+            Map.of("token", "{{SKONTO_TAGE}}", "label", "Skonto: Tage ab Rechnungsdatum"),
+            Map.of("token", "{{SKONTO_DATUM}}", "label", "Skonto bis (nur Rechnungen)"),
+            Map.of("token", "{{SKONTO_BETRAG}}", "label", "Skonto in Euro (nur Rechnungen)"),
+            Map.of("token", "{{SKONTO_ZAHLBETRAG}}", "label", "Betrag mit Skonto (nur Rechnungen)"),
             Map.of("token", "{{BENUTZER}}", "label", "Sachbearbeiter / Benutzer"),
             // Einziger Platzhalter mit fertigem HTML (<a>-Link). Alle anderen Werte maskiert
             // EmailTextTemplateService im Body – neue HTML-Platzhalter dort in HTML_PLATZHALTER eintragen.

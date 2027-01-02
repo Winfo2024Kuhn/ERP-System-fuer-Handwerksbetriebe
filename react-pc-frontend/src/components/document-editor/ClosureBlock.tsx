@@ -48,11 +48,13 @@ interface ClosureBlockProps {
     onBalkenAnzeigenChange?: (anzeigen: boolean) => void;
     /** Eigene Texte bzw. ausgeblendete Zeilen im Abrechnungsstand. */
     abschlussZeilen?: AbschlussZeilen;
+    /** Skontosatz, den das PDF von selbst unter die Summe druckt. */
+    skontoSatz?: string | null;
     /** Nur bei bearbeitbarer Rechnung gesetzt, sonst keine Knoepfe. */
     onAbschlussZeileAendern?: (schluessel: AbschlussZeileSchluessel, neu: AbschlussZeileAnpassung | undefined) => void;
 }
 
-export function ClosureBlock({ summary, steuer, steuerSchalter, dokumentTyp, abschlagBetragNetto, abschlagInfo, bereitsAbgerechnetDurchAndere, abrechnungsPositionen, basisdokumentBetragNetto, globalRabatt, firmenfarbe, differenzHinweis, schliesstAuftragAb, balkenAnzeigen = true, onBalkenAnzeigenChange, abschlussZeilen, onAbschlussZeileAendern }: ClosureBlockProps) {
+export function ClosureBlock({ summary, steuer, steuerSchalter, dokumentTyp, abschlagBetragNetto, abschlagInfo, bereitsAbgerechnetDurchAndere, abrechnungsPositionen, basisdokumentBetragNetto, globalRabatt, firmenfarbe, differenzHinweis, schliesstAuftragAb, balkenAnzeigen = true, onBalkenAnzeigenChange, abschlussZeilen, onAbschlussZeileAendern, skontoSatz }: ClosureBlockProps) {
     // Pauschalrabatt: `summary.gesamtNetto` enthaelt nur die Positions-Rabatte.
     // Der Abschluss muss den Betrag zeigen, der auch berechnet und versendet wird.
     const rabattProzent = normalisiereRabattProzent(globalRabatt);
@@ -189,6 +191,8 @@ export function ClosureBlock({ summary, steuer, steuerSchalter, dokumentTyp, abs
                     onAbschlussZeileAendern={onAbschlussZeileAendern}
                 />
             )}
+
+            {skontoSatz && <p data-testid="skonto-satz" className="px-7 pb-4 text-sm text-slate-800 tabular-nums">{skontoSatz}</p>}
         </div>
     );
 }

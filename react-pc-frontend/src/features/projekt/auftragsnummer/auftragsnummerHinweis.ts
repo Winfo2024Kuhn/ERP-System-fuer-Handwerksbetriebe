@@ -1,5 +1,5 @@
 /**
- * Ohne eigenes Muster (Einstellungen → „Nummern für Belege“) folgen Auftragsnummern der Syntax YYYY/MM/NNNCC:
+ * Ohne eigenes Muster (Einstellungen → „Nummern & Belege“) folgen Auftragsnummern der Syntax YYYY/MM/NNNCC:
  * NNN = Kundennummer innerhalb des Jahres, CC = laufender Auftrag dieses Kunden im Jahr.
  *
  * Diese Datei liegt bewusst neben `AuftragsnummerFeld` statt darin: eine

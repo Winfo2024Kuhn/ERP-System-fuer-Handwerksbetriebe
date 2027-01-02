@@ -27,7 +27,6 @@ import org.example.kalkulationsprogramm.repository.AnfrageRepository;
 import org.example.kalkulationsprogramm.repository.ProduktkategorieRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
-import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
 import org.example.kalkulationsprogramm.service.dateistaende.StaendeVerwaltung;
 import org.example.kalkulationsprogramm.service.BildVorschauService;
 import org.example.kalkulationsprogramm.service.DateiSpeicherService;
@@ -93,8 +92,7 @@ class DateiControllerBildIntegrationTest {
                 mock(AnfrageDokumentRepository.class), mock(AnfrageRepository.class),
                 mock(ProduktkategorieRepository.class),
                 mock(ZugferdExtractorService.class), mock(ProduktkategorieMapper.class),
-                einstellungen, mock(AusgangsGeschaeftsDokumentService.class),
-                mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
+                einstellungen, mock(org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService.class),
                 mock(StaendeVerwaltung.class));
         mockMvc = MockMvcBuilders
                 .standaloneSetup(new DateiController(speicher, new BildVorschauService(), mock(MobileObjectAccessService.class)))

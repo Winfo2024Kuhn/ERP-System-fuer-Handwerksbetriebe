@@ -121,6 +121,13 @@ import { LeistungsdatumPopover } from './leistung/LeistungsdatumPopover';
 import { zeigtLeistungsdatum } from './leistung/leistungFrageRegeln';
 import { LEISTUNGSDATUM_FEHLT, LEISTUNGSDATUM_WAEHLEN, leistungszeitAus, leistungszeitFelder, leistungszeitText, type Leistungszeit } from './leistung/leistungszeit';
 import { useLeistungsdatum } from './leistung/useLeistungsdatum';
+import { SkontoPopover } from './skonto/SkontoPopover';
+import { SkontoHinweise } from './skonto/SkontoHinweise';
+import { SKONTO_TEXTE_LEER, bliebOhneSkontoLeer, skontoTexte } from '../../lib/skontoPlatzhalter';
+import { skontoVorschau } from './skonto/skontoVorschau';
+import { useDokumentSkonto } from './skonto/useDokumentSkonto';
+import { stehtSkontoImText, useSkontoImText } from './skonto/useSkontoImText';
+import { useSkontoZusage } from './skonto/useSkontoZusage';
 import { LivePreviewPanel } from './LivePreviewPanel';
 import { UngespeichertDialog } from './schliessen/UngespeichertDialog';
 import { useOffeneAenderungen } from './schliessen/useOffeneAenderungen';
@@ -140,6 +147,10 @@ import { useDokumentKontext } from './useDokumentKontext';
 import { useDokumentVersand } from './versand/useDokumentVersand';
 import { VersandDialoge } from './versand/VersandDialoge';
 import { formatDatum, heuteIso } from '../../lib/datum';
+import { istSkontoRechnung, type SkontoWerte } from '../../lib/skonto';
+import { ladeSkontoZusage } from '../../lib/skontoApi';
+import { istZusageKonflikt } from '../../lib/skontoZusage';
+import { istSteuerfrei, mitSteuer } from '../../lib/umsatzsteuer';
 import { useToast } from '../ui/toast';
 import { useConfirm } from '../ui/confirm-dialog';
 import { TabSchliessenHinweis, type SchliessAusgang } from '../lock/TabSchliessenHinweis';
@@ -545,6 +556,8 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     // gelesen werden -- der Editor haelt selbst kein Lock mehr, siehe unten.
     const festgeschrieben = !!(dokument?.storniert || dokument?.digitalAngenommen || istGebuchteRechnung);
     const isLocked = !!readOnly || festgeschrieben;
+    const skonto = useDokumentSkonto({ dokumentTyp, kundeId: kontextDaten.kundeId, neu: !dokumentId && !dokument, festgeschrieben });
+    const { skontoRef, setze: setzeSkonto, geaendert: skontoGeaendert } = skonto;
     const currentDokumentTyp = dokument?.typ ?? dokumentTyp;
     const showFinalizationPrompt = invoiceTypes.includes(currentDokumentTyp);
 
@@ -558,7 +571,8 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
         balkenAnzeigen: balkenAnzeigenRef.current,
         abschlussZeilen: abschlussZeilenRef.current,
         leistung: leistungRef.current,
-    }), [kontextDatenRef, abschlussZeilenRef, leistungRef]);
+        skonto: skontoRef.current ?? null,
+    }), [kontextDatenRef, abschlussZeilenRef, leistungRef, skontoRef]);
 
     const schreibeStand = useCallback((werte: Partial<DokumentStand>) => {
         if (werte.blocks !== undefined) setzeBlocks(werte.blocks);
@@ -566,6 +580,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
         if (werte.balkenAnzeigen !== undefined) setzeBalkenAnzeigen(werte.balkenAnzeigen);
         if (werte.abschlussZeilen !== undefined) setzeAbschlussZeilen(werte.abschlussZeilen);
         if (werte.leistung !== undefined) setzeLeistung(werte.leistung);
+        if (werte.skonto !== undefined) setzeSkonto(werte.skonto);
         if (werte.datum !== undefined) {
             datumRef.current = werte.datum;
             setDatum(werte.datum);
@@ -596,7 +611,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
             }
             setzeKontextDaten(naechste);
         }
-    }, [setzeBlocks, setzeGlobalRabatt, setzeBalkenAnzeigen, setzeAbschlussZeilen, setzeLeistung, setzeKontextDaten, kontextDatenRef, adresseUserEditedRef, zahlungszielUserEditedRef]);
+    }, [setzeBlocks, setzeGlobalRabatt, setzeBalkenAnzeigen, setzeAbschlussZeilen, setzeLeistung, setzeSkonto, setzeKontextDaten, kontextDatenRef, adresseUserEditedRef, zahlungszielUserEditedRef]);
 
     const verlauf = useDokumentVerlauf({ leseStand, schreibeStand, gesperrt: isLocked });
 
@@ -635,10 +650,10 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     // `datum` und `leistung` werden ueber ihre Refs gelesen (synchron vor dem
     // Versand gesetzt), bleiben aber in den Deps, damit Vorschau und PDF bei
     // DatePicker-Änderungen neu erzeugt werden.
-    const replacePlaceholders = useCallback((text: string, isPreview: boolean = true, chipsBehalten: boolean = false): string =>
+    const replacePlaceholders = useCallback((text: string, isPreview: boolean = true, chipsBehalten: boolean = false, skontoWerte = SKONTO_TEXTE_LEER): string =>
         loesePlatzhalterAuf(
             text,
-            { kontext: kontextDaten, dokumentTyp, dokumentNummer, datumIso: datumRef.current, betreff, leistung: leistungRef.current },
+            { kontext: kontextDaten, dokumentTyp, dokumentNummer, datumIso: datumRef.current, betreff, leistung: leistungRef.current, skonto: skontoWerte },
             { vorschau: isPreview, chipPlatzhalterBehalten: chipsBehalten },
         ),
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -653,23 +668,6 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     const zahlungszielDatumDisplay = useMemo(
         () => berechneZahlungszielDatum(datum, zahlungszielTage),
         [datum, zahlungszielTage]
-    );
-
-    /**
-     * block.content → Editor-HTML: erst alle uebrigen Platzhalter aufloesen
-     * (geschuetzte bleiben stehen), dann diese in Chips wandeln. Die Reihenfolge ist wichtig:
-     * replacePlaceholders normalisiert Chip-HTML defensiv zurueck zum
-     * Platzhalter — liefe es NACH der Chip-Erzeugung, wuerde es den frisch
-     * erzeugten Chip sofort wieder zerstoeren (Bug: Zahlungsziel stand als
-     * Klartext im Editor statt als Chip).
-     */
-    const prepareEditorContent = useCallback(
-        (text: string) => platzhalterZuChips(replacePlaceholders(text, true, true), {
-            ZAHLUNGSZIEL: zahlungszielDatumDisplay,
-            ZAHLUNGSZIEL_TAGE: String(zahlungszielTage),
-            LEISTUNGSDATUM: leistungszeitText(leistung) || (isLocked ? LEISTUNGSDATUM_FEHLT : LEISTUNGSDATUM_WAEHLEN),
-        }),
-        [replacePlaceholders, zahlungszielDatumDisplay, zahlungszielTage, leistung, isLocked]
     );
 
     /** Editor-HTML → block.content: Chip wieder als Platzhalter serialisieren. */
@@ -741,6 +739,15 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
             ziel: null,
         });
     }, [verlauf, merkeBewusst]);
+
+    const handleSkontoChange = useCallback((neu: SkontoWerte | null) => {
+        verlauf.aendern({ bezeichnung: 'Skonto geändert', berechne: () => ({ skonto: neu }), buendelSchluessel: 'kopf:skonto', ziel: null });
+    }, [verlauf]);
+    const skontoZusage = standAnsicht || !skonto.moeglich ? null : dokument?.skontoZusage ?? null;
+    const zusagePruefung = useSkontoZusage({
+        zusage: skontoZusage, skonto: skonto.skonto, gespeichert: skonto.gespeichert,
+        popoverOffen: chipPopover?.art === 'skonto', schliessePopover: schliesseChipPopover, uebernimm: handleSkontoChange,
+    });
 
     // --- GAEB Import ---
     const handleGaebImportClick = () => {
@@ -865,6 +872,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     datumRef.current = data.datum;
                     const geladeneLeistung = leistungszeitAus(data);
                     setzeLeistung(geladeneLeistung);
+                    skonto.setzeGeladen(data);
                     // Kunde/Projekt/Anfrage und Vorgaenger: abwarten, damit umgewandelte
                     // Standardtexte nicht mit leerem {{BEZUGSDOKUMENTDATUM}} entstehen.
                     await ladeKontextFuerDokument(data);
@@ -1270,6 +1278,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
         const gesendetesZahlungsziel = kontextDatenRef.current.zahlungsziel;
         // Ebenfalls festhalten; `null` geht bewusst mit und loescht den Wert auf dem Server.
         const gesendeteLeistung = leistungRef.current;
+        let gesendetesSkonto = skontoRef.current;
         const zahlungszielUnveraendert = () => kontextDatenRef.current.zahlungsziel === gesendetesZahlungsziel;
         try {
             // CLOSURE-Marker wird NICHT persistiert: er ist ein UI-Konstrukt, der per
@@ -1304,7 +1313,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
 
             if (dokument?.id) {
                 const id = dokument.id;
-                const body = JSON.stringify({
+                const baueBody = () => JSON.stringify({
                     datum: datumRef.current,
                     betreff,
                     betragNetto,
@@ -1312,6 +1321,8 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     positionenJson: positionenData,
                     zahlungszielTage: gesendetesZahlungsziel,
                     ...leistungszeitFelder(gesendeteLeistung),
+                    ...skonto.felder(),
+                    ...zusagePruefung.felder(gesendetesSkonto),
                     wiederherstellungsZaehler: dokument.wiederherstellungsZaehler,
                     // Nur mitschicken wenn User die Adresse bewusst geändert hat.
                     // Ueber das Ref lesen, nicht ueber den State — siehe kontextDatenRef.
@@ -1322,9 +1333,19 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                 const doPut = () => fetch(`/api/ausgangs-dokumente/${id}`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
-                    body,
+                    body: baueBody(),
                 });
-                const res = await doPut();
+                let res = await doPut();
+                // Weniger Skonto als zugesagt: einmal nachfragen und mit der Antwort neu speichern.
+                const ablehnung = res.status === 409 ? await res.clone().json().catch(() => null) : null;
+                if (ablehnung) {
+                    const zugesagt = await ladeSkontoZusage(id).catch(() => null);
+                    if (istZusageKonflikt(ablehnung, gesendetesSkonto ?? null, zugesagt)) {
+                        await zusagePruefung.klaereKonflikt(zugesagt, gesendetesSkonto ?? null);
+                        gesendetesSkonto = skontoRef.current;
+                        res = await doPut();
+                    }
+                }
                 // Frueher wurde hier bei 409 automatisch neu ge-acquired
                 // (tryAcquireLock) -- das gehoert jetzt der Seite, die ueber
                 // useDatensatzLock den Heartbeat durchgehend am Laufen haelt.
@@ -1356,6 +1377,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     const updated = await res.json();
                     setDokument(updated);
                     setDokumentNummer(updated.dokumentNummer);
+                    skonto.merkeGespeichert(gesendetesSkonto, updated);
                     syncDocumentIdInUrl(updated.id);
                     const currentState = baueDokumentSignatur({ blocks: persistedBlocks, datum: datumRef.current, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, leistung: gesendeteLeistung });
                     lastSavedStateRef.current = currentState;
@@ -1376,9 +1398,8 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     notifyDokumentChanged({ projektId, anfrageId, dokumentId: updated.id });
                     return updated;
                 } else {
-                    const errorText = await res.text().catch(() => '');
-                    console.error('Fehler beim Speichern:', res.status, errorText);
-                    toast.error(`Speichern fehlgeschlagen: ${errorText || res.statusText}`);
+                    console.error('Fehler beim Speichern:', res.status);
+                    toast.error(`Speichern fehlgeschlagen: ${await leseServerSatz(res, 'Bitte versuch es noch einmal.')}`);
                 }
             } else {
                 const dto: AusgangsGeschaeftsDokumentErstellen = {
@@ -1390,6 +1411,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     positionenJson: positionenData,
                     zahlungszielTage: gesendetesZahlungsziel,
                     ...leistungszeitFelder(gesendeteLeistung),
+                    ...skonto.felder(),
                     projektId,
                     anfrageId,
                     // Hat der User die Adresse schon vor dem ersten Speichern bearbeitet,
@@ -1420,6 +1442,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     // greift der Guard nicht (Code-Review 6, 2. Durchgang).
                     setDokument(created);
                     setDokumentNummer(created.dokumentNummer);
+                    skonto.merkeGespeichert(gesendetesSkonto, created);
                     syncDocumentIdInUrl(created.id);
                     const currentState = baueDokumentSignatur({ blocks: persistedBlocks, datum: datumRef.current, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, leistung: gesendeteLeistung });
                     lastSavedStateRef.current = currentState;
@@ -1440,9 +1463,8 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     notifyDokumentChanged({ projektId, anfrageId, dokumentId: created.id });
                     return created;
                 } else {
-                    const errorText = await res.text().catch(() => '');
-                    console.error('Fehler beim Erstellen:', res.status, errorText);
-                    toast.error(`Speichern fehlgeschlagen: ${errorText || res.statusText}`);
+                    console.error('Fehler beim Erstellen:', res.status);
+                    toast.error(`Speichern fehlgeschlagen: ${await leseServerSatz(res, 'Bitte versuch es noch einmal.')}`);
                 }
             }
         } catch (err) {
@@ -1488,9 +1510,9 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
         // ein Undo, das die Bloecke exakt auf den gespeicherten Stand
         // zuruecksetzt, das Dirty-Flag loeschen und die geaenderte Adresse
         // bzw. das geaenderte Zahlungsziel ginge beim Schliessen verloren.
-        setHasUnsavedChanges(currentState !== lastSavedStateRef.current || adresseGeaendert || zahlungszielGeaendert);
+        setHasUnsavedChanges(currentState !== lastSavedStateRef.current || adresseGeaendert || zahlungszielGeaendert || skontoGeaendert);
     // `saving`: nach dem Speichern neu vergleichen, sonst gaelte waehrenddessen Getipptes als gespeichert.
-    }, [blocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, leistung, adresseGeaendert, zahlungszielGeaendert, saving]);
+    }, [blocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, leistung, adresseGeaendert, zahlungszielGeaendert, skontoGeaendert, saving]);
 
     // --- Tab schliessen (X-Button-Ablauf, Issue #82) ---
     // Feste Reihenfolge laut Spec: (1) Warnung bei ungespeicherten Aenderungen
@@ -1608,14 +1630,6 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     const stammdaten = useStammdatenSpeichern({
         blocks, isLocked, leistungen, setLeistungen, textbausteine, setTextbausteine, aendern: verlauf.aendern,
     });
-    // Textbausteine in Bauabschnitten nutzen dieselbe Editor-Anbindung wie auf oberster Ebene.
-    const textAnbindung = useMemo(() => ({
-        prepareContent: prepareEditorContent,
-        serializeContent: serializeEditorContent,
-        onChipClick: oeffneChipPopover,
-        onInStammdatenSpeichern: isLocked ? undefined : stammdaten.oeffneTextbaustein,
-    }), [prepareEditorContent, serializeEditorContent, oeffneChipPopover, isLocked, stammdaten.oeffneTextbaustein]);
-
     const einDialogOffenOhneVersand = showUnsavedWarning || showAddTypeDialog || showTextbausteinPicker
         || showLeistungPicker || showStundensatzPicker || showRabattDialog || stammdaten.dialogOffen
         || alternativDialogAnker !== null || pendingLeistungInsert !== null
@@ -2227,6 +2241,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                 styles: b.styles
             }));
             merkeVorlage(layoutBlocks);
+            merkeSkontoVorlage(layoutBlocks);
             return { layoutBlocks, backgroundImage, backgroundImagePage2 };
         } catch (error) {
             console.error('Error fetching template:', error);
@@ -2242,6 +2257,42 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
 
     const { steuer, fehler: steuerFehler, leseSteuer, neuLaden: steuerNeuLaden } =
         useDokumentSteuer({ dokument, istNeu: !dokumentId, dokumentLaedt: loading });
+    const zahlbetrag = berechneZahlbetrag({
+        dokumentTyp, positionenNetto: calculateNetto(blocks), globalRabatt, abschlagBetragNetto, bereitsAbgerechnetDurchAndere,
+    });
+    const mitUmsatzsteuer = (s: NonNullable<typeof steuer>) => mitSteuer(zahlbetrag.netto, istSteuerfrei(s) ? 0 : s.satz);
+    const zahlbetragBrutto = steuer && mitUmsatzsteuer(steuer);
+    const skontoText = useSkontoImText({
+        skonto: skonto.stand, dokumentTyp, datum, brutto: zahlbetragBrutto, blocks, nurLesen: isLocked,
+    });
+    const { merkeVorlage: merkeSkontoVorlage } = skontoText;
+
+    /**
+     * block.content → Editor-HTML: erst alle uebrigen Platzhalter aufloesen
+     * (geschuetzte bleiben stehen), dann diese in Chips wandeln. Die Reihenfolge ist wichtig:
+     * replacePlaceholders normalisiert Chip-HTML defensiv zurueck zum
+     * Platzhalter — liefe es NACH der Chip-Erzeugung, wuerde es den frisch
+     * erzeugten Chip sofort wieder zerstoeren (Bug: Zahlungsziel stand als
+     * Klartext im Editor statt als Chip).
+     */
+    const prepareEditorContent = useCallback(
+        (text: string) => platzhalterZuChips(replacePlaceholders(text, true, true), {
+            ZAHLUNGSZIEL: zahlungszielDatumDisplay,
+            ZAHLUNGSZIEL_TAGE: String(zahlungszielTage),
+            LEISTUNGSDATUM: leistungszeitText(leistung) || (isLocked ? LEISTUNGSDATUM_FEHLT : LEISTUNGSDATUM_WAEHLEN),
+            ...skontoText.chipTexte,
+        }),
+        [replacePlaceholders, zahlungszielDatumDisplay, zahlungszielTage, leistung, isLocked, skontoText.chipTexte]
+    );
+
+    // Textbausteine in Bauabschnitten nutzen dieselbe Editor-Anbindung wie auf oberster Ebene.
+    const textAnbindung = useMemo(() => ({
+        prepareContent: prepareEditorContent,
+        serializeContent: serializeEditorContent,
+        onChipClick: oeffneChipPopover,
+        onInStammdatenSpeichern: isLocked ? undefined : stammdaten.oeffneTextbaustein,
+    }), [prepareEditorContent, serializeEditorContent, oeffneChipPopover, isLocked, stammdaten.oeffneTextbaustein]);
+
     const steuerUmstellen = useSteuerartUmstellen({
         dokument, sichern, ohneSpeichern,
         onUmgestellt: umgestellt => {
@@ -2256,6 +2307,10 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     const standId = standAnsicht?.id ?? null;
     const createPdfRequest = async (isPreview: boolean, withDraftWatermark: boolean = false) => {
         const { layoutBlocks, backgroundImage, backgroundImagePage2 } = await fetchTemplateData(dokumentTyp);
+        const skontoWerte = skontoTexte({
+            werte: skonto.moeglich ? skontoRef.current ?? null : null, dokumentTyp, datumIso: datumRef.current, brutto: mitUmsatzsteuer(leseSteuer()),
+        });
+        const loeseAuf = (text: string) => replacePlaceholders(text, true, false, skontoWerte);
 
         const filledLayoutBlocks: PreviewLayoutBlock[] = layoutBlocks.map(b => {
             const copy = { ...b };
@@ -2286,7 +2341,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     break;
             }
             if (copy.content) {
-                copy.content = replacePlaceholders(copy.content);
+                copy.content = loeseAuf(copy.content);
             }
             return copy;
         });
@@ -2345,16 +2400,16 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
             });
         }
 
-        const contentBlocks = flattenBlocksForPdf(blocks).map(b => ({
+        const contentBlocks = flattenBlocksForPdf(blocks).filter(b => b.type !== 'TEXT' || !bliebOhneSkontoLeer(b.content || '', loeseAuf(b.content || ''))).map(b => ({
             id: b.id,
             type: b.type,
-            content: replacePlaceholders(b.content || ''),
+            content: loeseAuf(b.content || ''),
             pos: b.pos || '',
             title: b.title || '',
             quantity: b.quantity || 0,
             unit: b.unit || 'Stk',
             price: b.price || 0,
-            description: replacePlaceholders(b.description || ''),
+            description: loeseAuf(b.description || ''),
             // TEXT and SERVICE blocks: Always use neutral defaults (10pt, not bold).
             // All formatting (bold, italic, colors) is embedded as inline
             // HTML from TiptapEditor and parsed by the backend HTML parser.
@@ -2385,7 +2440,9 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
             bauvorhaben: kontextDaten.projektBauvorhaben || betreff || '',
             bezugsdokumentTyp: kontextDaten.bezugsdokumentTyp || '',
             bezugsdokumentDatum: kontextDaten.bezugsdokumentDatum || '',
-            zahlungszielTage: kontextDaten.zahlungsziel ?? null
+            zahlungszielTage: kontextDaten.zahlungsziel ?? null,
+            ...skonto.pdfFelder(),
+            skontoImText: stehtSkontoImText(layoutBlocks, blocks),
         };
 
         const schlusstext = '';
@@ -2448,7 +2505,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     // schon im selben Commit.)
     const { schluessel: vorschauInhalt, geaendert: vorschauInhaltGeaendert } = useVorschauMarker(
         {
-            blocks, datum, betreff, dokumentTyp, kontextDaten, dokumentNummer, balkenAnzeigen, abschlussZeilen, leistung,
+            blocks, datum, betreff, dokumentTyp, kontextDaten, dokumentNummer, balkenAnzeigen, abschlussZeilen, leistung, skonto: skonto.skonto,
             globalRabatt, abschlagBetragNetto, abschlagInfo, isLocked, steuerart: steuer?.steuerart, standId,
         },
         () => { if (showPreview && previewUrl) setPreviewStale(true); },
@@ -2580,9 +2637,6 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     }, [showPreview, steuerBekannt]);
 
     // --- Computed values ---
-    const zahlbetrag = berechneZahlbetrag({
-        dokumentTyp, positionenNetto: calculateNetto(blocks), globalRabatt, abschlagBetragNetto, bereitsAbgerechnetDurchAndere,
-    });
     const dokumentTypLabel = AUSGANGS_GESCHAEFTSDOKUMENT_TYPEN.find(t => t.value === dokumentTyp)?.label || dokumentTyp;
 
     // --- Position map & closure summary (computed from blocks) ---
@@ -2700,6 +2754,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                     basisdokumentBetragNetto={basisdokumentBetragNetto}
                     globalRabatt={globalRabatt}
                     firmenfarbe={firmenfarbe}
+                    skontoSatz={skontoText.satz}
                     differenzHinweis={differenzHinweis}
                     schliesstAuftragAb={einfacheRechnungSchliesstAb}
                     abschlussZeilen={abschlussZeilen}
@@ -2735,12 +2790,12 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
         const intervalId = setInterval(() => {
             const persistedBlocks = blocks.filter(b => b.id !== CLOSURE_BLOCK_ID);
             const currentState = baueDokumentSignatur({ blocks: persistedBlocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, leistung });
-            if ((currentState !== lastSavedStateRef.current || adresseGeaendert || zahlungszielGeaendert) && !saving && !speichernWartet() && !speicherKonfliktRef.current) {
+            if ((currentState !== lastSavedStateRef.current || adresseGeaendert || zahlungszielGeaendert || skontoGeaendert) && !saving && !speichernWartet() && !speicherKonfliktRef.current) {
                 handleSave();
             }
         }, 10000);
         return () => clearInterval(intervalId);
-    }, [blocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, leistung, saving, isLocked, versand.laeuft, handleSave, speichernWartet, adresseGeaendert, zahlungszielGeaendert]);
+    }, [blocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, leistung, saving, isLocked, versand.laeuft, handleSave, speichernWartet, adresseGeaendert, zahlungszielGeaendert, skontoGeaendert]);
 
     useSpeichernTaste({ gesperrt: isLocked || saving || versand.laeuft, speichern: handleSave });
     // Die Seite sperrt solange „Fertig“ und das Verlassen.
@@ -2898,6 +2953,12 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                 onUmstellen={steuerart => { void steuerUmstellen.umstellen(steuerart); }}
             />
 
+            <SkontoHinweise
+                verletzteZusage={skonto.stand !== undefined && zusagePruefung.schlechter ? skontoZusage : null}
+                onZusageUebernehmen={isLocked ? undefined : zusagePruefung.uebernimmZusage}
+                textHinweis={skontoText.hinweis}
+            />
+
             {/* ===== Main Split Pane ===== */}
             <div className="flex-1 flex overflow-hidden relative">
                 {/* Editor Area */}
@@ -3035,6 +3096,10 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                 leistung={zeigtLeistungsdatum(dokumentTyp)
                     ? { wert: leistung, onOeffnen: isLocked ? undefined : anker => oeffneChipPopover('leistungsdatum', anker) }
                     : undefined}
+                skonto={skonto.sichtbar
+                    ? { wert: skonto.skonto, onOeffnen: isLocked ? undefined : anker => oeffneChipPopover('skonto', anker) }
+                    : undefined}
+                skontoVorschau={skonto.skonto && istSkontoRechnung(dokumentTyp) ? skontoVorschau(skonto.skonto, datum, zahlbetragBrutto) : null}
             />
 
             {chipPopover?.art === 'zahlungsziel' && !isLocked && !versand.laeuft && (
@@ -3053,6 +3118,12 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
             )}
             {chipPopover?.art === 'leistungsdatum' && !isLocked && !versand.laeuft && (
                 <LeistungsdatumPopover anker={chipPopover.anker} leistung={leistung} onAendern={handleLeistungChange} onSchliessen={schliesseChipPopover} />
+            )}
+            {chipPopover?.art === 'skonto' && skonto.moeglich && !isLocked && !versand.laeuft && (
+                <SkontoPopover
+                    anker={chipPopover.anker} dokumentTyp={dokumentTyp} skonto={skonto.skonto} vorschlag={skontoZusage ?? skonto.vorschlag} zusage={skontoZusage} ausgeschaltet={skonto.modus === 'AUS'}
+                    rechnungsdatum={datum} brutto={zahlbetragBrutto} onAendern={zusagePruefung.aendere} onSchliessen={schliesseChipPopover}
+                />
             )}
 
             {/* Modals */}

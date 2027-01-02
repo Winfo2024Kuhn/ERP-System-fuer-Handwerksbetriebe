@@ -198,7 +198,8 @@ public class AusgangsGeschaeftsDokumentController {
     public ResponseEntity<?> update(
             @PathVariable Long id,
             @RequestBody AusgangsGeschaeftsDokumentUpdateDto dto,
-            Authentication authentication) {
+            Authentication authentication,
+            jakarta.servlet.http.HttpServletRequest request) {
         FrontendUserPrincipal principal = FrontendUserPrincipal.aus(authentication);
         if (principal == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
@@ -211,7 +212,8 @@ public class AusgangsGeschaeftsDokumentController {
         // es nicht überschreiben (409 als JSON über den RestExceptionHandler).
         zaehlerPruefung.pruefe(id, dto.getWiederherstellungsZaehler());
         try {
-            AusgangsGeschaeftsDokument updated = service.aktualisieren(id, dto);
+            AusgangsGeschaeftsDokument updated = service.aktualisieren(id, dto, principal.getId(),
+                    hilfe.clientIp(request));
             bearbeitungVormerken(id, principal.getId());
             return ResponseEntity.ok(service.findById(updated.getId()));
         } catch (ObjectOptimisticLockingFailureException e) {

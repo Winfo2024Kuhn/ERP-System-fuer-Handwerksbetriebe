@@ -6,8 +6,8 @@ export const STATISTIKEN = {
         { kategorie: '', letztesJahr: 3, diesesJahr: 7 },
     ],
     monatsUmsaetze: [
-        { monat: 2, letztesJahr: 9_000, diesesJahr: 12_500, lieferantenkosten: 3_000, lieferantenkostenVorjahr: 2_000, belegausgaben: 80, belegausgabenVorjahr: 60, lohnkosten: 4_000, lohnkostenVorjahr: 3_500, festeKosten: null, festeKostenVorjahr: null },
-        { monat: 1, letztesJahr: 8_000, diesesJahr: 10_000, lieferantenkosten: 2_000, lieferantenkostenVorjahr: 1_500, belegausgaben: 120, belegausgabenVorjahr: 0, lohnkosten: 3_000, lohnkostenVorjahr: 2_500, festeKosten: null, festeKostenVorjahr: null },
+        { monat: 2, letztesJahr: 9_000, diesesJahr: 12_500, lieferantenkosten: 3_000, lieferantenkostenVorjahr: 2_000, belegausgaben: 80, belegausgabenVorjahr: 60, kundenabzuege: 0, kundenabzuegeVorjahr: 0, lohnkosten: 4_000, lohnkostenVorjahr: 3_500, festeKosten: null, festeKostenVorjahr: null },
+        { monat: 1, letztesJahr: 8_000, diesesJahr: 10_000, lieferantenkosten: 2_000, lieferantenkostenVorjahr: 1_500, belegausgaben: 120, belegausgabenVorjahr: 0, kundenabzuege: 0, kundenabzuegeVorjahr: 0, lohnkosten: 3_000, lohnkostenVorjahr: 2_500, festeKosten: null, festeKostenVorjahr: null },
     ],
     konversion: { jahr: 2026, anfragenGesamt: 40, anfragenZuProjekt: 25, conversionRate: 62.54 },
     ortHeatmap: Array.from({ length: 11 }, (_, i) => ({

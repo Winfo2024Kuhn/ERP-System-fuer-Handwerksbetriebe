@@ -5,7 +5,7 @@ import { ErfolgsKennzahlen } from './ErfolgsKennzahlen';
 import type { ErfolgsSumme } from './erfolgsRechnung';
 
 const admin: ErfolgsSumme = {
-    netto: 20_000, einkauf: 6_000, belegausgaben: 500, loehne: 4_000, festeKosten: 1_000, ausgaben: 11_500, bleibtUebrig: 8_500,
+    netto: 20_000, einkauf: 6_000, belegausgaben: 500, kundenabzuege: 0, loehne: 4_000, festeKosten: 1_000, ausgaben: 11_500, bleibtUebrig: 8_500,
 };
 
 const karte = (name: string) => screen.getByRole('group', { name });
@@ -33,6 +33,19 @@ describe('ErfolgsKennzahlen', () => {
         expect(karte('Ausgaben')).toHaveTextContent('11.500,00 €');
         expect(screen.queryByText(/Material|Arbeit|Gemeinkosten/)).toBeNull();
         expect(screen.queryByRole('status')).toBeNull();
+    });
+
+    it('zeigt „Skonto & Nachlässe“ nur, wenn Kunden etwas abgezogen haben, und erklärt es', async () => {
+        const { rerender } = render(<ErfolgsKennzahlen erfolg={admin} laedt={false} />);
+        expect(screen.queryByRole('group', { name: 'Skonto & Nachlässe' })).toBeNull();
+
+        rerender(<ErfolgsKennzahlen erfolg={{ ...admin, kundenabzuege: 400, bleibtUebrig: 8_100 }} laedt={false} />);
+        expect(karte('Skonto & Nachlässe')).toHaveTextContent(/400,00\s€.*Von Kunden abgezogen/);
+        expect(karte('Bleibt übrig')).toHaveTextContent('Umsatz minus Abzüge und Ausgaben, vor Steuern');
+        await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: Skonto & Nachlässe' }));
+        const info = await screen.findByRole('dialog', { name: 'Skonto & Nachlässe' });
+        expect(info).toHaveTextContent('Hier steht netto, was Kunden bei der Zahlung abgezogen haben: Skonto und Beträge, die du erlassen hast.');
+        expect(info).toHaveTextContent('Der Umsatz bleibt so hoch wie berechnet, der Abzug mindert „Bleibt übrig“ in dem Monat, in dem der Kunde gezahlt hat.');
     });
 
     it('erklärt „Bleibt übrig“ und Löhne per Info-Knopf', async () => {

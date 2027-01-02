@@ -38,6 +38,8 @@ export function MahnungZeile({ mahnung, onVorschau, drucken }: {
             <td className="px-2 py-3 2xl:px-3 text-sm text-slate-600 whitespace-nowrap"><Versandt mahnung={mahnung} ungedruckt={ungedruckt} /></td>
             <td className="px-2 py-3 2xl:px-3 text-sm text-slate-600 whitespace-nowrap">{formatDate(mahnung.faelligkeitsdatum)}</td>
             <td className={`px-2 py-3 2xl:px-3 text-sm ${faellig.className}`} title={faellig.label}>{tageText(faellig.diffTage)}</td>
+            {/* Skonto gibt es nur für die Rechnung selbst. */}
+            <td />
             <td className="px-2 py-3 2xl:px-3 text-right text-sm font-semibold text-slate-900 whitespace-nowrap">
                 {mahnung.rechnungsbetrag != null ? `${formatEuro(mahnung.rechnungsbetrag)} €` : '–'}
             </td>

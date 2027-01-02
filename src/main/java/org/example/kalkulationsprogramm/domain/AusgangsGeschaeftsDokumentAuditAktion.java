@@ -23,5 +23,14 @@ public enum AusgangsGeschaeftsDokumentAuditAktion {
     GELOESCHT,
 
     /** Digitale Annahme durch den Kunden */
-    DIGITAL_ANGENOMMEN
+    DIGITAL_ANGENOMMEN,
+
+    /** Zahlung des Kunden zu dieser Rechnung (Betrag, Datum und Abzug im Grund); höchstens 20 Zeichen je Name */
+    ZAHLUNG_ERFASST,
+
+    /** Zahlung berichtigt oder Abzug nach einer Gutschrift neu berechnet */
+    ZAHLUNG_GEAENDERT,
+
+    /** Zahlung zurückgenommen */
+    ZAHLUNG_ZURUECK
 }

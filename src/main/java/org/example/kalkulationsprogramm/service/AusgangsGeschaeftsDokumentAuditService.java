@@ -23,7 +23,7 @@ import java.util.stream.Collectors;
 /**
  * GoBD-konforme Audit-Protokollierung für AusgangsGeschaeftsDokumente.
  *
- * <p>Zentrale Stelle für: Erstellen, Ändern, Buchen, Versenden, Stornieren, Löschen.
+ * <p>Zentrale Stelle für: Erstellen, Ändern, Buchen, Versenden, Stornieren, Löschen, Zahlungen.
  * Bei Löschung und Änderung ist eine Begründung Pflicht.</p>
  *
  * <p>Jeder Eintrag wird in eine fortlaufende Hash-Kette eingehängt — siehe
@@ -96,6 +96,17 @@ public class AusgangsGeschaeftsDokumentAuditService {
     public void protokolliereDigitaleAnnahme(AusgangsGeschaeftsDokument dokument, String ipAdresse, String nachweis) {
         String grund = nachweis == null || nachweis.isBlank() ? "Digitale Annahme durch Kunden" : nachweis;
         save(dokument, AusgangsGeschaeftsDokumentAuditAktion.DIGITAL_ANGENOMMEN, null, grund, ipAdresse);
+    }
+
+    /**
+     * Protokolliert Zahlung, Änderung oder Rücknahme. Die Rechnung selbst ändert sich dadurch nicht.
+     *
+     * @param grund Betrag, Datum und Abzug, bei Änderungen auch der Stand vorher
+     */
+    @Transactional
+    public void protokolliereZahlung(AusgangsGeschaeftsDokument dokument, AusgangsGeschaeftsDokumentAuditAktion aktion,
+                                     FrontendUserProfile bearbeiter, String grund, String ipAdresse) {
+        save(dokument, aktion, bearbeiter, grund, ipAdresse);
     }
 
     @Transactional(readOnly = true)

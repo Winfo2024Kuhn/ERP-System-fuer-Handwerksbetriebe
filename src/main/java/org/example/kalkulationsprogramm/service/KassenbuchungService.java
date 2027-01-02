@@ -20,6 +20,7 @@ import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.KasseEinstellungRepository;
 import org.example.kalkulationsprogramm.service.beleg.BarausgabeKosten;
 import org.example.kalkulationsprogramm.util.MwstSatz;
+import org.example.kalkulationsprogramm.service.kundenzahlung.KundenzahlungService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -60,7 +61,7 @@ public class KassenbuchungService {
     private final BelegAuditService auditService;
     private final BelegPdfService belegPdfService;
     private final KasseEinstellungRepository kasseEinstellungRepository;
-    private final AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService;
+    private final KundenzahlungService kundenzahlungService;
     private final BarausgabeKosten barausgabeKosten;
 
     @Value("${upload.path:uploads}")
@@ -180,7 +181,7 @@ public class KassenbuchungService {
             }
             Beleg gespeichert = belegRepository.save(beleg);
             if (rechnung != null) {
-                ausgangsGeschaeftsDokumentService.setzeOffenenPostenBezahlt(rechnung, true);
+                kundenzahlungService.bucheBar(rechnung, gespeichert, ersteller);
             }
             auditService.protokolliereErfassung(gespeichert, ersteller, null);
             if (kosten != null) {

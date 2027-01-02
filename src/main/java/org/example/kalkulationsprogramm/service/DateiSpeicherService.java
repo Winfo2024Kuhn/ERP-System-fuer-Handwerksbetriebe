@@ -71,7 +71,6 @@ public class DateiSpeicherService {
     private final String networkDriveLetter;
     private final SystemSettingsService systemSettingsService;
     /** Leitet Auftragspreis und Bezahlt-Status aus den Dokumenten ab. */
-    private final AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService;
     private final ProjektpreisService projektpreisService;
     private final StaendeVerwaltung staendeVerwaltung;
     /** Cache der Datei-Ordner-Auflösung; invalidiert sich, wenn der Einstellungs-String wechselt. */
@@ -100,11 +99,9 @@ public class DateiSpeicherService {
             ZugferdExtractorService zugferdExtractorService,
             ProduktkategorieMapper produktkategorieMapper,
             SystemSettingsService systemSettingsService,
-            AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService,
             ProjektpreisService projektpreisService,
             StaendeVerwaltung staendeVerwaltung) {
         this.staendeVerwaltung = staendeVerwaltung;
-        this.ausgangsGeschaeftsDokumentService = ausgangsGeschaeftsDokumentService;
         this.projektpreisService = projektpreisService;
         this.dokumentRepository = projektDokumentRepository;
         this.projektRepository = projektRepository;
@@ -564,32 +561,6 @@ public class DateiSpeicherService {
     public ProjektDokument holeDokument(Long dokumentID) {
         return this.dokumentRepository.findById(dokumentID)
                 .orElseThrow(() -> new RuntimeException("Projektdokument konnte nicht gefunden werden!"));
-    }
-
-    /**
-     * Setzt den Bezahlt-Haken eines offenen Postens. Fehler gehen als
-     * {@link ResponseStatusException} mit deutscher Meldung an den Client (404 / 400);
-     * ein Versionskonflikt am Projekt läuft unverändert zum RestExceptionHandler (409).
-     */
-    @Transactional
-    public void setzeGeschaeftsdokumentBezahlt(Long dokumentID, boolean bezahlt) {
-        ProjektDokument dokument = dokumentRepository.findById(dokumentID)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "Diese Rechnung gibt es nicht mehr. Vielleicht wurde sie inzwischen gelöscht."));
-        if (!(dokument instanceof ProjektGeschaeftsdokument geschaeftsdokument)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Dieses Dokument ist keine Rechnung und kann nicht als bezahlt markiert werden.");
-        }
-        // Stornierte Rechnungen gelten als erledigt; wieder öffnen würde sie erneut mahnen.
-        if (!bezahlt && geschaeftsdokument.getDokumentid() != null
-                && dokumentRepository.istStorniert(geschaeftsdokument.getDokumentid())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Diese Rechnung wurde storniert und bleibt deshalb erledigt.");
-        }
-        // Ob das Projekt damit bezahlt und beendet ist, entscheidet allein die
-        // zentrale Regel in AusgangsGeschaeftsDokumentService – sonst laufen zwei
-        // Regeln auseinander und das Projekt springt zwischen offen und beendet.
-        ausgangsGeschaeftsDokumentService.setzeOffenenPostenBezahlt(geschaeftsdokument, bezahlt);
     }
 
     @Transactional

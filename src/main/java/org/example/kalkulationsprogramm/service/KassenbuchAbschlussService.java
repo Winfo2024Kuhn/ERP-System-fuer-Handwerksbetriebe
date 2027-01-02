@@ -9,12 +9,12 @@ import org.example.kalkulationsprogramm.domain.BelegKiAnalyseStatus;
 import org.example.kalkulationsprogramm.domain.BelegStatus;
 import org.example.kalkulationsprogramm.domain.KassenbuchMonatsabschluss;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
-import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
 import org.example.kalkulationsprogramm.dto.KassenbuchAbschlussDto;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
 import org.example.kalkulationsprogramm.repository.KassenbuchMonatsabschlussRepository;
-import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.util.MwstSatz;
+import org.example.kalkulationsprogramm.service.kundenzahlung.Barstorno;
+import org.example.kalkulationsprogramm.service.kundenzahlung.KundenzahlungService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -63,8 +63,7 @@ public class KassenbuchAbschlussService {
     private final KassenbuchMonatsabschlussRepository abschlussRepository;
     private final BelegAuditService auditService;
     private final KasseSaldoService kasseSaldoService;
-    private final ProjektDokumentRepository projektDokumentRepository;
-    private final AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService;
+    private final KundenzahlungService kundenzahlungService;
     private final BelegKette belegKette;
 
     // ===================== Vorschau =====================
@@ -238,7 +237,7 @@ public class KassenbuchAbschlussService {
      * schon genehmigt, wird nichts storniert (409).</p>
      */
     @Transactional
-    public Beleg storniere(Long belegId, String grund, Mitarbeiter bearbeiter, String ipAdresse) {
+    public Stornobuchung storniere(Long belegId, String grund, Mitarbeiter bearbeiter, String ipAdresse) {
         if (grund == null || grund.isBlank()) {
             throw new IllegalArgumentException("Bitte kurz angeben, warum storniert wird");
         }
@@ -330,13 +329,11 @@ public class KassenbuchAbschlussService {
         belegRepository.save(original);
 
         String auditGrund = ausDerKette == null ? grund : grund + " " + ausDerKette;
+        String hinweis = null;
         if (originalKategorie == BelegKategorie.KASSE_EINNAHME && original.getAusgangsrechnungId() != null) {
-            var dokument = projektDokumentRepository.findById(original.getAusgangsrechnungId()).orElse(null);
-            if (dokument instanceof ProjektGeschaeftsdokument rechnung && rechnung.isBezahlt()) {
-                ausgangsGeschaeftsDokumentService.setzeOffenenPostenBezahlt(rechnung, false);
-                auditGrund += " Kundenrechnung ID " + rechnung.getId()
-                        + ": bezahlt von ja auf nein zurückgesetzt (Barzahlung storniert).";
-            }
+            Barstorno zahlung = kundenzahlungService.nimmBarzahlungZurueck(original, bearbeiter, ipAdresse);
+            auditGrund = (auditGrund + " " + zahlung.verlauf()).trim();
+            hinweis = zahlung.hinweis();
         }
 
         auditService.protokolliereStornoErfassung(storno, bearbeiter,
@@ -345,7 +342,7 @@ public class KassenbuchAbschlussService {
 
         log.info("Beleg {} (Nr. {}) storniert durch Gegenbuchung {} -- {}",
                 original.getId(), original.getLaufendeNummer(), storno.getId(), grund);
-        return storno;
+        return new Stornobuchung(storno, hinweis);
     }
 
     // ===================== Hilfen =====================

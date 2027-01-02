@@ -1,5 +1,6 @@
 package org.example.kalkulationsprogramm.dto.Kunde;
 
+import java.math.BigDecimal;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -63,6 +64,14 @@ public class KundeCreateRequestDto {
     @Min(value = 1, message = "Das Zahlungsziel muss mindestens 1 Tag sein.")
     @Max(value = 365, message = "Das Zahlungsziel darf höchstens 365 Tage sein.")
     private Integer zahlungsziel;
+
+    /**
+     * STANDARD, EIGENES oder KEIN; leer = bisheriger Stand bleibt. Prüfung und Sperre in
+     * {@code SkontoVorgaben#uebernimmAmKunden}.
+     */
+    private String skontoRegel;
+    private BigDecimal skontoProzent;
+    private Integer skontoTage;
 
     private List<@Email(message = "Ungültige E-Mail-Adresse.") @Size(max = 255, message = "E-Mail ist zu lang.") String> kundenEmails;
 

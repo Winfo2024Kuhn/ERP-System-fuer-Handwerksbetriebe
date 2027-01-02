@@ -32,7 +32,7 @@ import org.springframework.web.server.ResponseStatusException;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Einstellungen → Nummern für Belege: Regeln lesen und speichern, Vorschau, Änderungsprotokoll. Eine
+ * Einstellungen → Nummern & Belege: Regeln lesen und speichern, Vorschau, Änderungsprotokoll. Eine
  * Änderung gilt nur für neue Nummern; vergebene werden nie umgeschrieben.
  */
 @Service

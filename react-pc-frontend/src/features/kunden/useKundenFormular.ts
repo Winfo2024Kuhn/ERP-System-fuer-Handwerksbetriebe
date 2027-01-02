@@ -8,6 +8,7 @@ import type { KundeDetail } from '../../types';
 import { anredeNachArtwechsel } from './kundenArt';
 import { pruefeGeburtstag } from './kundenGeburtstag';
 import { kundenSpeichernFehler } from './kundenSpeichernFehler';
+import { useKundenSkonto } from './skonto/useKundenSkonto';
 import { useKundenEmailZeilen } from './useKundenEmailZeilen';
 
 function ladeNaechsteKundennummer(): Promise<string> {
@@ -33,6 +34,7 @@ export function useKundenFormular({ kunde, isCreating, onSave }: Optionen) {
     const [formData, setFormData] = useState<KundeDetail>(kunde);
     // Als Text: Beim Tippen darf das Feld kurz leer sein, ohne auf 8 zu springen.
     const [zahlungszielText, setZahlungszielText] = useState(String(kunde.zahlungsziel ?? 8));
+    const skonto = useKundenSkonto(kunde);
     const mails = useKundenEmailZeilen(kunde.kundenEmails);
     const [error, setError] = useState('');
     const [saving, setSaving] = useState(false);
@@ -49,6 +51,7 @@ export function useKundenFormular({ kunde, isCreating, onSave }: Optionen) {
         setFormData(kunde);
         mails.emailsZuruecksetzen(kunde.kundenEmails);
         setZahlungszielText(String(kunde.zahlungsziel ?? 8));
+        skonto.zuruecksetzen(kunde);
         setError('');
         setSteuerFehlerZeigen(false);
     }
@@ -91,9 +94,11 @@ export function useKundenFormular({ kunde, isCreating, onSave }: Optionen) {
         if (steuerFehler) return { fehler: steuerFehler, toast: true };
         const zahlungsziel = pruefeZahlungszielTage(zahlungszielText);
         if (!zahlungsziel.gueltig) return { fehler: zahlungsziel.meldung };
-        // Name des Hauptansprechpartners leitet der Server ab, er gehört nicht in die Anfrage.
-        const { ansprechspartner: _abgeleitet, ...eingaben } = formData;
-        void _abgeleitet;
+        const skontoFelder = skonto.baueFelder();
+        if ('fehler' in skontoFelder) return skontoFelder;
+        // Den Namen des Hauptansprechpartners leitet der Server ab; das Skonto kommt nur mit, wenn es hier änderbar ist.
+        const { ansprechspartner: _abgeleitet, skontoRegel: _regel, skontoProzent: _prozent, skontoTage: _tage, ...eingaben } = formData;
+        void [_abgeleitet, _regel, _prozent, _tage];
         return {
             payload: {
                 ...eingaben,
@@ -104,6 +109,7 @@ export function useKundenFormular({ kunde, isCreating, onSave }: Optionen) {
                 mobiltelefon: ohneReineVorwahl(formData.mobiltelefon),
                 kundenEmails: [...new Set(mails.emails.map(e => e.trim()).filter(Boolean))],
                 zahlungsziel: zahlungsziel.tage,
+                ...skontoFelder.felder,
                 geburtstag: formData.geburtstag || null,
             },
         };
@@ -172,7 +178,7 @@ export function useKundenFormular({ kunde, isCreating, onSave }: Optionen) {
     return {
         formData, setFormData, setFeld,
         kundenart, artWaehlen, steuerFehlerZeigen,
-        zahlungszielText, setZahlungszielText,
+        zahlungszielText, setZahlungszielText, skonto,
         ...mails,
         autoKundennummer, setAutomatisch,
         error, saving, speichern,

@@ -50,8 +50,6 @@ public class ZugferdRechnungMapper {
     /** Zahlungsziel, das der Editor ohne Angabe druckt (helpers.ts#DEFAULT_ZAHLUNGSZIEL_TAGE). */
     static final int STANDARD_ZAHLUNGSZIEL_TAGE = 8;
 
-    /** Dokumentarten mit Zahlungsziel – Gutschrift und Storno fordern nichts. */
-    private static final Set<String> RECHNUNGSARTEN = Set.of("rechnung", "teilrechnung", "abschlagsrechnung", "schlussrechnung");
     /** Dokumentarten, die eine frühere Rechnung berichtigen (TypeCode 381, siehe ZugferdErstellService). */
     private static final Set<String> BERICHTIGUNGSARTEN = Set.of("gutschrift", "stornorechnung", "storno");
 
@@ -143,12 +141,14 @@ public class ZugferdRechnungMapper {
 
         // Ein Zahlungsziel nur, wo etwas zu zahlen ist: nicht auf Gutschrift oder Storno und nicht,
         // wenn die Schlussrechnung nach Abzug der Abschläge nichts mehr fordert.
-        boolean fordertZahlung = kopf.dokumentTyp() != null
-                && RECHNUNGSARTEN.contains(kopf.dokumentTyp().trim().toLowerCase(Locale.ROOT))
-                && zahlbetragNetto.signum() > 0;
+        boolean fordertZahlung = kopf.istRechnung() && zahlbetragNetto.signum() > 0;
         if (fordertZahlung && kopf.rechnungsDatum() != null) {
             int tage = kopf.zahlungszielTage() != null ? kopf.zahlungszielTage() : STANDARD_ZAHLUNGSZIEL_TAGE;
             daten.setFaelligkeitsdatum(kopf.rechnungsDatum().plusDays(tage));
+            if (kopf.skonto().istVorhanden()) {
+                daten.setSkontoTage(kopf.skonto().tage());
+                daten.setSkontoProzent(kopf.skonto().prozent());
+            }
         } else if (!fordertZahlung && zahlbetragNetto.signum() > 0) {
             // Gutschrift und Storno: positiver Betrag, aber nichts zu zahlen (BR-CO-25 verlangt eine Angabe)
             daten.setZahlungsbedingung(KEINE_ZAHLUNG);

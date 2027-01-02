@@ -4,9 +4,9 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * Ein Monat der Erfolgsanalyse: nur echtes Geld. „Bleibt übrig“ = Umsatz netto − {@link #lieferantenkosten}
- * − {@link #belegausgaben} − {@link #lohnkosten} − {@link #festeKosten} (rechnet das Frontend). Arbeitsstunden × Stundensatz zählen hier nicht – die
- * stehen in der Nachkalkulation je Projekt.
+ * Ein Monat der Erfolgsanalyse: nur echtes Geld. „Bleibt übrig“ = Umsatz netto − {@link #kundenabzuege}
+ * − {@link #lieferantenkosten} − {@link #belegausgaben} − {@link #lohnkosten} − {@link #festeKosten} (rechnet das
+ * Frontend). Arbeitsstunden × Stundensatz zählen hier nicht – die stehen in der Nachkalkulation je Projekt.
  */
 @Getter
 @Setter
@@ -26,6 +26,13 @@ public class MonatsumsatzDto {
     private double belegausgaben;
     /** Wie {@link #belegausgaben}, für denselben Monat im Vorjahr. */
     private double belegausgabenVorjahr;
+    /**
+     * Skonto und Nachlässe, die Kunden abgezogen haben, netto nach Monat des Geldeingangs; im Umsatz nicht verrechnet.
+     * Ohne stornierte Rechnungen.
+     */
+    private double kundenabzuege;
+    /** Wie {@link #kundenabzuege}, für denselben Monat im Vorjahr. */
+    private double kundenabzuegeVorjahr;
     /**
      * Tatsächlich gezahlte Löhne: Brutto aller Lohnabrechnungen des Monats plus Arbeitgeberanteil
      * Sozialversicherung plus BG-Beitrag. Ohne Abrechnung 0. {@code null} für alle, die kein Admin sind.

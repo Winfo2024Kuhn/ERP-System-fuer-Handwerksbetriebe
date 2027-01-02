@@ -212,6 +212,31 @@ public class AusgangsGeschaeftsDokument {
      */
     private Integer zahlungszielTage;
 
+    /** Skonto in Prozent; {@code null} = keines. Immer zusammen mit {@link #skontoTage}. */
+    @Column(name = "skonto_prozent", precision = 5, scale = 2)
+    private BigDecimal skontoProzent;
+
+    @Column(name = "skonto_tage")
+    private Integer skontoTage;
+
+    /**
+     * Über das Skonto ist entschieden, auch wenn es aus ist. {@code false} nur bei Dokumenten aus der Zeit vor V495;
+     * ihre Folgedokumente richten sich nach Einstellung und Kunde. Nur intern.
+     */
+    @Column(name = "skonto_festgelegt", nullable = false)
+    private boolean skontoFestgelegt;
+
+    /** Jemand hat bestätigt, dass dieses Dokument schlechter sein darf als zugesagt; gilt bis zu den Werten darunter. */
+    @Column(name = "skonto_abweichung_bestaetigt", nullable = false)
+    private boolean skontoAbweichungBestaetigt;
+
+    /** Bestätigtes Skonto; beide {@code null} = bestätigt, dass es keines gibt. */
+    @Column(name = "skonto_bestaetigt_prozent", precision = 5, scale = 2)
+    private BigDecimal skontoBestaetigtProzent;
+
+    @Column(name = "skonto_bestaetigt_tage")
+    private Integer skontoBestaetigtTage;
+
     /**
      * Versanddatum (z.B. E-Mail-Versand)
      */
@@ -321,5 +346,35 @@ public class AusgangsGeschaeftsDokument {
         if (digitalAngenommen) return false;
         if (gebucht && SPERRBARE_TYPEN.contains(typ)) return false;
         return true;
+    }
+
+    /** Skonto aus beiden Feldern; nie {@code null}. */
+    public Skonto skonto() {
+        return new Skonto(skontoProzent, skontoTage);
+    }
+
+    /** Schreibt beide Felder; {@link Skonto#KEINES} leert sie. */
+    public void uebernimmSkonto(Skonto skonto) {
+        this.skontoProzent = skonto.prozent();
+        this.skontoTage = skonto.tage();
+    }
+
+    /** Wie {@link #uebernimmSkonto} und merkt, dass darüber entschieden ist. */
+    public void legeSkontoFest(Skonto skonto) {
+        uebernimmSkonto(skonto);
+        this.skontoFestgelegt = true;
+    }
+
+    /** Hält fest, dass dieses Skonto trotz besserer Zusage gewollt ist. */
+    public void bestaetigeSkontoAbweichung(Skonto skonto) {
+        this.skontoAbweichungBestaetigt = true;
+        this.skontoBestaetigtProzent = skonto.prozent();
+        this.skontoBestaetigtTage = skonto.tage();
+    }
+
+    /** Dieses Skonto ist trotz besserer Zusage schon bestätigt. */
+    public boolean istSkontoAbweichungBestaetigt(Skonto skonto) {
+        return skontoAbweichungBestaetigt
+                && !skonto.istSchlechterAls(new Skonto(skontoBestaetigtProzent, skontoBestaetigtTage));
     }
 }

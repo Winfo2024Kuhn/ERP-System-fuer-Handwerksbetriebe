@@ -3,12 +3,13 @@
  * anklickbare Chips mit dem aktuellen Wert, gespeichert wird immer der
  * Platzhalter. So friert ein Wert nie als Klartext ein.
  */
+import type { SkontoPlatzhalter } from '../../../lib/skontoPlatzhalter';
 
 /** Was ein Klick auf den Chip öffnet. */
-export type ChipArt = 'zahlungsziel' | 'leistungsdatum';
+export type ChipArt = 'zahlungsziel' | 'leistungsdatum' | 'skonto';
 
 /** Platzhalter, die im Editor als Chip erscheinen. */
-export type ChipPlatzhalter = 'ZAHLUNGSZIEL' | 'ZAHLUNGSZIEL_TAGE' | 'LEISTUNGSDATUM';
+export type ChipPlatzhalter = 'ZAHLUNGSZIEL' | 'ZAHLUNGSZIEL_TAGE' | 'LEISTUNGSDATUM' | SkontoPlatzhalter;
 
 export interface ChipSorte {
     art: ChipArt;
@@ -28,6 +29,13 @@ export const CHIP_SORTEN: readonly ChipSorte[] = [
     {
         art: 'leistungsdatum', attribut: 'data-leistungsdatum-chip', nodeName: 'leistungsdatumChip',
         varianten: { datum: 'LEISTUNGSDATUM' },
+    },
+    {
+        art: 'skonto', attribut: 'data-skonto-chip', nodeName: 'skontoChip',
+        varianten: {
+            satz: 'SKONTO', prozent: 'SKONTO_PROZENT', tage: 'SKONTO_TAGE',
+            datum: 'SKONTO_DATUM', betrag: 'SKONTO_BETRAG', zahlbetrag: 'SKONTO_ZAHLBETRAG',
+        },
     },
 ];
 

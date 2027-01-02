@@ -61,6 +61,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
+import org.example.kalkulationsprogramm.service.kundenzahlung.Gutschriftverrechnung;
+import org.example.kalkulationsprogramm.dto.Skonto.SkontoZusageDto;
+import org.example.kalkulationsprogramm.service.skonto.SkontoVorgaben;
+import org.example.kalkulationsprogramm.service.skonto.SkontoWunsch;
 import org.example.kalkulationsprogramm.service.stornoneuauflage.ErsatzBezuege;
 import org.example.kalkulationsprogramm.util.Rechnungsnummern;
 import org.springframework.transaction.annotation.Transactional;
@@ -98,6 +102,8 @@ public class AusgangsGeschaeftsDokumentService {
     private final AusgangsGeschaeftsDokumentAuditService auditService;
     private final ProjektpreisService projektpreisService;
     private final SteuerartErmittlung steuerartErmittlung;
+    private final SkontoVorgaben skontoVorgaben;
+    private final Gutschriftverrechnung gutschriftverrechnung;
 
     public AusgangsGeschaeftsDokumentService(
             @Value("${file.upload-dir}") String uploadDir,
@@ -113,7 +119,9 @@ public class AusgangsGeschaeftsDokumentService {
             ZeitbuchungRepository zeitbuchungRepository,
             AusgangsGeschaeftsDokumentAuditService auditService,
             ProjektpreisService projektpreisService,
-            SteuerartErmittlung steuerartErmittlung) {
+            SteuerartErmittlung steuerartErmittlung,
+            SkontoVorgaben skontoVorgaben,
+            Gutschriftverrechnung gutschriftverrechnung) {
         this.dokumentenSpeicherplatz = Path.of(uploadDir).toAbsolutePath().normalize();
         this.dokumentRepository = dokumentRepository;
         this.dokumentNummern = dokumentNummern;
@@ -128,6 +136,8 @@ public class AusgangsGeschaeftsDokumentService {
         this.auditService = auditService;
         this.projektpreisService = projektpreisService;
         this.steuerartErmittlung = steuerartErmittlung;
+        this.skontoVorgaben = skontoVorgaben;
+        this.gutschriftverrechnung = gutschriftverrechnung;
     }
 
     /** Rechnungstypen, die im Abrechnungsverlauf berücksichtigt werden */
@@ -393,6 +403,9 @@ public class AusgangsGeschaeftsDokumentService {
                 && dokument.getKunde().getZahlungsziel() != null) {
             dokument.setZahlungszielTage(dokument.getKunde().getZahlungsziel());
         }
+        Optional<String> skontoAbweichung = skontoVorgaben.setzeFuerNeues(dokument,
+                new SkontoWunsch(dto.getSkontoAktiv(), dto.getSkontoProzent(),
+                dto.getSkontoTage(), dto.getSkontoAbweichungBestaetigt()));
 
         // Ersteller setzen
         if (erstelltVonId != null) {
@@ -428,6 +441,8 @@ public class AusgangsGeschaeftsDokumentService {
         if (AUDIT_RELEVANTE_TYPEN.contains(saved.getTyp())) {
             auditService.protokolliereErstellung(saved, saved.getErstelltVon(), ipAdresse);
         }
+        skontoAbweichung.ifPresent(
+                text -> auditService.protokolliereAenderung(saved, saved.getErstelltVon(), text, ipAdresse));
 
         return saved;
     }
@@ -552,6 +567,16 @@ public class AusgangsGeschaeftsDokumentService {
      */
     @Transactional
     public AusgangsGeschaeftsDokument aktualisieren(Long id, AusgangsGeschaeftsDokumentUpdateDto dto) {
+        return aktualisieren(id, dto, null, null);
+    }
+
+    /**
+     * Wie {@link #aktualisieren(Long, AusgangsGeschaeftsDokumentUpdateDto)}; Bearbeiter und IP-Adresse stehen im
+     * Protokoll, wenn eine Abweichung vom zugesagten Skonto bestätigt wurde.
+     */
+    @Transactional
+    public AusgangsGeschaeftsDokument aktualisieren(Long id, AusgangsGeschaeftsDokumentUpdateDto dto,
+            Long bearbeiterId, String ipAdresse) {
         AusgangsGeschaeftsDokument dokument = dokumentRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Dokument nicht gefunden: " + id));
 
@@ -565,6 +590,9 @@ public class AusgangsGeschaeftsDokumentService {
         if (dto.getDatum() != null) dokument.setDatum(dto.getDatum());
         if (dto.getBetragNetto() != null) dokument.setBetragNetto(dto.getBetragNetto());
         if (dto.getZahlungszielTage() != null) dokument.setZahlungszielTage(dto.getZahlungszielTage());
+        Optional<String> skontoAbweichung = skontoVorgaben.aendere(dokument,
+                new SkontoWunsch(dto.getSkontoAktiv(), dto.getSkontoProzent(),
+                dto.getSkontoTage(), dto.getSkontoAbweichungBestaetigt()));
         if (dto.getHtmlInhalt() != null) dokument.setHtmlInhalt(dto.getHtmlInhalt());
         if (dto.getPositionenJson() != null) dokument.setPositionenJson(dto.getPositionenJson());
         // rechnungsadresseOverride darf auch auf null gesetzt werden (Reset auf Kundenadresse)
@@ -594,6 +622,8 @@ public class AusgangsGeschaeftsDokumentService {
             pruefeGutschriftHoechstbetrag(dokument.getVorgaenger(), dokument.getBetragNetto().abs(), dokument.getId());
         }
         AusgangsGeschaeftsDokument saved = dokumentRepository.save(dokument);
+        skontoAbweichung.ifPresent(text -> auditService.protokolliereAenderung(saved, bearbeiterId == null ? null
+                : frontendUserProfileRepository.findById(bearbeiterId).orElse(null), text, ipAdresse));
 
         // Projekt-Preis aktualisieren
         if (saved.getProjekt() != null) {
@@ -679,7 +709,7 @@ public class AusgangsGeschaeftsDokumentService {
 
         AusgangsGeschaeftsDokument saved = dokumentRepository.save(dokument);
         erstelleOffenenPostenEintrag(saved);
-        rechneGutschriftAufOffenenPosten(saved, false);
+        gutschriftverrechnung.verrechne(saved, false, bearbeiterId, ipAdresse);
 
         if (AUDIT_RELEVANTE_TYPEN.contains(saved.getTyp())) {
             auditService.protokolliereBuchung(saved, bearbeiter, ipAdresse);
@@ -778,7 +808,7 @@ public class AusgangsGeschaeftsDokumentService {
         AusgangsGeschaeftsDokument saved = dokumentRepository.save(dokument);
         if (!warBereitsGebucht && !istNichtBuchbar) {
             erstelleOffenenPostenEintrag(saved);
-            rechneGutschriftAufOffenenPosten(saved, false);
+            gutschriftverrechnung.verrechne(saved, false, bearbeiterId, ipAdresse);
         }
 
         // Versanddatum auch auf dem Offene-Posten-Eintrag setzen
@@ -962,7 +992,7 @@ public class AusgangsGeschaeftsDokumentService {
 
         if (istGutschrift) {
             // Die Rechnung ist wieder um den gutgeschriebenen Betrag offen.
-            rechneGutschriftAufOffenenPosten(original, true);
+            gutschriftverrechnung.verrechne(original, true, bearbeiterId, ipAdresse);
         } else {
             // Offenen-Posten-Eintrag des Originals als bezahlt markieren (storniert)
             markiereOffenenPostenAlsBezahlt(original);
@@ -1158,38 +1188,6 @@ public class AusgangsGeschaeftsDokumentService {
         });
     }
 
-    /**
-     * Gebuchte Gutschrift mindert den Offenen Posten ihrer Rechnung; ihr Storno hebt das
-     * wieder auf. Deckt die Gutschrift den ganzen Betrag, gilt die Rechnung als erledigt.
-     */
-    private void rechneGutschriftAufOffenenPosten(AusgangsGeschaeftsDokument gutschrift, boolean storniert) {
-        if (gutschrift.getTyp() != AusgangsGeschaeftsDokumentTyp.GUTSCHRIFT || gutschrift.getVorgaenger() == null
-                || gutschrift.getBetragBrutto() == null || gutschrift.getVorgaenger().getDokumentNummer() == null) {
-            return;
-        }
-        BigDecimal betrag = gutschrift.getBetragBrutto().abs();
-        projektDokumentRepository.findGeschaeftsdokumenteByDokumentid(gutschrift.getVorgaenger().getDokumentNummer())
-                .stream().findFirst().ifPresent(posten -> {
-                    BigDecimal vorher = betragOderNull(posten.getGutgeschrieben());
-                    BigDecimal nachher = storniert ? vorher.subtract(betrag).max(BigDecimal.ZERO) : vorher.add(betrag);
-                    boolean warErledigt = durchGutschriftErledigt(posten, vorher);
-                    boolean istErledigt = durchGutschriftErledigt(posten, nachher);
-                    posten.setGutgeschrieben(nachher);
-                    if (!storniert && istErledigt && !posten.isBezahlt()) {
-                        setzeOffenenPostenBezahlt(posten, true);
-                    } else if (storniert && warErledigt && !istErledigt && posten.isBezahlt()) {
-                        setzeOffenenPostenBezahlt(posten, false);
-                    } else {
-                        projektDokumentRepository.save(posten);
-                    }
-                });
-    }
-
-    private static boolean durchGutschriftErledigt(ProjektGeschaeftsdokument posten, BigDecimal gutgeschrieben) {
-        return posten.getBruttoBetrag() != null && gutgeschrieben.signum() > 0
-                && gutgeschrieben.compareTo(posten.getBruttoBetrag().abs().subtract(GUTSCHRIFT_TOLERANZ)) >= 0;
-    }
-
     /** Nicht stornierte Gutschriften (gebucht und Entwürfe) einer Rechnung, ohne {@code ausserId}. */
     private List<AusgangsGeschaeftsDokument> gueltigeGutschriften(AusgangsGeschaeftsDokument rechnung, Long ausserId) {
         if (rechnung.getId() == null) {
@@ -1259,6 +1257,7 @@ public class AusgangsGeschaeftsDokumentService {
         offenerPosten.setRechnungsdatum(dokument.getDatum());
         offenerPosten.setBruttoBetrag(dokument.getBetragBrutto());
         offenerPosten.setBezahlt(false);
+        offenerPosten.uebernimmSkonto(dokument.skonto());
 
         // Fälligkeitsdatum berechnen aus Zahlungsziel
         Integer zahlungsziel = dokument.getZahlungszielTage();
@@ -1334,26 +1333,6 @@ public class AusgangsGeschaeftsDokumentService {
                     log.info("PDF für Offenen Posten {} gespeichert: {}", g.getDokumentid(), gespeicherterDateiname);
                 });
         return gespeicherterDateiname;
-    }
-
-    /**
-     * Setzt den Bezahlt-Haken eines Offenen Postens und zieht den Projektstatus
-     * ("Bezahlt", automatisch "Beendet") sofort nach.
-     *
-     * <p>Jede Stelle, die den Haken eines bestehenden Postens umschaltet –
-     * Offene-Posten-Center, Barzahlung im Kassenbuch, Storno einer Barzahlung –, geht
-     * hier durch. Sonst bliebe am Projekt ein veralteter Status stehen, bis jemand das
-     * Projekt öffnet.</p>
-     */
-    @Transactional
-    public void setzeOffenenPostenBezahlt(ProjektGeschaeftsdokument offenerPosten, boolean bezahlt) {
-        offenerPosten.setBezahlt(bezahlt);
-        // Sofort schreiben: Die Regel fragt die offenen Posten per JPQL ab und muss
-        // den neuen Haken schon sehen.
-        projektDokumentRepository.saveAndFlush(offenerPosten);
-        if (offenerPosten.getProjekt() != null) {
-            projektpreisService.aktualisiereProjektPreisAusDokumenten(offenerPosten.getProjekt().getId());
-        }
     }
 
     /**
@@ -1553,8 +1532,8 @@ public class AusgangsGeschaeftsDokumentService {
 
     /**
      * Findet ein Dokument nach ID. Nur hier steht, ob es sich auf die aktuelle Umsatzsteuer der
-     * Firma oder auf eine Bauleistung nach § 13b UStG umstellen lässt; in Listen wären
-     * das Abfragen je Zeile.
+     * Firma oder auf eine Bauleistung nach § 13b UStG umstellen lässt und welches Skonto dem
+     * Kunden zugesagt ist; in Listen wären das Abfragen je Zeile.
      */
     public AusgangsGeschaeftsDokumentResponseDto findById(Long id) {
         return ErsatzBezuege.ergaenze(dokumentRepository.findById(id)
@@ -1565,6 +1544,8 @@ public class AusgangsGeschaeftsDokumentService {
                     dto.setSteuerartVorschlagGrund(umstellung.grund());
                     dto.setSteuerartSperrgrund(umstellung.sperrgrund());
                     dto.setBauleistung(umstellung.bauleistung());
+                    skontoVorgaben.zusage(dokument).ifPresent(z -> dto.setSkontoZusage(new SkontoZusageDto(
+                            z.dokumentNummer(), z.dokumentArt(), z.skonto().prozent(), z.skonto().tage())));
                     return dto;
                 })
                 .orElse(null), dokumentRepository::findeErsatzBezuege);
@@ -2181,6 +2162,8 @@ public class AusgangsGeschaeftsDokumentService {
         dto.setStorniertAm(dokument.getStorniertAm());
         dto.setDigitalAngenommen(dokument.isDigitalAngenommen());
         dto.setZahlungszielTage(dokument.getZahlungszielTage());
+        dto.setSkontoProzent(dokument.getSkontoProzent());
+        dto.setSkontoTage(dokument.getSkontoTage());
         dto.setLeistungsdatum(dokument.getLeistungsdatum());
         dto.setLeistungsdatumBis(dokument.getLeistungsdatumBis());
         dto.setVersandDatum(dokument.getVersandDatum());

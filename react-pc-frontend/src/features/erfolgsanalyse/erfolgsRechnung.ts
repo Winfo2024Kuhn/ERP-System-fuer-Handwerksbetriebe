@@ -1,7 +1,7 @@
 /**
  * Erfolgsrechnung der Erfolgsanalyse: nur echtes Geld.
- * „Bleibt übrig“ = gestellte Kundenrechnungen (netto) − Eingangsrechnungen − Kassenbons & Barausgaben
- * − gezahlte Löhne − feste Kosten. Kassenbons & Barausgaben sind geprüfte Belege ohne Lieferantenrechnung,
+ * „Bleibt übrig“ = gestellte Kundenrechnungen (netto) − Skonto & Nachlässe − Eingangsrechnungen
+ * − Kassenbons & Barausgaben − gezahlte Löhne − feste Kosten. Kassenbons & Barausgaben sind geprüfte Belege ohne Lieferantenrechnung,
  * der Server schließt Doppeltes aus.
  * Den Umsatz liefert der Server schon netto (gebuchte oder verschickte Rechnungen nach Rechnungsdatum,
  * Gutschriften und Stornos verrechnet); hier wird nichts mehr zurückgerechnet.
@@ -12,6 +12,8 @@ import type { MonatsumsatzDto } from './erfolgsanalyseTypen';
 export interface ErfolgsSumme {
     /** Umsatz netto. */
     netto: number;
+    /** Skonto & Nachlässe, netto: mindert „Bleibt übrig“, zählt aber nicht als Ausgabe. */
+    kundenabzuege: number;
     /** Eingangsrechnungen netto. */
     einkauf: number;
     /** Kassenbons & Barausgaben ohne Lieferantenrechnung. */
@@ -26,6 +28,7 @@ export interface ErfolgsSumme {
 
 const umsatzVon = (m: MonatsumsatzDto) => m.diesesJahr || 0;
 const belegausgabenVon = (m: MonatsumsatzDto) => m.belegausgaben || 0;
+const kundenabzuegeVon = (m: MonatsumsatzDto) => m.kundenabzuege || 0;
 const festeKostenVon = (m: MonatsumsatzDto) => m.festeKosten ?? 0;
 
 /**
@@ -44,6 +47,7 @@ export function berechneErfolg(monate: MonatsumsatzDto[], monat: number | null, 
     const relevant = monat == null ? monate.filter(m => m.monat <= letzterMonat) : monate.filter(m => m.monat === monat);
 
     const netto = relevant.reduce((s, m) => s + umsatzVon(m), 0);
+    const kundenabzuege = relevant.reduce((s, m) => s + kundenabzuegeVon(m), 0);
     const einkauf = relevant.reduce((s, m) => s + (m.lieferantenkosten || 0), 0);
     const belegausgaben = relevant.reduce((s, m) => s + belegausgabenVon(m), 0);
     const loehne = relevant.some(m => m.lohnkosten === null)
@@ -55,12 +59,13 @@ export function berechneErfolg(monate: MonatsumsatzDto[], monat: number | null, 
 
     return {
         netto,
+        kundenabzuege,
         einkauf,
         belegausgaben,
         loehne,
         festeKosten,
         ausgaben,
-        bleibtUebrig: ausgaben === null ? null : netto - ausgaben,
+        bleibtUebrig: ausgaben === null ? null : netto - kundenabzuege - ausgaben,
     };
 }
 
@@ -71,5 +76,5 @@ export function berechneErfolg(monate: MonatsumsatzDto[], monat: number | null, 
 export function bleibtUebrigJeMonat(monate: MonatsumsatzDto[], letzterMonat = 12): (number | null)[] {
     return monate.map(m => (m.lohnkosten === null || m.monat > letzterMonat
         ? null
-        : umsatzVon(m) - (m.lieferantenkosten || 0) - belegausgabenVon(m) - m.lohnkosten - festeKostenVon(m)));
+        : umsatzVon(m) - kundenabzuegeVon(m) - (m.lieferantenkosten || 0) - belegausgabenVon(m) - m.lohnkosten - festeKostenVon(m)));
 }

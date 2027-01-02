@@ -8,7 +8,7 @@ function zeige(teil: Partial<ProjektKopfProps> = {}) {
     const props: ProjektKopfProps = {
         projekt: { id: 5, bauvorhaben: 'Geländer Musterstraße', kunde: 'Max Mustermann', auftragsnummer: 'A-2026-0005', bezahlt: false },
         adresse: 'Musterstraße 1, 12345 Musterstadt',
-        zahlen: { brutto: 1190, netto: 1000, nachkalkulation: { daten: { netto: 1000, arbeitskosten: 300, material: 200, ergebnis: 500 }, laedt: false } },
+        zahlen: { brutto: 1190, netto: 1000, nachkalkulation: { daten: { netto: 1000, arbeitskosten: 300, material: 200, kundenabzuege: 0, ergebnis: 500 }, laedt: false } },
         onBack: vi.fn(),
         onEdit: vi.fn(),
         onZusammenfuehren: vi.fn(),
@@ -36,7 +36,7 @@ describe('ProjektKopf', () => {
     it('zeigt negatives Ergebnis rot und bezahlte Projekte als „Bezahlt“', () => {
         zeige({
             projekt: { id: 5, bauvorhaben: 'X', bezahlt: true },
-            zahlen: { brutto: 0, netto: 0, nachkalkulation: { daten: { netto: 0, arbeitskosten: 50, material: 0, ergebnis: -50 }, laedt: false } },
+            zahlen: { brutto: 0, netto: 0, nachkalkulation: { daten: { netto: 0, arbeitskosten: 50, material: 0, kundenabzuege: 0, ergebnis: -50 }, laedt: false } },
         });
         expect(screen.getByText('Bezahlt')).toBeInTheDocument();
         expect(screen.getByText(/-50,00\s€/)).toHaveClass('text-red-600');

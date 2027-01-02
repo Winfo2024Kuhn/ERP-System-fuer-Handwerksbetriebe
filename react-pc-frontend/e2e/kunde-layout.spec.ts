@@ -2,6 +2,7 @@ import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { designPruefung, keinHorizontalerUeberlauf } from './hilfen/design';
 import { erwarteteKartenspalten } from './hilfen/testdaten';
+import { KEIN_SKONTO } from './hilfen/skonto';
 
 /**
  * Task 5 (Abschnitt 3) aus docs/superpowers/plans/2026-09-05-layout-14-zoll.md,
@@ -144,6 +145,7 @@ async function stubKundeDetailApi(page: Page) {
         const pfad = new URL(route.request().url()).pathname;
         const methode = route.request().method();
 
+        if (pfad === '/api/firma/skonto') return json(route, KEIN_SKONTO);
         if (pfad === '/api/auth/me') {
             return json(route, {
                 id: 1, username: 'anna.buero', displayName: 'Anna Büro',
@@ -178,6 +180,7 @@ async function stubKundenUebersichtApi(page: Page) {
         const pfad = new URL(route.request().url()).pathname;
         const methode = route.request().method();
 
+        if (pfad === '/api/firma/skonto') return json(route, KEIN_SKONTO);
         if (pfad === '/api/auth/me') {
             return json(route, {
                 id: 1, username: 'anna.buero', displayName: 'Anna Büro',
@@ -417,6 +420,7 @@ test.describe('Kunden-Detailseite: <h1> bei einem einzigen langen Wort ohne Leer
         await page.route('**/api/**', (route) => {
             const pfad = new URL(route.request().url()).pathname;
             const methode = route.request().method();
+            if (pfad === '/api/firma/skonto') return json(route, KEIN_SKONTO);
             if (pfad === '/api/auth/me') {
                 return json(route, {
                     id: 1, username: 'anna.buero', displayName: 'Anna Büro',
@@ -499,6 +503,7 @@ test.describe('Kunden-Uebersicht: vier lange Kundennamen (Spec-Befund 4)', () =>
         await page.route('**/api/**', (route) => {
             const pfad = new URL(route.request().url()).pathname;
             const methode = route.request().method();
+            if (pfad === '/api/firma/skonto') return json(route, KEIN_SKONTO);
             if (pfad === '/api/auth/me') {
                 return json(route, {
                     id: 1, username: 'anna.buero', displayName: 'Anna Büro',
@@ -599,6 +604,7 @@ test.describe('Kunden-Uebersicht: vier lange Kundennamen (Spec-Befund 4)', () =>
         await page.route('**/api/**', (route) => {
             const pfad = new URL(route.request().url()).pathname;
             const methode = route.request().method();
+            if (pfad === '/api/firma/skonto') return json(route, KEIN_SKONTO);
             if (pfad === '/api/auth/me') {
                 return json(route, {
                     id: 1, username: 'anna.buero', displayName: 'Anna Büro',

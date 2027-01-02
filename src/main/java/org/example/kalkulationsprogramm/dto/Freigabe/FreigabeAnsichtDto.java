@@ -56,6 +56,9 @@ public class FreigabeAnsichtDto
      */
     private String steuerHinweis;
 
+    /** Zugesagtes Skonto als Satz, sonst {@code null}; steht auch in der PDF. */
+    private String skontoHinweis;
+
     /** true, wenn das Dokument wählbare Alternativpositionen enthält. */
     private boolean hatAlternativen;
 

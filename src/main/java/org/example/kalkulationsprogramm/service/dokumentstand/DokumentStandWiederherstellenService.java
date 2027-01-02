@@ -7,6 +7,7 @@ import org.example.kalkulationsprogramm.domain.AusgangsDokumentStandArt;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
 import org.example.kalkulationsprogramm.domain.FrontendUserProfile;
 import org.example.kalkulationsprogramm.domain.SperrbarerTyp;
+import org.example.kalkulationsprogramm.domain.Skonto;
 import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsGeschaeftsDokumentResponseDto;
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsGeschaeftsDokumentUpdateDto;
@@ -17,6 +18,7 @@ import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentAuditS
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
 import org.example.kalkulationsprogramm.service.DatensatzLockService;
 import org.example.kalkulationsprogramm.service.leistungsdatum.Leistungszeitraum;
+import org.example.kalkulationsprogramm.service.skonto.SkontoVorgaben;
 import org.example.kalkulationsprogramm.service.steuer.SteuerartErmittlung;
 import org.springframework.http.HttpStatus;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -37,8 +39,9 @@ import lombok.extern.slf4j.Slf4j;
  *       und beim Kleinunternehmer zur Firmeneinstellung (400).</li>
  *   <li>Nicht exportierte Änderungen als Stand {@link AusgangsDokumentStandArt#VOR_WIEDERHERSTELLEN}
  *       sichern – so geht nichts verloren.</li>
- *   <li>Inhalt übernehmen (Betreff, Positionen, HTML, Netto, Umsatzsteuer, Zahlungsziel, Leistungsdatum,
- *       Rechnungsadresse; das Datum bleibt) über {@link AusgangsGeschaeftsDokumentService#aktualisieren}, damit
+ *   <li>Inhalt übernehmen (Betreff, Positionen, HTML, Netto, Umsatzsteuer, Zahlungsziel, Skonto,
+ *       Leistungsdatum, Rechnungsadresse; das Datum bleibt, ausgeschaltetes Skonto kommt nicht zurück)
+ *       über {@link AusgangsGeschaeftsDokumentService#aktualisieren}, damit
  *       Brutto, Projekt-/Anfragepreis und Produktkategorien wie beim Speichern nachgezogen werden.</li>
  *   <li>Wiederherstellungs-Zähler des Dokuments +1: Ein Editor mit älterem Zähler kann den
  *       zurückgeholten Inhalt danach nicht mehr überschreiben ({@link WiederherstellungsZaehlerPruefung}).</li>
@@ -71,6 +74,7 @@ public class DokumentStandWiederherstellenService {
     private final AusgangsGeschaeftsDokumentAuditService auditService;
     private final DatensatzLockService lockService;
     private final SteuerartErmittlung steuerartErmittlung;
+    private final SkontoVorgaben skontoVorgaben;
 
     @Transactional
     public AusgangsGeschaeftsDokumentResponseDto wiederherstellen(Long dokumentId, Long standId, Long benutzerId,
@@ -142,11 +146,15 @@ public class DokumentStandWiederherstellenService {
      * wieder leer werden (z. B. kein Zahlungsziel). Das Dokument ist hier dieselbe verwaltete
      * Instanz, die {@code aktualisieren} gleich lädt.
      */
-    private static void uebernimmLeereFelder(AusgangsGeschaeftsDokument dokument, AusgangsDokumentStand stand) {
+    private void uebernimmLeereFelder(AusgangsGeschaeftsDokument dokument, AusgangsDokumentStand stand) {
         dokument.setBetreff(stand.getBetreff());
         dokument.setBetragNetto(stand.getBetragNetto());
         dokument.wendeSteuerAn(stand.getSteuerart(), stand.getMwstSatz());
         dokument.setZahlungszielTage(stand.getZahlungszielTage());
+        Skonto skonto = skontoVorgaben.ausStand(dokument, stand.skonto());
+        if (!skonto.equals(dokument.skonto())) {
+            dokument.legeSkontoFest(skonto);
+        }
         Leistungszeitraum.von(stand).setzeAn(dokument);
         dokument.setHtmlInhalt(stand.getHtmlInhalt());
         dokument.setPositionenJson(stand.getPositionenJson());

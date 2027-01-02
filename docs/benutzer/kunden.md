@@ -34,6 +34,7 @@ Personen beim Kunden trägst du danach in der Kundenakte im [Reiter „Ansprechp
 - **Adresse:** Ab drei Buchstaben im Feld „Straße“ schlägt das Programm Adressen vor. Passt keiner, die Adresse einfach von Hand eintragen.
 - **Telefon:** Ist das Feld leer, schlägt das Programm die Vorwahl zum Ort vor.
 - **Anrede:** für die Begrüßung in Dokumenten und E-Mails, solange kein Hauptansprechpartner eingetragen ist.
+- **Skonto:** nur sichtbar, wenn es im Betrieb eingeschaltet ist, siehe [Skonto beim Kunden](#skonto-beim-kunden).
 - **Geburtstag:** freiwillig, der des Kunden selbst. Ansprechpartner haben ihren eigenen. Ein Tag in der Zukunft lässt sich nicht wählen. Der Geburtstag erscheint im [Kalender](kalender.md) am PC und in der Handy-App, nur mit Tag und Monat, ohne Alter. Wer ihn dort sieht, legt ein Admin unter **Einstellungen → Kalender** fest.
 - **E-Mail:** Mit „Hinzufügen“ bis zu fünf Adressen. Ältere E-Mails von diesen Adressen ordnet das Programm danach selbst den Projekten und Anfragen des Kunden zu.
 
@@ -51,6 +52,16 @@ Beim Speichern erscheint dann „Möglicher Doppel-Eintrag“:
 ## Kundendaten ändern
 
 In **Vorlagen & Stammdaten → Kunden** den Kunden öffnen und oben rechts auf „Bearbeiten“ klicken. Daten ändern und „Speichern“ klicken. Auch die Kundenart lässt sich hier ändern. Auch die Kundennummer lässt sich hier ändern; sie muss eindeutig bleiben.
+
+## Skonto beim Kunden
+
+Das Feld „Skonto“ steht beim Anlegen und unter „Bearbeiten“ neben dem Zahlungsziel. Was dort geht, stellt ein Admin unter [Nummern & Belege → Skonto](einstellungen.md#skonto-für-kunden-einstellen) ein:
+
+- **Je Kunde einstellbar:** „Wie in den Einstellungen“, „Eigenes Skonto“ (Prozent und Tage eintragen) oder „Kein Skonto“ wählen und „Speichern“.
+- **Für alle Kunden gleich:** Der Wert steht mit einem Schloss da und lässt sich hier nicht ändern.
+- **Kein Skonto:** Das Feld fehlt ganz.
+
+In der Kundenansicht steht das geltende Skonto bei den Kontaktdaten, zum Beispiel „2 % in 10 Tagen“. Der Wert kommt in neue Angebote für diesen Kunden und von dort in Auftragsbestätigung und Rechnung. Bestehende Dokumente ändern sich nicht.
 
 ## Kunden löschen
 

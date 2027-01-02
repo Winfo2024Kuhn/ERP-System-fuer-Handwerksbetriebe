@@ -1,6 +1,8 @@
 package org.example.kalkulationsprogramm.controller;
 
 import tools.jackson.databind.ObjectMapper;
+import org.example.kalkulationsprogramm.domain.Beleg;
+import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.KassenbuchAbschlussDto;
 import org.example.kalkulationsprogramm.dto.KassenzaehlungDto;
@@ -9,6 +11,7 @@ import org.example.kalkulationsprogramm.service.BelegAuditService;
 import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.example.kalkulationsprogramm.service.KassenbuchAbschlussService;
 import org.example.kalkulationsprogramm.service.KassenbuchGesperrtException;
+import org.example.kalkulationsprogramm.service.Stornobuchung;
 import org.example.kalkulationsprogramm.service.KassenzaehlungService;
 import org.example.kalkulationsprogramm.service.VerfahrensdokumentationService;
 import org.junit.jupiter.api.BeforeEach;
@@ -243,6 +246,25 @@ class KassenbuchControllerTest {
                             .content(objectMapper.writeValueAsString(Map.of("grund", "Falscher Betrag"))))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.hinweis").value("Du kannst ihn direkt korrigieren."));
+        }
+
+        @Test
+        @DisplayName("Bleibt an der Rechnung eine andere Zahlung stehen, sagt das die Antwort")
+        void hinweisStehtInDerAntwort() throws Exception {
+            alsBuchhalter();
+            Beleg gegenbuchung = new Beleg();
+            given(belegMapper.toDto(gegenbuchung)).willAnswer(i -> new BelegDto.Response());
+            given(abschlussService.storniere(eq(5L), any(), any(), any()))
+                    .willReturn(new Stornobuchung(gegenbuchung, "Prüf die Rechnung."))
+                    .willReturn(new Stornobuchung(gegenbuchung, null));
+
+            for (Object erwartet : new Object[] { "Prüf die Rechnung.", null }) {
+                mockMvc.perform(post("/api/buchhaltung/kassenbuch/belege/5/storno")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(Map.of("grund", "Falscher Betrag"))))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.hinweis").value(erwartet));
+            }
         }
 
         @Test

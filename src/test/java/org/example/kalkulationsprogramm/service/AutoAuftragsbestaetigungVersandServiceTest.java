@@ -178,7 +178,7 @@ class AutoAuftragsbestaetigungVersandServiceTest {
     /** Reine JSON-Logik — die Repository-Mocks des Service werden dafür nicht gebraucht. */
     private AusgangsGeschaeftsDokumentService neuesDokumentService() {
         return new AusgangsGeschaeftsDokumentService(
-                "uploads", null, null, null, null, null, null, null, null, null, null, null, null, null);
+                "uploads", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     /**

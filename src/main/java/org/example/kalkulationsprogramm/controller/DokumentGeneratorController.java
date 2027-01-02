@@ -18,6 +18,7 @@ import org.example.kalkulationsprogramm.service.RechnungPdfService.LayoutDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.RechnungDto;
 import org.example.kalkulationsprogramm.service.ZugferdErstellService;
 import org.example.kalkulationsprogramm.service.leistungsdatum.Leistungszeitraum;
+import org.example.kalkulationsprogramm.service.skonto.SkontoEingabe;
 import org.example.kalkulationsprogramm.service.rechnungpdf.AbschlussZeileAnpassung;
 import org.example.kalkulationsprogramm.service.rechnungpdf.Wasserzeichen;
 import org.example.kalkulationsprogramm.service.steuer.SteuerartErmittlung;
@@ -148,7 +149,10 @@ public class DokumentGeneratorController {
             String bauvorhaben,
             String bezugsdokumentTyp,
             String bezugsdokumentDatum,
-            Integer zahlungszielTage) {
+            Integer zahlungszielTage,
+            BigDecimal skontoProzent, // null = kein Skonto
+            Integer skontoTage,
+            Boolean skontoImText) { // true = der Editor hat Skonto-Platzhalter im Text schon eingesetzt
     }
 
     public record FormBlockRequest(
@@ -356,7 +360,9 @@ public class DokumentGeneratorController {
                 request.kopfdaten().bauvorhaben(),
                 request.kopfdaten().bezugsdokumentTyp(),
                 request.kopfdaten().bezugsdokumentDatum(),
-                request.kopfdaten().zahlungszielTage());
+                request.kopfdaten().zahlungszielTage(),
+                SkontoEingabe.geprueftOderKeines(request.kopfdaten().skontoProzent(), request.kopfdaten().skontoTage()),
+                Boolean.TRUE.equals(request.kopfdaten().skontoImText()));
 
         // 3. Content-Blöcke in originaler Reihenfolge konvertieren (TEXT + SERVICE
         // gemischt)

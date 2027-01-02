@@ -1,7 +1,9 @@
 import type { Bauleistung, Steuerart, SteuerartVorschlagGrund } from './lib/umsatzsteuer';
 import type { KundenArt } from './lib/kundenSteuerAngaben';
+import type { KundenSkonto } from './lib/skonto';
+import type { SkontoZusage } from './lib/skontoZusage';
 
-export interface Kunde {
+export interface Kunde extends KundenSkonto {
   id: string | number;
   name: string;
   kundenart?: KundenArt;
@@ -61,7 +63,7 @@ export interface KundeNotiz {
   erstelltAm: string;
 }
 
-export interface KundeDetail {
+export interface KundeDetail extends KundenSkonto {
   id: number;
   kundennummer: string;
   name: string;
@@ -958,6 +960,22 @@ export interface OffenerPosten {
   offenerBetrag?: number | null;
   geschaeftsdokumentart?: string;
   bezahlt: boolean;
+  /** Skonto der Rechnung; ohne Skonto alle `null`. */
+  skontoProzent?: number | null;
+  skontoTage?: number | null;
+  /** Letzter Tag mit Skonto (`yyyy-MM-dd`, zählt mit). */
+  skontoFrist?: string | null;
+  skontoAbgelaufen?: boolean | null;
+  /** Offener Betrag minus Skonto, egal ob die Frist noch läuft. */
+  betragMitSkonto?: number | null;
+  /** Tag des Geldeingangs; `null` bei bezahlt = Datum unbekannt (älterer Haken). */
+  bezahltAm?: string | null;
+  gezahltBrutto?: number | null;
+  /** Was der Kunde weniger gezahlt hat; `null` = nichts. */
+  abzugBrutto?: number | null;
+  abzugNetto?: number | null;
+  abzugSteuer?: number | null;
+  abzugArt?: 'SKONTO' | 'NACHLASS' | null;
   mahnung: boolean;
   mahnstufe?: Mahnstufe;
   referenzDokumentId?: number;
@@ -1027,6 +1045,11 @@ export interface AusgangsGeschaeftsDokument {
   mwstBetrag?: number;
   abschlagsNummer?: number;
   zahlungszielTage?: number;
+  /** Skonto des Dokuments; beides null = keines. */
+  skontoProzent?: number | null;
+  skontoTage?: number | null;
+  /** Was dem Kunden in einem früheren Dokument zugesagt ist; weniger nur mit `skontoAbweichungBestaetigt`. */
+  skontoZusage?: SkontoZusage | null;
   /** Tag der Arbeit bzw. Beginn (ISO); null = nichts eingetragen. */
   leistungsdatum?: string | null;
   /** Ende des Zeitraums (ISO); null = ein einzelner Tag. */
@@ -1095,6 +1118,10 @@ export interface AusgangsGeschaeftsDokumentErstellen {
   betreff?: string;
   betragNetto?: number;
   zahlungszielTage?: number;
+  /** Fehlt `skontoAktiv`, nimmt der Server, was für den Kunden gilt. */
+  skontoAktiv?: boolean;
+  skontoProzent?: number | null;
+  skontoTage?: number | null;
   leistungsdatum: string | null;
   leistungsdatumBis: string | null;
   htmlInhalt?: string;

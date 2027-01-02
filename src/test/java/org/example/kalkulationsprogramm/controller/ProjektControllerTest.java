@@ -32,7 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
-import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -56,7 +55,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = ProjektController.class)
-@org.springframework.context.annotation.Import(org.example.kalkulationsprogramm.service.zeugnis.ProjektBelegKetten.class)
+@org.springframework.context.annotation.Import({org.example.kalkulationsprogramm.service.zeugnis.ProjektBelegKetten.class,
+                org.example.kalkulationsprogramm.mapper.ProjektDokumentMapper.class})
 @AutoConfigureMockMvc(addFilters = false)
 class ProjektControllerTest {
 
@@ -373,88 +373,6 @@ class ProjektControllerTest {
                                 .andExpect(jsonPath("$[0].gedrucktAm").value("2026-12-28"))
                                 .andExpect(jsonPath("$[1].perPost").value(false))
                                 .andExpect(jsonPath("$[1].gedrucktAm").value((Object) null));
-        }
-
-        @Test
-        void stornierteRechnungZuruecknehmenGibt400MitMeldung() throws Exception {
-                doThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                                "Diese Rechnung wurde storniert und bleibt deshalb erledigt."))
-                                .when(dateiSpeicherService).setzeGeschaeftsdokumentBezahlt(43L, false);
-
-                mockMvc.perform(patch("/api/projekte/dokumente/43/bezahlt").param("bezahlt", "false"))
-                                .andExpect(status().isBadRequest())
-                                .andExpect(jsonPath("$.message").value("Diese Rechnung wurde storniert und bleibt deshalb erledigt."));
-        }
-
-        // --- Tests: PATCH /api/projekte/dokumente/{id}/bezahlt ---
-
-        @Test
-        void setzeDokumentBezahltGibt204BeiErfolg() throws Exception {
-                doNothing().when(dateiSpeicherService).setzeGeschaeftsdokumentBezahlt(42L, true);
-
-                mockMvc.perform(patch("/api/projekte/dokumente/42/bezahlt")
-                                .param("bezahlt", "true"))
-                                .andExpect(status().isNoContent());
-
-                verify(dateiSpeicherService).setzeGeschaeftsdokumentBezahlt(42L, true);
-        }
-
-        @Test
-        void setzeDokumentBezahltFalseGibt204() throws Exception {
-                doNothing().when(dateiSpeicherService).setzeGeschaeftsdokumentBezahlt(42L, false);
-
-                mockMvc.perform(patch("/api/projekte/dokumente/42/bezahlt")
-                                .param("bezahlt", "false"))
-                                .andExpect(status().isNoContent());
-
-                verify(dateiSpeicherService).setzeGeschaeftsdokumentBezahlt(42L, false);
-        }
-
-        @Test
-        void setzeDokumentBezahltGibt404MitMeldungWennDokumentNichtGefunden() throws Exception {
-                doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Diese Rechnung gibt es nicht mehr."))
-                                .when(dateiSpeicherService).setzeGeschaeftsdokumentBezahlt(999L, true);
-
-                mockMvc.perform(patch("/api/projekte/dokumente/999/bezahlt")
-                                .param("bezahlt", "true"))
-                                .andExpect(status().isNotFound())
-                                .andExpect(jsonPath("$.message").value("Diese Rechnung gibt es nicht mehr."));
-        }
-
-        @Test
-        void setzeDokumentBezahltGibt400WennKeinGeschaeftsdokument() throws Exception {
-                doThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dieses Dokument ist keine Rechnung."))
-                                .when(dateiSpeicherService).setzeGeschaeftsdokumentBezahlt(50L, true);
-
-                mockMvc.perform(patch("/api/projekte/dokumente/50/bezahlt")
-                                .param("bezahlt", "true"))
-                                .andExpect(status().isBadRequest())
-                                .andExpect(jsonPath("$.message").value("Dieses Dokument ist keine Rechnung."));
-        }
-
-        @Test
-        void setzeDokumentBezahltGibt409BeiVersionskonfliktAmProjekt() throws Exception {
-                // Der Haken rechnet den Projektstatus neu – speichert jemand anders das Projekt
-                // gleichzeitig, ist das ein Konflikt und kein "nicht gefunden".
-                doThrow(new ObjectOptimisticLockingFailureException(Projekt.class, 10L))
-                                .when(dateiSpeicherService).setzeGeschaeftsdokumentBezahlt(42L, true);
-
-                mockMvc.perform(patch("/api/projekte/dokumente/42/bezahlt")
-                                .param("bezahlt", "true"))
-                                .andExpect(status().isConflict())
-                                .andExpect(jsonPath("$.message").value(VERSIONSKONFLIKT));
-        }
-
-        @Test
-        void setzeDokumentBezahltMeldetUnerwarteteFehlerNichtAls404() throws Exception {
-                doThrow(new IllegalStateException("Datenbank nicht erreichbar"))
-                                .when(dateiSpeicherService).setzeGeschaeftsdokumentBezahlt(42L, true);
-
-                // Kein Sammel-Catch mehr im Controller: der Fehler läuft als Serverfehler durch.
-                ServletException fehler = assertThrows(ServletException.class,
-                                () -> mockMvc.perform(patch("/api/projekte/dokumente/42/bezahlt")
-                                                .param("bezahlt", "true")));
-                assertInstanceOf(IllegalStateException.class, fehler.getCause());
         }
 
         // --- Regressionstests: Eingangsrechnungen nur mit Netto-Beträgen ---

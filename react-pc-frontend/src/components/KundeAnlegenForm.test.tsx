@@ -9,6 +9,7 @@ import { LEITWEG_FEHLER } from '../lib/kundenSteuerAngaben';
 
 /** Was das Formular an POST /api/kunden geschickt hat. */
 let gesendet: Record<string, unknown>[];
+let skontoVorgabe: unknown;
 let postAntwort: { status: number; body: unknown } | null;
 
 function antwort(body: unknown, status = 200) {
@@ -22,8 +23,10 @@ function antwort(body: unknown, status = 200) {
 beforeEach(() => {
     gesendet = [];
     postAntwort = null;
+    skontoVorgabe = { modus: 'AUS', prozent: null, tage: null };
     vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
         if (url === '/api/kunden/next-kundennummer') return antwort({ kundennummer: 'K-2001' });
+        if (url === '/api/firma/skonto') return antwort(skontoVorgabe);
         if (url.startsWith('/api/kunden/duplikat-check')) return antwort({ duplikate: [], harterTreffer: false });
         if (url === '/api/kunden' && init?.method === 'POST') {
             gesendet.push(JSON.parse(String(init.body)));
@@ -161,6 +164,20 @@ describe('KundeAnlegenForm – Kundenart', () => {
         await user.click(screen.getByRole('button', { name: 'Kunde speichern' }));
         expect(await screen.findByRole('alert')).toHaveTextContent(LEITWEG_FEHLER);
         expect(onSuccess).not.toHaveBeenCalled();
+    });
+});
+
+describe('KundeAnlegenForm – Skonto', () => {
+    it('legt den Kunden mit „Kein Skonto“ an', async () => {
+        skontoVorgabe = { modus: 'JE_KUNDE', prozent: 2, tage: 10 };
+        const user = userEvent.setup();
+        const onSuccess = zeigeFormular();
+        await user.type(screen.getByLabelText('Kundenname *'), 'Max Mustermann');
+        await user.click(await screen.findByRole('combobox', { name: 'Skonto' }));
+        await user.click(screen.getByRole('option', { name: 'Kein Skonto' }));
+        await user.click(screen.getByRole('button', { name: 'Kunde speichern' }));
+        await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+        expect(gesendet[0]).toMatchObject({ skontoRegel: 'KEIN', skontoProzent: null, skontoTage: null });
     });
 });
 

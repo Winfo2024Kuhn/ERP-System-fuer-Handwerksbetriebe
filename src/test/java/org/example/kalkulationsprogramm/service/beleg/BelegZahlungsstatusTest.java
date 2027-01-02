@@ -41,6 +41,7 @@ class BelegZahlungsstatusTest {
         bearbeitung = new BelegBearbeitung(belegRepository, mock(LieferantenRepository.class), sachkontoRepository,
                 mock(BelegSplitService.class), mock(KasseSaldoService.class), auditService,
                 mock(KassenbuchSchreibschutz.class), kette, mock(BarausgabeKosten.class),
+                mock(Rechnungszahlung.class, i -> ""),
                 mock(BelegAbfrage.class), mapper);
         beleg = new Beleg();
         beleg.setId(1L);

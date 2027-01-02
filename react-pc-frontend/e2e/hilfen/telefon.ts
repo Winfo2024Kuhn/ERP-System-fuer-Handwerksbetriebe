@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { listenSeite } from './api';
+import { KEIN_SKONTO } from './skonto';
 
 /**
  * Gestubbte API fuer die Telefon-Anbindung (Anrufliste, Anrufbeantworter,
@@ -165,6 +166,7 @@ export async function stubbeTelefonApi(page: Page, optionen: {
     await page.route('**/api/**', async (route) => {
         const url = new URL(route.request().url());
         const pfad = url.pathname;
+        if (pfad === '/api/firma/skonto') return json(route, KEIN_SKONTO);
         if (pfad === '/api/auth/me') {
             return json(route, { id: 1, displayName: 'Max Mustermann', username: 'max', active: true, roles: admin ? ['ADMIN'] : [], admin, requiresInitialSetup: false, kiAktiv: true });
         }

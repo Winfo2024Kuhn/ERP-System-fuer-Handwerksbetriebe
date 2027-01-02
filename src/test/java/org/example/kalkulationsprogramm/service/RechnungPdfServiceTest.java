@@ -877,6 +877,25 @@ class RechnungPdfServiceTest {
             );
         }
 
+        @Test
+        @DisplayName("{{SEITENZAHL}} gilt in jeder Schreibweise")
+        void seitenzahlInJederSchreibweise() {
+            for (String vorlage : List.of("Blatt {{SEITENZAHL}}", "Blatt {{ Seitenzahl }}",
+                    "Blatt {{seitenzahl}} und {{ seitenzahl }}")) {
+                List<FormBlockDto> formBlocks = List.of(
+                        new FormBlockDto("tbl", "table", 1, 48, 424, 500, 337.78f, "", null),
+                        new FormBlockDto("seite-nr", "text", 1, 319, 327, 200, 18, vorlage, null));
+                RechnungDto dto = new RechnungDto(RechnungPdfService.createLayoutFromFormBlocks(formBlocks, 595f, 842f),
+                        createTestKopfdaten(), createTestContentBlocks(), formBlocks,
+                        "Danke!", null, null, null, null, null, null, DokumentSteuer.fuer(Steuerart.REGEL));
+
+                String text = generateAndExtractText(dto);
+
+                assertTrue(text.contains("Blatt 1 /"), vorlage + " in:\n" + text);
+                assertFalse(text.contains("{{"), text);
+            }
+        }
+
         /**
          * Testet typed seitenzahl-Block (type="seitenzahl") mit kleiner Höhe.
          */
