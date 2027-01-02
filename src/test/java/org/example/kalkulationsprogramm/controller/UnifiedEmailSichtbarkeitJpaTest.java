@@ -295,4 +295,25 @@ class UnifiedEmailSichtbarkeitJpaTest {
         assertThat(controller.getStats(ADMIN).getInboxCount()).isEqualTo(1);
         assertThat(controller.markAllRead("inbox", ERIKA).getBody()).containsEntry("updated", 0);
     }
+
+    /** „Alle gelesen“ im Posteingang lässt „Nicht zugeordnet“ in Ruhe – wie Liste und Zähler. */
+    @Test
+    void alleGelesenImPosteingangOhneNichtZugeordnete() {
+        Email posteingang = mail("Anfrage Max Mustermann", info);
+        Email nichtZugeordnet = mail("Rueckfrage Max Mustermann", info);
+        speichern();
+        org.mockito.Mockito.doAnswer(aufruf -> List.of(emailRepository.findById(nichtZugeordnet.getId()).orElseThrow()))
+                .when(emailRepository).findUnassigned();
+        assertThat(betreffe(controller.getInboxEmails(0, 100, true, false, ERIKA))).containsExactly("Anfrage Max Mustermann");
+        assertThat(controller.getStats(ERIKA).getInboxCount()).isEqualTo(1);
+
+        assertThat(controller.markAllRead("inbox", ERIKA).getBody()).containsEntry("updated", 1);
+        assertThat(controller.getEmailById(posteingang.getId(), ERIKA).getBody().isRead()).isTrue();
+        assertThat(controller.getEmailById(nichtZugeordnet.getId(), ERIKA).getBody().isRead()).isFalse();
+        assertThat(controller.getStats(ERIKA).getInboxCount()).isZero();
+        assertThat(controller.getStats(ERIKA).getUnassignedCount()).isEqualTo(1);
+
+        assertThat(controller.markAllRead("unassigned", ERIKA).getBody()).containsEntry("updated", 1);
+        assertThat(controller.getEmailById(nichtZugeordnet.getId(), ERIKA).getBody().isRead()).isTrue();
+    }
 }

@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Knopf „Synchronisieren“ im Posteingang, für jeden Angemeldeten am PC. Löst nur den Abruf aus, der sonst
+ * Knopf „E-Mails abrufen“ im Posteingang, für jeden Angemeldeten am PC. Löst nur den Abruf aus, der sonst
  * jede Minute von selbst läuft; die Antwort enthält keine Mails.
  */
 @RestController

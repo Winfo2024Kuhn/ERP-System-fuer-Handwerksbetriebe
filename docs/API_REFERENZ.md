@@ -1380,7 +1380,7 @@ Gemeinsames Postfach. Jeder sieht nur Mails aus Postfächern, die für ihn freig
 | `POST` | `/{id}/assign/anfrage/{anfrageId}` | Mail einer Anfrage zuordnen |
 | `POST` | `/{id}/assign/lieferant/{lieferantId}` | Mail einem Lieferanten zuordnen |
 | `POST` | `/{id}/unassign` | Zuordnung aufheben |
-| `POST` | `/mark-all-read` | Alle Mails eines Ordners als gelesen markieren (`folder`). Bei `spam`, `newsletter` und `trash` nur die Mails der letzten 30 Tage (siehe `EmailFristOrdnerController`), ältere bleiben, wie sie sind: `{updated: n}` |
+| `POST` | `/mark-all-read` | Alle Mails eines Ordners als gelesen markieren (`folder`). Bei `inbox` ohne die Mails aus „Nicht zugeordnet“, wie Liste und Zähler. Bei `spam`, `newsletter` und `trash` nur die Mails der letzten 30 Tage (siehe `EmailFristOrdnerController`), ältere bleiben, wie sie sind: `{updated: n}` |
 | `POST` | `/{id}/mark-read` | Als gelesen markieren |
 | `POST` | `/{id}/toggle-star` | Markierung an/aus |
 | `GET` | `/{emailId}/attachments/download-all` | Alle Anhänge als ZIP, auch eingebettete Bilder (inline); Anhänge gesperrter Lieferanten-Dokumenttypen fehlen. Gleiche Dateinamen werden nummeriert (`image (2).jpg`, `util/ZipEintragNamen`) |
@@ -1408,7 +1408,7 @@ Zuordnen von Hand (`assign/…`) und eine eigene Antwort schützen die Mail: Sie
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `POST` | `/abrufen` | Alle Postfächer sofort abrufen (Knopf „Synchronisieren“ im E-Mail-Center), für jeden Angemeldeten am PC (Session + CSRF), ohne Body. Antwort immer 200 `{status, meldung}`: `FERTIG`, `LAEUFT` (dauert länger als 25 s, läuft im Hintergrund weiter), `FEHLER` (mindestens ein Postfach oder ein vorhandener Ordner darin ließ sich nicht abrufen, alles andere ist abgerufen), `KEIN_POSTFACH`, `AUS` (`email.features.enabled=false`). `meldung` ist ein fertiger Satz für die Oberfläche. Läuft schon ein Abruf auf Knopfdruck, wartet der Aufruf auf diesen |
+| `POST` | `/abrufen` | Alle Postfächer sofort abrufen (Knopf „E-Mails abrufen“ im E-Mail-Center), für jeden Angemeldeten am PC (Session + CSRF), ohne Body. Antwort immer 200 `{status, meldung}`: `FERTIG`, `LAEUFT` (dauert länger als 25 s, läuft im Hintergrund weiter), `FEHLER` (mindestens ein Postfach oder ein vorhandener Ordner darin ließ sich nicht abrufen, alles andere ist abgerufen), `KEIN_POSTFACH`, `AUS` (`email.features.enabled=false`). `meldung` ist ein fertiger Satz für die Oberfläche. Läuft schon ein Abruf auf Knopfdruck, wartet der Aufruf auf diesen |
 
 ### EmailFristOrdnerController
 

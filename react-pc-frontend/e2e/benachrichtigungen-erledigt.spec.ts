@@ -221,7 +221,7 @@ test.describe('E-Mail-Center: Filter „Ungelesen" fragt den Server', () => {
             const url = new URL(r.url());
             return url.pathname === '/api/emails/inbox' && url.searchParams.get('nurUngelesen') === 'true';
         });
-        await page.getByRole('button', { name: 'Ungelesen', exact: true }).click();
+        await page.getByRole('radio', { name: 'Ungelesen 1', exact: true }).click();
         await gefilterteAnfrage;
 
         await expect(page.getByText('Alte Anfrage Treppengeländer')).toBeVisible();
@@ -230,14 +230,14 @@ test.describe('E-Mail-Center: Filter „Ungelesen" fragt den Server', () => {
 
         // Leerer Ordner bei „Ungelesen": eigener Hinweis statt einer stummen leeren Liste.
         await page.goto('/emails/spam');
-        await page.getByRole('button', { name: 'Ungelesen', exact: true }).click();
+        await page.getByRole('radio', { name: 'Ungelesen', exact: true }).click();
         await expect(page.getByText('Keine ungelesenen E-Mails in diesem Ordner')).toBeVisible();
         await designPruefung(page, testInfo, 'email-filter-ungelesen-leer', { strengePruefungen: false });
         expect(mitschrift.ordnerAbrufe.some(u =>
             u.pathname === '/api/emails/spam' && u.searchParams.get('nurUngelesen') === 'true')).toBe(true);
 
         // Zurück auf „Alle": wieder die volle Liste, nicht die gefilterte aus dem Zwischenspeicher.
-        await page.getByRole('button', { name: 'Alle', exact: true }).click();
+        await page.getByRole('radio', { name: 'Alle', exact: true }).click();
         await expect(page.getByText('Rückfrage Lieferung Stahlträger')).toBeVisible();
     });
 });

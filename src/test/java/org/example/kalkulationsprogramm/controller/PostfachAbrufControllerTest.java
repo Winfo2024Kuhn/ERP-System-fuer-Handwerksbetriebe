@@ -23,7 +23,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** „Synchronisieren“ im Posteingang: für jeden Angemeldeten am PC, nur mit CSRF-Token. */
+/** „E-Mails abrufen“ im Posteingang: für jeden Angemeldeten am PC, nur mit CSRF-Token. */
 @WebMvcTest(controllers = PostfachAbrufController.class)
 @Import({ SecurityConfig.class, PostfachAbrufControllerTest.EchteFilterBeans.class })
 class PostfachAbrufControllerTest {

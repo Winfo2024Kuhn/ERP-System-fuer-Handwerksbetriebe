@@ -4,6 +4,7 @@ import { Info } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 const BREITE = 384; // 24rem – breit genug, dass längere Erklärungen auf 14 Zoll ohne Scrollen passen
+const BREITE_LANG = 640; // 40rem – für sehr lange Erklärungen, die sonst höher als das Fenster wären
 const ABSTAND = 6; // Abstand Popover <-> Knopf
 const RAND = 8; // Sicherheitsabstand zum Fensterrand
 const FOKUSSIERBAR = 'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
@@ -33,6 +34,8 @@ export interface InfoButtonProps {
     className?: string;
     /** Farbe des (i), siehe {@link InfoButtonVariante}. Standard: `standard`. */
     variante?: InfoButtonVariante;
+    /** Breiteres Fenster für sehr lange Erklärungen, damit sie auf kleinen Bildschirmen ohne Scrollen passen. */
+    breit?: boolean;
 }
 
 /**
@@ -49,7 +52,7 @@ export interface InfoButtonProps {
  * schließen es; der Fokus kehrt dann zum (i) zurück (außer man hat daneben
  * etwas anderes Bedienbares angeklickt).</p>
  */
-export function InfoButton({ titel, children, className, variante = 'standard' }: InfoButtonProps) {
+export function InfoButton({ titel, children, className, variante = 'standard', breit = false }: InfoButtonProps) {
     const id = useId();
     const panelId = `${id}-info`;
     const titelId = `${id}-titel`;
@@ -68,7 +71,7 @@ export function InfoButton({ titel, children, className, variante = 'standard' }
         const aktualisieren = () => {
             const rect = knopfRef.current?.getBoundingClientRect();
             if (!rect) return;
-            const width = Math.min(BREITE, window.innerWidth - RAND * 2);
+            const width = Math.min(breit ? BREITE_LANG : BREITE, window.innerWidth - RAND * 2);
             const hoehe = panelRef.current?.scrollHeight ?? 0;
             const unten = window.innerHeight - rect.bottom - ABSTAND - RAND;
             const oben = rect.top - ABSTAND - RAND;
@@ -99,7 +102,7 @@ export function InfoButton({ titel, children, className, variante = 'standard' }
             window.removeEventListener('scroll', aktualisieren, true);
             document.removeEventListener('mousedown', daneben);
         };
-    }, [offen]);
+    }, [offen, breit]);
 
     return (
         <>

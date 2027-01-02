@@ -1,3 +1,4 @@
+import { EMAILS_REFRESH_EVENT } from '../lib/notificationRefresh';
 import { render, screen, waitFor, act, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -219,17 +220,146 @@ describe('EmailCenter', () => {
             });
         });
 
-        it('zeigt im Ordner-Kopf neben „Alle gelesen“ ein (i), das „gelesen pro Benutzer“ erklärt', async () => {
+        it('zeigt die Zahl der Ungelesenen am Filter und markiert über „Mehr“ alle als gelesen', async () => {
+            const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime, delay: null });
+            const basis = mockFetchResponses();
+            let alleGelesen = false;
+            const mock = vi.fn((url: string, options?: RequestInit) => {
+                if (url.startsWith('/api/emails/mark-all-read')) {
+                    alleGelesen = true;
+                    return Promise.resolve(new Response(JSON.stringify({ updated: 2 })));
+                }
+                if (alleGelesen && url === '/api/emails/stats') return Promise.resolve(new Response(JSON.stringify({ ...mockStats, inboxCount: 0 })));
+                return basis(url, options);
+            });
+            vi.stubGlobal('fetch', mock);
+            renderEmailCenter();
+            // 2 meldet der Server für den ganzen Ordner, geladen ist nur eine davon.
+            await user.click(await screen.findByRole('radio', { name: 'Ungelesen 2' }));
+            expect(screen.getByRole('radio', { name: 'Ungelesen 2' })).toBeChecked();
+            await user.click(screen.getByRole('radio', { name: 'Alle' }));
+            await user.click(screen.getByRole('button', { name: 'Mehr' }));
+            await user.click(await screen.findByRole('menuitem', { name: 'Alle als gelesen markieren' }));
+            expect(mock).toHaveBeenCalledWith('/api/emails/mark-all-read?folder=inbox', { method: 'POST' });
+            expect(await screen.findByText('2 E-Mails als gelesen markiert')).toBeInTheDocument();
+            expect(await screen.findByRole('radio', { name: 'Ungelesen' })).toBeInTheDocument();
+        });
+
+        it('bietet „Alle als gelesen markieren“ auch an, wenn die Ungelesenen noch nicht geladen sind', async () => {
+            const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime, delay: null });
+            const mock = mockFetchResponses({ '/api/emails/inbox': [mockEmails[1]] });
+            vi.stubGlobal('fetch', mock);
+            renderEmailCenter();
+            await screen.findByRole('radio', { name: 'Ungelesen 2' });
+            await user.click(screen.getByRole('button', { name: 'Mehr' }));
+            await user.click(await screen.findByRole('menuitem', { name: 'Alle als gelesen markieren' }));
+            expect(mock).toHaveBeenCalledWith('/api/emails/mark-all-read?folder=inbox', { method: 'POST' });
+        });
+
+        it('senkt die Zahl sofort, wenn eine ungelesene Mail geöffnet wird, ohne auf die neuen Ordnerzahlen zu warten', async () => {
+            const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime, delay: null });
+            const basis = mockFetchResponses({ '/api/emails/1': { ...mockEmails[0], isRead: true } });
+            let statsAufrufe = 0;
+            vi.stubGlobal('fetch', vi.fn((url: string, options?: RequestInit) =>
+                url === '/api/emails/stats' && statsAufrufe++ > 0 ? new Promise(() => {}) : basis(url, options)));
+            renderEmailCenter();
+            await screen.findByRole('radio', { name: 'Ungelesen 2' });
+            await user.click(screen.getByText('Angebot für Treppe'));
+            expect(await screen.findByRole('radio', { name: 'Ungelesen 1' })).toBeInTheDocument();
+        });
+
+        describe('gleichzeitiges Markieren', () => {
+            /** `mark-read` hängt, bis der Test antwortet; die Ordnerzahlen kommen nur beim ersten Mal. */
+            function mitHaengendemMarkieren() {
+                const basis = mockFetchResponses({ '/api/emails/1': { ...mockEmails[0], isRead: true } });
+                const offen: ((status: number) => Promise<void>)[] = [];
+                let statsAufrufe = 0;
+                const mock = vi.fn((url: string, options?: RequestInit) => {
+                    if (url === '/api/emails/1/mark-read') {
+                        return new Promise(resolve => {
+                            offen.push(status => act(async () => { resolve(new Response(null, { status })); }));
+                        });
+                    }
+                    if (url === '/api/emails/stats' && statsAufrufe++ > 0) return new Promise(() => {});
+                    return basis(url, options);
+                });
+                vi.stubGlobal('fetch', mock);
+                return { offen, user: userEvent.setup({ advanceTimers: vi.advanceTimersByTime, delay: null }) };
+            }
+            const mailZeile = () => screen.getAllByTestId('email-listenzeile')[0];
+
+            it('schickt beim Doppelklick nur ein „gelesen“ und zieht nur einmal ab', async () => {
+                const { offen, user } = mitHaengendemMarkieren();
+                renderEmailCenter();
+                await screen.findByRole('radio', { name: 'Ungelesen 2' });
+                await user.dblClick(mailZeile());
+                await user.click(screen.getByText('Rechnung 2024-001'));
+                await user.click(mailZeile());
+                for (const antworten of [...offen]) await antworten(200);
+                expect(await screen.findByRole('radio', { name: 'Ungelesen 1' })).toBeInTheDocument();
+                expect(offen).toHaveLength(1);
+            });
+
+            it('versucht es nach einem Fehlschlag beim nächsten Klick noch einmal', async () => {
+                vi.spyOn(console, 'error').mockImplementation(() => {});
+                const { offen, user } = mitHaengendemMarkieren();
+                renderEmailCenter();
+                await screen.findByRole('radio', { name: 'Ungelesen 2' });
+                await user.click(mailZeile());
+                await offen[0](500);
+                expect(await screen.findByText('E-Mail konnte nicht als gelesen markiert werden.')).toBeInTheDocument();
+                expect(screen.getByRole('radio', { name: 'Ungelesen 2' })).toBeInTheDocument();
+                await user.click(mailZeile());
+                expect(offen).toHaveLength(2);
+                await offen[1](200);
+                expect(await screen.findByRole('radio', { name: 'Ungelesen 1' })).toBeInTheDocument();
+            });
+
+            it('markiert eine später wieder ungelesene Mail erneut', async () => {
+                const { offen, user } = mitHaengendemMarkieren();
+                renderEmailCenter();
+                await screen.findByRole('radio', { name: 'Ungelesen 2' });
+                await user.click(mailZeile());
+                await offen[0](200);
+                await screen.findByRole('radio', { name: 'Ungelesen 1' });
+                // Der Server liefert die Mail beim stillen Neuladen wieder als ungelesen.
+                await act(async () => { window.dispatchEvent(new Event(EMAILS_REFRESH_EVENT)); });
+                await waitFor(() => expect(mailZeile().querySelector('.font-bold')).not.toBeNull());
+                await user.click(mailZeile());
+                await waitFor(() => expect(offen).toHaveLength(2));
+            });
+        });
+
+        it('meldet, wenn „Alle als gelesen markieren“ scheitert, und zeigt wieder die alte Zahl', async () => {
+            const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime, delay: null });
+            const basis = mockFetchResponses();
+            vi.stubGlobal('fetch', vi.fn((url: string, options?: RequestInit) =>
+                url.startsWith('/api/emails/mark-all-read') ? Promise.resolve(new Response(null, { status: 500 })) : basis(url, options)));
+            renderEmailCenter();
+            await screen.findByRole('radio', { name: 'Ungelesen 2' });
+            await user.click(screen.getByRole('button', { name: 'Mehr' }));
+            await user.click(await screen.findByRole('menuitem', { name: 'Alle als gelesen markieren' }));
+            expect(await screen.findByText('Fehler beim Markieren als gelesen')).toBeInTheDocument();
+            expect(await screen.findByRole('radio', { name: 'Ungelesen 2' })).toBeInTheDocument();
+        });
+
+        it('erklärt im (i) des Ordners, dass „gelesen“ je Benutzer gilt', async () => {
             const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime, delay: null });
             renderEmailCenter();
-            const kopf = await screen.findByTestId('email-ungelesen-kopfzeile');
-            expect(within(kopf).getByText('1 ungelesen')).toBeInTheDocument();
-            const alleGelesen = within(kopf).getByRole('button', { name: 'Alle gelesen' });
-            const info = within(kopf).getByRole('button', { name: 'Mehr zu: Gelesen gilt nur für dich' });
-            expect(alleGelesen.nextElementSibling).toBe(info);
-            await user.click(info);
-            expect(await screen.findByRole('dialog', { name: 'Gelesen gilt nur für dich' })).toBeVisible();
-            expect(screen.getByText(/Für deine Kollegen bleibt sie fett/)).toBeVisible();
+            await user.click(await screen.findByRole('button', { name: 'Mehr zu: Posteingang' }));
+            expect(await screen.findByRole('dialog', { name: 'Posteingang' })).toHaveTextContent(/Für deine Kollegen bleibt sie fett/);
+        });
+
+        it('dreht die Liste über „Mehr“ auf „Älteste zuerst“', async () => {
+            const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime, delay: null });
+            renderEmailCenter();
+            await screen.findByText('Angebot für Treppe');
+            const betreffe = () => screen.getAllByTestId('email-listenzeile').map(z => /Angebot für Treppe|Rechnung 2024-001/.exec(z.textContent ?? '')?.[0]);
+            expect(betreffe()).toEqual(['Angebot für Treppe', 'Rechnung 2024-001']);
+            await user.click(screen.getByRole('button', { name: 'Mehr' }));
+            await user.click(await screen.findByRole('menuitemradio', { name: 'Älteste zuerst' }));
+            expect(betreffe()).toEqual(['Rechnung 2024-001', 'Angebot für Treppe']);
+            expect(screen.getByText('Älteste E-Mails zuerst')).toBeInTheDocument();
         });
 
         it('ruft inbox und stats Endpoints auf', async () => {
@@ -310,7 +440,7 @@ describe('EmailCenter', () => {
         it('zeigt Suchfeld an', async () => {
             renderEmailCenter();
             await waitFor(() => {
-                expect(screen.getByPlaceholderText(/suchen/i)).toBeInTheDocument();
+                expect(screen.getByPlaceholderText(/durchsuchen …$/)).toBeInTheDocument();
             });
         });
 
@@ -328,7 +458,7 @@ describe('EmailCenter', () => {
             // Eine ältere Mail, die gar nicht geladen war, kommt vom Server.
             expect(await screen.findByText('Rechnung 2019-003')).toBeInTheDocument();
             expect(screen.queryByText('Angebot für Treppe')).not.toBeInTheDocument();
-            expect(screen.getByText('1 Treffer in diesem Ordner')).toBeInTheDocument();
+            expect(screen.getByText('1 Treffer', { selector: '[data-testid="such-status"]' })).toBeInTheDocument();
             const aufrufe = mock.mock.calls.map(([url]) => String(url)).filter(url => url.startsWith('/api/emails/suche'));
             expect(aufrufe).toEqual(['/api/emails/suche?q=Rechnung&ordner=inbox&page=0&size=25']);
             // Im Ordner-Modus kein Ordner-Schild.
@@ -343,7 +473,7 @@ describe('EmailCenter', () => {
             await user.type(screen.getByRole('searchbox', { name: 'E-Mails durchsuchen' }), 'müller geländer');
             expect(await screen.findByText('Keine E-Mails zu „müller geländer“ gefunden.')).toBeInTheDocument();
             await user.click(screen.getByRole('button', { name: 'In allen Ordnern suchen' }));
-            expect(screen.getByRole('button', { name: 'Alle Ordner' })).toHaveAttribute('aria-pressed', 'true');
+            expect(screen.getByRole('radio', { name: 'Alle Ordner' })).toBeChecked();
         });
     });
 
@@ -366,7 +496,7 @@ describe('EmailCenter', () => {
             await screen.findByText('Angebot Treppe');
             expect(screen.getByText('Rechnung 2026-014')).toBeInTheDocument();
 
-            await user.type(screen.getByPlaceholderText(/suchen/i), 'die Treppe & Geländer');
+            await user.type(screen.getByPlaceholderText(/durchsuchen …$/), 'die Treppe & Geländer');
 
             await waitFor(() => expect(screen.queryByText('Rechnung 2026-014')).not.toBeInTheDocument());
             expect(screen.getByText('Angebot Treppe')).toBeInTheDocument();
@@ -384,7 +514,7 @@ describe('EmailCenter', () => {
             renderEmailCenter('drafts');
             await screen.findByText('Aufmaß Balkon');
 
-            await user.type(screen.getByPlaceholderText(/suchen/i), 'strong');
+            await user.type(screen.getByPlaceholderText(/durchsuchen …$/), 'strong');
 
             await waitFor(() => expect(screen.queryByText('Aufmaß Balkon')).not.toBeInTheDocument());
         });
@@ -406,16 +536,16 @@ describe('EmailCenter', () => {
             renderEmailCenter();
             await screen.findByText('Angebot für Treppe');
 
-            await user.click(screen.getByRole('button', { name: 'Alle Ordner' }));
-            expect(screen.getByText('Sucht in allen Ordnern, auch im Papierkorb, im Spam und in Gesendet.')).toBeInTheDocument();
+            await user.click(screen.getByRole('searchbox', { name: 'E-Mails durchsuchen' }));
+            await user.click(screen.getByRole('radio', { name: 'Alle Ordner' }));
             await user.type(screen.getByRole('searchbox', { name: 'E-Mails durchsuchen' }), 'Treppe');
 
             const chips = await screen.findAllByTestId('email-ordner-chip');
             expect(chips.map(chip => chip.textContent)).toEqual(['Liegt in: Papierkorb', 'Liegt in: Gesendet']);
             expect(mock.mock.calls.map(([url]) => String(url))).toContain('/api/emails/suche?q=Treppe&ordner=alle&page=0&size=25');
-            // Während der Suche: kein Lese-Filter, Sortierung gesperrt mit Begründung.
-            expect(screen.queryByRole('button', { name: 'Ungelesen' })).not.toBeInTheDocument();
-            expect(screen.getByRole('button', { name: 'Suchtreffer sind immer nach Datum sortiert, neueste zuerst.' })).toHaveAttribute('aria-disabled', 'true');
+            // Während der Suche: kein Lese-Filter und keine Sortierung, beides wirkt auf Treffer nicht.
+            expect(screen.queryByRole('radiogroup', { name: 'Lesestatus' })).not.toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: 'Mehr' })).not.toBeInTheDocument();
         });
     });
 
@@ -783,11 +913,11 @@ describe('EmailCenter', () => {
         });
     });
 
-    describe('Synchronisieren', () => {
+    describe('E-Mails abrufen', () => {
         const neueMail = { ...mockEmails[0], id: 77, subject: 'Mail ist raus', isRead: true };
 
-        /** Die Synchronisierung hängt, bis der Test sie freigibt; erst danach kennt der Server die neue Mail. */
-        function mitSync(overrides: Record<string, unknown> = {}) {
+        /** Der Abruf hängt, bis der Test ihn freigibt; erst danach kennt der Server die neue Mail. */
+        function mitAbruf(overrides: Record<string, unknown> = {}) {
             const basis = mockFetchResponses(overrides);
             const stand = { fertig: false };
             let antworten!: () => void;
@@ -809,12 +939,12 @@ describe('EmailCenter', () => {
         const nutzer = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime, delay: null });
 
         it('zeigt danach die neue Mail und frische Zahlen, die geöffnete Mail bleibt', async () => {
-            const { aufrufe, gibFrei } = mitSync({ '/api/emails/2': mockEmails[1] });
+            const { aufrufe, gibFrei } = mitAbruf({ '/api/emails/2': mockEmails[1] });
             const user = nutzer();
             renderEmailCenter();
             await user.click(await screen.findByText('Rechnung 2024-001'));
             const kopf = await screen.findByRole('heading', { name: 'Rechnung 2024-001' });
-            await user.click(screen.getByRole('button', { name: 'Synchronisieren' }));
+            await user.click(screen.getByRole('button', { name: 'E-Mails abrufen' }));
             const zahlenVorher = aufrufe('/api/emails/stats');
             await gibFrei();
 
@@ -824,11 +954,11 @@ describe('EmailCenter', () => {
         });
 
         it('zeigt nach einem Ordnerwechsel nicht die Liste des alten Ordners, zurück im Posteingang aber die neue Mail', async () => {
-            const { aufrufe, gibFrei } = mitSync();
+            const { aufrufe, gibFrei } = mitAbruf();
             const user = nutzer();
             renderEmailCenter();
             await screen.findByText('Angebot für Treppe');
-            await user.click(screen.getByRole('button', { name: 'Synchronisieren' }));
+            await user.click(screen.getByRole('button', { name: 'E-Mails abrufen' }));
             await user.click(screen.getByRole('button', { name: /^Gesendet/ }));
             await screen.findByText('Re: Terminbestätigung');
             const gesendetVorher = aufrufe('/api/emails/sent');
@@ -845,14 +975,14 @@ describe('EmailCenter', () => {
         });
 
         it('lässt Suchbegriff und Treffer stehen und holt die Treffer still neu', async () => {
-            const { aufrufe, gibFrei } = mitSync({ '/api/emails/suche': { eintraege: [mockEmails[1]], hatMehr: false } });
+            const { aufrufe, gibFrei } = mitAbruf({ '/api/emails/suche': { eintraege: [mockEmails[1]], hatMehr: false } });
             const user = nutzer();
             renderEmailCenter();
             const feld = await screen.findByRole('searchbox', { name: 'E-Mails durchsuchen' });
             await user.type(feld, 'rechnung');
             await act(async () => { await vi.advanceTimersByTimeAsync(400); });
-            await screen.findByText('1 Treffer in diesem Ordner');
-            await user.click(screen.getByRole('button', { name: 'Synchronisieren' }));
+            await screen.findByText('1 Treffer', { selector: '[data-testid="such-status"]' });
+            await user.click(screen.getByRole('button', { name: 'E-Mails abrufen' }));
             const sucheVorher = aufrufe('/api/emails/suche');
             await gibFrei();
 
@@ -1428,7 +1558,8 @@ describe('EmailCenter', () => {
             });
             vi.stubGlobal('fetch', mock);
             renderEmailCenter(ordner);
-            await user.click(await screen.findByRole('button', { name: 'Alle Ordner' }));
+            await user.click(await screen.findByRole('searchbox', { name: 'E-Mails durchsuchen' }));
+            await user.click(screen.getByRole('radio', { name: 'Alle Ordner' }));
             await user.type(screen.getByRole('searchbox', { name: 'E-Mails durchsuchen' }), 'Carport');
             await user.click(await screen.findByText(String(treffer.subject)));
             const kopf = await screen.findByTestId('email-detail-header');
@@ -1690,23 +1821,60 @@ describe('EmailCenter – Zuordnen, Entwürfe und Ordner-Hinweise', () => {
         expect(await screen.findByText(/Du siehst nur deine eigenen Entwürfe/)).toBeInTheDocument();
     });
 
-    it.each([
-        ['trash', 'Papierkorb', 'Gelöschte E-Mails bleiben 30 Tage hier sichtbar. Danach werden sie ausgeblendet, das Programm löscht keine E-Mail endgültig.'],
-        ['spam', 'Spam', 'Hier landet, was als Spam erkannt oder von dir so markiert wurde. Nach 30 Tagen werden E-Mails hier ausgeblendet, gelöscht wird nichts.'],
-        ['newsletter', 'Newsletter', 'Hier landen Werbung und Rundschreiben. Nach 30 Tagen werden sie ausgeblendet, gelöscht wird nichts.'],
-    ])('sagt im Ordner %s, dass nach 30 Tagen nur ausgeblendet wird', async (ordner, titel, hinweis) => {
-        vi.stubGlobal('fetch', mockFetchResponses());
-        renderEmailCenter(ordner);
-        expect(await screen.findByText(hinweis)).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: `Mehr zu: ${titel}` })).toBeInTheDocument();
+    describe('Hinweis auf nach 30 Tagen ausgeblendete E-Mails', () => {
+        const HINWEIS = 'Ältere E-Mails sind nach 30 Tagen ausgeblendet. Gelöscht ist nichts, die Suche findet sie.';
+        const nutzer = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime, delay: null });
+
+        it.each([['trash', 'Papierkorb'], ['spam', 'Spam'], ['newsletter', 'Newsletter']])(
+            'steht im leeren Ordner %s und am Listenende, das (i) erklärt den Ordner', async (ordner, titel) => {
+                vi.stubGlobal('fetch', mockFetchResponses());
+                const { unmount } = renderEmailCenter(ordner);
+                expect(await screen.findByText(HINWEIS)).toBeInTheDocument();
+                expect(screen.getByRole('button', { name: `Mehr zu: ${titel}` })).toBeInTheDocument();
+                unmount();
+
+                vi.stubGlobal('fetch', mockFetchResponses({ [`/api/emails/${ordner}`]: [mockEmails[1]] }));
+                renderEmailCenter(ordner);
+                await screen.findByText('Rechnung 2024-001');
+                expect(screen.getByText(HINWEIS)).toBeInTheDocument();
+            });
+
+        it('fehlt, solange es mehr nachzuladen gibt', async () => {
+            const seite = Array.from({ length: 50 }, (_, i) => ({ ...mockEmails[1], id: 500 + i, subject: `Spam ${i}` }));
+            vi.stubGlobal('fetch', mockFetchResponses({ '/api/emails/spam': seite }));
+            renderEmailCenter('spam');
+            await screen.findByText('Spam 0');
+            expect(screen.getByRole('button', { name: 'Weitere laden' })).toBeInTheDocument();
+            expect(screen.queryByText(HINWEIS)).toBeNull();
+        });
+
+        it('fehlt beim Filter „Gelesen“ und „Ungelesen“ und bei der Suche', async () => {
+            const user = nutzer();
+            vi.stubGlobal('fetch', mockFetchResponses({
+                '/api/emails/spam': [mockEmails[1]], '/api/emails/suche': { eintraege: [mockEmails[1]], hatMehr: false },
+            }));
+            renderEmailCenter('spam');
+            await screen.findByText(HINWEIS);
+            await user.click(screen.getByRole('radio', { name: 'Gelesen' }));
+            expect(screen.getByText('Rechnung 2024-001')).toBeInTheDocument();
+            expect(screen.queryByText(HINWEIS)).toBeNull();
+            await user.click(screen.getByRole('radio', { name: 'Ungelesen' }));
+            await screen.findByText('Keine ungelesenen E-Mails in diesem Ordner');
+            expect(screen.queryByText(HINWEIS)).toBeNull();
+            await user.click(screen.getByRole('radio', { name: 'Alle' }));
+            await screen.findByText(HINWEIS);
+            await user.type(screen.getByRole('searchbox', { name: 'E-Mails durchsuchen' }), 'rechnung');
+            await screen.findByText('1 Treffer', { selector: '[data-testid="such-status"]' });
+            expect(screen.queryByText(HINWEIS)).toBeNull();
+        });
     });
 
-    it('zeigt im Posteingang keinen Ordner-Hinweis und erklärt „Nicht zugeordnet“', async () => {
+    it('zeigt im Posteingang keinen 30-Tage-Hinweis und erklärt „Nicht zugeordnet“', async () => {
         const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime, delay: null });
         vi.stubGlobal('fetch', mockFetchResponses({ '/api/emails/unassigned': [] }));
         renderEmailCenter('inbox');
         await screen.findByText('Angebot für Treppe');
-        expect(screen.queryByText(/gelöscht wird nichts/)).toBeNull();
+        expect(screen.queryByText(/nach 30 Tagen ausgeblendet/)).toBeNull();
 
         await user.click(screen.getByText('Nicht zugeordnet'));
         await user.click(await screen.findByRole('button', { name: 'Mehr zu: Nicht zugeordnet' }));

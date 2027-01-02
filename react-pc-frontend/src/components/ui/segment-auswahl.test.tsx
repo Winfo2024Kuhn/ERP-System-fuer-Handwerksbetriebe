@@ -69,4 +69,21 @@ describe('SegmentAuswahl', () => {
         expect(symbol?.getAttribute('class')).toContain('lucide-list');
         expect(symbol).toHaveAttribute('aria-hidden', 'true');
     });
+
+    it('hält die kompakte Fassung einzeilig und kürzt nur, was gekürzt werden darf (voller Name im Tooltip)', () => {
+        render(<SegmentAuswahl kompakt beschriftung="Wo suchen" wert="ordner" onChange={() => {}}
+            optionen={[{ wert: 'ordner', text: 'Nicht zugeordnet', kuerzbar: true }, { wert: 'alle', text: 'Alle Ordner' }]} />);
+        expect(screen.getByRole('radiogroup', { name: 'Wo suchen' })).toHaveClass('flex-nowrap');
+        expect(screen.getByRole('radio', { name: 'Nicht zugeordnet' })).toHaveAttribute('title', 'Nicht zugeordnet');
+        expect(screen.getByRole('radio', { name: 'Alle Ordner' })).toHaveClass('shrink-0');
+    });
+
+    it('kürzt bei einer Anzahl nur den Text davor; Name und Tooltip nennen beides ganz', () => {
+        render(<SegmentAuswahl kompakt beschriftung="Lesestatus" wert="neu" onChange={() => {}}
+            optionen={[{ wert: 'neu', text: 'Ungelesen', anzahl: '999+', kuerzbar: true }, { wert: 'alt', text: 'Gelesen' }]} />);
+        const neu = screen.getByRole('radio', { name: 'Ungelesen 999+' });
+        expect(neu).toHaveAttribute('title', 'Ungelesen 999+');
+        expect(screen.getByText('999+')).toHaveClass('shrink-0');
+        expect(screen.getByText('Ungelesen')).toHaveClass('truncate');
+    });
 });
