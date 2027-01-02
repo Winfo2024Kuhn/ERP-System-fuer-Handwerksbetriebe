@@ -69,14 +69,26 @@ async function passtInZweiZeilen(kopf: Locator) {
             .filter(teil => !(teil.parentElement?.querySelector('input') && teil.tagName === 'BUTTON')) // X liegt im Suchfeld
             .map(teil => ({ name: teil.getAttribute('aria-label') ?? teil.textContent ?? '', r: teil.getBoundingClientRect() }))
             .filter(teil => teil.r.width > 0);
+        // Was in einem Segment nicht gekürzt werden darf, muss ganz darin stehen (sonst liefe es in den Nachbarn).
+        const abgeschnitten = Array.from(el.querySelectorAll('[role="radio"]')).filter(radio => {
+            const innen = radio.getBoundingClientRect();
+            const zeile = document.createRange();
+            return Array.from(radio.querySelectorAll('span:not([data-kuerzung-erlaubt])')).some(teil => {
+                zeile.selectNodeContents(teil);
+                if (teil.querySelector('[data-kuerzung-erlaubt]')) return false;
+                const r = zeile.getBoundingClientRect();
+                return r.left < innen.left - 0.5 || r.right > innen.right + 0.5;
+            });
+        }).map(radio => radio.textContent);
         return {
+            abgeschnitten,
             draussen: teile.filter(t => t.r.left < rahmen.left || t.r.right > rahmen.right || t.r.bottom > rahmen.bottom).map(t => t.name),
             uebereinander: teile.flatMap((a, i) => teile.slice(i + 1)
                 .filter(b => a.r.left < b.r.right - 0.5 && b.r.left < a.r.right - 0.5 && a.r.top < b.r.bottom - 0.5 && b.r.top < a.r.bottom - 0.5)
                 .map(b => `${a.name} / ${b.name}`)),
         };
     });
-    expect(befund).toEqual({ draussen: [], uebereinander: [] });
+    expect(befund).toEqual({ abgeschnitten: [], draussen: [], uebereinander: [] });
 }
 
 for (const schmal of [false, true]) {
@@ -122,6 +134,33 @@ test('Eine große Zahl bei „Ungelesen“ passt bei 280 px', async ({ page }, i
     await passtInZweiZeilen(kopf);
     await designPruefung(page, info, 'email-kopf-viele-ungelesene', { strengePruefungen: false });
 });
+
+/** Unter Linux und Windows ist die Systemschrift breiter als auf dem Mac; hier gut 15 % breiter nachgestellt. */
+const breiteSchrift = (page: Page) => page.addStyleTag({ content: '[data-testid="email-listen-kopf"] * { letter-spacing: 0.09em !important; }' });
+
+for (const [ungelesen, name] of [[2, 'Ungelesen 2'], [120, 'Ungelesen 120'], [1234, 'Ungelesen 999+']] as const) {
+    test(`Mit breiterer Schrift passt „${name}“ bei 280 px, auch beim Suchen`, async ({ page }, info) => {
+        await schmaleSpalte(page);
+        await vorbereiten(page, 'inbox', ungelesen);
+        const kopf = kopfVon(page);
+        const filter = kopf.getByRole('radio', { name, exact: true });
+        await expect(filter).toHaveAttribute('title', name);
+        const normal = await hoehe(kopf);
+        await breiteSchrift(page);
+        await uebergaengeAusklingenLassen(page);
+        expect(await hoehe(kopf)).toBe(normal);
+        await passtInZweiZeilen(kopf);
+        await designPruefung(page, info, `email-kopf-breite-schrift-${ungelesen}`, { strengePruefungen: false });
+
+        await suchfeldVon(page).fill('Carport');
+        await kopf.getByRole('radio', { name: 'Alle Ordner' }).click();
+        await expect(kopf.getByTestId('such-status')).toHaveText('2+ Treffer');
+        await uebergaengeAusklingenLassen(page);
+        expect(await hoehe(kopf)).toBe(normal);
+        await passtInZweiZeilen(kopf);
+        await designPruefung(page, info, `email-kopf-breite-schrift-suche-${ungelesen}`, { strengePruefungen: false });
+    });
+}
 
 test('Lange Ordnernamen passen bei 280 px in beide Ansichten', async ({ page }, info) => {
     await schmaleSpalte(page);

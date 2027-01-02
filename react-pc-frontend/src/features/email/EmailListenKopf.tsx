@@ -22,10 +22,9 @@ export interface EmailListenKopfProps {
     onAbgerufen: () => void;
 }
 
-/** Passt auch in der schmalsten Spalte; die genaue Zahl ist ab da ohnehin egal. */
+/** Darüber ist die genaue Zahl egal, und die schmale Spalte hat keinen Platz dafür. */
 const HOECHSTE_ZAHL = 999;
-const ungelesenText = (anzahl: number) =>
-    anzahl > HOECHSTE_ZAHL ? `Ungelesen ${HOECHSTE_ZAHL}+` : anzahl > 0 ? `Ungelesen ${anzahl}` : 'Ungelesen';
+const zahlText = (anzahl: number) => anzahl > HOECHSTE_ZAHL ? `${HOECHSTE_ZAHL}+` : anzahl > 0 ? String(anzahl) : undefined;
 
 /**
  * Kopf über der Mail-Liste, immer zwei Zeilen: oben Suche und „E-Mails abrufen“, darunter Lesefilter, (i) und „Mehr“.
@@ -51,7 +50,7 @@ export function EmailListenKopf({ ordner, suche, ansicht, ungelesen, hatMehr, on
                                 <SegmentAuswahl kompakt beschriftung="Lesestatus" wert={leseFilter} onChange={wert => setLeseFilter(wert as ReadFilter)}
                                     className="min-w-0 flex-1" optionen={[
                                         { wert: 'all', text: 'Alle' },
-                                        { wert: 'unread', text: ungelesenText(ungelesen) },
+                                        { wert: 'unread', text: 'Ungelesen', anzahl: zahlText(ungelesen), kuerzbar: true },
                                         { wert: 'read', text: 'Gelesen' },
                                     ]} />
                             ) : <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-700">{ordnerName(ordner)}</h2>}

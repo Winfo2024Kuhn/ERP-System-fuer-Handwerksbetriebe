@@ -13,7 +13,11 @@ export interface SegmentOption {
     symbol?: LucideIcon;
     /** Nur mit `kompakt`: Bei Platzmangel wird dieser Text gekürzt, der Tooltip nennt ihn ganz. */
     kuerzbar?: boolean;
+    /** Zahl hinter dem Text, z. B. „3“ oder „999+“. Sie bleibt immer ganz stehen, gekürzt wird höchstens der Text davor. */
+    anzahl?: string;
 }
+
+const vollerName = (o: SegmentOption) => o.anzahl ? `${o.text} ${o.anzahl}` : o.text;
 
 interface SegmentAuswahlProps {
     optionen: SegmentOption[];
@@ -47,7 +51,7 @@ export function SegmentAuswahl({ optionen, wert, onChange, beschriftung, kompakt
                     <button
                         key={o.wert}
                         {...radio(index)}
-                        {...(o.kuerzbar && !o.gesperrt ? { title: o.text } : {})}
+                        {...(o.kuerzbar && !o.gesperrt ? { title: vollerName(o) } : {})}
                         className={cn(
                             'flex flex-col justify-center rounded-md transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500',
                             kompakt ? cn('grow items-center px-1 py-1 text-xs font-medium', o.kuerzbar ? 'min-w-0' : 'shrink-0')
@@ -57,9 +61,11 @@ export function SegmentAuswahl({ optionen, wert, onChange, beschriftung, kompakt
                             o.gesperrt && 'cursor-not-allowed text-slate-400 hover:bg-transparent',
                         )}
                     >
-                        <span className={cn('inline-flex items-center gap-1.5', kompakt && 'max-w-full whitespace-nowrap tabular-nums')}>
+                        <span className={cn('inline-flex items-center', kompakt ? 'gap-1' : 'gap-1.5', kompakt && 'max-w-full whitespace-nowrap tabular-nums')}>
                             {o.symbol && <o.symbol className="h-4 w-4 shrink-0" aria-hidden="true" />}
                             {o.kuerzbar ? <span className="truncate" data-kuerzung-erlaubt>{o.text}</span> : o.text}
+                            {/* Das Leerzeichen trennt nur im Namen für Screenreader, den Abstand macht `gap`. */}
+                            {o.anzahl && <>{' '}<span className="shrink-0">{o.anzahl}</span></>}
                         </span>
                         {o.zusatz && <span className="text-xs font-normal text-slate-500">{o.zusatz}</span>}
                     </button>

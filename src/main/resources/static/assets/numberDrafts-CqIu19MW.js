@@ -1,1 +1,0 @@
-import{i}from"./decimal-input-w6UGyKmg.js";function t(t,n){let r={};for(let e of Object.keys(n)){let a=i(t[e],n[e]);if(!a.valid)return a;let o=n[e].maxDecimalPlaces,s=(t[e].trim().split(`,`)[1]??``).replace(/0+$/,``);if(o!==void 0&&s.length>o)return{valid:!1,message:`${n[e].label}: Bitte höchstens ${o} Nachkommastellen eingeben.`};r[e]=a.value}return{valid:!0,values:r}}export{t};
