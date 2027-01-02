@@ -255,6 +255,7 @@ Details: [MOBILE_TOKEN_SECURITY.md](MOBILE_TOKEN_SECURITY.md).
 
 - **Pfad:** `classpath:db/postgresql/migration` (eine Datei je Migration, Anleitung: `src/main/resources/db/postgresql/migration/README.md`)
 - **Neuinstallation:** Eine leere Datenbank bekommt zuerst `db/postgresql/basis/V1__basis_schema.sql` (`FlywayStartSetupConfig`, eigene Historientabelle `flyway_basis_history`), danach laufen die Migrationen. Die Basis enthält alles bis V406
+- **Erweiterungen:** Zuletzt laufen die Migrationen privater Erweiterungen aus `db/erweiterungen/<name>/`, jede mit eigener Historie (`ErweiterungMigrationen`, siehe [ERWEITERUNGEN.md](ERWEITERUNGEN.md)). Ohne Erweiterung passiert nichts
 - **Aktiviert:** `spring.flyway.enabled=true`, `baseline-on-migrate=true`, `out-of-order=true`
 - **Prüfsummen:** `validate-on-migrate=false` (die Historie des eigenen Servers enthält noch Einträge aus der MySQL-Zeit). Dass sich keine Migration nachträglich ändert, prüft `FlywayMigrationenTest`
 - **Nur PostgreSQL:** Zeigt die Verbindung auf eine andere Datenbank, bricht der Start ab

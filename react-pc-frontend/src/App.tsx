@@ -11,6 +11,8 @@ import { installSessionInterceptor } from './auth/sessionInterceptor';
 import { AnrufFensterHost } from './features/telefon/AnrufFensterHost';
 import { BESTELLBEDARF_PFAD, istFreigegeben } from './lib/freigaben';
 import { ALTE_BELEGE_ADRESSE } from './components/layout/navigation';
+import { erweiterungsRouten } from './erweiterungen/erweiterungsRouten';
+import { ERWEITERUNGEN } from './erweiterungen/gefunden';
 import { BelegeKasseWeiterleitung } from './pages/BelegeKasseWeiterleitung';
 
 // Jede Seite ist eine eigene Datei und wird erst beim Öffnen geladen – der erste Aufruf
@@ -144,6 +146,8 @@ const router = createBrowserRouter(createRoutesFromElements(
                 <Route path="/abteilung-berechtigungen" element={<Navigate to="/einstellungen#berechtigungen" replace />} />
                 <Route path="/firma" element={<RequireAdmin><Seite><FirmaEditor /></Seite></RequireAdmin>} />
                 <Route path="/einstellungen" element={<RequireAdmin><Seite><EinstellungenEditor /></Seite></RequireAdmin>} />
+
+                {erweiterungsRouten(ERWEITERUNGEN)}
 
                 <Route path="*" element={<Navigate to="/projekte" replace />} />
               </Route>

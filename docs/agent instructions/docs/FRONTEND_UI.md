@@ -79,6 +79,7 @@ Baue Komponenten **nicht von Hand nach**, wenn ein MCP-Server sie liefern kann. 
   - `src/hooks/`: geteilte React-Hooks (z. B. `useHakenSpeichern` für Haken in Listen: Zeile sperren, Fehler-Toast, neu laden; `useVerzoegertesLoeschen` für Löschen mit „Rückgängig“; `useVerwerfenFrage` für „Änderungen verwerfen?“ beim Schließen eines Dialogs mit geändertem Entwurf (Abbrechen, X, Escape), Startfokus auf „Weiter bearbeiten“, genutzt von Kasse, Belegen, „Aufteilung bearbeiten“ und „Auf mehrere aufteilen“; `useNavigationsSperre` hält Seiten- und Adresswechsel an, solange Ungesichertes offen ist, und fragt per `entscheiden` nach – Rückfrage „Verwerfen?“ auf „Leistungen & Kategorien“, Entwurf sichern im E-Mail-Center; optional Browser-Warnung beim Schließen. Kein eigenes `useBlocker` pro Seite)
   - `src/pages/`: Seiten
   - `src/lib/`: reine Hilfsfunktionen
+  - `src/erweiterungen/`: Andockstelle für Erweiterungen einzelner Betriebe (siehe „Erweiterungen“)
 
 ## Design-System (Handwerker-Fokus: Schlicht & Klar)
 - **Farbschema:** Rose (ZWINGEND – kein indigo/blue, kein `red-*` als Primärfarbe).
@@ -322,6 +323,47 @@ Jede Liste, die wachsen kann, fragt **eine Seite** ab (`page`, `size`) und zeigt
 - Leer-Zustand, Laden und Fehler bleiben drei verschiedene Anzeigen (siehe Bedienbarkeit).
 - Zähler/Badges (z. B. „Offene Angebote: 14“) kommen vom Backend als eigene Zahl, nicht aus `liste.length`.
 - Ein geladener Datensatz-Satz, der an anderer Stelle gebraucht wird, wird geteilt (Hook/Kontext), nicht pro Komponente erneut geladen.
+
+## 🔌 Erweiterungen (Seiten und Menüpunkte einzelner Betriebe, PC-Frontend)
+
+Das ERP ist für alle Betriebe gleich. Eigene Funktionen eines Betriebs liegen in einem anderen Repo und werden beim Bau als neuer Ordner `react-pc-frontend/src/erweiterungen/<name>/` dazugelegt, nie über Core-Dateien. **In dieses Repo gehört keine Erweiterung und kein Kundenname.** Gesamtbild samt Datenbanktabellen: `docs/ERWEITERUNGEN.md`.
+
+Jede Erweiterung hat eine `index.tsx` mit Default-Export vom Typ `Erweiterung` (`src/erweiterungen/typen.ts`):
+
+```tsx
+import { lazy } from 'react';
+import { CalendarDays } from 'lucide-react';
+import type { Erweiterung } from '../typen';
+
+const Planung = lazy(() => import('./Planung'));
+
+const beispiel: Erweiterung = {
+    name: 'beispiel',
+    seiten: [
+        { pfad: '/erweiterungen/beispiel/planung', seite: Planung },
+        { pfad: '/erweiterungen/beispiel/planung/:id', seite: lazy(() => import('./PlanungDetail')) },
+        { pfad: '/erweiterungen/beispiel/vorgaben', seite: lazy(() => import('./Vorgaben')), nurAdmin: true },
+    ],
+    menue: [
+        { kategorie: 'Projektmanagement', gruppe: 'Planung', eintrag: { name: 'Werkplanung', href: '/erweiterungen/beispiel/planung', icon: CalendarDays } },
+    ],
+};
+
+export default beispiel;
+```
+
+**Regeln für eine Erweiterung:**
+- **Name** gleich dem Ordnernamen: kleine Buchstaben und Ziffern, vorn ein Buchstabe, höchstens 30 Zeichen.
+- **`index.tsx` bleibt klein:** nur `lazy()`-Seiten, Menüdaten, Symbole und `import type`. Sie lädt bei jedem Programmstart mit, und Importe aus dem Core (z. B. `navigation.ts`) ergäben einen Importkreis. Ein Fehler beim Laden dieser Datei hält das ganze Programm an, deshalb dort nichts rechnen oder abrufen.
+- **Seitenpfade** beginnen mit `/erweiterungen/<name>/`. Erlaubt sind Teile aus Buchstaben ohne Umlaute, Ziffern, `-` und `_` sowie Parameter wie `:id`, ohne `/` am Ende. Groß- und Kleinschreibung zählt. Jede Seite läuft in `MainLayout` und `<Seite>`, mit `nurAdmin` zusätzlich in `<RequireAdmin>`; der Menüpunkt verschwindet dann für andere von selbst.
+- **Menü:** Gibt es Kategorie und Gruppe, kommt der Eintrag hinten dazu; was fehlt, wird hinten angelegt. Die Namen müssen genau stimmen. Jedes `href` braucht eine passende Seite in derselben Erweiterung, kommt nur einmal vor und ist eine reine Adresse ohne `?` und `#`. In der Handy-Leiste stehen die Einträge unter „Mehr“, ein Abschnitt je Kategorie. Bei 1440 px passt neben die fünf Kategorien nur eine kurze weitere, sonst scrollt die Leiste.
+- **Rechte:** Ein Menüpunkt in „Finanzen & Controlling“ oder „Zeiterfassung“ erbt den Schutz dieses Bereichs, für sein `href` und alles darunter. Eine Seite, die nicht unter dem `href` liegt, ist **nicht** geschützt: Einzelheiten also unter `…/zahlen/:id` ablegen, nicht unter `…/zahl/:id`. Der Schutz im Browser blendet nur aus, Daten schützt allein der Server.
+
+**Aufbau im Core** (`src/erweiterungen/`): `gefunden.ts` sammelt die Ordner ein, `pruefen.ts` prüft den Vertrag, `einsortieren.ts` ergänzt Menü und Admin-Pfade, `erweiterungsRouten.tsx` baut die Routen. `navigation.ts`, `MobileBottomNav.tsx` und `App.tsx` haben nur den Anschluss. `NAVIGATION` muss fertig sein, bevor die Pfadlisten daraus entstehen.
+- **Pflicht vor jedem Bau für einen Betrieb**, mit dazugelegter Erweiterung in `react-pc-frontend/`: `npx eslint src/erweiterungen`, `npx tsc -b`, `npx vitest run src/erweiterungen`. Nur so fällt ein Verstoß auf: `pruefen.test.ts` prüft die tatsächlich gefundenen Erweiterungen, das `Dockerfile` führt aber keine Tests aus. Ohne diesen Schritt merkt man den Fehler erst im Programm. Im laufenden Programm fehlt eine fehlerhafte Erweiterung ganz, der Grund steht in der Browser-Konsole.
+- Der Vertrag ist ein Versprechen: In `typen.ts` und am Typ `NavItem` (`navigation.ts`) nur freiwillige Felder ergänzen, nie etwas umbenennen oder entfernen.
+- **Auch die Namen der Kategorien und Gruppen in `CORE_MENUE` gehören dazu.** Erweiterungen nennen sie wörtlich. Nach einer Umbenennung landen ihre Menüpunkte in einer neuen Kategorie oder Gruppe mit dem alten Namen, und aus „Finanzen & Controlling“ oder „Zeiterfassung“ verlieren sie den Bereichsschutz. `navigation.test.ts` hält die Namen fest; neue Kategorien und Gruppen sind erlaubt.
+- Tests nehmen die erfundene Erweiterung aus `src/test/beispielErweiterung.tsx` und ersetzen `erweiterungen/gefunden` per `vi.mock`. Tests, die das genaue Core-Menü prüfen, setzen dort eine leere Liste.
 
 ## 🧩 Zuständigkeiten und Größe (Pflicht, Frontend)
 

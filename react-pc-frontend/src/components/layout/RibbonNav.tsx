@@ -11,7 +11,7 @@ import { useNeueSprachnachrichten } from '../../features/telefon/useNeueSprachna
 import { useKiFunktionAktiv } from '../../features/ki/useKiAktiv';
 import { useZeiterfassungSichtbarkeit } from '../../features/zeiterfassung/useZeiterfassungSichtbarkeit';
 import { useFinanzenSichtbarkeit } from '../../features/finanzen/useFinanzenSichtbarkeit';
-import { FINANZEN_KATEGORIE, NAVIGATION, NUR_ADMIN_PFADE, istZeiterfassungPfad, type NavCategory } from './navigation';
+import { FINANZEN_KATEGORIE, NAVIGATION, NUR_ADMIN_PFADE, istZeiterfassungPfad, liegtUnter, type NavCategory } from './navigation';
 
 
 /** Nur mit dem Abteilungs-Recht „Anrufe & Anrufbeantworter" sichtbar. */
@@ -58,7 +58,7 @@ export function RibbonNavigation() {
 
     const routeCategory = useMemo(() => {
         return visibleNavigation.find(group =>
-            group.subgroups.some(sg => sg.items.some(item => location.pathname.startsWith(item.href)))
+            group.subgroups.some(sg => sg.items.some(item => liegtUnter(item.href, location.pathname)))
         );
     }, [location.pathname, visibleNavigation]);
 

@@ -68,6 +68,13 @@ build_error_log.txt
 # RAG-Datei beim Image-Bau (docker-image.yml)
 /ki-hilfe/
 
+### Erweiterungen einzelner Betriebe (docs/ERWEITERUNGEN.md) ###
+# Privater Code, der nur zum Bauen hier liegt. Dieses Repo ist oeffentlich.
+/react-pc-frontend/src/erweiterungen/*/
+/src/main/java/org/example/kalkulationsprogramm/erweiterung/
+/src/test/java/org/example/kalkulationsprogramm/erweiterung/
+/src/main/resources/db/erweiterungen/
+
 ### Local Overrides (Secrets, Credentials) ###
 .env
 .env.*

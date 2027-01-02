@@ -12,6 +12,8 @@ import { useAuth } from '../../auth/AuthContext';
 import { useTelefonBerechtigung } from '../../features/telefon/useTelefonBerechtigung';
 import { useZeiterfassungSichtbarkeit } from '../../features/zeiterfassung/useZeiterfassungSichtbarkeit';
 import { useFinanzenSichtbarkeit } from '../../features/finanzen/useFinanzenSichtbarkeit';
+import { abschnitteMitErweiterungen } from '../../erweiterungen/einsortieren';
+import { ERWEITERUNGEN } from '../../erweiterungen/gefunden';
 import { NUR_ADMIN_PFADE, istFinanzenPfad, istZeiterfassungPfad } from './navigation';
 
 interface NavItem {
@@ -65,7 +67,7 @@ const SUBMENU_ITEMS: Record<string, NavItem[]> = {
 };
 
 // All other pages for "Mehr" sheet
-const MORE_SECTIONS: NavSection[] = [
+const MORE_SECTIONS: NavSection[] = abschnitteMitErweiterungen([
     {
         label: 'Dokumente',
         items: [
@@ -91,7 +93,7 @@ const MORE_SECTIONS: NavSection[] = [
             { name: 'Benutzer', href: '/benutzer', icon: User },
         ]
     },
-];
+], ERWEITERUNGEN);
 
 /** Nur mit dem Abteilungs-Recht „Anrufe & Anrufbeantworter" sichtbar. */
 const TELEFON_PATHS = new Set(['/telefon/anrufe', '/telefon/anrufbeantworter']);

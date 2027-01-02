@@ -25,6 +25,7 @@ Stand: 12.10.2026. Neue Doku-Dateien hier und im Index eintragen.
 |----------|--------|
 | [ARCHITEKTUR_UEBERSICHT.md](ARCHITEKTUR_UEBERSICHT.md) | Tech-Stack, Paketstruktur, Design-Patterns, Integrationen, Flyway, Konfiguration, Deployment |
 | [API_REFERENZ.md](API_REFERENZ.md) | REST-Endpoint-Übersicht |
+| [ERWEITERUNGEN.md](ERWEITERUNGEN.md) | Private Zusatzfunktionen einzelner Betriebe: Ordner, Adressen, eigene Tabellen, Seiten |
 | [MONATS_SALDO_CACHING.md](MONATS_SALDO_CACHING.md) | Cache der monatlichen Zeitkonto-Salden |
 | [TESTPLAN.md](TESTPLAN.md) | Testarten, Befehle, CI-Jobs, Bestand der Tests und Lücken |
 | [email-system-refactoring.md](email-system-refactoring.md) | E-Mail-System heute: Postfächer, Import, Zuordnung, Versand, Signaturen, Abwesenheiten, E-Mail Center (Dateiname historisch) |
