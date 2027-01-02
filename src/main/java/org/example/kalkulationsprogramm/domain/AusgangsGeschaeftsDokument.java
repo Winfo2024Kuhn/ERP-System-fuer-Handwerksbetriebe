@@ -359,6 +359,13 @@ public class AusgangsGeschaeftsDokument {
         this.skontoBestaetigtTage = skonto.tage();
     }
 
+    /** Das Dokument hält die Zusage wieder ein; wird es noch einmal schlechter, fragt das Programm neu. */
+    public void verwirfSkontoAbweichung() {
+        this.skontoAbweichungBestaetigt = false;
+        this.skontoBestaetigtProzent = null;
+        this.skontoBestaetigtTage = null;
+    }
+
     /** Dieses Skonto ist trotz besserer Zusage schon bestätigt. */
     public boolean istSkontoAbweichungBestaetigt(Skonto skonto) {
         return skontoAbweichungBestaetigt

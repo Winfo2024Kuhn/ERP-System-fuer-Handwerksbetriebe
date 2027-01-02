@@ -159,13 +159,13 @@ So änderst du das Skonto auf einem einzelnen Dokument:
 
 1. Im Dokument-Editor unten in der Summenzeile auf den Wert hinter „Skonto:“ klicken (zum Beispiel „2 % in 10 Tagen“ oder „aus“).
 2. Den Schalter „Skonto auf diesem Angebot“ bzw. „Skonto auf dieser Rechnung“ ein- oder ausschalten und bei Bedarf Prozent und Tage ändern. Auf Rechnungen steht darunter, bis wann der Kunde welchen Betrag zahlen kann, zum Beispiel „bis 12.01.2027: 1.166,20 €“.
-3. Speichern wie gewohnt. Ausgeschaltet ist der Satz sofort weg.
+3. Fenster schließen und speichern wie gewohnt. Ein falscher Wert (zum Beispiel 100 %) wird nicht übernommen, dann bleibt der alte stehen und du bekommst eine Meldung. Ausgeschaltet ist der Satz sofort weg.
 
 - Die Frist zählt ab dem Rechnungsdatum, der letzte Tag zählt mit. Ändert sich beim Verschicken das Rechnungsdatum, verschiebt sie sich mit.
 - Die E-Rechnung enthält dieselben Angaben.
 - Bei Abschlägen gilt das Skonto für den einzelnen Abschlag, bei der Schlussrechnung nur für den Rest.
 - Ist die Rechnung gebucht, lässt sich das Skonto nicht mehr ändern.
-- Steht beim Öffnen „Skonto ist in den Einstellungen ausgeschaltet.“, hat das Dokument schon Skonto, zum Beispiel aus dem Angebot. Dann lässt es sich nur noch abschalten. Ist es dem Kunden zugesagt, kannst du es danach wieder einschalten, aber nur mit genau den zugesagten Werten.
+- Steht beim Öffnen „Skonto ist in den Einstellungen ausgeschaltet.“, hat das Dokument schon Skonto, zum Beispiel aus dem Angebot. Dann lässt es sich abschalten, aber nicht ändern. Hast du es aus Versehen abgeschaltet, schalte es vor dem Speichern wieder ein, dann gilt der alte Wert. Nach dem Speichern geht das nur noch, wenn es dem Kunden zugesagt ist, mit genau den zugesagten Werten.
 - Steht im Angebot kein Skonto, hat auch die Rechnung dazu keines. Das gilt auch für alte Angebote aus der Zeit vor dieser Funktion, egal was heute in den Einstellungen oder beim Kunden steht. Soll der Kunde trotzdem Skonto bekommen, schalte es auf der Rechnung ein. Der Wert vom Kunden oder aus den Einstellungen kommt nur in Dokumente, die nicht aus einem anderen entstehen.
 
 ### Was im Angebot zugesagt ist
@@ -181,6 +181,8 @@ Steht im Angebot oder in der Auftragsbestätigung Skonto, gilt es als zugesagt, 
 Willst du den Satz selbst formulieren oder an eine andere Stelle setzen, nimm einen [Platzhalter im Textbaustein](formularwesen.md#skonto-im-textbaustein). Der Satz unter der Summe fällt dann weg, damit nichts doppelt steht. Im Editor sind diese Stellen rosa, ein Klick darauf öffnet das Skonto.
 
 Steht „Skonto“ von Hand geschrieben im Text, zeigt der Editor oben einen Hinweis. Solchen Text ändert das Programm nicht mit: Schaltest du das Skonto aus, bleibt er stehen. Lösch ihn, der Satz unter der Summe reicht.
+
+Steht „ohne Abzug“ im Text und gibt es hier Skonto, weist der Editor ebenfalls darauf hin. Mach zum Beispiel aus „zahlbar in 14 Tagen netto ohne Abzug“ ein „zahlbar in 14 Tagen“, sonst widerspricht sich das Dokument. Speichern und verschicken geht trotzdem.
 
 Was bei der Zahlung passiert, steht unter [Offene Posten](offene-posten-und-mahnungen.md#kundenrechnung-als-bezahlt-markieren).
 

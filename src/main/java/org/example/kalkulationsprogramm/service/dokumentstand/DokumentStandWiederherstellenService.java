@@ -150,7 +150,7 @@ public class DokumentStandWiederherstellenService {
         dokument.setBetragNetto(stand.getBetragNetto());
         dokument.wendeSteuerAn(stand.getSteuerart(), stand.getMwstSatz());
         dokument.setZahlungszielTage(stand.getZahlungszielTage());
-        dokument.uebernimmSkonto(skontoVorgaben.ausStand(dokument, stand.skonto()));
+        skontoVorgaben.uebernimmAusStand(dokument, stand.skonto());
         Leistungszeitraum.von(stand).setzeAn(dokument);
         dokument.setHtmlInhalt(stand.getHtmlInhalt());
         dokument.setPositionenJson(stand.getPositionenJson());

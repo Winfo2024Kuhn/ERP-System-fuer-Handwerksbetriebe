@@ -133,7 +133,8 @@ public class SkontoVorgaben {
      * Ändert das Skonto eines Entwurfs. Ist Skonto ausgeschaltet, lässt es sich nur noch abschalten oder auf die
      * Zusage zurückstellen.
      *
-     * @return Text fürs Protokoll, wenn gerade bestätigt wurde, dass es weniger gibt als zugesagt; sonst leer
+     * @return Text fürs Protokoll bei jeder Änderung auf weniger als zugesagt und bei der Rückkehr zur Zusage; sonst
+     *         leer
      * @throws ResponseStatusException 400 bei ungültigen Werten, 403 bei ausgeschaltetem Skonto, 409 wenn es ohne
      *                                 Bestätigung schlechter würde als dem Kunden zugesagt
      */
@@ -154,31 +155,43 @@ public class SkontoVorgaben {
             }
             neu = SkontoEingabe.geprueft(wunsch.prozent(), wunsch.tage());
         }
+        Skonto vorher = dokument.skonto();
+        boolean geaendert = !neu.equals(vorher);
         if (zusage != null && istUnbestaetigtSchlechter(dokument, neu, zusage.skonto())) {
             if (!Boolean.TRUE.equals(wunsch.abweichungBestaetigt())) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, zusage.meldung());
             }
-            String protokoll = zusage.abweichung(dokument.skonto(), neu);
             dokument.bestaetigeSkontoAbweichung(neu);
-            dokument.uebernimmSkonto(neu);
-            return Optional.of(protokoll);
+            geaendert = true;
         }
+        uebernimmGegenZusage(dokument, neu, zusage);
+        return geaendert && zusage != null ? zusage.protokoll(vorher, neu) : Optional.empty();
+    }
+
+    /** Hält das Dokument die Zusage ein, erlischt eine frühere Bestätigung, weniger zu geben. */
+    private static void uebernimmGegenZusage(AusgangsGeschaeftsDokument dokument, Skonto neu, SkontoZusage zusage) {
         dokument.uebernimmSkonto(neu);
-        return Optional.empty();
+        if (zusage != null && !neu.istSchlechterAls(zusage.skonto())) {
+            dokument.verwirfSkontoAbweichung();
+        }
     }
 
     /**
-     * Skonto beim Zurückholen eines älteren Stands; der übrige Inhalt lässt sich immer zurückholen. Ist Skonto
+     * Setzt das Skonto beim Zurückholen eines älteren Stands; der übrige Inhalt lässt sich immer zurückholen. Ist Skonto
      * ausgeschaltet, kommt keines zurück, das der Entwurf nicht ohnehin trägt. Würde der Stand eine Zusage an den
      * Kunden brechen, bleibt das Skonto des Entwurfs.
      */
-    public Skonto ausStand(AusgangsGeschaeftsDokument dokument, Skonto imStand) {
+    public void uebernimmAusStand(AusgangsGeschaeftsDokument dokument, Skonto imStand) {
+        SkontoZusage zusage = zusagen.fuer(dokument).orElse(null);
+        uebernimmGegenZusage(dokument, ausStand(dokument, imStand, zusage), zusage);
+    }
+
+    private Skonto ausStand(AusgangsGeschaeftsDokument dokument, Skonto imStand, SkontoZusage zusage) {
         if (imStand.equals(dokument.skonto())) {
             return imStand;
         }
         Skonto neu = einstellung().modus() == SkontoModus.AUS ? Skonto.KEINES : imStand;
-        boolean brichtZusage = zusagen.fuer(dokument)
-                .filter(zusage -> istUnbestaetigtSchlechter(dokument, neu, zusage.skonto())).isPresent();
+        boolean brichtZusage = zusage != null && istUnbestaetigtSchlechter(dokument, neu, zusage.skonto());
         return brichtZusage ? dokument.skonto() : neu;
     }
 

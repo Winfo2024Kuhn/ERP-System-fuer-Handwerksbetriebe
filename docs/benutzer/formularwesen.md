@@ -58,12 +58,14 @@ Meistens brauchst du hier nichts: Gilt für den Kunden Skonto, steht der Satz vo
 Nimm am besten `{{SKONTO}}` in einer eigenen Zeile. Gilt kein Skonto, verschwindet die Zeile. Beispiel für einen Textbaustein:
 
 ```
-Zahlbar bis {{ZAHLUNGSZIEL}} ohne Abzug.
+Zahlbar bis {{ZAHLUNGSZIEL}}.
 {{SKONTO}}
 Vielen Dank für Ihren Auftrag.
 ```
 
 Die anderen fünf sind für eigene Sätze. Ohne Skonto bleiben sie leer, der Satz drumherum bleibt aber stehen. Der Editor weist darauf hin.
+
+Schreib neben Skonto nicht „ohne Abzug“, das widerspricht sich.
 
 ## Widerrufsbelehrung bearbeiten
 

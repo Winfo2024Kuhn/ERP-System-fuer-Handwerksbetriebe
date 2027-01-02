@@ -1479,8 +1479,14 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     }, [dokument, dokumentTyp, datum, betreff, blocks, projektId, anfrageId, isLocked, syncDocumentIdInUrl, konfliktMeldung, bereitsAbgerechnetDurchAndere, globalRabatt, balkenAnzeigen, abschlussZeilen, andereAktiveRechnungen]);
 
     // Nie gleichzeitig mit dem Umstellen der Umsatzsteuer speichern (Versionskonflikt).
-    const { speichern: handleSave, ohneSpeichern, speichernWartet } = useSpeicherReihenfolge(speichereJetzt);
-    const { lage, sichern } = useOffeneAenderungen({ geaendert: hasUnsavedChanges, festgeschrieben, nurLesen: isLocked, speichern: handleSave });
+    const { speichern: speichereOhneEingabe, ohneSpeichern, speichernWartet } = useSpeicherReihenfolge(speichereJetzt);
+    const { abschliessen: skontoAbschliessen } = zusagePruefung;
+    /** Speichern auf Wunsch des Nutzers: nimmt eine offene Skonto-Eingabe mit. Das automatische Speichern lässt sie in Ruhe. */
+    const handleSave = useCallback(() => {
+        const offen = skontoAbschliessen();
+        return offen ? offen.then(speichereOhneEingabe) : speichereOhneEingabe();
+    }, [skontoAbschliessen, speichereOhneEingabe]);
+    const { lage, sichern } = useOffeneAenderungen({ geaendert: hasUnsavedChanges, festgeschrieben, nurLesen: isLocked, speichern: handleSave, vorher: skontoAbschliessen });
 
     // Imperatives Handle fuer die Seite (Task 7a, Issue #82): der
     // Untaetigkeits-Timer der Seite (useIdleTimer + useDatensatzLock) darf
@@ -1492,10 +1498,10 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     useImperativeHandle(ref, () => ({
         hatUngespeicherteAenderungen: () => lage !== 'gespeichert',
         speichernFuerFreigabe: async () => {
-            if (lage === 'offen') return !!(await handleSave());
+            if (lage === 'offen') return !!(await speichereOhneEingabe());
             return lage === 'gespeichert';
         },
-    }), [lage, handleSave]);
+    }), [lage, speichereOhneEingabe]);
 
     // --- Change Detection ---
     // CLOSURE-Marker beim State-Vergleich ausblenden, damit das automatische
@@ -2265,7 +2271,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     const mitUmsatzsteuer = (s: NonNullable<typeof steuer>) => mitSteuer(zahlbetrag.netto, istSteuerfrei(s) ? 0 : s.satz);
     const zahlbetragBrutto = steuer && mitUmsatzsteuer(steuer);
     const skontoText = useSkontoImText({
-        skonto: skonto.stand, dokumentTyp, datum, brutto: zahlbetragBrutto, blocks, nurLesen: isLocked,
+        skonto: skonto.stand, dokumentTyp, datum, brutto: zahlbetragBrutto, blocks, nurLesen: isLocked, eingesetzt: [...Object.values(kontextDaten), betreff],
     });
     const { merkeVorlage: merkeSkontoVorlage } = skontoText;
 
@@ -2793,11 +2799,11 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
             const persistedBlocks = blocks.filter(b => b.id !== CLOSURE_BLOCK_ID);
             const currentState = baueDokumentSignatur({ blocks: persistedBlocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, leistung });
             if ((currentState !== lastSavedStateRef.current || adresseGeaendert || zahlungszielGeaendert || skontoGeaendert) && !saving && !speichernWartet() && !speicherKonfliktRef.current) {
-                handleSave();
+                speichereOhneEingabe();
             }
         }, 10000);
         return () => clearInterval(intervalId);
-    }, [blocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, leistung, saving, isLocked, versand.laeuft, handleSave, speichernWartet, adresseGeaendert, zahlungszielGeaendert, skontoGeaendert]);
+    }, [blocks, datum, betreff, dokumentTyp, globalRabatt, balkenAnzeigen, abschlussZeilen, leistung, saving, isLocked, versand.laeuft, speichereOhneEingabe, speichernWartet, adresseGeaendert, zahlungszielGeaendert, skontoGeaendert]);
 
     useSpeichernTaste({ gesperrt: isLocked || saving || versand.laeuft, speichern: handleSave });
     // Die Seite sperrt solange „Fertig“ und das Verlassen.
@@ -2958,7 +2964,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
             <SkontoHinweise
                 verletzteZusage={skonto.stand !== undefined && zusagePruefung.schlechter ? skontoZusage : null}
                 onZusageUebernehmen={isLocked ? undefined : zusagePruefung.uebernimmZusage}
-                textHinweis={skontoText.hinweis}
+                textHinweise={skontoText.hinweise}
             />
 
             {/* ===== Main Split Pane ===== */}
@@ -3123,7 +3129,8 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
             )}
             {chipPopover?.art === 'skonto' && skonto.moeglich && !isLocked && !versand.laeuft && (
                 <SkontoPopover
-                    anker={chipPopover.anker} dokumentTyp={dokumentTyp} skonto={skonto.skonto} vorschlag={skontoZusage ?? skonto.vorschlag} zusage={skontoZusage} ausgeschaltet={skonto.modus === 'AUS'}
+                    anker={chipPopover.anker} dokumentTyp={dokumentTyp} skonto={skonto.skonto} vorschlag={skontoZusage ?? skonto.vorschlag} zusage={skontoZusage}
+                    ausgeschaltet={skonto.modus === 'AUS'} zurueckAuf={skontoZusage ?? skonto.gespeichert ?? null} eingabeRef={zusagePruefung.eingabeRef}
                     rechnungsdatum={datum} brutto={zahlbetragBrutto} onAendern={zusagePruefung.aendere} onSchliessen={schliesseChipPopover}
                 />
             )}

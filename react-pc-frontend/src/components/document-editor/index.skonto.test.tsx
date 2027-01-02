@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
@@ -133,6 +133,99 @@ describe('Skonto im Dokument-Editor', () => {
         expect(await screen.findByText(meldung)).toBeInTheDocument();
         expect(await knopf(/^Skonto: 2\s% in 10\sTagen$/)).toBeInTheDocument();
         expect(screen.getByText(/Ungespeichert/)).toBeInTheDocument();
+    });
+
+    describe('offene Eingabe beim Speichern', () => {
+        const puts = () => koerper('PUT', '/api/ausgangs-dokumente/1');
+        const tippeProzent = async (user: ReturnType<typeof userEvent.setup>, wert: string) => {
+            await user.click(await knopf(/^Skonto: 2/));
+            const feld = await screen.findByLabelText('Skonto in Prozent');
+            await user.clear(feld);
+            await user.type(feld, wert);
+        };
+
+        it('Strg+S übernimmt einen fertigen Wert', async () => {
+            const user = userEvent.setup();
+            await starte({ skontoProzent: 2, skontoTage: 10 });
+            await tippeProzent(user, '4');
+            await user.keyboard('{Control>}s{/Control}');
+            await waitFor(() => expect(puts()).toHaveLength(1));
+            expect(puts()[0]).toMatchObject({ skontoAktiv: true, skontoProzent: 4, skontoTage: 10 });
+            expect(await knopf(/^Skonto: 4\s% in 10\sTagen$/)).toBeInTheDocument();
+        });
+
+        it('Strg+S mit falschem Wert: der alte bleibt, kein Zwischenstand', async () => {
+            const user = userEvent.setup();
+            await starte({ skontoProzent: 2, skontoTage: 10 });
+            await tippeProzent(user, '100');
+            await user.keyboard('{Control>}s{/Control}');
+            expect(await screen.findByText(/^Skonto nicht übernommen\./)).toBeInTheDocument();
+            await waitFor(() => expect(puts()).toHaveLength(1));
+            expect(puts()[0]).toMatchObject({ skontoProzent: 2, skontoTage: 10 });
+            expect(await knopf(/^Skonto: 2\s% in 10\sTagen$/)).toBeInTheDocument();
+        });
+
+        it('Knopf „Speichern“ mit falschem Wert: der letzte fertige bleibt', async () => {
+            const user = userEvent.setup();
+            await starte({ skontoProzent: 2, skontoTage: 10 });
+            await tippeProzent(user, '4');
+            await user.keyboard('{Enter}0');
+            await user.click(await knopf(/^Speichern/));
+            expect(await screen.findByText(/^Skonto nicht übernommen\..*Es bleibt bei 4\s%/)).toBeInTheDocument();
+            await waitFor(() => expect(puts()).toHaveLength(1));
+            expect(puts()[0]).toMatchObject({ skontoProzent: 4, skontoTage: 10 });
+        });
+
+        it('Strg+S mit weniger als zugesagt fragt erst und speichert dann', async () => {
+            const user = userEvent.setup();
+            await starte({ skontoProzent: 2, skontoTage: 10, skontoZusage: { dokumentNummer: 'AN-2027-001', dokumentArt: 'Angebot', prozent: 2, tage: 10 } });
+            await tippeProzent(user, '1');
+            await user.keyboard('{Control>}s{/Control}');
+            await knopf('Trotzdem ändern');
+            expect(puts()).toHaveLength(0);
+            await user.click(await knopf('Trotzdem ändern'));
+            await waitFor(() => expect(puts()).toHaveLength(1));
+            expect(puts()[0]).toMatchObject({ skontoProzent: 1, skontoTage: 10, skontoAbweichungBestaetigt: true });
+        });
+
+        it('automatisches Speichern lässt die offene Eingabe in Ruhe', async () => {
+            const intervalle = vi.spyOn(globalThis, 'setInterval');
+            const user = userEvent.setup();
+            await starte({ skontoProzent: 2, skontoTage: 10 });
+            await user.click(await knopf(/^Skonto: 2/));
+            await user.click(await screen.findByRole('switch', { name: 'Skonto auf dieser Rechnung' }));
+            const feld = async () => screen.findByLabelText('Skonto in Prozent');
+            await user.click(screen.getByRole('switch', { name: 'Skonto auf dieser Rechnung' }));
+            await user.clear(await feld());
+            await user.type(await feld(), '3');
+            await user.keyboard('{Enter}');
+            await user.type(await feld(), '5');
+            const automatik = intervalle.mock.calls.filter(([, ms]) => ms === 10000).at(-1)![0] as () => void;
+            act(() => automatik());
+            await waitFor(() => expect(puts()).toHaveLength(1));
+            expect(puts()[0]).toMatchObject({ skontoProzent: 3, skontoTage: 10 });
+            expect(await feld()).toHaveValue('35');
+            intervalle.mockRestore();
+        });
+    });
+
+    it('in den Einstellungen ausgeschaltet: aus Versehen abgeschaltet geht es bis zum Speichern wieder an', async () => {
+        const user = userEvent.setup();
+        await starte({ skontoProzent: 2, skontoTage: 10 }, { modus: 'AUS' });
+        await user.click(await knopf(/^Skonto: 2/));
+        const schalter = await screen.findByRole('switch', { name: 'Skonto auf dieser Rechnung' });
+        await user.click(schalter);
+        expect(await knopf('Skonto: aus')).toBeInTheDocument();
+        await user.click(schalter);
+        expect(await knopf(/^Skonto: 2\s% in 10\sTagen$/)).toBeInTheDocument();
+        expect(screen.queryByText(/Ungespeichert/)).not.toBeInTheDocument();
+    });
+
+    it('„ohne Abzug“ im Text neben Skonto: Hinweis. Der Name des Bauvorhabens zählt nicht', async () => {
+        const text = (content: string) => JSON.stringify({ blocks: [{ id: 't1', type: 'TEXT', content }], globalRabatt: 0 });
+        await starte({ skontoProzent: 2, skontoTage: 10, betreff: 'Anbau Skonto-Halle', positionenJson: text('<p>Anbau Skonto-Halle: zahlbar netto ohne Abzug.</p>') });
+        expect(await screen.findByText(/^Im Text steht „ohne Abzug“, hier gibt es aber 2\s% Skonto\./)).toBeInTheDocument();
+        expect(screen.queryByText(/von Hand geschriebenes Skonto/)).not.toBeInTheDocument();
     });
 
     describe('ab dem Angebot', () => {

@@ -2280,12 +2280,15 @@ Einzelne Belege. Was jemand darf, regeln die Beleg-Rechte der Abteilung (sehen, 
 
 **`PUT /belege/{id}`:** Nicht gesendete Felder (`null`) bleiben. Leerer Text bei `belegNummer`, `beschreibung` oder `notiz` entfernt den Wert, `sachkontoId: 0` das Konto; eine leere `zahlungsart` zählt als nicht gesendet. Wird `zahlungsart` gesendet, leitet der Server die Kategorie daraus ab, `belegKategorie` zählt dann nicht. `dokumentTyp` nimmt auch `BELEG` (Kassenbon). `kostenZuordnung` `{projektId}` oder `{kostenstelleId}` ordnet eine Barausgabe zu 100 % zu, `{}` entfernt die Zuordnung. Die Antwort enthält zusätzlich `uebernahme`. 400 `{message}`:
 
+- Bargeld mit neuem Datum in der Zukunft: „Das Datum liegt in der Zukunft. Nimm den Tag, an dem das Geld geflossen ist.“
 - Konto bei nicht bar: „Ein Konto gibt es nur bei Bargeld.“ (dasselbe Konto wie gespeichert ist erlaubt)
 - geprüfte Barausgabe ohne Konto: „Bar bezahlt: Wähl noch aus, wofür das war.“ Das gilt beim ersten Prüfen, wenn ein geprüfter Beleg erst jetzt bar wird und wenn `sachkontoId: 0` das Konto entfernen soll. Alte geprüfte Barausgaben, die nie ein Konto hatten, bleiben änderbar
 - unbekannte `sachkontoId`: „Dieses Konto gibt es nicht mehr. Wähl es neu aus.“
 - `zahlungsstatus=OFFEN` bei Bargeld oder Kassenbon: „Ein Kassenbon ist immer schon bezahlt. Wähl aus, womit.“
 - `kostenZuordnung` bei nicht bar, mit Projekt und Kostenstelle zugleich, mit unbekanntem Projekt oder inaktiver Kostenstelle
 - Bareinnahme auf eine andere Zahlungsart oder nicht bare Kategorie: „Eine Bareinnahme bleibt in der Kasse. War es kein Bargeld, verwirf die Buchung.“ (fest gebuchte: 409 wie jedes gesperrte Feld, dann stornieren)
+
+Ändert sich `betragBrutto` oder `mwstSatz`, rechnet der Server `betragNetto` neu. Ein mitgeschicktes Netto gilt nur, wenn es selbst geändert ist oder schon vorher gemischte Steuersätze trug. Die Quittung vom Programm wird dabei neu geschrieben.
 
 409 `{message, hinweis}`: „Der Monat dieses Datums ist bereits abgeschlossen.“, wenn Bargeld in einen abgeschlossenen Monat käme: beim Prüfen, beim Wechsel auf bar oder durch ein neues `belegDatum`. Der `hinweis` nennt den Ausweg (Tag im laufenden Monat). Belege, die nicht bar sind, dürfen ein solches Datum haben.
 
@@ -2453,7 +2456,7 @@ Teilt sich die Basis-URL mit dem `KassenbuchController`.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `POST` | `/buchungen` | Kassenbuchung erfassen (multipart, optional mit Beleg); bei `GELD_AUSGEGEBEN` optional `projektId` oder `kostenstelleId`, bei anderen Arten oder beidem zugleich 400. Mit `ausgangsrechnungId` optional `restErlassen`: Ein Rest ohne Skonto braucht `true`, sonst 400 und nichts wird gebucht |
+| `POST` | `/buchungen` | Kassenbuchung erfassen (multipart, optional mit Beleg); bei `GELD_AUSGEGEBEN` optional `projektId` oder `kostenstelleId`, bei anderen Arten oder beidem zugleich 400. Mit `ausgangsrechnungId` optional `restErlassen`: Ein Rest ohne Skonto braucht `true`, sonst 400 und nichts wird gebucht. Datum in der Zukunft 400 |
 | `GET` | `/offene-ausgangsrechnungen` | Offene Ausgangsrechnungen (Auswahl beim Buchen), je Rechnung mit `offenerBetrag`, `skontoProzent`, `skontoTage`, `skontoFrist`, `skontoBetrag` |
 
 ### KasseShortcutController

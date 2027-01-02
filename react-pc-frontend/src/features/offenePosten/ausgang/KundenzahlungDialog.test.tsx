@@ -86,6 +86,16 @@ describe('KundenzahlungDialog', () => {
         expect(screen.getByText(/Es fehlen 1\.090,00\s€\./)).toBeVisible();
     });
 
+    it('speichert bei einem falschen Betrag keinen Teil der Eingabe', async () => {
+        const { onSpeichern } = zeige();
+        await userEvent.click(screen.getByRole('button', { name: 'Anderer Betrag eingegangen' }));
+        const feld = screen.getByLabelText('Eingegangener Betrag');
+        await userEvent.clear(feld);
+        await userEvent.type(feld, '1190,005');
+        await userEvent.click(screen.getByRole('button', { name: 'Als bezahlt markieren' }));
+        expect(onSpeichern).not.toHaveBeenCalled();
+    });
+
     it('weist auf mehr Geld hin und speichert trotzdem', async () => {
         const { onSpeichern } = zeige();
         await userEvent.click(screen.getByRole('button', { name: 'Anderer Betrag eingegangen' }));

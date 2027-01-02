@@ -498,7 +498,7 @@ Weitere Endpunkte: `GET /api/ausgangs-dokumente/audit/export?von=…&bis=…` (n
 | `STORNIERT` | Stornierung des Originals | Rechnungstypen |
 | `GELOESCHT` | Löschen eines Entwurfs (mit Begründung) | alle Typen |
 | `DIGITAL_ANGENOMMEN` | Digitale Annahme durch den Kunden | Angebot, Nachtragsangebot, Auto-Auftragsbestätigung |
-| `GEAENDERT` | Nachträgliche Korrektur mit Begründung (Admin-Wartungslauf `POST /api/admin/projekte/rabatt-betraege-korrigieren`, der Altbeträge mit Pauschalrabatt nachrechnet – auch bei gebuchten Rechnungen) oder eine bestätigte Abweichung vom zugesagten Skonto, mit altem und neuem Wert und dem Dokument der Zusage | betroffene Dokumente |
+| `GEAENDERT` | Nachträgliche Korrektur mit Begründung (Admin-Wartungslauf `POST /api/admin/projekte/rabatt-betraege-korrigieren`, der Altbeträge mit Pauschalrabatt nachrechnet – auch bei gebuchten Rechnungen) oder eine bestätigte Abweichung vom zugesagten Skonto und die Rückkehr dazu, mit altem und neuem Wert und dem Dokument der Zusage | betroffene Dokumente |
 
 Zahlungen auf Rechnungen, die nicht im Programm geschrieben wurden (hochgeladen oder nacherfasst), haben kein Dokument für die Hash-Kette. Sie stehen mit denselben Aktionen in der Tabelle `kundenzahlung_protokoll` (V495, ohne Hash-Kette); sie bleibt auch nach dem Löschen der Rechnung stehen.
 
@@ -517,7 +517,7 @@ Belege für Kasse und Buchhaltung (Quittungen, Bons, per Handy gescannte Rechnun
 - `gespeicherterDateiname` muss für alle echten Belege gesetzt sein
 - Nur reine Umbuchungen (`istUmbuchung = true`) dürfen ohne Bilddatei existieren
 - Original-Dateien werden im konfigurierten Upload-Verzeichnis archiviert
-- Spätere Anhänge (`BelegAnhang`, z. B. das Foto der unterschriebenen Lohnquittung) kommen nur dazu, auch nach der Festschreibung: eigener Fingerabdruck, Eintrag im Protokoll, kein Löschen. Die Belegdatei selbst wird nie ersetzt
+- Spätere Anhänge (`BelegAnhang`, z. B. das Foto der unterschriebenen Lohnquittung) kommen nur dazu, auch nach der Festschreibung: eigener Fingerabdruck, Eintrag im Protokoll, kein Löschen. Eine hochgeladene Belegdatei wird nie ersetzt. Nur die Quittung, die das Programm selbst schreibt, entsteht bei einer Korrektur vor der Festschreibung neu; die alte Datei bleibt liegen, das Protokoll enthält beide Fingerabdrücke
 
 **Keine Buchung ohne Vorgang.** Das Programm bucht nichts von selbst in die Kasse. An das Ehegattengehalt erinnert es nur; ins Kassenbuch kommt es erst, wenn jemand die Übergabe mit dem tatsächlichen Datum bestätigt (V491).
 

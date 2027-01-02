@@ -17,13 +17,15 @@ interface Optionen {
     nurLesen: boolean;
     /** null bei Fehler, die Meldung zeigt es selbst. */
     speichern: () => Promise<AusgangsGeschaeftsDokument | null>;
+    /** Übernimmt eine offene Eingabe; `null`, wenn sich nichts ändert. */
+    vorher?: () => Promise<void> | null;
 }
 
 /**
  * Lage der offenen Änderungen und `sichern()` für alles, was den gespeicherten
  * Stand braucht (Versand, Buchen, Umsatzsteuer umstellen).
  */
-export function useOffeneAenderungen({ geaendert, festgeschrieben, nurLesen, speichern }: Optionen): { lage: AenderungsLage; sichern: Sichern } {
+export function useOffeneAenderungen({ geaendert, festgeschrieben, nurLesen, speichern, vorher }: Optionen): { lage: AenderungsLage; sichern: Sichern } {
     const toast = useToast();
     const lage = aenderungsLage({ geaendert, festgeschrieben, nurLesen });
 
@@ -32,7 +34,9 @@ export function useOffeneAenderungen({ geaendert, festgeschrieben, nurLesen, spe
             toast.error(NICHT_SPEICHERBAR);
             return { ok: false };
         }
-        if (lage === 'gespeichert' && (!immer || festgeschrieben || nurLesen)) return { ok: true, dokument: null };
+        const offen = vorher?.() ?? null;
+        if (offen) await offen;
+        if (lage === 'gespeichert' && ((!immer && !offen) || festgeschrieben || nurLesen)) return { ok: true, dokument: null };
         const dokument = await speichern();
         return dokument ? { ok: true, dokument } : { ok: false };
     };

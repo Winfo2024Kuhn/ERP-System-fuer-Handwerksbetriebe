@@ -151,6 +151,7 @@ abstract class BelegKettenTestBasis {
     // Zahlung auf die Kundenrechnung ist hier nicht Thema, das Kassenbuch braucht den Dienst nur zum Start
     @MockitoBean protected org.example.kalkulationsprogramm.service.kundenzahlung.KundenzahlungService kundenzahlungen;
     @MockitoBean protected KassenbuchSchreibschutz schreibschutz;
+    @MockitoBean protected org.example.kalkulationsprogramm.service.beleg.ErzeugteQuittung quittung;
     @MockitoBean protected BelegVorschlagService vorschlagService;
     // Belege hier haben keinen Hochlader, dann gilt die Art laut KI
     @MockitoBean protected org.example.kalkulationsprogramm.service.scan.ScanZugriff scanZugriff;

@@ -5,13 +5,15 @@ import { Input } from '../ui/input';
 interface Props {
     entwurf: SkontoEntwurf;
     onChange: (entwurf: SkontoEntwurf) => void;
+    /** Feld verlassen oder Enter: für Stellen, die ohne „Speichern“ übernehmen. */
+    onFertig?: () => void;
     /** Auch leere Felder melden, z. B. nach „Speichern“. Falsch Ausgefülltes steht sofort da. */
     zeigeFehlende?: boolean;
     disabled?: boolean;
 }
 
 /** „2 % bei Zahlung innerhalb von 10 Tagen“: die beiden Skonto-Felder für Einstellungen, Kunde und Rechnung. */
-export function SkontoFelder({ entwurf, onChange, zeigeFehlende = false, disabled }: Props) {
+export function SkontoFelder({ entwurf, onChange, onFertig, zeigeFehlende = false, disabled }: Props) {
     const id = useId();
     const pruefung = pruefeSkonto(entwurf);
     const fehlerBei = (feld: 'prozent' | 'tage') => {
@@ -30,6 +32,8 @@ export function SkontoFelder({ entwurf, onChange, zeigeFehlende = false, disable
             disabled={disabled}
             value={entwurf[name]}
             onChange={e => onChange({ ...entwurf, [name]: e.target.value })}
+            onBlur={onFertig}
+            onKeyDown={e => { if (e.key === 'Enter') onFertig?.(); }}
             className="h-9 w-16 text-right tabular-nums disabled:bg-slate-50 disabled:text-slate-500"
         />
     );

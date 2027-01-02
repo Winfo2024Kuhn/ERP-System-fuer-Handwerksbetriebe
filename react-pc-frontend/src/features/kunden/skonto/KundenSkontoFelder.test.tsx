@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useOptionalAuth } from '../../../auth/AuthContext';
@@ -51,6 +52,15 @@ describe('KundenSkontoFelder', () => {
         waehle(/^Kein Skonto$/);
         expect(screen.queryByLabelText('Skonto in Prozent')).not.toBeInTheDocument();
         expect(pruefe()).toEqual({ felder: { skontoRegel: 'KEIN', skontoProzent: null, skontoTage: null } });
+    });
+
+    it.each([['100', '10'], ['35', '10'], ['2', '366']])('nimmt von %s %% und %s Tagen keinen Teil der Eingabe', async (prozent, tage) => {
+        zeige({ modus: 'JE_KUNDE', prozent: null, tage: null });
+        await screen.findByRole('combobox', { name: 'Skonto' });
+        waehle(/Eigenes Skonto/);
+        await userEvent.type(screen.getByLabelText('Skonto in Prozent'), prozent);
+        await userEvent.type(screen.getByLabelText('Tage für Skonto'), tage);
+        expect(pruefe()).toEqual({ fehler: 'Trag beim Skonto Prozent und Tage ein.' });
     });
 
     it('ist bei „Für alle gleich“ gesperrt und schickt nichts mit', async () => {

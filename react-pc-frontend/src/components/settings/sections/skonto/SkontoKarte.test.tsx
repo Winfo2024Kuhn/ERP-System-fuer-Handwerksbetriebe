@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SkontoVorgabe } from '../../../../lib/skonto';
 import { ConfirmProvider } from '../../../ui/confirm-dialog';
@@ -45,6 +46,20 @@ describe('SkontoKarte', () => {
         fireEvent.click(speichern());
         expect(await screen.findByText('Skonto gespeichert.')).toBeInTheDocument();
         expect(gespeichert).toEqual([{ modus: 'FUER_ALLE', prozent: 2.5, tage: 10 }]);
+        expect(speichern()).toBeDisabled();
+    });
+
+    it.each([['100', '10'], ['35', '10'], ['2', '366']])('sperrt %s %% und %s Tage, statt einen Teil der Eingabe zu speichern', async (prozent, tage) => {
+        zeige({ modus: 'FUER_ALLE', prozent: 2, tage: 10 });
+        const tippe = async (name: string, wert: string) => {
+            const feld = await screen.findByLabelText(name);
+            await userEvent.clear(feld);
+            await userEvent.type(feld, wert);
+            await userEvent.tab();
+        };
+        await tippe('Tage für Skonto', tage);
+        await tippe('Skonto in Prozent', prozent);
+        expect(screen.getByRole('alert')).toBeInTheDocument();
         expect(speichern()).toBeDisabled();
     });
 

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { formatDatum } from '../../../lib/datum';
 import { formatEur, formatProzent } from '../../../lib/dezimalZahl';
@@ -100,8 +101,11 @@ interface RestProps {
 }
 
 function RestHinweis({ text, restOffen, erlassen, onErlassen }: RestProps) {
+    const ref = useRef<HTMLDivElement>(null);
+    // Erscheint oft unterhalb des sichtbaren Teils, ohne den Haken lässt sich aber nicht speichern.
+    useEffect(() => { ref.current?.scrollIntoView?.({ block: 'nearest' }); }, []);
     return (
-        <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+        <div ref={ref} className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
             <p role="status" className="flex items-start gap-2">
                 <AlertTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                 {text}

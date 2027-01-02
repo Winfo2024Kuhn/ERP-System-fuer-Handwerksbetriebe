@@ -110,7 +110,7 @@ public class KasseShortcutService {
      * Entstehung sich hinterher nicht mehr nachweisen laesst.</p>
      */
     private Beleg speichere(Beleg beleg, Mitarbeiter ersteller) {
-        schreibschutz.assertMonatOffen(beleg.getBelegDatum());
+        schreibschutz.assertBuchbar(beleg.getBelegDatum());
         Beleg gespeichert = belegRepository.save(beleg);
         auditService.protokolliereErfassung(gespeichert, ersteller, null);
         return gespeichert;

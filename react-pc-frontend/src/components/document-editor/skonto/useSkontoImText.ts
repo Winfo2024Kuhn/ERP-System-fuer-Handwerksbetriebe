@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { istSkontoDokument, istSkontoRechnung, type SkontoWerte } from '../../../lib/skonto';
 import { flattenBlocksForPdf } from '../helpers';
 import type { DocBlock } from '../types';
-import { hatSkontoPlatzhalter, skontoChipTexte, skontoHinweis, skontoTexte } from '../../../lib/skontoPlatzhalter';
+import { hatSkontoPlatzhalter, skontoChipTexte, skontoHinweise, skontoTexte } from '../../../lib/skontoPlatzhalter';
 
 interface Vorlagenfeld {
     page: number;
@@ -23,10 +23,12 @@ interface Parameter {
     brutto: number | null;
     blocks: DocBlock[];
     nurLesen: boolean;
+    /** Werte, die das Programm für Platzhalter in den Text einsetzt. Steht dort „Skonto“, hat es niemand geschrieben. */
+    eingesetzt: readonly unknown[];
 }
 
 /** Skonto in den Texten des Dokuments: Chip-Texte, der automatische Satz unter der Summe und der Hinweis. */
-export function useSkontoImText({ skonto, dokumentTyp, datum, brutto, blocks, nurLesen }: Parameter) {
+export function useSkontoImText({ skonto, dokumentTyp, datum, brutto, blocks, nurLesen, eingesetzt }: Parameter) {
     const [vorlageHatSkonto, setVorlageHatSkonto] = useState(false);
     const merkeVorlage = useCallback((felder: readonly Vorlagenfeld[]) => setVorlageHatSkonto(stehtSkontoImText(felder, [])), []);
 
@@ -42,8 +44,8 @@ export function useSkontoImText({ skonto, dokumentTyp, datum, brutto, blocks, nu
         merkeVorlage,
         /** Satz, der von selbst unter der Summe steht; `null` ohne Skonto oder wenn er schon im Text steht. */
         satz: !vorlageHatSkonto && !hatSkontoPlatzhalter(texte) ? werte.SKONTO || null : null,
-        hinweis: skonto === undefined || nurLesen || !istSkontoDokument(dokumentTyp)
-            ? null
-            : skontoHinweis({ texte, an: skonto !== null, istRechnung: istSkontoRechnung(dokumentTyp) }),
+        hinweise: skonto === undefined || nurLesen || !istSkontoDokument(dokumentTyp)
+            ? []
+            : skontoHinweise({ texte, skonto, istRechnung: istSkontoRechnung(dokumentTyp), eingesetzt: eingesetzt.filter(wert => typeof wert === 'string') }),
     };
 }

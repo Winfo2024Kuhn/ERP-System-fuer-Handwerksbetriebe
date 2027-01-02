@@ -131,7 +131,7 @@ class KassenbuchungServiceTest {
         assertThat(b.getBetragNetto()).isEqualByComparingTo(umbuchung ? "119" : "100");
         verify(audit).protokolliereErfassung(b, ersteller, null);
         var order = inOrder(schutz, saldo, belege, audit);
-        order.verify(schutz).assertMonatOffen(req.getBelegDatum());
+        order.verify(schutz).assertBuchbar(req.getBelegDatum());
         order.verify(saldo).projiziereSaldo(null, null, kategorie, req.getBetragBrutto());
         order.verify(saldo).assertSaldoMindestensMindestbestand(any());
         order.verify(belege).save(b);
@@ -182,9 +182,22 @@ class KassenbuchungServiceTest {
     @Test void abgeschlossenerMonatWirdVorSaldoAbgewiesen() {
         var req = request("VON_BANK_GEHOLT");
         when(konten.findByNummer("1200")).thenReturn(Optional.of(konto("1200")));
-        doThrow(new KassenbuchGesperrtException("Monat abgeschlossen")).when(schutz).assertMonatOffen(req.getBelegDatum());
+        doThrow(new KassenbuchGesperrtException("Monat abgeschlossen")).when(schutz).assertBuchbar(req.getBelegDatum());
         assertThatThrownBy(() -> service.buche(req, null, ersteller)).isInstanceOf(KassenbuchGesperrtException.class);
         verifyNoInteractions(saldo, belege, pdf, audit);
+    }
+
+    /** Sonst ginge es erst um den Rest, obwohl schon der Tag nicht stimmt. */
+    @Test void datumWirdVorDemRestGeprueft() {
+        var req = request("GELD_EINGENOMMEN");
+        req.setAusgangsrechnungId(7L);
+        var rechnung = new ProjektGeschaeftsdokument();
+        rechnung.setGeschaeftsdokumentart("Rechnung");
+        when(dokumente.findGeschaeftsdokumentByIdForUpdate(7L)).thenReturn(Optional.of(rechnung));
+        when(konten.findByNummer("8400")).thenReturn(Optional.of(konto("8400")));
+        doThrow(new IllegalArgumentException("Zukunft")).when(schutz).assertBuchbar(req.getBelegDatum());
+        assertThatThrownBy(() -> service.buche(req, null, ersteller)).hasMessage("Zukunft");
+        verifyNoInteractions(kundenzahlungen, saldo, belege, pdf, audit);
     }
 
     @Test void eingabefehlerKommenVorMonatsschutz() {

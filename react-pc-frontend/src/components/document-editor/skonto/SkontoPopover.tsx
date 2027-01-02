@@ -1,13 +1,19 @@
-import { useState } from 'react';
+import { useImperativeHandle, useState, type Ref } from 'react';
 import { HintergrundInfo } from '../../ui/info-button';
 import { Schalter } from '../../ui/schalter';
+import { useToast } from '../../ui/toast';
 import { SkontoFelder } from '../../skonto/SkontoFelder';
 import { tiefGleich } from '../../../lib/aenderungsVerlauf';
-import { SKONTO_AUSGESCHALTET, entwurfAus, istSkontoRechnung, pruefeSkonto, type SkontoEntwurf, type SkontoWerte } from '../../../lib/skonto';
+import { SKONTO_AUSGESCHALTET, entwurfAus, istSkontoRechnung, pruefeSkonto, skontoText, type SkontoEntwurf, type SkontoWerte } from '../../../lib/skonto';
 import { zugesagtText, type SkontoZusage } from '../../../lib/skontoZusage';
 import { AnkerPopover } from '../chip/AnkerPopover';
 import type { Anker } from '../chip/ankerLage';
 import { skontoOhneDatum, skontoVorschau } from './skontoVorschau';
+
+export interface SkontoEingabe {
+    /** Übernimmt eine fertige Eingabe, eine falsche wird gemeldet. `true`, wenn sich dadurch etwas ändert. */
+    abschliessen: () => boolean;
+}
 
 interface Props {
     anker: Anker;
@@ -15,13 +21,17 @@ interface Props {
     skonto: SkontoWerte | null;
     /** Werte beim Einschalten, wenn hier noch keine standen. */
     vorschlag: SkontoWerte | null;
-    /** In den Einstellungen ausgeschaltet: lässt sich nur noch abschalten oder auf die Zusage zurückstellen. */
+    /** In den Einstellungen ausgeschaltet: lässt sich nur noch abschalten oder auf `zurueckAuf` zurückstellen. */
     ausgeschaltet: boolean;
+    /** Ausgeschaltet im Betrieb: was hier trotzdem wieder an darf, also die Zusage oder der gespeicherte Stand. */
+    zurueckAuf: SkontoWerte | null;
     /** Was dem Kunden in einem früheren Dokument schon zugesagt ist. */
     zusage: SkontoZusage | null;
     rechnungsdatum: string;
     /** Zahlbetrag mit Umsatzsteuer; `null`, solange er nicht feststeht. */
     brutto: number | null;
+    /** Zum Abschließen von außen, bevor gespeichert wird. */
+    eingabeRef?: Ref<SkontoEingabe>;
     /** `undefined` = Eingabe unfertig. */
     onAendern: (skonto: SkontoWerte | null | undefined) => void;
     onSchliessen: () => void;
@@ -36,10 +46,15 @@ const DIESES_DOKUMENT: Readonly<Record<string, string>> = {
     ANGEBOT: 'diesem Angebot', NACHTRAGSANGEBOT: 'diesem Nachtragsangebot', AUFTRAGSBESTAETIGUNG: 'dieser Auftragsbestätigung',
 };
 
-/** Skonto dieses Dokuments. Fertige Eingaben gelten sofort, halbe oder falsche bleiben nur im Feld stehen. */
-export function SkontoPopover({ anker, dokumentTyp, skonto, vorschlag, ausgeschaltet, zusage, rechnungsdatum, brutto, onAendern, onSchliessen }: Props) {
+/**
+ * Skonto dieses Dokuments. Getipptes gilt erst, wenn die Eingabe fertig ist (Feld verlassen, Enter, Schließen oder
+ * Speichern): Sonst stünden von „100“ kurz 10 % im Dokument. Falsches bleibt im Feld stehen und ändert nichts.
+ */
+export function SkontoPopover({ anker, dokumentTyp, skonto, vorschlag, ausgeschaltet, zurueckAuf, zusage, rechnungsdatum, brutto, eingabeRef, onAendern, onSchliessen }: Props) {
+    const toast = useToast();
     const [an, setAn] = useState(skonto !== null);
     const [entwurf, setEntwurf] = useState(() => entwurfAus(skonto ?? vorschlag));
+    const [getippt, setGetippt] = useState(false);
 
     // Von außen geändert (Rückgängig bei offenem Popover): Schalter und Felder nachziehen.
     const [bekannt, setBekannt] = useState(skonto);
@@ -48,21 +63,37 @@ export function SkontoPopover({ anker, dokumentTyp, skonto, vorschlag, ausgescha
         if (!tiefGleich(skonto, an ? werteIn(entwurf) : null)) {
             setAn(skonto !== null);
             if (skonto) setEntwurf(entwurfAus(skonto));
+            setGetippt(false);
         }
     }
 
     const schalte = (neu: boolean) => {
-        // Im Betrieb ausgeschaltet: Wieder an geht es nur mit genau dem, was zugesagt ist.
-        const start = neu && ausgeschaltet && zusage ? entwurfAus(zusage) : entwurf;
+        // Im Betrieb ausgeschaltet: Wieder an geht es nur mit genau diesen Werten.
+        const start = neu && ausgeschaltet && zurueckAuf ? entwurfAus(zurueckAuf) : entwurf;
         setAn(neu);
         setEntwurf(start);
         onAendern(neu ? werteIn(start) ?? undefined : null);
     };
     const tippe = (neu: SkontoEntwurf) => {
         setEntwurf(neu);
-        onAendern(werteIn(neu) ?? undefined);
+        setGetippt(true);
     };
-    const werte = an ? werteIn(entwurf) : null;
+    const pruefung = pruefeSkonto(entwurf);
+    const werte = an && pruefung.gueltig ? pruefung.werte : null;
+    const uebernimm = () => { if (an && getippt) onAendern(werte ?? undefined); };
+    const abschliessen = (): boolean => {
+        uebernimm();
+        if (an && !pruefung.gueltig) {
+            const bleibt = skonto ? `bei ${skontoText(skonto)}` : 'ausgeschaltet';
+            toast.error(`Skonto nicht übernommen. ${pruefung.prozentFehler ?? pruefung.tageFehler} Es bleibt ${bleibt}.`);
+        }
+        return getippt && werte !== null && !tiefGleich(werte, skonto);
+    };
+    useImperativeHandle(eingabeRef, () => ({ abschliessen }));
+    const schliesse = () => {
+        abschliessen();
+        onSchliessen();
+    };
     const vorschau = werte && (istSkontoRechnung(dokumentTyp) ? skontoVorschau(werte, rechnungsdatum, brutto) : skontoOhneDatum(werte));
 
     return (
@@ -70,7 +101,7 @@ export function SkontoPopover({ anker, dokumentTyp, skonto, vorschlag, ausgescha
             anker={anker}
             titel="Skonto"
             breite={440}
-            onSchliessen={onSchliessen}
+            onSchliessen={schliesse}
             info={(
                 <HintergrundInfo
                     titel="Skonto"
@@ -79,12 +110,12 @@ export function SkontoPopover({ anker, dokumentTyp, skonto, vorschlag, ausgescha
                 />
             )}
         >
-            <Schalter an={an} onChange={schalte} beschriftung={`Skonto auf ${DIESES_DOKUMENT[dokumentTyp] ?? 'dieser Rechnung'}`} disabled={ausgeschaltet && !an && !zusage} />
+            <Schalter an={an} onChange={schalte} beschriftung={`Skonto auf ${DIESES_DOKUMENT[dokumentTyp] ?? 'dieser Rechnung'}`} disabled={ausgeschaltet && !an && !zurueckAuf} />
             {zusage && <p className="mt-1 px-1 text-sm text-slate-700">{zugesagtText(zusage)}</p>}
             {ausgeschaltet && <p className="mt-1 px-1 text-sm text-slate-600">{SKONTO_AUSGESCHALTET}</p>}
             {an && (
                 <div className="mt-2 space-y-2 px-1">
-                    <SkontoFelder entwurf={entwurf} onChange={tippe} zeigeFehlende disabled={ausgeschaltet} />
+                    <SkontoFelder entwurf={entwurf} onChange={tippe} onFertig={uebernimm} zeigeFehlende disabled={ausgeschaltet} />
                     {vorschau && <p data-testid="skonto-vorschau" className="text-sm font-medium text-slate-900 tabular-nums">{vorschau}</p>}
                 </div>
             )}

@@ -125,7 +125,8 @@ public class KundenzahlungService {
         if (rechnung == null || !stammtAus(rechnung, beleg)) {
             return false;
         }
-        bucheOhneNeuenRest(rechnung, beleg, neuesDatum ? beleg.getBelegDatum() : rechnung.getBezahltAm(), bearbeiter);
+        bucheOhneNeuenRest(rechnung, beleg, neuesDatum ? beleg.getBelegDatum() : rechnung.getBezahltAm(),
+                "Verwirf die Buchung", bearbeiter);
         return true;
     }
 
@@ -142,7 +143,7 @@ public class KundenzahlungService {
         if (rechnung == null || rechnung.isBezahlt()) {
             return false;
         }
-        bucheOhneNeuenRest(rechnung, beleg, beleg.getBelegDatum(), bearbeiter);
+        bucheOhneNeuenRest(rechnung, beleg, beleg.getBelegDatum(), "Lass die Buchung verworfen", bearbeiter);
         return true;
     }
 
@@ -168,14 +169,18 @@ public class KundenzahlungService {
         return Barstorno.von(bleibtErledigt ? Barstorno.Art.UNVERAENDERT : Barstorno.Art.WIEDER_OFFEN, rechnung);
     }
 
-    /** Beim Korrigieren eines Belegs fragt niemand nach dem Rest; erlassen ist nur, was es an der Rechnung schon war. */
+    /**
+     * Beim Korrigieren eines Belegs fragt niemand nach dem Rest; erlassen ist nur, was es an der Rechnung schon war.
+     *
+     * @param rat was der Nutzer mit dem Beleg tun soll, wenn ein neuer Rest bliebe
+     */
     private void bucheOhneNeuenRest(ProjektGeschaeftsdokument rechnung, Beleg beleg, LocalDate am,
-            Mitarbeiter bearbeiter) {
+            String rat, Mitarbeiter bearbeiter) {
         pruefeAngaben(am, beleg.getBetragBrutto());
         BigDecimal rest = berechneAbzug(rechnung, am, beleg.getBetragBrutto(), true).nachlass();
         if (rest.compareTo(Zahlungsabzug.von(rechnung).nachlass()) > 0) {
             throw ungueltig("An der Rechnung " + rechnung.getDokumentid() + " würden dann " + Geldtext.euro(rest)
-                    + " fehlen. Verwirf die Buchung und trag sie unter „Geld eingenommen“ neu ein.");
+                    + " fehlen. " + rat + " und trag sie unter „Geld eingenommen“ neu ein.");
         }
         bucheBar(rechnung, beleg, am, true, bearbeiter);
     }

@@ -268,8 +268,45 @@ class SkontoZusageTest {
         AusgangsGeschaeftsDokument rechnung = rechnung(angebot(ZWEI_PROZENT));
         JE_KUNDE.setzeFuerNeues(rechnung, SkontoWunsch.KEINE_ANGABE);
 
-        assertThat(JE_KUNDE.ausStand(rechnung, Skonto.KEINES)).isEqualTo(ZWEI_PROZENT);
-        assertThat(JE_KUNDE.ausStand(rechnung, FUENF_PROZENT)).isEqualTo(FUENF_PROZENT);
+        JE_KUNDE.uebernimmAusStand(rechnung, Skonto.KEINES);
+        assertThat(rechnung.skonto()).isEqualTo(ZWEI_PROZENT);
+        JE_KUNDE.uebernimmAusStand(rechnung, FUENF_PROZENT);
+        assertThat(rechnung.skonto()).isEqualTo(FUENF_PROZENT);
+    }
+
+    @Test
+    void jedeAenderungGegenDieZusageKommtInsProtokollAuchDerWegZurueck() {
+        AusgangsGeschaeftsDokument rechnung = rechnung(angebot(ZWEI_PROZENT));
+        JE_KUNDE.setzeFuerNeues(rechnung, SkontoWunsch.KEINE_ANGABE);
+        String zugesagt = " Zugesagt im Angebot AN-2027-001: 2 % in 10 Tagen.";
+
+        assertThat(JE_KUNDE.aendere(rechnung, aus(true))).contains(
+                "Weniger Skonto als zugesagt, von Hand bestätigt: vorher 2 % in 10 Tagen, jetzt keines." + zugesagt);
+        assertThat(JE_KUNDE.aendere(rechnung, aus(true))).isEmpty();
+        assertThat(JE_KUNDE.aendere(rechnung, aus(null))).isEmpty();
+        assertThat(JE_KUNDE.aendere(rechnung, an("1", 10, null))).contains(
+                "Weniger Skonto als zugesagt, von Hand bestätigt: vorher keines, jetzt 1 % in 10 Tagen." + zugesagt);
+        assertThat(JE_KUNDE.aendere(rechnung, an("2", 10, true))).contains(
+                "Skonto wieder wie zugesagt: vorher 1 % in 10 Tagen, jetzt 2 % in 10 Tagen." + zugesagt);
+        assertThat(JE_KUNDE.aendere(rechnung, an("2", 10, null))).isEmpty();
+
+        erwarte409(() -> JE_KUNDE.aendere(rechnung, aus(null)));
+        assertThat(JE_KUNDE.aendere(rechnung, aus(true))).contains(
+                "Weniger Skonto als zugesagt, von Hand bestätigt: vorher 2 % in 10 Tagen, jetzt keines." + zugesagt);
+        assertThat(JE_KUNDE.aendere(rechnung, an("5", 30, null))).contains(
+                "Skonto nicht mehr schlechter als zugesagt: vorher keines, jetzt 5 % in 30 Tagen." + zugesagt);
+        assertThat(JE_KUNDE.aendere(rechnung, an("3", 30, null))).isEmpty();
+    }
+
+    @Test
+    void zurueckgeholterStandMitDerZusageLaesstDieBestaetigungErloeschen() {
+        AusgangsGeschaeftsDokument rechnung = rechnung(angebot(ZWEI_PROZENT));
+        JE_KUNDE.setzeFuerNeues(rechnung, aus(true));
+
+        JE_KUNDE.uebernimmAusStand(rechnung, ZWEI_PROZENT);
+
+        assertThat(rechnung.skonto()).isEqualTo(ZWEI_PROZENT);
+        erwarte409(() -> JE_KUNDE.aendere(rechnung, aus(null)));
     }
 
     /** Zwischen Versand und Annahme wurde das Angebot geändert: Es zählt, was der Kunde gesehen und angenommen hat. */

@@ -15,7 +15,7 @@ Reicht das Bargeld nicht, sagt das Fenster, wie viel fehlt. Trag dann zuerst ein
 
 ## Geld eingenommen und alles Weitere
 
-- **„Geld eingenommen“:** Die offene Rechnung auswählen, die der Kunde bar bezahlt, oder „Ohne Rechnung“. Bei vielen Rechnungen hilft die Suche nach Kunde, Nummer oder Betrag. Das Programm rechnet aus, was der Kunde an diesem Tag zahlen muss: In der Skontofrist ist das Skonto schon abgezogen, Gutschriften auch. Hat er mehr oder weniger gegeben, „Anderer Betrag“ anklicken. Danach steht die Rechnung als bezahlt in den Offenen Posten, siehe [Barzahlung über die Kasse](offene-posten-und-mahnungen.md#barzahlung-über-die-kasse-buchen).
+- **„Geld eingenommen“:** Die offene Rechnung auswählen, die der Kunde bar bezahlt, oder „Ohne Rechnung“. Bei vielen Rechnungen hilft die Suche nach Kunde, Nummer oder Betrag. Das Programm rechnet aus, was der Kunde an diesem Tag zahlen muss: In der Skontofrist ist das Skonto schon abgezogen, Gutschriften auch. Hat er mehr oder weniger gegeben, „Anderer Betrag“ anklicken. Ein Datum in der Zukunft geht in der Kasse nicht. Danach steht die Rechnung als bezahlt in den Offenen Posten, siehe [Barzahlung über die Kasse](offene-posten-und-mahnungen.md#barzahlung-über-die-kasse-buchen).
 - **„Weitere“:** Geld von der Bank geholt, Geld zur Bank gebracht, eigenes Geld eingelegt, Geld privat entnommen, Monats-Export (PDF), Kassen-Einstellungen und die Anleitung.
 
 ## Bar-Bons vom Handy prüfen

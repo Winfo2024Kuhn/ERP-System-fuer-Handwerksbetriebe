@@ -42,7 +42,7 @@ public class BelegUmbuchung {
         BelegKategorie kategorie = pruefe(req);
         // Erst die Eingaben, dann die Buchhaltungsregel: Ein Tippfehler soll den passenden Hinweis bekommen und
         // nicht „Monat abgeschlossen“. In einen abgeschlossenen Monat darf nichts mehr hinein.
-        schreibschutz.assertMonatOffen(req.getBelegDatum());
+        schreibschutz.assertBuchbar(req.getBelegDatum());
 
         Beleg beleg = new Beleg();
         beleg.setStatus(BelegStatus.VALIDIERT);

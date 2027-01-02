@@ -25,8 +25,16 @@ test('Rechnung: Skonto einschalten, Vorschau mit letztem Tag, speichern und ins 
     await expect(fenster.getByTestId('skonto-vorschau')).toHaveText(/bis 12\.01\.2027: 1\.166,20\s€/);
     await designPruefung(page, info, 'skonto-rechnung-fenster', { primaerAktion: fenster.getByLabel('Skonto in Prozent') });
 
-    await fenster.getByLabel('Skonto in Prozent').fill('25');
+    // Falscher Wert: nichts davon kommt ins Dokument, auch nicht „10“ aus „100“.
+    await fenster.getByLabel('Skonto in Prozent').fill('');
+    await fenster.getByLabel('Skonto in Prozent').pressSequentially('100');
     await expect(fenster.getByRole('alert')).toContainText('bis 20');
+    await fenster.getByRole('button', { name: 'Schließen' }).click();
+    await expect(page.getByText(/^Skonto nicht übernommen\..*Es bleibt bei 2\s% in 10\sTagen\.$/).first()).toBeVisible();
+    await designPruefung(page, info, 'skonto-rechnung-falscher-wert');
+    await fuss(page).getByRole('button', { name: /^Skonto: 2\s% in 10\sTagen$/ }).click();
+    const vorschau = page.waitForRequest(req => req.url().includes('/api/dokument-generator/preview')
+        && (req.postDataJSON() as { kopfdaten?: { skontoProzent?: number } }).kopfdaten?.skontoProzent === 3);
     await fenster.getByLabel('Skonto in Prozent').fill('3');
     await expect(fenster.getByTestId('skonto-vorschau')).toHaveText(/1\.154,30\s€/);
     await fenster.getByRole('button', { name: 'Schließen' }).click();
@@ -44,16 +52,14 @@ test('Rechnung: Skonto einschalten, Vorschau mit letztem Tag, speichern und ins 
     await designPruefung(page, info, 'skonto-rechnung-abgelehnt');
     await page.unroute('**/api/ausgangs-dokumente/1', lehneAb);
 
-    const vorschau = page.waitForRequest(req => req.url().includes('/api/dokument-generator/preview')
-        && (req.postDataJSON() as { kopfdaten?: { skontoProzent?: number } }).kopfdaten?.skontoProzent === 3);
     await page.getByRole('button', { name: 'Speichern', exact: true }).click();
     await vorschau;
-    expect(mitschrift.speicherAufrufe.at(-1)).toMatchObject({ skontoAktiv: true, skontoProzent: 3, skontoTage: 10 });
     await expect(page.getByText('Ungespeichert', { exact: true })).toBeHidden();
+    expect(mitschrift.speicherAufrufe.at(-1)).toMatchObject({ skontoAktiv: true, skontoProzent: 3, skontoTage: 10 });
     await designPruefung(page, info, 'skonto-rechnung-gespeichert');
 });
 
-test('Skonto in den Einstellungen ausgeschaltet: Entwurf mit Skonto lässt es nur noch abschalten', async ({ page }, info) => {
+test('Skonto in den Einstellungen ausgeschaltet: Entwurf mit Skonto lässt es abschalten und bis zum Speichern zurückholen', async ({ page }, info) => {
     await stubbeDokumentEditorApi(page, { dokument: { ...RECHNUNG, skontoProzent: 2, skontoTage: 10 }, skonto: KEIN_SKONTO });
     await oeffneDokumentEditor(page);
     await fuss(page).getByRole('button', { name: /^Skonto: 2/ }).click();
@@ -63,7 +69,10 @@ test('Skonto in den Einstellungen ausgeschaltet: Entwurf mit Skonto lässt es nu
     await designPruefung(page, info, 'skonto-rechnung-ausgeschaltet');
 
     await fenster.getByRole('switch').click();
-    await expect(fenster.getByRole('switch')).toBeDisabled();
+    await expect(fuss(page).getByRole('button', { name: 'Skonto: aus' })).toBeVisible();
+    await fenster.getByRole('switch').click();
+    await expect(fuss(page).getByRole('button', { name: /^Skonto: 2/ })).toBeVisible();
+    await fenster.getByRole('switch').click();
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Speichern', exact: true }).click();
     await expect(fuss(page).getByText('Skonto:')).toHaveCount(0);
@@ -89,7 +98,7 @@ test('Angebot: der Satz steht von selbst unter der Summe und ist nach dem Aussch
 });
 
 test('Platzhalter im Text: Chip statt Satz unter der Summe, Klick öffnet das Skonto', async ({ page }, info) => {
-    await stubbeDokumentEditorApi(page, { dokument: { ...RECHNUNG, positionenJson: mitText('<p>Zahlbar bis {{ZAHLUNGSZIEL}} ohne Abzug.</p><p>{{SKONTO}}</p>'), skontoProzent: 2, skontoTage: 10 }, skonto: SKONTO_JE_KUNDE });
+    await stubbeDokumentEditorApi(page, { dokument: { ...RECHNUNG, positionenJson: mitText('<p>Zahlbar bis {{ZAHLUNGSZIEL}}.</p><p>{{SKONTO}}</p>'), skontoProzent: 2, skontoTage: 10 }, skonto: SKONTO_JE_KUNDE });
     await oeffneDokumentEditor(page);
     const chip = page.locator('[data-skonto-chip="satz"]');
     await expect(chip).toHaveText('Bei Zahlung bis 12.01.2027 2 % Skonto (23,80 €): 1.166,20 €');
@@ -105,6 +114,17 @@ test('Hinweis bei von Hand geschriebenem Skonto', async ({ page }, info) => {
     await oeffneDokumentEditor(page);
     await expect(page.getByText(/^Im Text steht von Hand geschriebenes Skonto\./)).toBeVisible();
     await designPruefung(page, info, 'skonto-von-hand');
+});
+
+test('Hinweis bei „ohne Abzug“ neben Skonto', async ({ page }, info) => {
+    await stubbeDokumentEditorApi(page, { dokument: { ...RECHNUNG, positionenJson: mitText('<p>Zahlbar innerhalb von 14 Tagen netto ohne Abzug.</p>'), skontoProzent: 2, skontoTage: 10 }, skonto: SKONTO_JE_KUNDE });
+    await oeffneDokumentEditor(page);
+    const hinweis = page.getByText(/^Im Text steht „ohne Abzug“, hier gibt es aber 2\s% Skonto\./);
+    await expect(hinweis).toBeVisible();
+    await designPruefung(page, info, 'skonto-ohne-abzug');
+    await fuss(page).getByRole('button', { name: /^Skonto: 2/ }).click();
+    await page.getByRole('dialog', { name: 'Skonto' }).getByRole('switch').click();
+    await expect(hinweis).toBeHidden();
 });
 
 test('Zugesagtes Skonto: weniger fragt nach, warnt dauerhaft und lässt sich wieder übernehmen', async ({ page }, info) => {

@@ -108,7 +108,8 @@ test('Geld eingenommen: Barzahlung mit Skonto, dann ein kleinerer Betrag mit erl
     await dialog.getByRole('textbox', { name: 'Wie viel hast du bekommen?' }).fill('1100');
     await expect(dialog.getByText(/^Es fehlen 90,00\s€\.$/)).toBeVisible();
     await expect(speichern).toBeDisabled();
-    await dialog.getByRole('checkbox', { name: 'Den Rest verlange ich nicht mehr' }).scrollIntoViewIfNeeded();
+    await expect(dialog.getByRole('checkbox', { name: 'Den Rest verlange ich nicht mehr' })).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByText('War das nur eine Anzahlung', { exact: false })).toBeInViewport({ ratio: 1 });
     await designPruefung(page, info, 'geld-eingenommen-rest');
     await dialog.getByRole('button', { name: 'Mit Skonto' }).click();
     await speichern.click();

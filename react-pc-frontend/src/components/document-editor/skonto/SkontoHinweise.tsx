@@ -8,12 +8,12 @@ interface Props {
     verletzteZusage: SkontoZusage | null;
     /** Fehlt, wenn sich das Dokument gerade nur lesen lässt. */
     onZusageUebernehmen?: () => void;
-    /** Text und Skonto passen nicht zusammen. */
-    textHinweis: string | null;
+    /** Wo Text und Skonto nicht zusammenpassen. */
+    textHinweise: readonly string[];
 }
 
 /** Hinweise zum Skonto unter der Kopfleiste des Editors. Sie sperren nichts. */
-export function SkontoHinweise({ verletzteZusage, onZusageUebernehmen, textHinweis }: Props) {
+export function SkontoHinweise({ verletzteZusage, onZusageUebernehmen, textHinweise }: Props) {
     return (
         <>
             {verletzteZusage && (
@@ -21,7 +21,7 @@ export function SkontoHinweise({ verletzteZusage, onZusageUebernehmen, textHinwe
                     {onZusageUebernehmen && <Button variant="outline" size="sm" onClick={onZusageUebernehmen}>Zusage übernehmen</Button>}
                 </Streifen>
             )}
-            {textHinweis && <Streifen icon={Info} text={textHinweis} />}
+            {textHinweise.map(text => <Streifen key={text} icon={Info} text={text} />)}
         </>
     );
 }

@@ -20,7 +20,7 @@ function starte({ start = ZUGESAGT as SkontoWerte | null, gespeichert = start, z
         const pruefung = useSkontoZusage({
             zusage, skonto, gespeichert, popoverOffen: offen, schliessePopover: () => setOffen(false), uebernimm: setSkonto,
         });
-        return { ...pruefung, skonto, offen, schliesse: () => setOffen(false), oeffne: () => setOffen(true) };
+        return { ...pruefung, skonto, setSkonto, offen, schliesse: () => setOffen(false), oeffne: () => setOffen(true) };
     }, { wrapper: huelle });
 }
 const klick = (name: string) => userEvent.setup().click(screen.getByRole('button', { name }));
@@ -96,6 +96,66 @@ describe('useSkontoZusage', () => {
         await klick('Zusage behalten');
         await waitFor(() => expect(result.current.skonto).toEqual(ZUGESAGT));
         expect(result.current.schlechter).toBe(false);
+    });
+
+    describe('wieder auf der Zusage: die Bestätigung ist verbraucht', () => {
+        const AUS = { skontoAbweichungBestaetigt: true };
+        const schalteAus = async (result: ReturnType<typeof starte>['result']) => {
+            act(() => result.current.aendere(null));
+            expect(frageOffen()).toBe(true);
+            await klick('Trotzdem ändern');
+            await waitFor(() => expect(result.current.skonto).toBeNull());
+            expect(result.current.felder(null)).toEqual(AUS);
+        };
+
+        it.each([
+            ['„Zusage übernehmen“', (r: ReturnType<typeof starte>['result']) => r.current.uebernimmZusage()],
+            ['von Hand', (r: ReturnType<typeof starte>['result']) => r.current.aendere(ZUGESAGT)],
+            ['Rückgängig', (r: ReturnType<typeof starte>['result']) => r.current.setSkonto(ZUGESAGT)],
+        ])('%s, dann wieder aus: fragt erneut', async (_wie, zurueck) => {
+            const { result } = starte();
+            await schalteAus(result);
+            act(() => zurueck(result));
+            expect(result.current.felder(ZUGESAGT)).toEqual({});
+            expect(result.current.felder(null)).toEqual({});
+            act(() => result.current.oeffne());
+            await schalteAus(result);
+        });
+
+        it('auch wenn das Dokument schon mit weniger gespeichert ist', async () => {
+            const { result } = starte({ start: null });
+            act(() => result.current.uebernimmZusage());
+            expect(result.current.skonto).toEqual(ZUGESAGT);
+            await schalteAus(result);
+        });
+    });
+
+    describe('vor dem Speichern abschließen', () => {
+        it('ohne offene Eingabe gibt es nichts zu warten', () => {
+            expect(starte().result.current.abschliessen()).toBeNull();
+        });
+
+        it('übernimmt die offene Eingabe aus dem Fenster', async () => {
+            const { result } = starte();
+            result.current.eingabeRef.current = { abschliessen: () => { result.current.aendere({ prozent: 3, tage: 10 }); return true; } };
+            await act(async () => { await result.current.abschliessen(); });
+            expect(result.current.skonto).toEqual({ prozent: 3, tage: 10 });
+            expect(result.current.offen).toBe(true);
+        });
+
+        it('weniger als zugesagt: schließt das Fenster, fragt einmal und wartet auf die Antwort', async () => {
+            const { result } = starte();
+            act(() => result.current.aendere(WENIGER));
+            let fertig = false;
+            act(() => { void result.current.abschliessen()!.then(() => { fertig = true; }); });
+            expect(result.current.offen).toBe(false);
+            expect(screen.getAllByText('Zugesagtes Skonto ändern?')).toHaveLength(1);
+            expect(fertig).toBe(false);
+            await klick('Trotzdem ändern');
+            await waitFor(() => expect(fertig).toBe(true));
+            expect(result.current.skonto).toEqual(WENIGER);
+            expect(frageOffen()).toBe(false);
+        });
     });
 
     it('Zusage mit einem Klick übernehmen', () => {

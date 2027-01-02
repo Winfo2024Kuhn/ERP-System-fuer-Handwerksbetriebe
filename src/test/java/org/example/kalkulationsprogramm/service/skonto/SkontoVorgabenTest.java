@@ -258,11 +258,16 @@ class SkontoVorgabenTest {
             assertThat(gutschrift.skonto()).isEqualTo(Skonto.KEINES);
         }
 
+        private static Skonto ausStand(SkontoVorgaben vorgaben, AusgangsGeschaeftsDokument dokument, Skonto stand) {
+            vorgaben.uebernimmAusStand(dokument, stand);
+            return dokument.skonto();
+        }
+
         @Test
         void aelterenStandZurueckholenBringtBeiAusKeinSkontoZurueck() {
-            assertThat(AUS.ausStand(mit(Skonto.KEINES), FIRMA)).isEqualTo(Skonto.KEINES);
-            assertThat(AUS.ausStand(mit(FIRMA), FIRMA)).isEqualTo(FIRMA);
-            assertThat(JE_KUNDE.ausStand(mit(Skonto.KEINES), FIRMA)).isEqualTo(FIRMA);
+            assertThat(ausStand(AUS, mit(Skonto.KEINES), FIRMA)).isEqualTo(Skonto.KEINES);
+            assertThat(ausStand(AUS, mit(FIRMA), FIRMA)).isEqualTo(FIRMA);
+            assertThat(ausStand(JE_KUNDE, mit(Skonto.KEINES), FIRMA)).isEqualTo(FIRMA);
         }
     }
 }

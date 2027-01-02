@@ -63,7 +63,7 @@ class BelegUmbuchungTest {
         assertThat(result.getGespeicherterDateiname()).isNull();
         assertThat(result.getUploadedBy()).isEqualTo(max);
         assertThat(result.getValidiertVon()).isEqualTo(max);
-        verify(schreibschutz).assertMonatOffen(LocalDate.of(2026, 5, 11));
+        verify(schreibschutz).assertBuchbar(LocalDate.of(2026, 5, 11));
         verify(auditService).protokolliereErfassung(result, max, null);
     }
 

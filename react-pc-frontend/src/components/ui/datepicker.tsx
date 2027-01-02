@@ -48,7 +48,8 @@ export function DatePicker({ value, onChange, placeholder = 'Datum wählen', cla
     const maxValue = max && parseDate(max) ? max : undefined;
     const allowed = (date: string) => (!minValue || date >= minValue) && (!maxValue || date <= maxValue);
     const label = ariaLabel ?? 'Datum';
-    const validationMessage = !value ? (required ? `Bitte ${label} auswählen.` : '') : !selectedDate ? `Bitte ein gültiges ${label} auswählen.` : !allowed(value) ? `${label} liegt außerhalb des erlaubten Zeitraums.` : '';
+    const ausserhalb = `${label.endsWith('?') ? 'Das Datum' : label} liegt außerhalb des erlaubten Zeitraums.`;
+    const validationMessage = !value ? (required ? `Bitte ${label} auswählen.` : '') : !selectedDate ? `Bitte ein gültiges ${label} auswählen.` : !allowed(value) ? ausserhalb : '';
     const shownError = error || (attempted ? validationMessage : '');
     useEffect(() => { validationRef.current?.setCustomValidity(validationMessage); }, [validationMessage]);
     const close = () => { setIsOpen(false); triggerRef.current?.focus(); };
@@ -129,7 +130,7 @@ export function DatePicker({ value, onChange, placeholder = 'Datum wählen', cla
         if (!entwurf.trim()) { setEntwurfFehler(''); return; }
         const iso = parseDeutschesDatum(entwurf);
         if (!iso) { setEntwurfFehler('Bitte als TT.MM.JJJJ eingeben, zum Beispiel 09.09.1967.'); return; }
-        if (!allowed(iso)) { setEntwurfFehler(`${label} liegt außerhalb des erlaubten Zeitraums.`); return; }
+        if (!allowed(iso)) { setEntwurfFehler(ausserhalb); return; }
         setEntwurfFehler(''); choose(iso);
     };
     const gitterKlasse = 'h-10 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 disabled:cursor-not-allowed disabled:text-slate-300';

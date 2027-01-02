@@ -7,7 +7,6 @@ import { Label } from './ui/label';
 import { InfoButton } from './ui/info-button';
 import { useToast } from './ui/toast';
 import { anteilAlsSatz, mitSteuer } from '../lib/umsatzsteuer';
-import { zeigeServerHinweis } from '../lib/serverHinweis';
 import { cn } from '../lib/utils';
 import { formatEur, parseDecimal } from '../lib/dezimalZahl';
 import { GUTSCHRIFT_GRUND_MAX, baueTeilGutschriftPositionen, heuteIso } from './gutschriftPositionen';
@@ -176,7 +175,6 @@ export function GutschriftErstellenDialog({ rechnung, onClose, onErstellt, proje
             if (!res.ok) throw new Error(await leseMeldung(res, 'Die Gutschrift konnte nicht erstellt werden.'));
             const gutschrift: AusgangsGeschaeftsDokument = await res.json();
             toast.success(`${gutschrift.dokumentNummer ? `Gutschrift ${gutschrift.dokumentNummer}` : 'Gutschrift'} erstellt – sie öffnet sich im Editor.`);
-            zeigeServerHinweis(toast, gutschrift);
             const kontext = projekt != null
                 ? `projektId=${encodeURIComponent(projekt)}&`
                 : anfrage != null ? `anfrageId=${encodeURIComponent(anfrage)}&` : '';

@@ -41,7 +41,7 @@ export function GeldbewegungDialog({ art, betrag: vorgabe, onClose, onGebucht }:
             <FormFeld titel="Betrag">
                 <DecimalInput aria-label="Betrag" value={text} onChange={setText} autoFocus className="h-12 text-lg font-semibold tabular-nums" />
             </FormFeld>
-            <FormFeld titel="Wann?"><DatePicker aria-label="Wann?" value={datum} onChange={setDatum} /></FormFeld>
+            <FormFeld titel="Wann?"><DatePicker aria-label="Wann?" value={datum} onChange={setDatum} max={heuteIso()} /></FormFeld>
             <FormFeld titel="Notiz" zusatz="freiwillig">
                 <Input aria-label="Notiz" value={notiz} maxLength={200} onChange={(e) => setNotiz(e.target.value)} placeholder="z. B. Wechselgeld geholt" />
             </FormFeld>

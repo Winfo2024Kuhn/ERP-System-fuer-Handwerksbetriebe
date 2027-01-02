@@ -58,7 +58,7 @@ class RechnungszahlungTest {
         BelegRepository belege = mock(BelegRepository.class);
         bearbeitung = new BelegBearbeitung(belege, null, null, mock(BelegSplitService.class),
                 mock(KasseSaldoService.class), verlauf, mock(KassenbuchSchreibschutz.class), mock(BelegKette.class), null,
-                new Rechnungszahlung(zahlungen), null, mock(BelegMapper.class, i -> new BelegDto.Response()));
+                new Rechnungszahlung(zahlungen), mock(ErzeugteQuittung.class), null, mock(BelegMapper.class, i -> new BelegDto.Response()));
         rechnung.setId(7L);
         rechnung.setDokumentid("RE-1");
         rechnung.setGeschaeftsdokumentart("Rechnung");
@@ -138,16 +138,20 @@ class RechnungszahlungTest {
         bearbeitung.verwerfen(13L, "Doppelt", null);
         beleg.setBetragBrutto(new BigDecimal("1160.00"));
 
-        wirdAbgelehnt(() -> status(BelegStatus.VALIDIERT), "30,00 €");
+        wirdAbgelehnt(() -> status(BelegStatus.VALIDIERT), "30,00 €", "Lass die Buchung verworfen");
 
         assertThat(rechnung.isBezahlt()).isFalse();
     }
 
     private static void wirdAbgelehnt(ThrowingCallable aufruf, String fehlt) {
+        wirdAbgelehnt(aufruf, fehlt, "Verwirf die Buchung");
+    }
+
+    private static void wirdAbgelehnt(ThrowingCallable aufruf, String fehlt, String rat) {
         assertThatThrownBy(aufruf).isInstanceOfSatisfying(ResponseStatusException.class, e -> {
             assertThat(e.getStatusCode().value()).isEqualTo(400);
-            assertThat(e.getReason()).isEqualTo("An der Rechnung RE-1 würden dann " + fehlt + " fehlen. Verwirf die "
-                    + "Buchung und trag sie unter „Geld eingenommen“ neu ein.");
+            assertThat(e.getReason()).isEqualTo("An der Rechnung RE-1 würden dann " + fehlt + " fehlen. " + rat
+                    + " und trag sie unter „Geld eingenommen“ neu ein.");
         });
     }
 

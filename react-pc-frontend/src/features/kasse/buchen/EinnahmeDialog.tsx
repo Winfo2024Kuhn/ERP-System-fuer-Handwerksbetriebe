@@ -97,7 +97,7 @@ export function EinnahmeDialog({ sachkonten, onClose, onGebucht }: Props) {
                     )}
                     <div className="grid gap-5 sm:grid-cols-2">
                         <FormFeld titel="Von wem?"><Input aria-label="Von wem?" value={wer} maxLength={120} onChange={(e) => setWer(e.target.value)} placeholder="Name oder Firma" /></FormFeld>
-                        <FormFeld titel="Wann?"><DatePicker aria-label="Wann?" value={datum} onChange={setzeDatum} /></FormFeld>
+                        <FormFeld titel="Wann?"><DatePicker aria-label="Wann?" value={datum} onChange={setzeDatum} max={heuteIso()} /></FormFeld>
                     </div>
                     {forderung && stand && stand.erwartung.offen !== null && (
                         <div className="space-y-3">

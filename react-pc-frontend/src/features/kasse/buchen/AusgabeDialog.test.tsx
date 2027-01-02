@@ -43,6 +43,17 @@ describe('Geld ausgegeben', () => {
         expect(speichern()).toBeEnabled();
     });
 
+    it('nimmt kein Datum in der Zukunft', async () => {
+        oeffne();
+        const vorher = screen.getByLabelText('Wann?').textContent;
+        fireEvent.click(screen.getByLabelText('Wann?'));
+        const feld = screen.getByPlaceholderText(/TT\.MM\.JJJJ/);
+        fireEvent.change(feld, { target: { value: '31.12.2099' } });
+        fireEvent.keyDown(feld, { key: 'Enter' });
+        expect(screen.getByText(/außerhalb des erlaubten Zeitraums/)).toBeVisible();
+        expect(screen.getByLabelText('Wann?')).toHaveTextContent(vorher!);
+    });
+
     it('speichert ohne Bon mit Grund und ohne Mehrwertsteuer', async () => {
         const { onGebucht, gebucht } = oeffne();
         tippe('Betrag', '4');

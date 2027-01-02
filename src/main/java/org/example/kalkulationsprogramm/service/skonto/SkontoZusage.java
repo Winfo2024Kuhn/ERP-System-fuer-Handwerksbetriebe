@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.service.skonto;
 
 import java.util.Locale;
+import java.util.Optional;
 
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp;
@@ -25,11 +26,22 @@ public record SkontoZusage(String dokumentNummer, String dokumentArt, Skonto sko
                 + skonto.prozentText() + " Skonto bei Zahlung in " + skonto.tageText() + " zugesagt.";
     }
 
-    /** Protokolltext zu einer bestätigten Abweichung, mit beiden Werten und dem Dokument der Zusage. */
-    String abweichung(Skonto vorher, Skonto jetzt) {
-        return "Weniger Skonto als zugesagt, von Hand bestätigt: vorher " + vorher.text() + ", jetzt " + jetzt.text()
-                + ". Zugesagt " + (istAngebot() ? "im " : "in der ") + dokumentArt + " " + dokumentNummer + ": "
-                + skonto.text() + ".";
+    /**
+     * Protokolltext mit beiden Werten und dem Dokument der Zusage: jetzt schlechter als zugesagt oder nicht mehr
+     * schlechter. Leer, wenn die Zusage vorher und nachher eingehalten ist.
+     */
+    Optional<String> protokoll(Skonto vorher, Skonto jetzt) {
+        String was;
+        if (jetzt.istSchlechterAls(skonto)) {
+            was = "Weniger Skonto als zugesagt, von Hand bestätigt";
+        } else if (vorher.istSchlechterAls(skonto)) {
+            was = jetzt.equals(skonto) ? "Skonto wieder wie zugesagt" : "Skonto nicht mehr schlechter als zugesagt";
+        } else {
+            return Optional.empty();
+        }
+        return Optional.of(was + ": vorher " + vorher.text() + ", jetzt " + jetzt.text() + ". Zugesagt "
+                + (istAngebot() ? "im " : "in der ") + dokumentArt + " " + dokumentNummer + ": " + skonto.text()
+                + ".");
     }
 
     private boolean istAngebot() {

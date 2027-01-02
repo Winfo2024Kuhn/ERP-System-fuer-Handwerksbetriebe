@@ -90,6 +90,7 @@ describe('Geld eingenommen: Rechnung mit Skonto', () => {
     });
 
     it('rechnet bei anderem Datum neu, ein eigener Betrag bleibt stehen', async () => {
+        vi.setSystemTime(new Date(2027, 0, 14, 9));
         await waehle();
         setzeDatum('13.01.2027');
         expect(screen.getByTestId('erwarteter-betrag')).toHaveTextContent('1.000,00 €');
@@ -99,6 +100,33 @@ describe('Geld eingenommen: Rechnung mit Skonto', () => {
         setzeDatum('12.01.2027');
         expect(screen.getByLabelText('Wie viel hast du bekommen?')).toHaveValue('980');
         expect(speichern()).toBeEnabled();
+    });
+
+    it('bucht bei einem falschen Betrag keinen Teil der Eingabe', async () => {
+        await waehle();
+        andererBetrag('980,005');
+        expect(speichern()).toBeDisabled();
+    });
+
+    it('nimmt kein Datum in der Zukunft', async () => {
+        await waehle();
+        setzeDatum('12.01.2027');
+        expect(screen.getByText('Das Datum liegt außerhalb des erlaubten Zeitraums.')).toBeVisible();
+        expect(screen.getByLabelText('Wann?')).toHaveTextContent('11.01.2027');
+    });
+
+    it('holt den Haken für den Rest ins Bild, sobald er erscheint', async () => {
+        const scrollen = vi.fn();
+        HTMLElement.prototype.scrollIntoView = scrollen;
+        await waehle();
+        andererBetrag('980');
+        expect(scrollen).not.toHaveBeenCalled();
+        tippe('Wie viel hast du bekommen?', '9');
+        expect(scrollen).toHaveBeenCalledTimes(1);
+        expect(scrollen).toHaveBeenCalledWith({ block: 'nearest' });
+        tippe('Wie viel hast du bekommen?', '90');
+        expect(scrollen).toHaveBeenCalledTimes(1);
+        Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
     });
 
     it('bucht einen Rest ohne Skonto erst, wenn er ausdrücklich erlassen ist', async () => {
