@@ -1,0 +1,1 @@
+import{a,i,r}from"./index-B2m_mNmc.js";import{y as n}from"./editor-WwyebL6X.js";var t=n();function e({text:n,fehler:e,onErneut:o}){return t.jsx(a,{children:e?t.jsx(`div`,{className:`flex justify-center py-16`,children:t.jsx(i,{text:e,onErneut:o})}):t.jsx(r,{text:n,onErneut:o})})}export{e as t};

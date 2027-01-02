@@ -15,8 +15,8 @@ interface Schritt {
     beispiel: string;
 }
 
-/** Schreiben, Tage und Beispiel stehen in allen Zeilen untereinander. */
-const SPALTEN = 'grid grid-cols-[9.5rem_15rem_minmax(0,1fr)] gap-x-4';
+/** Schreiben, Tage und Beispiel stehen in allen Zeilen untereinander. Mit Luft, weil Schriften je nach Rechner breiter laufen. */
+const SPALTEN = 'grid grid-cols-[12rem_17rem_minmax(0,1fr)] gap-x-4';
 
 const beispielText = ({ am, zahlbarBis }: BeispielSchreiben): string =>
     am ? `am ${am}${zahlbarBis ? `, zahlbar bis ${zahlbarBis}` : ''}` : '–';

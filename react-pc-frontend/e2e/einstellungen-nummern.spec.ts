@@ -203,6 +203,11 @@ test('Mahnungen: einschalten, Tage ändern, das Beispiel rechnet mit, falsche Za
     await expect(speichern).toBeDisabled();
     await designPruefung(page, info, 'mahnungen-einstellung', { primaerAktion: speichern });
 
+    // Auf anderen Rechnern laeuft die Systemschrift breiter: Die Spalten muessen das aushalten.
+    const breit = await page.addStyleTag({ content: '[aria-label="Ablauf der Mahnungen"] * { letter-spacing: 0.1em !important; }' });
+    await designPruefung(page, info, 'mahnungen-breite-schrift', { primaerAktion: speichern });
+    await breit.evaluate(stil => (stil as HTMLStyleElement).remove());
+
     await main.getByRole('switch', { name: 'Automatisch mahnen' }).click();
     await frist.fill('0');
     await expect(speichern).toHaveAttribute('title', 'Trag bei jedem Schritt 1 bis 365 Tage ein.');

@@ -1,0 +1,1 @@
+import"./rolldown-runtime-Dl_DZoUm.js";import{bn as e}from"./index-B2m_mNmc.js";import{_ as t}from"./diagramme-DsuKATC4.js";import{y as n}from"./editor-WwyebL6X.js";t();var r=n(),i=({className:t,...n})=>r.jsx(`label`,{className:e(`block text-sm text-slate-800 mb-1.5`,t),...n});export{i as t};
