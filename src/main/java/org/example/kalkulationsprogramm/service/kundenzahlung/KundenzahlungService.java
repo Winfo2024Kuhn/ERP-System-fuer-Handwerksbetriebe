@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.service.kundenzahlung;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 
 import org.example.kalkulationsprogramm.domain.Beleg;
@@ -54,6 +55,7 @@ public class KundenzahlungService {
     private final Nettoanteile nettoanteile;
     private final Zahlungsprotokoll protokoll;
     private final ProjektDokumentMapper mapper;
+    private final Clock clock;
 
     /**
      * Zahlung aus den offenen Posten. Auf einer schon bezahlten Rechnung ändert der Aufruf die Zahlung.
@@ -268,12 +270,12 @@ public class KundenzahlungService {
         });
     }
 
-    private static void pruefe(KundenzahlungRequest anfrage, ProjektGeschaeftsdokument rechnung) {
+    private void pruefe(KundenzahlungRequest anfrage, ProjektGeschaeftsdokument rechnung) {
         LocalDate am = anfrage.bezahltAm();
         if (am == null) {
             throw ungueltig(DATUM_FEHLT);
         }
-        if (am.isAfter(LocalDate.now())) {
+        if (am.isAfter(LocalDate.now(clock))) {
             throw ungueltig(DATUM_ZUKUNFT);
         }
         // Bar kann das Geld vor der Rechnung gekommen sein; was schon so gespeichert ist, darf stehen bleiben

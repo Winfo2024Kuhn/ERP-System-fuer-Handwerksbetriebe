@@ -43,6 +43,15 @@ describe('Seitenfenster einer Buchung', () => {
         else expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
+    it.each([
+        ['mit Kundenrechnung', { belegKategorie: 'KASSE_EINNAHME', ausgangsrechnungId: 5 }, true],
+        ['ohne Kundenrechnung', { belegKategorie: 'KASSE_EINNAHME' }, false],
+    ] as [string, Partial<Beleg>, boolean][])('Verwerfen %s', (_, teil, wiederOffen) => {
+        oeffne(teil);
+        fireEvent.click(screen.getByRole('button', { name: 'Verwerfen' }));
+        expect(screen.queryByText('Die Kundenrechnung dazu ist danach wieder offen, außer sie ist inzwischen anders erledigt.') !== null).toBe(wiederOffen);
+    });
+
     it('zeigt bei Bargeld die Richtung am Betrag und öffnet das Bearbeiten', () => {
         const { onBearbeiten } = oeffne({ betragBrutto: 20 });
         expect(screen.getByText(/^−\s20,00\s€$/)).toBeVisible();

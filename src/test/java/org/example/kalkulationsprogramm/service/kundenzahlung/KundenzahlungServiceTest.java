@@ -12,10 +12,13 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Optional;
 
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.example.kalkulationsprogramm.config.TelefonKonfiguration;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentAuditAktion;
 import org.example.kalkulationsprogramm.domain.Beleg;
@@ -73,11 +76,15 @@ class KundenzahlungServiceTest {
     private final Mitarbeiter mitarbeiter = new Mitarbeiter();
     private KundenzahlungService service;
 
+    private KundenzahlungService dienst(Clock clock) {
+        return new KundenzahlungService(posten, profile, new Postenstatus(posten, projektpreise),
+                new Nettoanteile(dokumente, TestSteuer.ermittlung(Steuerart.REGEL)),
+                new Zahlungsprotokoll(dokumente, audit, protokoll), mapper, clock);
+    }
+
     @BeforeEach
     void setUp() {
-        service = new KundenzahlungService(posten, profile, new Postenstatus(posten, projektpreise),
-                new Nettoanteile(dokumente, TestSteuer.ermittlung(Steuerart.REGEL)),
-                new Zahlungsprotokoll(dokumente, audit, protokoll), mapper);
+        service = dienst(Clock.system(TelefonKonfiguration.ZEITZONE));
         rechnung.setId(ID);
         rechnung.setDokumentid(NUMMER);
         rechnung.setGeschaeftsdokumentart("Rechnung");
@@ -178,7 +185,7 @@ class KundenzahlungServiceTest {
         @Test
         void datumUndBetragWerdenGeprueft() {
             wirdAbgelehnt(zahlung(null, "10", false), KundenzahlungService.DATUM_FEHLT);
-            wirdAbgelehnt(zahlung(LocalDate.now().plusDays(1), "10", false), KundenzahlungService.DATUM_ZUKUNFT);
+            wirdAbgelehnt(zahlung(LocalDate.now(TelefonKonfiguration.ZEITZONE).plusDays(1), "10", false), KundenzahlungService.DATUM_ZUKUNFT);
             wirdAbgelehnt(zahlung(RECHNUNGSDATUM.minusDays(1), "10", false), KundenzahlungService.DATUM_ZU_FRUEH);
         }
 
@@ -421,6 +428,16 @@ class KundenzahlungServiceTest {
             beleg.setBetragBrutto(new BigDecimal("1166.20"));
             return beleg;
         }
+    }
+
+    /** In Berlin ist schon der 11., in UTC noch der 10. */
+    @Test
+    void zukunftZaehltNachDerBetriebszeit() {
+        service = dienst(Clock.fixed(Instant.parse("2026-06-10T22:30:00Z"), TelefonKonfiguration.ZEITZONE));
+
+        wirdAbgelehnt(zahlung(LocalDate.of(2026, 6, 12), "10", true), KundenzahlungService.DATUM_ZUKUNFT);
+        service.setze(ID, zahlung(LocalDate.of(2026, 6, 11), "10", true), null, null);
+        assertThat(rechnung.getBezahltAm()).isEqualTo(LocalDate.of(2026, 6, 11));
     }
 
     @Test

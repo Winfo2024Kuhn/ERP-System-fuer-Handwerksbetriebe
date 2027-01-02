@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import org.example.kalkulationsprogramm.domain.Beleg;
+import org.example.kalkulationsprogramm.service.BelegPdfService;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -27,6 +29,25 @@ public final class Belegablage {
             throw new IllegalStateException("Ungültiger Belegpfad");
         }
         return ziel;
+    }
+
+    /**
+     * Hängt ein vom Programm erzeugtes PDF als Belegdatei an. Rollt die Transaktion zurück, verschwindet die Datei.
+     *
+     * @throws IllegalStateException ohne Fingerabdruck; der Beleg bleibt dann unverändert, die neue Datei ist gelöscht
+     */
+    public static Path haengeAn(Beleg beleg, BelegPdfService.ErzeugtesPdf pdf, String uploadPath) {
+        Path datei = pfad(uploadPath, pdf.gespeicherterDateiname());
+        if (pdf.sha256() == null || pdf.sha256().isBlank()) {
+            loesche(datei);
+            throw new IllegalStateException("Fingerabdruck der Belegdatei konnte nicht erstellt werden");
+        }
+        loescheBeiRollback(datei);
+        beleg.setGespeicherterDateiname(pdf.gespeicherterDateiname());
+        beleg.setOriginalDateiname(pdf.originalDateiname());
+        beleg.setMimeType(pdf.mimeType());
+        beleg.setDateiHash(pdf.sha256());
+        return datei;
     }
 
     /** Ohne laufende Transaktion passiert nichts. */

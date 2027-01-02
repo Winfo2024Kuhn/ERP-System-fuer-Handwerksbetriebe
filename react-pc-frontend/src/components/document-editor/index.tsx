@@ -557,7 +557,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
     // gelesen werden -- der Editor haelt selbst kein Lock mehr, siehe unten.
     const festgeschrieben = !!(dokument?.storniert || dokument?.digitalAngenommen || istGebuchteRechnung);
     const isLocked = !!readOnly || festgeschrieben;
-    const skonto = useDokumentSkonto({ dokumentTyp, kundeId: kontextDaten.kundeId, neu: !dokumentId && !dokument, festgeschrieben });
+    const skonto = useDokumentSkonto({ dokumentTyp, kundeId: kontextDaten.kundeId, neu: !dokumentId && !dokument, festgeschrieben, zusage: dokument?.skontoZusage ?? null });
     const { skontoRef, setze: setzeSkonto, geaendert: skontoGeaendert } = skonto;
     const currentDokumentTyp = dokument?.typ ?? dokumentTyp;
     const showFinalizationPrompt = invoiceTypes.includes(currentDokumentTyp);
@@ -614,7 +614,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
         }
     }, [setzeBlocks, setzeGlobalRabatt, setzeBalkenAnzeigen, setzeAbschlussZeilen, setzeLeistung, setzeSkonto, setzeKontextDaten, kontextDatenRef, adresseUserEditedRef, zahlungszielUserEditedRef]);
 
-    const verlauf = useDokumentVerlauf({ leseStand, schreibeStand, gesperrt: isLocked });
+    const verlauf = useDokumentVerlauf({ leseStand, schreibeStand, gesperrt: isLocked, bereinigeSprung: skonto.ohneGesperrtes });
 
     /**
      * Ersetzt die bisherigen Inline-`onEditorFocus`-Callbacks: markiert die

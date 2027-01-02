@@ -111,7 +111,7 @@ export function BelegPanel({ beleg, onClose, onBearbeiten, onGeaendert }: Props)
                 </section>
             </div>
             {frage === 'STORNO' && <StornoDialog belegId={beleg.id} name={beleg.beschreibung || belegName(beleg)} betrag={betrag} onClose={() => setFrage(null)} onStorniert={nachStorno} />}
-            {frage === 'VERWERFEN' && <VerwerfenDialog belegId={beleg.id} name={beleg.beschreibung || belegName(beleg)} onClose={() => setFrage(null)} onVerworfen={() => { setFrage(null); toast.success('Beleg verworfen.'); onGeaendert(true); }} />}
+            {frage === 'VERWERFEN' && <VerwerfenDialog beleg={beleg} name={beleg.beschreibung || belegName(beleg)} onClose={() => setFrage(null)} onVerworfen={() => { setFrage(null); toast.success('Beleg verworfen.'); onGeaendert(true); }} />}
         </SeitenPanel>
     );
 }

@@ -1,0 +1,1 @@
+function e(e,t){if(!t||typeof t!=`object`)return;let{hinweis:n}=t;typeof n==`string`&&n.trim()&&e.warning(n,15e3)}export{e as t};

@@ -76,6 +76,26 @@ test('Skonto in den Einstellungen ausgeschaltet: Entwurf mit Skonto lässt es ab
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Speichern', exact: true }).click();
     await expect(fuss(page).getByText('Skonto:')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+    await expect(page.getByText(/deshalb kommt es nicht zurück/).first()).toBeVisible();
+    await expect(fuss(page).getByText('Skonto:')).toHaveCount(0);
+    await designPruefung(page, info, 'skonto-rueckgaengig-gesperrt');
+});
+
+test('Falsche Skonto-Eingabe offen, Klick auf „Speichern“: der Rest wird mit dem alten Skonto gespeichert', async ({ page }) => {
+    const mitschrift = await stubbeDokumentEditorApi(page, { dokument: { ...RECHNUNG, skontoProzent: 2, skontoTage: 10 }, skonto: SKONTO_JE_KUNDE });
+    await oeffneDokumentEditor(page);
+    await fuss(page).getByRole('button', { name: /^Skonto: 2/ }).click();
+    const feld = page.getByRole('dialog', { name: 'Skonto' }).getByLabel('Skonto in Prozent');
+    await feld.fill('3');
+    await feld.press('Enter');
+    await feld.fill('100');
+    // So lange hält ein Mensch die Maustaste; die Meldung darf sich dabei nicht über den Knopf legen.
+    await page.getByRole('button', { name: 'Speichern', exact: true }).click({ delay: 300 });
+    await expect.poll(() => mitschrift.speicherAufrufe.length).toBe(1);
+    expect(mitschrift.speicherAufrufe[0]).toMatchObject({ skontoProzent: 3, skontoTage: 10 });
+    await expect(page.getByText(/^Skonto nicht übernommen\..*Es bleibt bei 3/).first()).toBeVisible();
 });
 
 const mitText = (content: string) => JSON.stringify({

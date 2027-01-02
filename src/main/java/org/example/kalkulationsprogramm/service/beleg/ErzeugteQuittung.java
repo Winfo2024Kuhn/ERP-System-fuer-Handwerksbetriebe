@@ -1,7 +1,6 @@
 package org.example.kalkulationsprogramm.service.beleg;
 
 import java.math.BigDecimal;
-import java.nio.file.Path;
 import java.time.LocalDate;
 
 import org.example.kalkulationsprogramm.domain.Beleg;
@@ -63,12 +62,7 @@ public class ErzeugteQuittung {
                 beleg.getBetragBrutto(), beleg.getMwstSatz(), beleg.getBelegDatum(), beleg.getGegenpartei(),
                 beleg.getBeschreibung(), kontoText(beleg.getSachkonto()), rechnungsnummer(beleg),
                 bearbeiter == null ? beleg.getUploadedBy() : bearbeiter));
-        Path datei = Belegablage.pfad(uploadPath, neu.gespeicherterDateiname());
-        Belegablage.loescheBeiRollback(datei);
-        beleg.setGespeicherterDateiname(neu.gespeicherterDateiname());
-        beleg.setOriginalDateiname(neu.originalDateiname());
-        beleg.setMimeType(neu.mimeType());
-        beleg.setDateiHash(neu.sha256());
+        Belegablage.haengeAn(beleg, neu, uploadPath);
         return true;
     }
 

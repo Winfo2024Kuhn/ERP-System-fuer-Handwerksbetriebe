@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../ui/toast';
 import type { SkontoVorgabe } from '../../../lib/skonto';
@@ -104,6 +104,55 @@ describe('wo das Skonto erscheint', () => {
         expect(result.current.sichtbar).toBe(true);
         act(() => result.current.merkeGespeichert(null, { skontoProzent: null, skontoTage: null }));
         expect(result.current.sichtbar).toBe(false);
+    });
+
+    describe('ausgeschaltet: Rückgängig holt kein gesperrtes Skonto zurück', () => {
+        const GESPERRT = /Skonto ist in den Einstellungen ausgeschaltet, deshalb kommt es nicht zurück/;
+        const ZUSAGE = { dokumentNummer: 'AN-2027-001', dokumentArt: 'Angebot', ...DREI_IN_ACHT };
+        const aus = async (eingabe: Partial<Eingabe> = {}) => {
+            vorgabe = { modus: 'AUS', prozent: null, tage: null };
+            const { result } = starte({ neu: false, ...eingabe });
+            act(() => result.current.setzeGeladen({ skontoProzent: 2, skontoTage: 10 }));
+            await waitFor(() => expect(result.current.modus).toBe('AUS'));
+            return result;
+        };
+        const hole = (result: Awaited<ReturnType<typeof aus>>, skonto: typeof ZWEI_IN_ZEHN | null) => {
+            let uebrig: object = {};
+            act(() => { uebrig = result.current.ohneGesperrtes({ globalRabatt: 5, skonto }); });
+            return uebrig;
+        };
+
+        it('bis zum Speichern geht der gespeicherte Stand, danach nicht mehr; der Rest bleibt', async () => {
+            const result = await aus();
+            act(() => result.current.setze(null));
+            expect(hole(result, ZWEI_IN_ZEHN)).toEqual({ globalRabatt: 5, skonto: ZWEI_IN_ZEHN });
+            act(() => result.current.merkeGespeichert(null, { skontoProzent: null, skontoTage: null }));
+            expect(screen.queryByText(GESPERRT)).not.toBeInTheDocument();
+            expect(hole(result, ZWEI_IN_ZEHN)).toEqual({ globalRabatt: 5 });
+            expect(screen.getByText(GESPERRT)).toBeInTheDocument();
+            expect(hole(result, null)).toEqual({ globalRabatt: 5, skonto: null });
+        });
+
+        it('die Zusage geht immer', async () => {
+            const result = await aus({ zusage: ZUSAGE });
+            expect(hole(result, DREI_IN_ACHT)).toEqual({ globalRabatt: 5, skonto: DREI_IN_ACHT });
+        });
+
+        it('zurückgeholt, während noch gespeichert wurde: fällt nach dem Speichern wieder weg', async () => {
+            const result = await aus();
+            act(() => result.current.setze(ZWEI_IN_ZEHN));
+            act(() => result.current.merkeGespeichert(null, { skontoProzent: null, skontoTage: null }));
+            expect(result.current.skonto).toBeNull();
+            expect(result.current.geaendert).toBe(false);
+            expect(screen.getByText(GESPERRT)).toBeInTheDocument();
+        });
+
+        it('eingeschaltet kommt alles zurück', async () => {
+            const { result } = starte({ neu: false });
+            act(() => result.current.setzeGeladen({}));
+            await waitFor(() => expect(result.current.modus).toBe('JE_KUNDE'));
+            expect(hole(result, DREI_IN_ACHT)).toEqual({ globalRabatt: 5, skonto: DREI_IN_ACHT });
+        });
     });
 
     it('gebuchte Rechnung: nur mit Skonto, die Einstellung zählt dort nicht', () => {

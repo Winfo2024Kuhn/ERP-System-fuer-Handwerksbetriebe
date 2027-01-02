@@ -37,6 +37,9 @@ interface Props {
     onSchliessen: () => void;
 }
 
+/** Die Meldung liegt über „Speichern“. Käme sie schon beim Drücken der Maustaste, träfe der Klick sie statt den Knopf. */
+const nachDemKlick = (melde: () => void) => document.addEventListener('mouseup', () => setTimeout(melde, 0), { once: true });
+
 const werteIn = (entwurf: SkontoEntwurf): SkontoWerte | null => {
     const pruefung = pruefeSkonto(entwurf);
     return pruefung.gueltig ? pruefung.werte : null;
@@ -81,17 +84,19 @@ export function SkontoPopover({ anker, dokumentTyp, skonto, vorschlag, ausgescha
     const pruefung = pruefeSkonto(entwurf);
     const werte = an && pruefung.gueltig ? pruefung.werte : null;
     const uebernimm = () => { if (an && getippt) onAendern(werte ?? undefined); };
-    const abschliessen = (): boolean => {
+    const abschliessen = (daneben = false): boolean => {
         uebernimm();
         if (an && !pruefung.gueltig) {
             const bleibt = skonto ? `bei ${skontoText(skonto)}` : 'ausgeschaltet';
-            toast.error(`Skonto nicht übernommen. ${pruefung.prozentFehler ?? pruefung.tageFehler} Es bleibt ${bleibt}.`);
+            const melde = () => toast.error(`Skonto nicht übernommen. ${pruefung.prozentFehler ?? pruefung.tageFehler} Es bleibt ${bleibt}.`);
+            if (daneben) nachDemKlick(melde);
+            else melde();
         }
         return getippt && werte !== null && !tiefGleich(werte, skonto);
     };
-    useImperativeHandle(eingabeRef, () => ({ abschliessen }));
-    const schliesse = () => {
-        abschliessen();
+    useImperativeHandle(eingabeRef, () => ({ abschliessen: () => abschliessen() }));
+    const schliesse = (daneben?: boolean) => {
+        abschliessen(daneben);
         onSchliessen();
     };
     const vorschau = werte && (istSkontoRechnung(dokumentTyp) ? skontoVorschau(werte, rechnungsdatum, brutto) : skontoOhneDatum(werte));

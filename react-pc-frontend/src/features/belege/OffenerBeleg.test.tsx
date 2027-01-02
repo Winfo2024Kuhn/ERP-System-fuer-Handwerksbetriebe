@@ -34,6 +34,7 @@ describe('Beleg aus der Adresse', () => {
         zeige(<Seite />, '/belege?belegId=7&bearbeiten=1');
         fireEvent.click(await screen.findByRole('button', { name: 'Angaben bearbeiten' }));
         fireEvent.change(screen.getByLabelText('Betrag'), { target: { value: '238' } });
+        expect(screen.getByLabelText('Netto')).toHaveValue('200');
         fireEvent.click(screen.getByRole('button', { name: /^Speichern/ }));
         expect(await screen.findByText(/netto 200,00\s€/)).toBeVisible();
         expect(anfragen.filter((a) => a.methode === 'PUT')).toHaveLength(1);

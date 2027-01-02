@@ -174,15 +174,7 @@ public class KassenbuchungService {
                                 req.getBeschreibung() == null ? ableitung.beschreibung() : req.getBeschreibung(),
                                 ableitung.quelle() == BelegQuelle.EIGENBELEG ? req.getGrundOhneBeleg() : ableitung.beschreibung(),
                                 beleg.getZahlungsart(), kontoLabel, ersteller));
-                dateipfad = Belegablage.pfad(uploadPath, erzeugt.gespeicherterDateiname());
-                Belegablage.loescheBeiRollback(dateipfad);
-                if (erzeugt.sha256() == null || erzeugt.sha256().isBlank()) {
-                    throw new IllegalStateException("Fingerabdruck der Belegdatei konnte nicht erstellt werden");
-                }
-                beleg.setGespeicherterDateiname(erzeugt.gespeicherterDateiname());
-                beleg.setOriginalDateiname(erzeugt.originalDateiname());
-                beleg.setMimeType(erzeugt.mimeType());
-                beleg.setDateiHash(erzeugt.sha256());
+                dateipfad = Belegablage.haengeAn(beleg, erzeugt, uploadPath);
             }
             Beleg gespeichert = belegRepository.save(beleg);
             if (rechnung != null) {

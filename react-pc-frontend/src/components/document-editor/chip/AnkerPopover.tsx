@@ -8,7 +8,8 @@ interface AnkerPopoverProps {
     titel: string;
     /** Breite in px. */
     breite: number;
-    onSchliessen: () => void;
+    /** `daneben` = durch einen Klick außerhalb; er ist dann noch nicht fertig, die Maustaste ist erst gedrückt. */
+    onSchliessen: (daneben?: boolean) => void;
     /** Info-Button neben dem Titel. */
     info?: ReactNode;
     children: ReactNode;
@@ -43,7 +44,7 @@ export function AnkerPopover({ anker, titel, breite, onSchliessen, info, childre
             // Chip setzt es nur um. Kalender und Info-Text hängen als eigene
             // Dialoge am body, gehören aber dazu.
             if (ziel.closest?.(`${CHIP_SELEKTOR},[role="dialog"]`)) return;
-            onSchliessen();
+            onSchliessen(true);
         };
         document.addEventListener('mousedown', daneben);
         return () => document.removeEventListener('mousedown', daneben);

@@ -1,11 +1,13 @@
 package org.example.kalkulationsprogramm.service.beleg;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -116,5 +118,17 @@ class ErzeugteQuittungTest {
 
         verify(pdf).erzeugeQuittung(new QuittungDaten(beleg.getBetragBrutto(), beleg.getMwstSatz(),
                 beleg.getBelegDatum(), "Max Mustermann", "Zaun", "8400 Erlöse 19 %", null, max));
+    }
+
+    @Test
+    void ohneFingerabdruckBleibtDieAlteQuittungAmBeleg() {
+        when(pdf.erzeugeQuittung(any())).thenReturn(
+                new ErzeugtesPdf("neu_Quittung-2026-06-06.pdf", "Quittung-2026-06-06.pdf", "application/pdf", " "));
+
+        assertThatThrownBy(() -> nach(b -> b.setBetragBrutto(BigDecimal.TEN)))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("Fingerabdruck");
+
+        assertThat(beleg.getDateiHash()).isEqualTo("alt");
+        assertThat(beleg.getGespeicherterDateiname()).isEqualTo("alt_Quittung-2026-06-05.pdf");
     }
 }

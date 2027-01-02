@@ -2,6 +2,9 @@ package org.example.kalkulationsprogramm.service.kundenzahlung;
 
 import static org.mockito.Mockito.mock;
 
+import java.time.Clock;
+
+import org.example.kalkulationsprogramm.config.TelefonKonfiguration;
 import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.mapper.ProjektDokumentMapper;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
@@ -25,7 +28,7 @@ public final class TestKundenzahlung {
                 new Postenstatus(posten, mock(ProjektpreisService.class)),
                 new Nettoanteile(dokumente, TestSteuer.ermittlung(Steuerart.REGEL, dokumente)),
                 new Zahlungsprotokoll(dokumente, mock(AusgangsGeschaeftsDokumentAuditService.class), protokoll),
-                mock(ProjektDokumentMapper.class));
+                mock(ProjektDokumentMapper.class), Clock.system(TelefonKonfiguration.ZEITZONE));
     }
 
     public static Gutschriftverrechnung gutschriften(ProjektDokumentRepository posten,

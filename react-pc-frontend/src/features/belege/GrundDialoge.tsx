@@ -6,6 +6,7 @@ import { Input } from '../../components/ui/input';
 import { useToast } from '../../components/ui/toast';
 import { fehlerText } from '../../lib/apiFehler';
 import { formatEur } from '../../lib/dezimalZahl';
+import type { Beleg } from '../../types';
 import { storniereBeleg, verwerfeBeleg, type StornoAntwort } from './belegeApi';
 
 interface GrundProps<T> {
@@ -54,12 +55,16 @@ function GrundDialog<T>({ titel, platzhalter, vorschlaege, knopf, ersatzFehler, 
     );
 }
 
-export function VerwerfenDialog({ belegId, name, onClose, onVerworfen }: { belegId: number; name?: string | null; onClose: () => void; onVerworfen: () => void }) {
+/** Nur die Zahlung zu einer Kundenrechnung öffnet sie wieder. Ob sie anders erledigt ist, weiß erst der Server. */
+const oeffnetRechnung = (beleg: Beleg) => beleg.ausgangsrechnungId != null && beleg.belegKategorie === 'KASSE_EINNAHME';
+
+export function VerwerfenDialog({ beleg, name, onClose, onVerworfen }: { beleg: Beleg; name?: string | null; onClose: () => void; onVerworfen: () => void }) {
     return (
         <GrundDialog titel="Beleg verwerfen?" platzhalter="z. B. doppelt gescannt" knopf="Beleg verwerfen" ersatzFehler="Der Beleg konnte nicht verworfen werden."
-            vorschlaege={['Doppelt gescannt', 'Foto unlesbar', 'Ist privat']} senden={(grund) => verwerfeBeleg(belegId, grund)} onClose={onClose} onFertig={onVerworfen}>
+            vorschlaege={['Doppelt gescannt', 'Foto unlesbar', 'Ist privat']} senden={(grund) => verwerfeBeleg(beleg.id, grund)} onClose={onClose} onFertig={onVerworfen}>
             {name && <p className="font-medium text-slate-900">{name}</p>}
             <p>Der Beleg zählt danach nirgends mehr mit. Die Datei bleibt aufgehoben.</p>
+            {oeffnetRechnung(beleg) && <p className="mt-2">Die Kundenrechnung dazu ist danach wieder offen, außer sie ist inzwischen anders erledigt.</p>}
         </GrundDialog>
     );
 }

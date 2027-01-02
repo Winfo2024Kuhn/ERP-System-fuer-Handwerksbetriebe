@@ -109,7 +109,7 @@ export function PruefBeleg(props: Props) {
                 </div>
             </div>
             <LieferantFensterEbene beleg={beleg} f={f} setze={setze} fenster={lieferantFenster} onFenster={setLieferantFenster} />
-            {verwerfen && <VerwerfenDialog belegId={beleg.id} name={f.beschreibung || beleg.lieferantName} onClose={() => setVerwerfen(false)} onVerworfen={() => { setVerwerfen(false); onUngespeichert(false); onVerworfen(beleg); }} />}
+            {verwerfen && <VerwerfenDialog beleg={beleg} name={f.beschreibung || beleg.lieferantName} onClose={() => setVerwerfen(false)} onVerworfen={() => { setVerwerfen(false); onUngespeichert(false); onVerworfen(beleg); }} />}
         </>
     );
 }

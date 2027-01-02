@@ -221,6 +221,19 @@ describe('Skonto im Dokument-Editor', () => {
         expect(screen.queryByText(/Ungespeichert/)).not.toBeInTheDocument();
     });
 
+    it('in den Einstellungen ausgeschaltet: nach dem Speichern holt Rückgängig das Skonto nicht zurück', async () => {
+        const user = userEvent.setup();
+        await starte({ skontoProzent: 2, skontoTage: 10 }, { modus: 'AUS' });
+        await user.click(await knopf(/^Skonto: 2/));
+        await user.click(await screen.findByRole('switch', { name: 'Skonto auf dieser Rechnung' }));
+        await user.click(await knopf(/^Speichern/));
+        await waitFor(() => expect(screen.queryByText('Skonto:')).not.toBeInTheDocument());
+        await user.click(await knopf('Rückgängig'));
+        expect(await screen.findByText(/deshalb kommt es nicht zurück/)).toBeInTheDocument();
+        expect(screen.queryByText('Skonto:')).not.toBeInTheDocument();
+        expect(screen.queryByText(/Ungespeichert/)).not.toBeInTheDocument();
+    });
+
     it('„ohne Abzug“ im Text neben Skonto: Hinweis. Der Name des Bauvorhabens zählt nicht', async () => {
         const text = (content: string) => JSON.stringify({ blocks: [{ id: 't1', type: 'TEXT', content }], globalRabatt: 0 });
         await starte({ skontoProzent: 2, skontoTage: 10, betreff: 'Anbau Skonto-Halle', positionenJson: text('<p>Anbau Skonto-Halle: zahlbar netto ohne Abzug.</p>') });

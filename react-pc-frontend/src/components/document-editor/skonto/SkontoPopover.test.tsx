@@ -1,5 +1,5 @@
 import { createRef, useState, type ReactElement, type Ref } from 'react';
-import { render as renderRoh, screen } from '@testing-library/react';
+import { fireEvent, render as renderRoh, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../ui/toast';
@@ -128,6 +128,18 @@ describe('SkontoPopover', () => {
             await schliesseAb();
             expect(new Set(gemeldet(onAendern).map(w => JSON.stringify(w)))).toEqual(new Set([JSON.stringify({ prozent: 15, tage: 10 })]));
             expect(screen.queryByText(UNGUELTIG)).not.toBeInTheDocument();
+        });
+
+        it('Klick daneben: die Meldung wartet, bis der Klick fertig ist, sonst läge sie über dem Knopf', async () => {
+            const { onSchliessen } = starte();
+            await tippe(prozent(), '100');
+            const daneben = screen.getByRole('button', { name: 'Daneben' });
+            fireEvent.mouseDown(daneben);
+            expect(onSchliessen).toHaveBeenCalledTimes(1);
+            expect(screen.queryByText(UNGUELTIG)).not.toBeInTheDocument();
+            fireEvent.mouseUp(daneben);
+            expect(screen.queryByText(UNGUELTIG)).not.toBeInTheDocument();
+            expect(await screen.findByText(UNGUELTIG)).toBeInTheDocument();
         });
 
         it('ohne Eingabe meldet das Schließen nichts', async () => {
