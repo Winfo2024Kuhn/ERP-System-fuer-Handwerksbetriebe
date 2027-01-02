@@ -131,6 +131,19 @@ public class ZugferdErstellService {
     }
 
     /**
+     * Skonto in der Form, die XRechnung verlangt (BR-DE-18): eigene Zeile, Prozent mit Punkt und zwei Stellen,
+     * Zeilenumbruch am Ende. EN 16931 kennt kein strukturiertes Skonto ({@code ApplicableTradePaymentDiscountTerms}
+     * gibt es nur im Profil EXTENDED), deshalb steht es nur hier.
+     */
+    private static String skontoZeile(ZugferdDaten daten) {
+        if (daten.getSkontoTage() == null || daten.getSkontoProzent() == null) {
+            return "";
+        }
+        return "\n#SKONTO#TAGE=" + daten.getSkontoTage() + "#PROZENT="
+                + daten.getSkontoProzent().setScale(2, RoundingMode.HALF_UP).toPlainString() + "#\n";
+    }
+
+    /**
      * Baut die E-Rechnung nach EN 16931: Kopf, Käufer, eine Zeile je Position mit eigenem
      * Steuersatz, Abzüge auf Belegebene. Die Summen rechnet Mustang aus den Zeilen. Vom Käufer
      * kommen Leitweg-ID als Käuferreferenz (BT-10, ohne sie lehnen Behördenportale ab) und USt-IdNr.
@@ -162,7 +175,8 @@ public class ZugferdErstellService {
         if (daten.getFaelligkeitsdatum() != null) {
             invoice.setDueDate(toDate(daten.getFaelligkeitsdatum()));
             // Sonst schreibt Mustang „Please remit until …“ auf eine deutsche Rechnung
-            invoice.setPaymentTermDescription("Zahlbar bis " + daten.getFaelligkeitsdatum().format(DATUM_DEUTSCH) + ".");
+            invoice.setPaymentTermDescription("Zahlbar bis " + daten.getFaelligkeitsdatum().format(DATUM_DEUTSCH) + "."
+                    + skontoZeile(daten));
         } else if (!istLeer(daten.getZahlungsbedingung())) {
             // BR-CO-25: Ohne Fälligkeit braucht ein positiver Betrag wenigstens eine Zahlungsbedingung
             invoice.setPaymentTermDescription(daten.getZahlungsbedingung().trim());

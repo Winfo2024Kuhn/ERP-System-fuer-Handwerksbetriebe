@@ -4,7 +4,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { GESCHUETZTE_CHIPS } from './geschuetzterChip';
 import { chipsZuPlatzhaltern, platzhalterZuChips } from './chipPlatzhalter';
 
-const WERTE = { ZAHLUNGSZIEL: '17.06.2026', ZAHLUNGSZIEL_TAGE: '8', LEISTUNGSDATUM: '01.12.2026 bis 15.12.2026' };
+const WERTE = {
+    ZAHLUNGSZIEL: '17.06.2026', ZAHLUNGSZIEL_TAGE: '8', LEISTUNGSDATUM: '01.12.2026 bis 15.12.2026',
+    SKONTO: '2 % Skonto bei Zahlung innerhalb von 10 Tagen nach Rechnungsdatum', SKONTO_PROZENT: '2', SKONTO_TAGE: '10',
+    SKONTO_DATUM: '12.01.2027', SKONTO_BETRAG: '23,80 €', SKONTO_ZAHLBETRAG: 'kein Skonto',
+};
 
 /**
  * Zahlungsziel-Chips (Regressions-Bug, 2026-06-11):
@@ -86,6 +90,16 @@ describe('Leistungsdatum-Chip', () => {
     });
 });
 
+describe('Skonto-Chips', () => {
+    it.each([['SKONTO', 'satz'], ['SKONTO_PROZENT', 'prozent'], ['SKONTO_TAGE', 'tage'], ['SKONTO_DATUM', 'datum'], ['SKONTO_BETRAG', 'betrag'], ['SKONTO_ZAHLBETRAG', 'zahlbetrag']] as const)(
+        '%s wird zum Chip und gespeichert wieder zum Platzhalter', (schluessel, variante) => {
+            const text = `<p>Abzug {{${schluessel}}}.</p>`;
+            const chips = platzhalterZuChips(text, WERTE);
+            expect(chips).toBe(`<p>Abzug <span data-skonto-chip="${variante}">${WERTE[schluessel]}</span>.</p>`);
+            expect(chipsZuPlatzhaltern(chips)).toBe(text);
+        });
+});
+
 describe('geschuetzter Chip im Editor', () => {
     let editor: Editor | null = null;
     const oeffne = (content: string) => {
@@ -95,7 +109,7 @@ describe('geschuetzter Chip im Editor', () => {
     afterEach(() => { editor?.destroy(); editor = null; });
 
     it('liefert genau das HTML, aus dem er entstand (sonst springt der Abgleich hin und her)', () => {
-        const html = platzhalterZuChips('<p>Am {{LEISTUNGSDATUM}}, {{ZAHLUNGSZIEL_TAGE}} Tage bis {{ZAHLUNGSZIEL}}.</p>', WERTE);
+        const html = platzhalterZuChips('<p>Am {{LEISTUNGSDATUM}}, {{ZAHLUNGSZIEL_TAGE}} Tage bis {{ZAHLUNGSZIEL}}. {{SKONTO}} ({{SKONTO_BETRAG}})</p>', WERTE);
         expect(oeffne(html).getHTML()).toBe(html);
     });
 

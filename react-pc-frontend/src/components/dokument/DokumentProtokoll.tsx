@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { FileText, Edit2, Lock, Send, RotateCcw, Trash2, CheckCircle2, RefreshCw, Copy, ShieldCheck } from 'lucide-react';
+import { FileText, Edit2, Lock, Send, RotateCcw, Trash2, CheckCircle2, RefreshCw, Copy, ShieldCheck, Banknote } from 'lucide-react';
 import { useToast } from '../ui/toast';
 import { InfoAbschnitt, InfoButton } from '../ui/info-button';
 import { AUSGANGS_GESCHAEFTSDOKUMENT_TYPEN } from '../../types';
@@ -39,6 +39,9 @@ const AKTION_META: Record<string, { label: string; icon: React.ComponentType<{cl
     STORNIERT:          { label: 'Storniert',          icon: RotateCcw,   color: 'bg-orange-100 text-orange-700 border-orange-200' },
     GELOESCHT:          { label: 'Gelöscht',           icon: Trash2,      color: 'bg-red-100 text-red-700 border-red-200' },
     DIGITAL_ANGENOMMEN: { label: 'Digital angenommen', icon: CheckCircle2, color: 'bg-green-100 text-green-700 border-green-200' },
+    ZAHLUNG_ERFASST:    { label: 'Zahlung eingetragen', icon: Banknote,   color: 'bg-green-100 text-green-700 border-green-200' },
+    ZAHLUNG_GEAENDERT:  { label: 'Zahlung geändert',   icon: Banknote,    color: 'bg-amber-100 text-amber-700 border-amber-200' },
+    ZAHLUNG_ZURUECK:    { label: 'Zahlung zurückgenommen', icon: RotateCcw, color: 'bg-orange-100 text-orange-700 border-orange-200' },
 };
 
 /** Erklärt am Fingerabdruck jedes Verlaufseintrags, dass er nicht der Annahme-Hash ist. */
@@ -232,7 +235,7 @@ export function DokumentProtokoll({ aktiv: open, dokumentId }: DokumentProtokoll
 
                                     {e.aenderungsgrund && (
                                         <div className="mt-2 text-sm text-slate-700 bg-slate-50 rounded p-2 border border-slate-100 whitespace-pre-line break-words">
-                                            <span className="font-medium">Begründung: </span>
+                                            {!e.aktion.startsWith('ZAHLUNG_') && <span className="font-medium">Begründung: </span>}
                                             {e.aenderungsgrund}
                                         </div>
                                     )}

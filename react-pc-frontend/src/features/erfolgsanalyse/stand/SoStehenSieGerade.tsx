@@ -22,10 +22,13 @@ interface Zeile {
     unterzeile?: string;
     wert: (s: ErfolgsSumme) => number | null;
     ergebnis?: boolean;
+    /** Nur zeigen, wenn eine der beiden Spalten etwas hat. */
+    nurMitBetrag?: boolean;
 }
 
 const ZEILEN: Zeile[] = [
     { titel: 'Umsatz', unterzeile: 'gestellte Rechnungen, netto', wert: s => s.netto },
+    { titel: '– Skonto & Nachlässe', unterzeile: 'von Kunden abgezogen, netto', wert: s => s.kundenabzuege, nurMitBetrag: true },
     { titel: '– Material & Einkauf', wert: s => s.einkauf },
     { titel: '– Kassenbons & Barausgaben', wert: s => s.belegausgaben },
     { titel: '– Löhne', wert: s => s.loehne },
@@ -53,6 +56,7 @@ function Hinweis({ children, info }: { children: ReactNode; info: ReactNode }) {
 export function SoStehenSieGerade({ spalten, laedt, offene, bwaAbgleich, programmBisBwa }: Props) {
     const titelId = useId();
     const zeigeLaden = laedt || !spalten;
+    const zeilen = ZEILEN.filter(z => !z.nurMitBetrag || (spalten && (z.wert(spalten.monat) || z.wert(spalten.bisHeute))));
     return (
         <Card role="region" aria-labelledby={titelId} aria-busy={zeigeLaden || undefined} className="p-5">
             <h2 id={titelId} className="text-lg font-bold text-slate-900">So stehst du gerade</h2>
@@ -65,7 +69,7 @@ export function SoStehenSieGerade({ spalten, laedt, offene, bwaAbgleich, program
                     </tr>
                 </thead>
                 <tbody>
-                    {ZEILEN.map(z => (
+                    {zeilen.map(z => (
                         <tr key={z.titel} className={cn('border-b border-slate-100', z.ergebnis && 'border-t-2 border-t-slate-300 font-bold')}>
                             <th scope="row" className="py-2 text-left font-normal text-slate-900">
                                 <span className={cn(z.ergebnis && 'font-bold')}>{z.titel}</span>

@@ -2,7 +2,7 @@
  * Bearbeiten-Dialog der Textbausteine mit echtem Tiptap-Editor.
  * DSGVO: nur Dummy-Daten.
  */
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { Editor } from '@tiptap/core';
 import { describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../ui/toast';
@@ -48,6 +48,15 @@ describe('TextbausteinBearbeitenDialog', () => {
         zeige(entwurfAus(VORHANDEN));
         await waitFor(() => expect(dialog().querySelector('.ProseMirror [data-platzhalter-chip="{{Kundenname}}"]')).not.toBeNull());
         expect(dialog().querySelector('.ProseMirror [data-chip-beispiel]')?.textContent).toBe('Max Mustermann');
+    });
+
+    it('weist auf von Hand geschriebenes Skonto hin, mit Platzhalter nicht', async () => {
+        zeige(entwurfAus(testBaustein({ id: 3, name: 'Zahlung', html: '<p>2 % Skonto in 10 Tagen</p>' })));
+        expect(await within(dialog()).findByText(/^Hier steht von Hand geschriebenes Skonto\./)).toBeInTheDocument();
+        cleanup();
+        zeige(entwurfAus(testBaustein({ id: 3, name: 'Zahlung', html: '<p>Skonto: {{SKONTO}}</p>' })));
+        await waitFor(() => expect(dialog().querySelector('.ProseMirror')).not.toBeNull());
+        expect(screen.queryByText(/von Hand geschriebenes Skonto/)).not.toBeInTheDocument();
     });
 
     it('verlangt einen Namen, bevor gespeichert wird', async () => {

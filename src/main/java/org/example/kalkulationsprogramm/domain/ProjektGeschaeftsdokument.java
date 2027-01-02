@@ -22,6 +22,8 @@ import lombok.Setter;
 
 public class ProjektGeschaeftsdokument extends ProjektDokument
 {
+    private static final BigDecimal RUNDUNG = new BigDecimal("0.01");
+
     @Column(nullable = false)
     private String dokumentid;
     @Column(nullable = false)
@@ -60,6 +62,46 @@ public class ProjektGeschaeftsdokument extends ProjektDokument
     @Column(name = "gedruckt_am")
     private LocalDate gedrucktAm;
 
+    /** Skonto der Rechnung, beim Buchen übernommen; {@code null} = keines. */
+    @Column(name = "skonto_prozent", precision = 5, scale = 2)
+    private BigDecimal skontoProzent;
+
+    @Column(name = "skonto_tage")
+    private Integer skontoTage;
+
+    /**
+     * Tag des Geldeingangs. {@code null} bei {@link #bezahlt} heißt „Datum unbekannt“ (Altbestand) oder erledigt
+     * ohne Zahlung (Storno, volle Gutschrift). Zahlung und Abzug schreibt nur {@code service.kundenzahlung}.
+     */
+    @Column(name = "bezahlt_am")
+    private LocalDate bezahltAm;
+
+    /** Eingegangener Betrag. */
+    @Column(name = "gezahlt_brutto", precision = 15, scale = 2)
+    private BigDecimal gezahltBrutto;
+
+    /**
+     * Kassenbeleg, aus dem die Zahlung stammt; {@code null} = nicht aus der Kasse oder danach ersetzt. Nur die Nummer,
+     * ohne Fremdschlüssel: Sie sagt beim Storno, ob hier noch die Zahlung dieses Belegs steht.
+     */
+    @Column(name = "kassenbeleg_id")
+    private Long kassenbelegId;
+
+    /** Was der Kunde weniger gezahlt hat als offen war; {@code null} = nichts. */
+    @Column(name = "abzug_brutto", precision = 15, scale = 2)
+    private BigDecimal abzugBrutto;
+
+    /** Netto- und Steueranteil des Abzugs, zusammen genau {@link #abzugBrutto} (§ 17 UStG). */
+    @Column(name = "abzug_netto", precision = 15, scale = 2)
+    private BigDecimal abzugNetto;
+
+    @Column(name = "abzug_steuer", precision = 15, scale = 2)
+    private BigDecimal abzugSteuer;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "abzug_art", length = 20)
+    private KundenabzugArt abzugArt;
+
     /** Was der Kunde noch schuldet: Rechnungsbetrag minus Gutschriften; null ohne Betrag. */
     public BigDecimal getOffenerBetrag() {
         if (bruttoBetrag == null) {
@@ -68,4 +110,25 @@ public class ProjektGeschaeftsdokument extends ProjektDokument
         return gutgeschrieben == null ? bruttoBetrag : bruttoBetrag.subtract(gutgeschrieben);
     }
 
+    /** Skonto aus beiden Feldern; nie {@code null}. */
+    public Skonto skonto() {
+        return new Skonto(skontoProzent, skontoTage);
+    }
+
+    /** Schreibt beide Felder; {@link Skonto#KEINES} leert sie. */
+    public void uebernimmSkonto(Skonto skonto) {
+        this.skontoProzent = skonto.prozent();
+        this.skontoTage = skonto.tage();
+    }
+
+    /** Eine Zahlung des Kunden ist erfasst (nicht nur der Haken). */
+    public boolean hatZahlung() {
+        return gezahltBrutto != null;
+    }
+
+    /** Gutschriften decken den ganzen Rechnungsbetrag (1 Cent Rundung); dann schuldet der Kunde nichts mehr. */
+    public boolean istDurchGutschriftErledigt() {
+        return bruttoBetrag != null && gutgeschrieben != null && gutgeschrieben.signum() > 0
+                && gutgeschrieben.compareTo(bruttoBetrag.abs().subtract(RUNDUNG)) >= 0;
+    }
 }

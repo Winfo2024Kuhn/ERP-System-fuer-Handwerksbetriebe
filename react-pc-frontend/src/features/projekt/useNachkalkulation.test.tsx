@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { ToastProvider } from '../../components/ui/toast';
 import { useNachkalkulation, type Nachkalkulation } from './useNachkalkulation';
 
-const ZAHLEN: Nachkalkulation = { netto: 10_000, arbeitskosten: 2_000, material: 4_000, ergebnis: 4_000 };
+const ZAHLEN: Nachkalkulation = { netto: 10_000, arbeitskosten: 2_000, material: 4_000, kundenabzuege: 0, ergebnis: 4_000 };
 
 /** Offene Abfragen; der Test bestimmt, wann welche Antwort kommt. */
 let offen: { url: string; antworten: (body: unknown, status?: number) => void }[];
@@ -41,7 +41,7 @@ describe('useNachkalkulation', () => {
         expect(offen).toHaveLength(2);
         expect(result.current).toEqual({ daten: ZAHLEN, laedt: true });
 
-        await antworte(1, { ...ZAHLEN, material: 5_000, ergebnis: 3_000 });
+        await antworte(1, { ...ZAHLEN, material: 5_000, kundenabzuege: 0, ergebnis: 3_000 });
         expect(result.current.daten?.ergebnis).toBe(3_000);
     });
 

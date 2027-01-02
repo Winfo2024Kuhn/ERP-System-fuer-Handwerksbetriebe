@@ -53,8 +53,11 @@ export function verwerfeBeleg(id: number, grund: string): Promise<void> {
     return kasseJson<void>(`${BASIS}/${id}?grund=${encodeURIComponent(grund)}`, { method: 'DELETE' }, 'Der Beleg konnte nicht verworfen werden.');
 }
 
-export function storniereBeleg(id: number, grund: string): Promise<Beleg> {
-    return kasseJson<Beleg>(`/api/buchhaltung/kassenbuch/belege/${id}/storno`, alsJson('POST', { grund }), 'Die Buchung konnte nicht storniert werden.');
+/** Gegenbuchung; `hinweis` sagt, was der Nutzer danach noch prüfen soll (z. B. die Rechnung bleibt bezahlt). */
+export type StornoAntwort = Beleg & { hinweis?: string | null };
+
+export function storniereBeleg(id: number, grund: string): Promise<StornoAntwort> {
+    return kasseJson<StornoAntwort>(`/api/buchhaltung/kassenbuch/belege/${id}/storno`, alsJson('POST', { grund }), 'Die Buchung konnte nicht storniert werden.');
 }
 
 export const belegDateiUrl = (id: number) => `${BASIS}/${id}/datei`;

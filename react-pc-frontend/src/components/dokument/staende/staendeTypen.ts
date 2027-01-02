@@ -53,6 +53,8 @@ export interface StandDetail extends StandEintrag {
     leistungsdatum: string | null;
     leistungsdatumBis: string | null;
     zahlungszielTage: number | null;
+    skontoProzent: number | null;
+    skontoTage: number | null;
     rechnungsadresseOverride: string | null;
     positionenJson: string | null;
     htmlInhalt: string | null;

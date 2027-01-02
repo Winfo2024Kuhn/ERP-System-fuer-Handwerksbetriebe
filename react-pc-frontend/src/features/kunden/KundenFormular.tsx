@@ -15,6 +15,7 @@ import { KUNDEN_ANREDE_AUSWAHL, KUNDENART_TEXTE } from './kundenArt';
 import { KundenArtAuswahl } from './KundenArtAuswahl';
 import { KundenEmailFelder } from './KundenEmailFelder';
 import { KundenSteuerFelder } from './KundenSteuerFelder';
+import { KundenSkontoFelder } from './skonto/KundenSkontoFelder';
 import { useKundenFormular } from './useKundenFormular';
 
 const ANREDE_OPTIONS = [{ value: '', label: 'Bitte wählen' }, ...KUNDEN_ANREDE_AUSWAHL];
@@ -153,6 +154,7 @@ export const KundenFormular: React.FC<KundenFormularProps> = ({ kunde, isCreatin
                             <Label htmlFor="zahlungsziel">Zahlungsziel (Tage)</Label>
                             <Input id="zahlungsziel" type="text" inputMode="numeric" value={f.zahlungszielText} onChange={e => f.setZahlungszielText(e.target.value)} placeholder="8" />
                         </div>
+                        <div className="md:col-span-2"><KundenSkontoFelder skonto={f.skonto} /></div>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

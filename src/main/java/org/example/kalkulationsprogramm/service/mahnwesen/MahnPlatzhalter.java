@@ -13,6 +13,7 @@ import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
 import org.example.kalkulationsprogramm.domain.Kunde;
 import org.example.kalkulationsprogramm.domain.Projekt;
 import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
+import org.example.kalkulationsprogramm.service.skonto.SkontoTexte;
 import org.example.kalkulationsprogramm.util.Briefanrede;
 
 /** Werte für die {@code {{PLATZHALTER}}} in Mahn-Mail und Textbausteinen des Mahn-PDFs. Rein, ohne Spring. */
@@ -59,6 +60,8 @@ final class MahnPlatzhalter
         long zielTage = ChronoUnit.DAYS.between(heute, neuesFaelligkeitsdatum);
         ctx.put("ZAHLUNGSZIEL_TAGE", String.valueOf(Math.max(0, zielTage)));
         ctx.put("ZAHLUNGSZIEL", neuesFaelligkeitsdatum.format(DATUM_FORMAT));
+        // Eine Mahnung verlangt immer den vollen offenen Betrag
+        ctx.putAll(SkontoTexte.leer());
         ctx.put("RECHNUNGSDATUM", rechnung.getRechnungsdatum() != null
                 ? rechnung.getRechnungsdatum().format(DATUM_FORMAT) : "");
         // Original-Fälligkeit der angemahnten Rechnung

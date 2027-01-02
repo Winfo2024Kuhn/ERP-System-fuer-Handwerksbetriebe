@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { MONATSNAMEN, aktuellesJahr, formatDatum, formatDatumUhrzeit, formatUhrzeit, heuteIso, isoDatum, monatsName, parseDeutschesDatum, plusTage } from './datum';
+import { MONATSNAMEN, aktuellesJahr, formatDatum, formatDatumUhrzeit, formatUhrzeit, heuteIso, isoDatum, monatsName, parseDeutschesDatum, plusTage, tageBis } from './datum';
 
 describe('Datumsumwandlung', () => {
     afterEach(() => { vi.useRealTimers(); });
@@ -99,5 +99,17 @@ describe('plusTage', () => {
     it('rechnet über die Zeitumstellung ohne Versatz', () => {
         expect(plusTage('2026-10-20', 14)).toBe('2026-11-03');
         expect(plusTage('2026-03-20', 14)).toBe('2026-04-03');
+    });
+});
+
+describe('tageBis', () => {
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('zählt Kalendertage, auch über die Zeitumstellung', () => {
+        vi.useFakeTimers({ now: new Date(2027, 2, 26, 23, 30) });
+        expect(tageBis('2027-03-26')).toBe(0);
+        expect(tageBis('2027-03-29')).toBe(3);
+        expect(tageBis('2027-03-25')).toBe(-1);
+        expect(tageBis(null)).toBeNull();
     });
 });

@@ -67,12 +67,7 @@ function mockFetch(festhalten: 'ok' | 'fehler' = 'ok', extra: { dokument?: Recor
     const geladen = { ...dokument, ...extra.dokument };
     return vi.fn((url: string, init?: RequestInit) => {
         if (url === '/api/ausgangs-dokumente/1' && init?.method === 'PUT' && extra.put409) {
-            return Promise.resolve({
-                ok: false, status: 409, statusText: 'Conflict',
-                headers: new Headers({ 'content-type': 'application/json' }),
-                json: () => Promise.resolve({ status: 409, message: RESET_MELDUNG }),
-                text: () => Promise.resolve(JSON.stringify({ status: 409, message: RESET_MELDUNG })),
-            });
+            return Promise.resolve(Response.json({ status: 409, message: RESET_MELDUNG }, { status: 409 }));
         }
         if (url === '/api/ausgangs-dokumente/1/staende/festhalten') {
             return festhalten === 'ok'

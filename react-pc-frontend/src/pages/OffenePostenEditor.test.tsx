@@ -6,6 +6,8 @@ import OffenePostenEditor from './OffenePostenEditor';
 import { ConfirmProvider } from '../components/ui/confirm-dialog';
 import { ToastProvider } from '../components/ui/toast';
 import type { OffenerPosten } from '../types';
+import { KEINE_VERBINDUNG } from '../lib/apiFehler';
+import { heuteIso, plusTage } from '../lib/datum';
 
 vi.mock('../components/layout/PageLayout', () => ({ PageLayout: ({ children, actions }: {
         children: ReactNode;
@@ -28,19 +30,22 @@ const zeigeSeite = () => render(
     <ToastProvider><ConfirmProvider><MemoryRouter><OffenePostenEditor /></MemoryRouter></ConfirmProvider></ToastProvider>
 );
 
-/** Liefert die Liste per GET; der PATCH auf den Bezahlt-Haken antwortet wie übergeben. */
+/** Haken anklicken und im Fenster bestätigen, dass der erwartete Betrag da ist. */
+const bestaetigeZahlung = async () => {
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Bezahlt' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stimmt, als bezahlt markieren' }));
+};
+
+/** Liefert die Liste per GET; der PUT auf den Bezahlt-Haken antwortet wie übergeben. */
 const stubFetch = (bezahltAntwort: () => Promise<Partial<Response>>) => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-        if (init?.method === 'PATCH') return bezahltAntwort();
+        if (init?.method === 'PUT') return bezahltAntwort();
         if (url === '/api/projekte/offene-posten') return { ok: true, json: async () => [offeneRechnung] };
         return { ok: true, json: async () => [] };
     });
     vi.stubGlobal('fetch', fetchMock);
     return fetchMock;
 };
-
-const listenAbrufe = (fetchMock: ReturnType<typeof stubFetch>) =>
-    fetchMock.mock.calls.filter(([url]) => url === '/api/projekte/offene-posten').length;
 
 it('bietet kein manuelles Erfassen von Ausgangsrechnungen mehr an', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => [] })));
@@ -49,57 +54,44 @@ it('bietet kein manuelles Erfassen von Ausgangsrechnungen mehr an', async () => 
     expect(screen.queryByRole('button', { name: /manuell erfassen/i })).not.toBeInTheDocument();
 });
 
-it('zeigt die Meldung vom Server, wenn der Bezahlt-Haken nicht gespeichert werden kann', async () => {
-    const fetchMock = stubFetch(async () => ({
-        ok: false,
-        status: 409,
-        json: async () => ({ status: 409, message: 'Jemand anders hat diese Daten gerade gespeichert.' }),
-    }));
+it('lässt das Fenster offen und zeigt die Meldung vom Server, wenn die Zahlung nicht gespeichert wird', async () => {
+    const fetchMock = stubFetch(async () => Response.json({ status: 409, message: 'Jemand anders hat diese Daten gerade gespeichert.' }, { status: 409 }));
     zeigeSeite();
-
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Bezahlt' }));
+    await bestaetigeZahlung();
 
     expect(await screen.findByText('Jemand anders hat diese Daten gerade gespeichert.')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledWith('/api/projekte/dokumente/7/bezahlt?bezahlt=true', { method: 'PATCH' });
-    // Liste neu geladen, Haken zeigt weiter den gespeicherten Stand (offen).
-    await waitFor(() => expect(listenAbrufe(fetchMock)).toBe(2));
-    const haken = await screen.findByRole('checkbox', { name: 'Bezahlt' });
-    expect(haken).not.toBeChecked();
-    expect(haken).toBeEnabled();
+    const [url, init] = fetchMock.mock.calls.find(([, i]) => i?.method === 'PUT')!;
+    expect(url).toBe('/api/projekte/dokumente/7/bezahlt');
+    expect(JSON.parse(String(init!.body))).toEqual({ bezahlt: true, bezahltAm: heuteIso(), gezahltBrutto: 1190, restErlassen: false });
+    expect(screen.getByRole('dialog', { name: 'Ist das Geld da?' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    expect(screen.getByRole('checkbox', { name: 'Bezahlt' })).not.toBeChecked();
 });
 
 it('nimmt einen verständlichen Ersatztext statt Springs englischem Statustext', async () => {
-    stubFetch(async () => ({
-        ok: false,
-        status: 500,
-        json: async () => ({
-            timestamp: '2026-10-12T19:00:00.000+00:00',
-            status: 500,
-            error: 'Internal Server Error',
-            path: '/api/projekte/dokumente/7/bezahlt',
-        }),
-    }));
+    stubFetch(async () => Response.json({
+        timestamp: '2026-10-12T19:00:00.000+00:00', status: 500, error: 'Internal Server Error', path: '/api/projekte/dokumente/7/bezahlt',
+    }, { status: 500 }));
     zeigeSeite();
-
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Bezahlt' }));
-
+    await bestaetigeZahlung();
     expect(await screen.findByText('Die Rechnung konnte nicht als bezahlt markiert werden.')).toBeInTheDocument();
     expect(screen.queryByText('Internal Server Error')).not.toBeInTheDocument();
 });
 
-it('meldet einen Verbindungsfehler und lässt den Haken unverändert', async () => {
-    const fetchMock = stubFetch(async () => { throw new TypeError('Failed to fetch'); });
+it('meldet einen Verbindungsfehler', async () => {
+    stubFetch(async () => { throw new TypeError('Failed to fetch'); });
     zeigeSeite();
+    await bestaetigeZahlung();
+    expect(await screen.findByText(KEINE_VERBINDUNG)).toBeInTheDocument();
+});
 
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Bezahlt' }));
-
-    expect(await screen.findByText(
-        'Die Rechnung konnte nicht als bezahlt markiert werden. Bitte die Verbindung prüfen und es noch einmal versuchen.'
-    )).toBeInTheDocument();
-    const haken = screen.getByRole('checkbox', { name: 'Bezahlt' });
-    expect(haken).not.toBeChecked();
-    expect(haken).toBeEnabled();
-    expect(listenAbrufe(fetchMock)).toBe(1);
+it('zeigt die Skontofrist in der Zeile', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => Response.json(url === '/api/projekte/offene-posten'
+        ? [{ ...offeneRechnung, skontoProzent: 2, skontoTage: 10, skontoFrist: plusTage(heuteIso(), 4), skontoAbgelaufen: false, betragMitSkonto: 1166.2 }] : [])));
+    zeigeSeite();
+    const zeile = (await screen.findByText('RE-2026-001')).closest('tr')!;
+    expect(within(zeile).getByText('noch 4 Tage')).toBeInTheDocument();
 });
 
 const bezahlteRechnung: OffenerPosten = {
@@ -112,20 +104,19 @@ const bezahlteRechnung: OffenerPosten = {
     projektKunde: 'Erika Musterfrau',
 };
 
-/** Server-Stand mit offener und bezahlter Rechnung; PATCH verschiebt die Rechnung zwischen den Listen. */
-const stubServer = (patchAntwort?: () => Partial<Response>) => {
-    const stand = { offen: [offeneRechnung], bezahlt: [bezahlteRechnung] };
+/** Server-Stand mit offener und bezahlter Rechnung; PUT verschiebt die Rechnung zwischen den Listen. */
+const stubServer = (putAntwort?: () => Partial<Response>, zahlung: Partial<OffenerPosten> = {}) => {
+    const stand = { offen: [offeneRechnung], bezahlt: [{ ...bezahlteRechnung, ...zahlung }] };
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-        if (init?.method === 'PATCH') {
-            if (patchAntwort) return patchAntwort();
-            const [, idText, wert] = /dokumente\/(\d+)\/bezahlt\?bezahlt=(true|false)/.exec(url)!;
-            const id = Number(idText);
+        if (init?.method === 'PUT') {
+            if (putAntwort) return putAntwort();
+            const id = Number(/dokumente\/(\d+)\/bezahlt$/.exec(url)![1]);
             const alle = [...stand.offen, ...stand.bezahlt];
-            const rechnung = { ...alle.find(r => r.id === id)!, bezahlt: wert === 'true' };
+            const rechnung = { ...alle.find(r => r.id === id)!, ...JSON.parse(String(init.body)) as Partial<OffenerPosten> };
             stand.offen = stand.offen.filter(r => r.id !== id);
             stand.bezahlt = stand.bezahlt.filter(r => r.id !== id);
             (rechnung.bezahlt ? stand.bezahlt : stand.offen).push(rechnung);
-            return { ok: true, status: 204, json: async () => ({}) };
+            return Response.json(rechnung);
         }
         if (url === '/api/projekte/offene-posten') return { ok: true, json: async () => stand.offen };
         if (url === '/api/projekte/offene-posten/bezahlt') return { ok: true, json: async () => stand.bezahlt };
@@ -165,16 +156,41 @@ it('nimmt den Haken „Bezahlt“ zurück: die Rechnung ist wieder offen', async
     fireEvent.click(within(zeile).getByRole('checkbox', { name: 'Bezahlt' }));
 
     expect(await screen.findByText('Die Rechnung ist wieder offen.')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledWith('/api/projekte/dokumente/9/bezahlt?bezahlt=false', { method: 'PATCH' });
+    const [url, init] = fetchMock.mock.calls.find(([, i]) => i?.method === 'PUT')!;
+    expect(url).toBe('/api/projekte/dokumente/9/bezahlt');
+    expect(JSON.parse(String(init!.body))).toEqual({ bezahlt: false });
     await waitFor(() => expect(screen.getByText('RE-2026-002').closest('tr')).not.toHaveAttribute('data-bezahlt'));
     expect(within(screen.getByText('RE-2026-002').closest('tr')!).getByRole('checkbox', { name: 'Bezahlt' })).not.toBeChecked();
+});
+
+it('fragt nach, bevor eine gespeicherte Zahlung gelöscht wird', async () => {
+    const fetchMock = stubServer(undefined, { bezahltAm: '2026-10-05', gezahltBrutto: 490, abzugBrutto: 10, abzugArt: 'SKONTO' });
+    zeigeSeite();
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Bezahlte anzeigen' }));
+    const zeile = (await screen.findByText('RE-2026-002')).closest('tr')!;
+    expect(within(zeile).getByText('bezahlt am 05.10.2026')).toBeInTheDocument();
+    fireEvent.click(within(zeile).getByRole('checkbox', { name: 'Bezahlt' }));
+    const frage = await screen.findByRole('dialog', { name: 'Rechnung wieder offen?' });
+    expect(frage).toHaveTextContent('Datum und Betrag der Zahlung werden gelöscht.');
+    fireEvent.click(within(frage).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(frage).not.toBeInTheDocument());
+    expect(fetchMock.mock.calls.some(([, i]) => i?.method === 'PUT')).toBe(false);
+});
+
+it('bearbeitet die Zahlung einer bezahlten Rechnung', async () => {
+    stubServer(undefined, { bezahltAm: '2026-10-05', gezahltBrutto: 500 });
+    zeigeSeite();
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Bezahlte anzeigen' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Zahlung von RE-2026-002 bearbeiten' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Zahlung bearbeiten' })).getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText(/Zahlung für RE-2026-002 gespeichert/)).toBeInTheDocument();
 });
 
 it('bestätigt das Abhaken und sagt, wo man es zurücknimmt', async () => {
     stubServer();
     zeigeSeite();
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Bezahlt' }));
-    expect(await screen.findByText('Als bezahlt markiert. Über „Bezahlte anzeigen“ kannst du den Haken wieder herausnehmen.')).toBeInTheDocument();
+    await bestaetigeZahlung();
+    expect(await screen.findByText(/Über „Bezahlte anzeigen“ kannst du die Zahlung bearbeiten oder den Haken herausnehmen\./)).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('RE-2026-001')).not.toBeInTheDocument());
 });
 

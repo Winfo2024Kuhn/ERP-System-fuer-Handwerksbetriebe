@@ -35,6 +35,8 @@ import org.example.kalkulationsprogramm.service.nummern.TestNummern;
 import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
 import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
 import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
+import org.example.kalkulationsprogramm.service.kundenzahlung.TestKundenzahlung;
+import org.example.kalkulationsprogramm.service.skonto.TestSkonto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -57,7 +59,8 @@ class AusgangsGeschaeftsDokumentServiceSteuerartTest {
                 mock(LeistungRepository.class), mock(ProduktkategorieRepository.class), projektDokumente,
                 mock(ZeitbuchungRepository.class), mock(AusgangsGeschaeftsDokumentAuditService.class),
                 new ProjektpreisService(dokumente, projekte, anfragen, projektDokumente),
-                TestSteuer.ermittlung(Steuerart.KLEINUNTERNEHMER, dokumente));
+                TestSteuer.ermittlung(Steuerart.KLEINUNTERNEHMER, dokumente), TestSkonto.aus(),
+                TestKundenzahlung.gutschriften(projektDokumente, dokumente, new ProjektpreisService(dokumente, projekte, anfragen, projektDokumente)));
         lenient().when(dokumente.findById(any())).thenAnswer(aufruf -> tabelle.stream()
                 .filter(d -> d.getId().equals(aufruf.getArgument(0))).findFirst());
         lenient().when(dokumente.findByVorgaengerIdOrderByErstelltAmAsc(any())).thenAnswer(aufruf -> tabelle.stream()

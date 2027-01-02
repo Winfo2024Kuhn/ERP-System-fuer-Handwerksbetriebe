@@ -8,10 +8,11 @@ import { fehlerText } from '../../lib/apiFehler';
 import { formatDatum } from '../../lib/datum';
 import { formatEur } from '../../lib/dezimalZahl';
 import { druckePdfAusUrl } from '../../lib/pdfDrucken';
+import { zeigeServerHinweis } from '../../lib/serverHinweis';
 import type { Beleg } from '../../types';
 import { ladeKassenstand } from '../kasse/kasseApi';
 import { AnhaengeInfo, BelegAnhaenge } from './BelegAnhaenge';
-import { belegDateiUrl } from './belegeApi';
+import { belegDateiUrl, type StornoAntwort } from './belegeApi';
 import { belegName } from './belegName';
 import { BelegVorschau } from './BelegVorschau';
 import { StornoDialog, VerwerfenDialog } from './GrundDialoge';
@@ -61,8 +62,9 @@ export function BelegPanel({ beleg, onClose, onBearbeiten, onGeaendert }: Props)
     const zeichen = !bar || betrag === null ? '' : (GEHT_RAUS.includes(beleg.belegKategorie) ? '−' : '+');
     const istPdf = beleg.mimeType?.includes('pdf');
 
-    const nachStorno = () => {
+    const nachStorno = (antwort: StornoAntwort) => {
         setFrage(null);
+        zeigeServerHinweis(toast, antwort);
         ladeKassenstand().then(
             ({ saldo }) => toast.success(bar ? `Buchung storniert. In der Kasse sind jetzt ${formatEur(saldo)}.` : 'Buchung storniert.'),
             () => toast.success('Buchung storniert.'),
@@ -109,7 +111,7 @@ export function BelegPanel({ beleg, onClose, onBearbeiten, onGeaendert }: Props)
                 </section>
             </div>
             {frage === 'STORNO' && <StornoDialog belegId={beleg.id} name={beleg.beschreibung || belegName(beleg)} betrag={betrag} onClose={() => setFrage(null)} onStorniert={nachStorno} />}
-            {frage === 'VERWERFEN' && <VerwerfenDialog belegId={beleg.id} name={beleg.beschreibung || belegName(beleg)} onClose={() => setFrage(null)} onVerworfen={() => { setFrage(null); toast.success('Beleg verworfen.'); onGeaendert(true); }} />}
+            {frage === 'VERWERFEN' && <VerwerfenDialog beleg={beleg} name={beleg.beschreibung || belegName(beleg)} onClose={() => setFrage(null)} onVerworfen={() => { setFrage(null); toast.success('Beleg verworfen.'); onGeaendert(true); }} />}
         </SeitenPanel>
     );
 }

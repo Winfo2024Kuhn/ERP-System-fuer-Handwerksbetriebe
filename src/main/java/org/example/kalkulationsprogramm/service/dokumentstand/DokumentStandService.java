@@ -145,6 +145,7 @@ public class DokumentStandService {
         stand.setSteuerart(dokument.getSteuerart());
         stand.setMwstSatz(dokument.getMwstSatz());
         stand.setZahlungszielTage(dokument.getZahlungszielTage());
+        stand.uebernimmSkonto(dokument.skonto());
         Leistungszeitraum.von(dokument).setzeAn(stand);
         stand.setRechnungsadresseOverride(dokument.getRechnungsadresseOverride());
         stand.setPositionenJson(dokument.getPositionenJson());

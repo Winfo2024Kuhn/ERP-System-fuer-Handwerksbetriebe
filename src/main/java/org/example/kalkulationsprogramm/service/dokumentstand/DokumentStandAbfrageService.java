@@ -61,7 +61,7 @@ public class DokumentStandAbfrageService {
         AusgangsDokumentStand s = ladeStand(dokumentId, standId);
         boolean aktuell = DokumentStandInhalt.von(dokument).fingerabdruck().equals(s.getInhaltFingerabdruck());
         return StandDetailDto.aus(mapper.eintrag(s, aktuell), s.getBetreff(), s.getDatum(),
-                DokumentSteuer.aus(s).satz(), s.getZahlungszielTage(), s.getLeistungsdatum(),
+                DokumentSteuer.aus(s).satz(), s.getZahlungszielTage(), s.skonto(), s.getLeistungsdatum(),
                 s.getLeistungsdatumBis(), s.getRechnungsadresseOverride(), s.getPositionenJson(), s.getHtmlInhalt(),
                 dokument.istBearbeitbar());
     }

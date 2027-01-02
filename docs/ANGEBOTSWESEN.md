@@ -32,10 +32,11 @@ Die Nummer wird beim ersten Speichern vergeben (mitgeliefert `{Kürzel}-JJJJ/MM/
 
 | Feld | Bedeutung für Angebote |
 |---|---|
-| `dokumentNummer` | z. B. `AG-2026/10/00012`, Muster einstellbar unter Einstellungen → Nummern für Belege. Hat die Anfrage keine eigene Nummer, steht sie dort als „Anfragenummer“, sonst als „Angebotsnummer“ |
+| `dokumentNummer` | z. B. `AG-2026/10/00012`, Muster einstellbar unter Einstellungen → Nummern & Belege. Hat die Anfrage keine eigene Nummer, steht sie dort als „Anfragenummer“, sonst als „Angebotsnummer“ |
 | `betreff` | Betreff/Titel, beim Anlegen aus der Anfrage meist das Bauvorhaben |
 | `positionenJson` | Leistungen, Texte, Bauabschnitte, Wahlpositionen, Rabatt |
 | `betragNetto` / `betragBrutto` / `mwstSatz` / `steuerart` | Beträge und Umsatzsteuer (19 %, Kleinunternehmer oder Bauleistung nach § 13b, siehe `RECHNUNGSWESEN.md` 5.3) |
+| `skontoProzent` / `skontoTage` | Skonto, beim Anlegen von selbst aus Einstellung oder Kunde. Das PDF nennt es unter der Summe, Auftragsbestätigung und Rechnung übernehmen es (siehe `RECHNUNGSWESEN.md` 6.4) |
 | `anfrage` / `projekt` / `kunde` | Zuordnung |
 | `versandDatum` | Gesetzt beim endgültigen E-Mail-Versand |
 | `digitalAngenommen` | `true` nach digitaler Annahme → Angebot ist **verbindlich und gesperrt** |
@@ -148,6 +149,7 @@ Kunde nimmt Angebot (oder Nachtragsangebot) an
     ├── Auftragsbestätigung wird automatisch erstellt (Nachfolger des Angebots)
     │   ├── enthält nur fest beauftragte + vom Kunden gewählte Positionen
     │   ├── Standard-Vor-/Nachtexte der AB werden eingesetzt
+    │   ├── Skonto wie beim Versand des Angebots
     │   └── sofort "Verbindlich" (digitalAngenommen = true, gesperrt)
     │
     ├── Auftragsbestätigung geht automatisch als PDF per E-Mail an den Kunden
@@ -169,7 +171,8 @@ Pro versendetem Link wird ein Datensatz `DokumentFreigabe` angelegt (Snapshot-Pr
 | `quellTyp` / `quellDokumentId` | Quelle: `AUSGANGS_DOKUMENT` für Angebote aus dem Dokument-Editor; `ANFRAGE` bzw. `PROJEKT` für hochgeladene Angebots-/AB-Dateien (Altweg) |
 | `dokumentNummer`, `dokumentArt`, `dokumentBetrag`, `bauvorhaben`, `kundeName`, `kundeEmail` | Daten zum Versandzeitpunkt |
 | `positionenSnapshot`, `basisNetto`, `mwstSatz`, `steuerart` | Positionen, Beträge und Umsatzsteuer zum Versandzeitpunkt. Ansicht, Annahme und automatische AB folgen ihnen, auch wenn das Angebot danach umgestellt wird. `steuerart` gibt es seit V475; bei älteren Links ist sie `null` und wird aus Satz und Angebot abgeleitet, bei 0 % aber nie § 13b (gab es damals nicht) |
-| `hashOriginal` | SHA-256-Fingerabdruck der Geschäftsdaten beim Versand; die `steuerart` zählt nur mit, wenn sie eingefroren ist (alte Hashes bleiben gültig) |
+| `skontoFestgelegt`, `skontoProzent`, `skontoTage` | Skonto zum Versandzeitpunkt (V495); die automatische AB bekommt genau dieses, auch „keines“ (Prozent und Tage leer). `skontoFestgelegt = false` = älterer Link ohne Skonto, die AB bekommt keines |
+| `hashOriginal` | SHA-256-Fingerabdruck der Geschäftsdaten beim Versand; `steuerart` und Skonto zählen nur mit, wenn sie eingefroren sind (alte Hashes bleiben gültig) |
 | `ablaufDatum` | Ende der Gültigkeit |
 | `status` | `PENDING` (Wartet auf Kunde), `ACCEPTED` (Angenommen), `EXPIRED` (Abgelaufen), `REVOKED` (Zurückgezogen) |
 | `akzeptiertAm`, `akzeptiertIp`, `akzeptiertUserAgent`, `akzeptiertEmail`, `unterzeichnerName` | Wer hat wann angenommen |

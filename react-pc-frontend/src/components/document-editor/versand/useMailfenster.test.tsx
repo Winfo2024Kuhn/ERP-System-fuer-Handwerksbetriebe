@@ -50,6 +50,14 @@ beforeEach(() => {
 });
 
 describe('useMailfenster', () => {
+    it('zeigt nach dem Senden den Hinweis des Servers', async () => {
+        const hinweis = 'Die Rechnung RE-2026-014 ist mit 50,00 € Nachlass bezahlt. Prüf sie in den Offenen Posten.';
+        const { result } = await vorbereitet();
+        vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(Response.json({ ...RECHNUNG, hinweis }))));
+        await act(() => result.current.gesendet());
+        expect(screen.getByRole('alert')).toHaveTextContent(hinweis);
+    });
+
     it('bucht nicht einmal, wenn die Umsatzsteuer seit dem Erzeugen des PDFs umgestellt wurde', async () => {
         const { result, rerender } = await vorbereitet();
         rerender({ dokument: { ...RECHNUNG, steuerart: 'KLEINUNTERNEHMER', mwstSatz: 0, betragBrutto: 1000 } });

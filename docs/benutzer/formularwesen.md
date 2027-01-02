@@ -42,6 +42,31 @@ Für die Begrüßung `{{Anrede}} {{Ansprechpartner}},` schreiben (statt `{{Anspr
 
 `{{LEISTUNGSDATUM}}` steht für den Tag oder Zeitraum, in dem die Arbeit ausgeführt wurde, z. B. „Leistungsdatum: {{LEISTUNGSDATUM}}“. Im Dokument klickst du die Stelle an und trägst das Datum ein, siehe [Rechnungen](rechnungen.md). Der Platzhalter geht auch in der Vorlage selbst. Ist nichts eingetragen, bleibt die Stelle im PDF leer.
 
+### Skonto im Textbaustein
+
+Meistens brauchst du hier nichts: Gilt für den Kunden Skonto, steht der Satz von selbst unter der Summe (siehe [Skonto auf der Rechnung](rechnungen.md#skonto-auf-der-rechnung)). Die Platzhalter sind für Betriebe, die den Satz selbst formulieren oder woanders haben wollen. Sobald einer davon im Text oder auf Seite 1 der Vorlage steht, entfällt der Satz unter der Summe.
+
+| Platzhalter | Rechnung | Angebot und Auftragsbestätigung |
+| --- | --- | --- |
+| `{{SKONTO}}` | Bei Zahlung bis 12.01.2027 2 % Skonto (23,80 €): 1.166,20 € | 2 % Skonto bei Zahlung innerhalb von 10 Tagen nach Rechnungsdatum |
+| `{{SKONTO_PROZENT}}` | 2 | 2 |
+| `{{SKONTO_TAGE}}` | 10 | 10 |
+| `{{SKONTO_DATUM}}` | 12.01.2027 | leer |
+| `{{SKONTO_BETRAG}}` | 23,80 € | leer |
+| `{{SKONTO_ZAHLBETRAG}}` | 1.166,20 € | leer |
+
+Nimm am besten `{{SKONTO}}` in einer eigenen Zeile. Gilt kein Skonto, verschwindet die Zeile. Beispiel für einen Textbaustein:
+
+```
+Zahlbar bis {{ZAHLUNGSZIEL}}.
+{{SKONTO}}
+Vielen Dank für Ihren Auftrag.
+```
+
+Die anderen fünf sind für eigene Sätze. Ohne Skonto bleiben sie leer, der Satz drumherum bleibt aber stehen. Der Editor weist darauf hin.
+
+Schreib neben Skonto nicht „ohne Abzug“, das widerspricht sich.
+
 ## Widerrufsbelehrung bearbeiten
 
 Nimmt ein Kunde ein Angebot online an, schickt das Programm automatisch die Auftragsbestätigung. Die Widerrufsbelehrung hängt als PDF daran, zusammen mit dem Muster-Widerrufsformular und der Erklärung des Kunden zum Beginn der Arbeiten.

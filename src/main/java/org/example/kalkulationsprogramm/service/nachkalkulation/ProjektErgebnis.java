@@ -8,7 +8,9 @@ import java.math.BigDecimal;
  * @param netto         Auftragspreis netto
  * @param arbeitskosten Stunden × Stundensatz des Arbeitsgangs
  * @param material      Handeinträge, Ware aus dem Lager und zugeordnete Lieferantenrechnungen
- * @param ergebnis      netto − Arbeitskosten − Material
+ * @param kundenabzuege Skonto und Nachlässe der Kundenrechnungen
+ * @param ergebnis      netto − Arbeitskosten − Material − Kundenabzüge
  */
-public record ProjektErgebnis(BigDecimal netto, BigDecimal arbeitskosten, BigDecimal material, BigDecimal ergebnis) {
+public record ProjektErgebnis(BigDecimal netto, BigDecimal arbeitskosten, BigDecimal material,
+        BigDecimal kundenabzuege, BigDecimal ergebnis) {
 }

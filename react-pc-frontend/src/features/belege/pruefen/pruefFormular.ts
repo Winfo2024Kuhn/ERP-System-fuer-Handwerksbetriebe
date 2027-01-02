@@ -1,5 +1,5 @@
 import { istBezahlbar } from '../../../components/kasse/zahlungsartRegeln';
-import { nettoAusBrutto } from '../../../lib/mwst';
+import { aufCent, nettoAusBrutto } from '../../../lib/mwst';
 import { validateNumberDrafts } from '../../../lib/numberDrafts';
 import { formatDecimalInput } from '../../../lib/numberInput';
 import type { Beleg } from '../../../types';
@@ -26,6 +26,8 @@ export interface PruefFormular {
     beschreibung: string;
     betragBrutto: string;
     betragNetto: string;
+    /** Netto, das beim Ändern von Betrag oder Satz stehen bleibt: von Hand eingetragen oder gemischte Steuer. */
+    nettoFest: string | null;
     mwstSatz: string;
     /** `0` = ausdrücklich entfernt, `null` = nie einer gewählt. */
     lieferantId: number | null;
@@ -37,6 +39,20 @@ export interface PruefFormular {
 }
 
 const zahl = (wert: number | null | undefined) => wert == null ? '' : formatDecimalInput(wert);
+
+/** Wie `nettoAusBrutto`, auch für negative Beträge. `null`, solange Betrag oder Satz fehlt. */
+function gerechnetesNetto(brutto: number | null | undefined, satz: number | null | undefined): number | null {
+    if (brutto == null || satz == null) return null;
+    const netto = nettoAusBrutto(Math.abs(brutto), satz);
+    return netto === null ? null : Math.sign(brutto) * netto;
+}
+
+/** Mehrere Steuersätze auf einem hochgeladenen Beleg: Das Netto passt dann zu keinem Satz. Regel wie `Belegbetraege.java`. */
+function istGemischt(beleg: Beleg): boolean {
+    if (beleg.quelle !== 'SCAN' || beleg.betragNetto == null) return false;
+    const gerechnet = gerechnetesNetto(beleg.betragBrutto, beleg.mwstSatz);
+    return gerechnet === null || aufCent(Math.abs(gerechnet - beleg.betragNetto)) > 0.02;
+}
 
 export const istFest = (beleg: Beleg) => beleg.festgeschrieben === true;
 
@@ -55,6 +71,7 @@ export function pruefFormular(beleg: Beleg): PruefFormular {
         beschreibung: beleg.beschreibung ?? '',
         betragBrutto: zahl(beleg.betragBrutto),
         betragNetto: zahl(beleg.betragNetto),
+        nettoFest: istGemischt(beleg) ? zahl(beleg.betragNetto) : null,
         mwstSatz: zahl(beleg.mwstSatz),
         lieferantId: beleg.lieferantId ?? null,
         lieferantName: beleg.lieferantName ?? '',
@@ -191,9 +208,31 @@ export function pruefAnfrage(beleg: Beleg, f: PruefFormular, geprueft: boolean):
     };
 }
 
+/** Netto von Hand: bleibt ab jetzt stehen. Leer gemacht rechnet es wieder mit. */
+export const mitNetto = (f: PruefFormular, betragNetto: string): PruefFormular => ({ ...f, betragNetto, nettoFest: betragNetto.trim() ? betragNetto : null });
+
+/** Das Netto, das der Server nicht nachrechnet, solange es zum Betrag passen kann. */
+function festesNetto(beleg: Beleg, f: PruefFormular, brutto: number): number | null {
+    const geprueft = validateNumberDrafts({ netto: f.nettoFest ?? '' }, { netto: ZAHL_REGELN.netto });
+    const netto = geprueft.valid ? geprueft.values.netto : null;
+    if (netto === null || netto * brutto < 0 || Math.abs(netto) > Math.abs(brutto)) return null;
+    return netto !== beleg.betragNetto || istGemischt(beleg) ? netto : null;
+}
+
+/** Betrag oder Satz getippt: Das Netto zeigt gleich, was der Server speichern wird (Regel wie `Belegbetraege.java`). */
+export function mitBetraegen(beleg: Beleg, f: PruefFormular, teil: Partial<Pick<PruefFormular, 'betragBrutto' | 'mwstSatz'>>): PruefFormular {
+    const neu = { ...f, ...teil };
+    const geprueft = zahlen({ ...neu, betragNetto: '' });
+    if (!geprueft.valid) return neu;
+    const { brutto, satz } = geprueft.values;
+    const gerechnet = gerechnetesNetto(brutto, satz);
+    if (brutto === null || gerechnet === null) return neu;
+    const wieGespeichert = brutto === beleg.betragBrutto && satz === beleg.mwstSatz ? beleg.betragNetto : null;
+    return { ...neu, betragNetto: formatDecimalInput(festesNetto(beleg, neu, brutto) ?? wieGespeichert ?? gerechnet) };
+}
+
 /** MwSt-Satz per Klick: rechnet das Netto gleich mit aus, wenn ein gültiger Betrag dasteht. */
 export function mitMwstSatz(f: PruefFormular, satz: number): PruefFormular {
-    const brutto = bruttoVon(f);
-    const netto = brutto === null ? null : nettoAusBrutto(brutto, satz);
-    return { ...f, mwstSatz: formatDecimalInput(satz), ...(netto === null ? {} : { betragNetto: formatDecimalInput(netto) }) };
+    const netto = gerechnetesNetto(bruttoVon(f), satz);
+    return { ...f, mwstSatz: formatDecimalInput(satz), nettoFest: null, ...(netto === null ? {} : { betragNetto: formatDecimalInput(netto) }) };
 }

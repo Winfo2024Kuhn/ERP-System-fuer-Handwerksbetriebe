@@ -49,7 +49,7 @@ Positionen werden positiv erfasst; der Server speichert `betragNetto`/`betragBru
 
 Beispiele: `AG-2026/10/00001`, `AB-2026/10/00002`, `RE-2026/10/00042`, `ST-2026/10/00043`, `GU-2026/10/00044` (Gutschrift)
 
-Die Nummer wird beim ersten Speichern vergeben. Das ist das **mitgelieferte Muster**. Unter Einstellungen → „Nummern für Belege“ legt der Betrieb Muster, Kürzel, Text dahinter und Zählweise selbst fest (nur Admins).
+Die Nummer wird beim ersten Speichern vergeben. Das ist das **mitgelieferte Muster**. Unter Einstellungen → „Nummern & Belege“ legt der Betrieb Muster, Kürzel, Text dahinter und Zählweise selbst fest (nur Admins).
 
 ### 2.2 Vergabe
 
@@ -162,7 +162,7 @@ Details: `ANFRAGEWESEN.md`.
 
 `POST /api/ausgangs-dokumente/{id}/neu-aus-storno` (kein Body, `StornoNeuauflageService`). Aus einer **stornierten** Rechnung, Teil-, Abschlags- oder Schlussrechnung entsteht mit einem Klick ein bearbeitbarer Entwurf mit denselben Inhalten, damit nach einem Storno wegen eines Tippfehlers nichts neu abgetippt werden muss. Statt der stornierten Rechnung darf `{id}` auch ihre **Stornorechnung** sein; dann gilt deren Vorgänger als Vorlage (Ergebnis identisch). Ist dieser Vorgänger keine Rechnung (Storno einer Gutschrift) → `400`, fehlt er → `404`.
 
-- **Übernommen:** Typ, `positionenJson` (samt Vor-/Nachtexten, unverändert), `htmlInhalt`, `betreff`, `betragNetto`, Steuerart und `mwstSatz` (Brutto neu gerechnet), `zahlungszielTage`, `leistungsdatum`/`leistungsdatumBis`, `rechnungsadresseOverride`, Kunde, Projekt, Anfrage. Eine Abschlagsrechnung behält ihre **Abschlagsnummer** (Ersatz für Nr. 1 ist wieder „1. Abschlagsrechnung“).
+- **Übernommen:** Typ, `positionenJson` (samt Vor-/Nachtexten, unverändert), `htmlInhalt`, `betreff`, `betragNetto`, Steuerart und `mwstSatz` (Brutto neu gerechnet), `zahlungszielTage`, Skonto, `leistungsdatum`/`leistungsdatumBis`, `rechnungsadresseOverride`, Kunde, Projekt, Anfrage. Eine Abschlagsrechnung behält ihre **Abschlagsnummer** (Ersatz für Nr. 1 ist wieder „1. Abschlagsrechnung“).
 - **Neu:** Nummer, Datum heute, nicht gebucht, nicht versandt, nicht storniert.
 - **Abschlagsnummern danach:** Eine stornierte Abschlagsrechnung, die einen Ersatz hat, zählt bei der Nummer des nächsten neuen Abschlags nicht mit (`countByVorgaengerIdAndTyp`). Nach „Nr. 1 storniert + Ersatz Nr. 1“ wird der nächste neue Abschlag Nr. 2. Eine stornierte ohne Ersatz zählt wie bisher mit. Im Abrechnungsverlauf stehen die stornierte Nr. 1 (als storniert, ohne Betrag in der Summe) und der Ersatz Nr. 1 untereinander.
 - **Kette:** Vorgänger ist der Vorgänger der stornierten Rechnung (AB/Angebot). Eine eigenständige Rechnung ohne Vorgänger bekommt einen Ersatz ohne Vorgänger; die stornierte zählt dabei nicht als vorhandenes Basisdokument.
@@ -266,6 +266,20 @@ Tag oder Zeitraum, in dem die Arbeit ausgeführt wurde (§ 14 UStG): `leistungsd
 - **Automatische Dokumente:** Die automatische Auftragsbestätigung setzt ihren eigenen Wert ein, die Mahnung den der angemahnten Rechnung, sonst nichts.
 - **Buchen** ohne Leistungsdatum lehnt der Server nicht ab; danach ist es wie alles andere gesperrt.
 - **Stände:** gehört zum Inhalt (festhalten, wiederherstellen, vergleichen). In den Fingerabdruck geht es nur ein, wenn etwas eingetragen ist, damit ältere Fingerabdrücke gültig bleiben.
+
+### 6.4 Skonto
+
+`skontoProzent` und `skontoTage` an Angebot, Nachtragsangebot, Auftragsbestätigung und allen Rechnungsarten, seit V495; beide leer = kein Skonto. Gutschrift, Storno und Mahnung tragen nie eines (`SkontoAnlass`). Was gilt und was geändert werden darf, entscheidet nur `service/skonto/SkontoVorgaben`.
+
+- **Beim Anlegen** (ohne `skontoAktiv` in der Anfrage): das Skonto der stornierten Rechnung, die ersetzt wird, sonst das des Vorgängers, auch wenn es dort keines gibt (so bei allen Dokumenten von vor V495). Nur ohne beide zählen Einstellung und Kunde. So läuft Zugesagtes vom Angebot bis in die Rechnung, auch wenn Skonto inzwischen ausgeschaltet ist.
+- **Zusage einhalten (`SkontoZusagen`):** Es zählt das nächste nicht stornierte Dokument davor, egal wie es den Kunden erreicht hat (auch ausgedruckt). Hat der Kunde online angenommen, gilt das Skonto der angenommenen Freigabe. Ein schlechteres Skonto verlangt eine Bestätigung (`skontoAbweichungBestaetigt`), sonst `409`. Die Bestätigung bleibt am Dokument, gilt bis zu den bestätigten Werten und erlischt, sobald das Dokument die Zusage wieder einhält. Im Protokoll stehen jede Änderung auf weniger als zugesagt und der Weg zurück.
+- **Ändern:** bis zum Buchen; `skontoAktiv: false` leert, `true` verlangt gültige Werte (über 0 bis 20 %, 1 bis 365 Tage), ohne Feld bleibt der Stand. Ist Skonto ausgeschaltet, lässt es sich nur noch abschalten (sonst `403`).
+- **Platzhalter:** `{{SKONTO}}` (ganzer Satz) und fünf Einzelwerte, alle aus `service/skonto/SkontoTexte`. Niemand braucht sie: Der Satz steht von selbst im PDF. Er entfällt nur, wenn ein Skonto-Platzhalter im Text (`kopfdaten.skontoImText`) oder auf Seite 1 der Briefvorlage steht.
+- **PDF:** Angebote und Auftragsbestätigungen nennen „2 % Skonto bei Zahlung innerhalb von 10 Tagen nach Rechnungsdatum“, Rechnungen unter dem Summenblock „Bei Zahlung bis 12.01.2027 2 % Skonto (23,80 €): 1.166,20 €“ (`service/rechnungpdf/SkontoSatz`), gerechnet vom gedruckten Zahlbetrag, bei der Schlussrechnung also vom Rest. Die Frist zählt ab dem gedruckten Rechnungsdatum.
+- **E-Rechnung:** `docs/ZUGFERD_E_INVOICING.md` 1.5.
+- **Stände:** gehört zum Inhalt (festhalten, vergleichen, wiederherstellen). In den Fingerabdruck geht es nur ein, wenn eines eingetragen ist. Ist Skonto ausgeschaltet, kommt beim Wiederherstellen keines zurück, der übrige Inhalt schon. Würde der Stand eine Zusage brechen, behält der Entwurf sein Skonto.
+
+Vertrag: [skonto-kundenrechnungen-api.md](skonto-kundenrechnungen-api.md).
 
 ---
 
@@ -374,6 +388,7 @@ Für jede gebuchte Rechnung (mit Projekt) wird automatisch ein `ProjektGeschaeft
 | `bruttoBetrag` | Bruttobetrag des Dokuments |
 | `bezahlt` | Initial `false` |
 | `faelligkeitsdatum` | `datum + zahlungszielTage` (sonst Zahlungsziel des Kunden) |
+| `skontoProzent`, `skontoTage` | Skonto des Dokuments, leer = keines |
 | `emailVersandDatum` | Versanddatum, sobald per E-Mail versendet |
 | `systemGeneriert` | `true` – nur solche Einträge werden automatisch gemahnt |
 
@@ -413,6 +428,8 @@ Aufgerufen wird der Service über `POST /api/dokument-generator/pdf` bzw. `/prev
 ├─────────────────────────────┤
 │  Abrechnungsstand           │
 │  (bei Folgerechnungen)      │
+├─────────────────────────────┤
+│  Skonto (falls vereinbart)  │
 └─────────────────────────────┘
 ```
 
@@ -535,6 +552,8 @@ Ausgewählte Rechnungen (Eingang und/oder Ausgang) können als zusammengefügtes
 - `betragNetto` – Nettobetrag (Umsatzsteuer und Brutto bestimmt der Server, siehe 5.3)
 - `zahlungszielTage` – Zahlungsziel in Tagen
 - `leistungsdatum`, `leistungsdatumBis` – Tag oder Zeitraum der Arbeiten (6.3)
+- `skontoAktiv`, `skontoProzent`, `skontoTage` – Skonto (6.4); ohne `skontoAktiv` gilt Vorgänger oder Vorgabe
+- `skontoAbweichungBestaetigt` – das Skonto darf schlechter sein als zugesagt; sonst `409`
 - `vorgaengerId` – Vorgänger-Dokument für die Kette
 - `erstelltVonId` – Ersteller
 - `rechnungsadresseOverride` – Optionaler Adress-Override
@@ -544,6 +563,8 @@ Ausgewählte Rechnungen (Eingang und/oder Ausgang) können als zusammengefügtes
 - `bearbeitbar` – Flag, ob das Dokument bearbeitet werden darf
 - `gebucht`, `storniert`, `digitalAngenommen`, `versandDatum`
 - `leistungsdatum`, `leistungsdatumBis` – immer dabei, `null` = nichts eingetragen
+- `skontoProzent`, `skontoTage` – `null` = kein Skonto
+- `skontoZusage` – was dem Kunden im Vorgang zugesagt ist; nur beim einzelnen Dokument, sonst `null`
 - `projektBauvorhaben`, `projektnummer` – Daten des verknüpften Projekts
 - `kundennummer`, `kundenName`, `rechnungsadresse` – Kundendaten
 - `vorgaengerNummer` – Dokumentnummer des Vorgängers

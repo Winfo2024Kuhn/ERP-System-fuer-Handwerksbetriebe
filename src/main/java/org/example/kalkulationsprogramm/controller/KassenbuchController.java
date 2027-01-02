@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
+import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.dto.KassenbuchAbschlussDto;
 import org.example.kalkulationsprogramm.dto.KassenzaehlungDto;
 import org.example.kalkulationsprogramm.service.BelegAuditChainVerifier;
@@ -12,6 +13,7 @@ import org.example.kalkulationsprogramm.mapper.BelegMapper;
 import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.example.kalkulationsprogramm.service.KassenbuchAbschlussService;
 import org.example.kalkulationsprogramm.service.KassenbuchGesperrtException;
+import org.example.kalkulationsprogramm.service.Stornobuchung;
 import org.example.kalkulationsprogramm.service.KasseUnterdeckungException;
 import org.example.kalkulationsprogramm.service.KassenzaehlungService;
 import org.example.kalkulationsprogramm.service.VerfahrensdokumentationService;
@@ -122,9 +124,11 @@ public class KassenbuchController {
         Mitarbeiter caller = schreiber(token, auth);
         if (caller == null) return verboten();
         try {
-            Beleg storno = abschlussService.storniere(
+            Stornobuchung storno = abschlussService.storniere(
                     id, req != null ? req.getGrund() : null, caller, null);
-            return ResponseEntity.ok(belegMapper.toDto(storno));
+            BelegDto.Response antwort = belegMapper.toDto(storno.gegenbuchung());
+            antwort.setHinweis(storno.hinweis());
+            return ResponseEntity.ok(antwort);
         } catch (KassenbuchGesperrtException e) {
             return gesperrt(e);
         } catch (KasseUnterdeckungException e) {

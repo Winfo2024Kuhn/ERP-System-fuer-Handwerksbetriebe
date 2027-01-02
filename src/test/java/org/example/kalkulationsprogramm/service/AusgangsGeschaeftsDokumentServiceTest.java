@@ -46,6 +46,8 @@ import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.repository.ZeitbuchungRepository;
 import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
 import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
+import org.example.kalkulationsprogramm.service.kundenzahlung.TestKundenzahlung;
+import org.example.kalkulationsprogramm.service.skonto.TestSkonto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -87,7 +89,8 @@ class AusgangsGeschaeftsDokumentServiceTest {
                 auditService,
                 new ProjektpreisService(dokumentRepository, projektRepository, anfrageRepository,
                         projektDokumentRepository),
-                TestSteuer.ermittlung(Steuerart.REGEL, dokumentRepository));
+                TestSteuer.ermittlung(Steuerart.REGEL, dokumentRepository), TestSkonto.aus(),
+                TestKundenzahlung.gutschriften(projektDokumentRepository, dokumentRepository, new ProjektpreisService(dokumentRepository, projektRepository, anfrageRepository, projektDokumentRepository)));
     }
 
     /** Gutschriften gehören zu einer gebuchten Rechnung (Issue #223). */
@@ -362,6 +365,7 @@ class AusgangsGeschaeftsDokumentServiceTest {
         void uebernimmtInhalteVomVorgaenger() {
             AusgangsGeschaeftsDokument vorgaenger = new AusgangsGeschaeftsDokument();
             vorgaenger.setId(100L);
+            vorgaenger.setTyp(AusgangsGeschaeftsDokumentTyp.ANGEBOT);
             vorgaenger.setHtmlInhalt("<p>Vorgänger</p>");
             vorgaenger.setPositionenJson("{\"blocks\":[]}");
             Kunde kunde = new Kunde();
@@ -987,6 +991,7 @@ class AusgangsGeschaeftsDokumentServiceTest {
         void setztAbschlagsnummerKorrekt() {
             AusgangsGeschaeftsDokument vorgaenger = new AusgangsGeschaeftsDokument();
             vorgaenger.setId(50L);
+            vorgaenger.setTyp(AusgangsGeschaeftsDokumentTyp.ANGEBOT);
             vorgaenger.setBetragNetto(new BigDecimal("10000.00"));
             vorgaenger.setBetragBrutto(new BigDecimal("11900.00"));
             when(dokumentRepository.findById(50L)).thenReturn(Optional.of(vorgaenger));
@@ -2151,8 +2156,17 @@ class AusgangsGeschaeftsDokumentServiceTest {
             lenient().when(dokumentRepository.findByVorgaengerIdOrderByErstelltAmAsc(1L))
                     .thenReturn(List.of(stornierteTeilrechnung, sr));
             when(dokumentRepository.findById(3L)).thenReturn(Optional.of(sr));
-            when(dokumentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+            lenient().when(dokumentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
             return sr;
+        }
+
+        /** Grundlage für das Skonto in der Mail: derselbe Betrag wie in Editor und PDF, nicht der gespeicherte. */
+        @Test
+        void angezeigter_brutto_ist_der_rest_wie_im_editor() {
+            AusgangsGeschaeftsDokument sr = veralteteSchlussrechnung();
+
+            assertThat(service.angezeigterBrutto(sr)).isEqualByComparingTo("9520.00")
+                    .isEqualByComparingTo(service.findById(3L).getBetragBrutto());
         }
 
         /** Angemeldeter Bearbeiter (Dummy-Daten), der im Prüfprotokoll stehen muss. */
@@ -2169,7 +2183,7 @@ class AusgangsGeschaeftsDokumentServiceTest {
             AusgangsGeschaeftsDokument sr = veralteteSchlussrechnung();
             FrontendUserProfile max = bearbeiterMax();
 
-            AusgangsGeschaeftsDokument gebucht = service.buchen(3L, 42L, "203.0.113.8");
+            AusgangsGeschaeftsDokument gebucht = service.buchen(3L, 42L, "203.0.113.8").dokument();
 
             assertThat(gebucht.isGebucht()).isTrue();
             assertThat(gebucht.getBetragNetto()).isEqualByComparingTo("8000.00");
@@ -2194,7 +2208,7 @@ class AusgangsGeschaeftsDokumentServiceTest {
                 return null;
             }).when(auditService).protokolliereAenderung(any(), any(), any(), any());
 
-            AusgangsGeschaeftsDokument gebucht = service.buchenNachEmailVersand(3L, 42L, "203.0.113.8");
+            AusgangsGeschaeftsDokument gebucht = service.buchenNachEmailVersand(3L, 42L, "203.0.113.8").dokument();
 
             assertThat(gebucht.isGebucht()).isTrue();
             assertThat(gebucht.getVersandDatum()).isEqualTo(LocalDate.now());

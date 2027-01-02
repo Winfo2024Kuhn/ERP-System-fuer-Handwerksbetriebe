@@ -5,6 +5,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -74,6 +75,18 @@ public class Kunde {
 
     private Integer zahlungsziel = 8;
 
+    /** Skonto dieses Kunden; zählt nur, wenn die Einstellungen es je Kunde erlauben ({@link SkontoModus#JE_KUNDE}). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "skonto_regel", nullable = false, length = 20)
+    private KundenSkontoRegel skontoRegel = KundenSkontoRegel.STANDARD;
+
+    /** Nur bei {@link KundenSkontoRegel#EIGENES}, sonst {@code null}. */
+    @Column(name = "skonto_prozent", precision = 5, scale = 2)
+    private BigDecimal skontoProzent;
+
+    @Column(name = "skonto_tage")
+    private Integer skontoTage;
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "kunden_emails", joinColumns = @JoinColumn(name = "kunden_id"))
     // Nicht eindeutig: Dieselbe Adresse darf bei mehreren Kunden stehen, z. B. eine
@@ -133,4 +146,8 @@ public class Kunde {
         return anonymisiertAm != null;
     }
 
+    /** Skonto aus beiden Feldern; nie {@code null}. */
+    public Skonto skonto() {
+        return new Skonto(skontoProzent, skontoTage);
+    }
 }

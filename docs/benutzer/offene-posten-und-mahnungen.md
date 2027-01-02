@@ -6,7 +6,7 @@ Unter **Finanzen & Controlling → Offene Posten** stehen alle Rechnungen, die n
 
 Unter **Finanzen & Controlling → Offene Posten**, Reiter „Ausgangsrechnungen“, steht jede Rechnung, Abschlags-, Teil- und Schlussrechnung, sobald sie gebucht ist – also gedruckt, als PDF gespeichert oder per E-Mail verschickt (siehe [Rechnungen schreiben und stornieren](rechnungen.md)). Entwürfe stehen hier nicht. Eine stornierte Rechnung verschwindet von selbst, Stornorechnungen erscheinen nicht. Gutschriften erscheinen nicht als eigene Zeile: Sie mindern den Betrag ihrer Rechnung. Die Spalte „Betrag“ zeigt dann den Rest, darunter klein „Rechnung … · Gutschrift −…“, und die „Offene Summe“ rechnet mit dem Rest. Eine Gutschrift über die ganze Rechnung erledigt sie. Bezahlte Kundenrechnungen blendet die Seite aus; der Schalter „Bezahlte anzeigen“ holt die der letzten 12 Monate dazu.
 
-Oben stehen „Offene Summe“, „Rechnungen“, „Überfällig“ und „Mit Mahnung“. Die Tabelle zeigt „Projekt“ (Klick öffnet das Projekt), „Kunde“, „Rechnungsnr.“, „Datum“, „Versandt“, „Fällig“, „Tage“, „Betrag“, „Dokument“ und „Status“. Die neuesten Rechnungen stehen oben. Suche und Filter gibt es hier nicht.
+Oben stehen „Offene Summe“, „Rechnungen“, „Überfällig“ und „Mit Mahnung“. Die Tabelle zeigt „Projekt“ (Klick öffnet das Projekt), „Kunde“, „Rechnungsnr.“, „Datum“, „Versandt“, „Fällig“, „Tage“, „Skonto“, „Betrag“, „Dokument“ und „Status“. „Skonto“ nennt Prozent und wie lange es noch gilt („noch 4 Tage“, „nur noch heute“, „abgelaufen“). Die neuesten Rechnungen stehen oben. Suche und Filter gibt es hier nicht.
 
 ## Wann ist eine Rechnung überfällig?
 
@@ -17,19 +17,38 @@ In **Finanzen & Controlling → Offene Posten** zeigt die Spalte „Tage“, wie
 ## Kundenrechnung als bezahlt markieren
 
 1. **Finanzen & Controlling → Offene Posten**, Reiter „Ausgangsrechnungen“.
-2. In der Zeile der Rechnung in der Spalte „Status“ das Häkchen „Bezahlt“ setzen.
+2. In der Zeile der Rechnung in der Spalte „Status“ das Häkchen „Bezahlt“ setzen. Es öffnet sich „Ist das Geld da?“.
+3. Unter „Bezahlt am“ den Tag eintragen, an dem das Geld auf dem Konto war. Vorbelegt ist heute.
+4. Darunter steht „So viel muss auf dem Konto sein“. Liegt der Tag noch in der Skontofrist, ist das Skonto schon abgezogen und die Rechnung dazu steht darunter. Ist die Frist vorbei, steht der volle Betrag da.
+5. Stimmt der Betrag, „Stimmt, als bezahlt markieren“ klicken. Die Rechnung verschwindet aus der Liste.
 
-Die Rechnung verschwindet sofort aus der Liste. Es gibt keine Rückfrage.
+**Anderer Betrag:** Ist mehr oder weniger gekommen, „Anderer Betrag eingegangen“ anklicken und den Betrag eintragen. Fehlt etwas, das nicht durch Skonto gedeckt ist, steht dort „Es fehlen …“. Dann gibt es zwei Wege: „Den Rest verlange ich nicht mehr“ anhaken und als bezahlt markieren, oder „Abbrechen“ und die Rechnung offen lassen. So geht auch Skonto nach Ablauf der Frist. Mehr als der offene Betrag ist erlaubt, zum Beispiel mit Mahngebühr.
 
-Ein versehentlich gesetztes „Bezahlt“ nimmt man zurück, indem man „Bezahlte anzeigen“ einschaltet und bei der Rechnung das Häkchen „Bezahlt“ wieder entfernt. Die Rechnung steht dann wieder in den offenen Posten und kann wieder gemahnt werden; ein Projekt, das dadurch nicht mehr voll bezahlt ist, gilt wieder als offen. Stornierte Rechnungen erscheinen dort nicht und bleiben erledigt.
+Den Abzug teilt das Programm in Netto und Umsatzsteuer auf. In der [Erfolgsanalyse](erfolgsanalyse.md#kennzahlen) zählt er als „Skonto & Nachlässe“ im Monat der Zahlung.
 
-Teilzahlungen, ein Zahlungsdatum und Skonto gibt es bei Kundenrechnungen nicht – eine Rechnung ist entweder offen oder bezahlt. Einen Abgleich mit dem Bankkonto oder einen Kontoauszug-Import gibt es nicht.
+**Zahlung bearbeiten:** „Bezahlte anzeigen“ einschalten. Unter dem Betrag steht, wann und wie viel gezahlt wurde. „Bearbeiten“ unter dem Häkchen öffnet Datum und Betrag noch einmal. Änderst du nur das Datum, bleibt der gespeicherte Betrag stehen. Liegt das neue Datum nach der Skontofrist, fehlt damit ein Rest, und du musst bestätigen, dass du ihn nicht mehr verlangst. Bei Rechnungen, die vor dieser Funktion abgehakt wurden, steht „Datum unbekannt“; dort lässt sich das Datum nachtragen.
 
-Sind alle Rechnungen eines Projekts bezahlt und decken sie den Auftrag ab, zeigt das Projekt „Bezahlt“ und wird automatisch „Beendet“.
+**Gutschrift nach der Zahlung:** Buchst oder stornierst du eine Gutschrift zu einer bezahlten Rechnung und entsteht dadurch ein Nachlass, zeigt das Programm einen Hinweis mit Rechnungsnummer und Betrag. Prüf die Rechnung dann hier.
+
+Ein versehentlich gesetztes „Bezahlt“ nimmt man zurück, indem man „Bezahlte anzeigen“ einschaltet und bei der Rechnung das Häkchen „Bezahlt“ wieder entfernt. Das Programm fragt vorher nach, weil Datum und Betrag der Zahlung dabei gelöscht werden. Die Rechnung steht dann wieder in den offenen Posten und kann wieder gemahnt werden; ein Projekt, das dadurch nicht mehr voll bezahlt ist, gilt wieder als offen. Stornierte Rechnungen erscheinen dort nicht und bleiben erledigt.
+
+Teilzahlungen gibt es bei Kundenrechnungen nicht: Eine Rechnung ist entweder offen oder bezahlt. Einen Abgleich mit dem Bankkonto oder einen Kontoauszug-Import gibt es nicht.
+
+Sind alle Rechnungen eines Projekts bezahlt und decken sie samt Skonto und erlassenem Rest den Auftrag ab, zeigt das Projekt „Bezahlt“ und wird automatisch „Beendet“.
 
 ## Barzahlung über die Kasse buchen
 
-Zahlt ein Kunde bar, geht es auch über **Finanzen & Controlling → Kasse** → „Geld eingenommen“. Dort die offene Rechnung auswählen und speichern. Die Rechnung wird dann automatisch als bezahlt markiert. Wird diese Kassenbuchung später storniert, ist die Rechnung wieder offen.
+Zahlt ein Kunde bar, geht es auch über **Finanzen & Controlling → Kasse** → „Geld eingenommen“. Gerechnet wird wie beim Haken „Bezahlt“:
+
+1. Die offene Rechnung auswählen und unter „Wann?“ den Tag eintragen, an dem du das Geld bekommen hast.
+2. Unter „So viel bekommst du bar“ steht der Betrag. In der Skontofrist ist das Skonto schon abgezogen, darunter steht die Rechnung dazu.
+3. Hat der Kunde mehr oder weniger gegeben, „Anderer Betrag“ anklicken und eintragen. Fehlt etwas, das kein Skonto deckt, musst du „Den Rest verlange ich nicht mehr“ anhaken. Sonst lässt sich nicht speichern.
+4. „Speichern“. Die Rechnung ist als bezahlt markiert, mit Datum und Betrag aus der Kasse.
+
+War es nur eine Anzahlung, muss die Rechnung offen bleiben. Dann hier nicht speichern.
+
+- **Kassenbuchung stornieren:** Die Rechnung ist wieder offen. Steht dort inzwischen eine andere Zahlung, bleibt sie bezahlt, und das Programm weist dich darauf hin. Prüf sie dann in den Offenen Posten.
+- **Vor dem Monatsabschluss ändern oder verwerfen:** Die Rechnung zieht mit. Änderst du Betrag oder Datum, gilt das auch für die Zahlung. Würde dadurch Geld fehlen, das kein Skonto deckt, lehnt das Programm die Änderung ab. Verwirf die Buchung dann und trag sie unter „Geld eingenommen“ neu ein. Verwirfst du die Buchung, ist die Rechnung wieder offen.
 
 ## Wie funktionieren Mahnungen?
 

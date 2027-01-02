@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.example.kalkulationsprogramm.domain.Skonto;
 import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.service.RechnungPdfService;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.AbrechnungspositionPdfDto;
@@ -20,8 +21,11 @@ import org.example.kalkulationsprogramm.service.RechnungPdfService.KopfdatenDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.LayoutDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.RechnungDto;
 import org.example.kalkulationsprogramm.service.RechnungPdfService.RectDto;
+import org.example.kalkulationsprogramm.service.leistungsdatum.Leistungszeitraum;
 import org.example.kalkulationsprogramm.service.steuer.DokumentSteuer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Haelt den gedruckten Text des Summenblocks Zeile fuer Zeile fest: mit Umsatzsteuer genau so, wie
@@ -60,8 +64,21 @@ class RechnungSummenblockTextTest {
     private static String summenblock(String typ, String positionNetto, String rabatt,
                                       String abschlagNetto, AbschlagInfoPdfDto info,
                                       AbrechnungsverlaufPdfDto verlauf, DokumentSteuer steuer) throws Exception {
-        KopfdatenDto kopf = new KopfdatenDto("RE-2026-0042", LocalDate.of(2026, 10, 12), LocalDate.of(2026, 10, 5),
-                "Max Mustermann", "Musterweg 7\n54321 Beispielstadt", "Badsanierung", "K-1001", typ, null, null, null);
+        return summenblock(typ, positionNetto, rabatt, abschlagNetto, info, verlauf, steuer, Skonto.KEINES);
+    }
+
+    private static String mitSkonto(String typ, String positionNetto, String abschlagNetto,
+                                    AbrechnungsverlaufPdfDto verlauf) throws Exception {
+        return summenblock(typ, positionNetto, null, abschlagNetto, null, verlauf, DokumentSteuer.fuer(Steuerart.REGEL),
+                new Skonto(b("2"), 10));
+    }
+
+    private static String summenblock(String typ, String positionNetto, String rabatt, String abschlagNetto,
+                                      AbschlagInfoPdfDto info, AbrechnungsverlaufPdfDto verlauf, DokumentSteuer steuer,
+                                      Skonto skonto) throws Exception {
+        KopfdatenDto kopf = new KopfdatenDto("RE-2026-0042", LocalDate.of(2026, 10, 12),
+                Leistungszeitraum.tag(LocalDate.of(2026, 10, 5)), "Max Mustermann", "Musterweg 7\n54321 Beispielstadt",
+                "Badsanierung", "K-1001", typ, null, null, null, null, null, null, skonto, false);
         LayoutDto layout = new LayoutDto(new RectDto(40, 50, 555, 500), new RectDto(40, 50, 555, 780),
                 new RectDto(50, 750, 550, 840), new RectDto(50, 20, 550, 100), null);
         List<ContentBlockDto> inhalt = List.of(
@@ -248,5 +265,36 @@ class RechnungSummenblockTextTest {
 
     private static DokumentSteuer satz(String satz) {
         return new DokumentSteuer(Steuerart.REGEL, b(satz));
+    }
+
+    @Test
+    void skontoUnterDerGesamtsumme() throws Exception {
+        assertThat(mitSkonto("Rechnung", "1000", null, null)).isEqualTo("""
+                Nettosumme 1.000,00 €
+                Umsatzsteuer 19 % 190,00 €
+                Gesamtsumme 1.190,00 €
+                Bei Zahlung bis 22.10.2026 2 % Skonto (23,80 €): 1.166,20 €""");
+    }
+
+    @Test
+    void skontoRechnetMitDemZahlbetragDieserRechnung() throws Exception {
+        // Abschlag 3.000 € netto = 3.570 € brutto, nicht die ganze Auftragssumme
+        assertThat(mitSkonto("Abschlagsrechnung", "10000", "3000", null).lines().toList()).last()
+                .isEqualTo("Bei Zahlung bis 22.10.2026 2 % Skonto (71,40 €): 3.498,60 €");
+        // Schlussrechnung: 10.000 € − 4.000 € Abschlag = 7.140 € brutto
+        assertThat(mitSkonto("Schlussrechnung", "10000", null, verlauf(true, VORRECHNUNG)).lines().toList()).last()
+                .isEqualTo("Bei Zahlung bis 22.10.2026 2 % Skonto (142,80 €): 6.997,20 €");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "Gutschrift", "Stornorechnung", "1. Mahnung" })
+    void andereDokumenteNennenKeinSkonto(String typ) throws Exception {
+        assertThat(mitSkonto(typ, "1000", null, null)).doesNotContain("Skonto");
+    }
+
+    @Test
+    void ohneZahlbetragKeinSkonto() throws Exception {
+        assertThat(mitSkonto("Rechnung", "-100", null, null)).doesNotContain("Skonto");
+        assertThat(mitSkonto("Rechnung", "0", null, null)).doesNotContain("Skonto");
     }
 }

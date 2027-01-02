@@ -3,6 +3,8 @@ package org.example.kalkulationsprogramm.controller;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.example.kalkulationsprogramm.service.skonto.SkontoAnlass;
+import org.example.kalkulationsprogramm.service.skonto.SkontoTexte;
 import org.example.kalkulationsprogramm.domain.DokumentFreigabe;
 import org.example.kalkulationsprogramm.domain.FreigabeStatus;
 import org.example.kalkulationsprogramm.dto.Freigabe.FreigabeAkzeptierenRequest;
@@ -273,6 +275,8 @@ public class FreigabeInternalController
                 .ablaufDatum(f.getAblaufDatum())
                 .akzeptiertAm(f.getAkzeptiertAm())
                 .abgelaufen(f.istAbgelaufen())
+                .skontoHinweis(f.skonto().istVorhanden() ? SkontoTexte.platzhalter(f.skonto(), SkontoAnlass.ANGEBOT,
+                        null, null).get(SkontoTexte.SATZ) : null)
                 .pdfPfad("/api/internal/freigabe/" + f.getUuid() + "/pdf");
 
         // Positionen + Basisbeträge anreichern, damit das Frontend Alternativen als

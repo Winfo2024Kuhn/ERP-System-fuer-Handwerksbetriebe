@@ -77,9 +77,10 @@ Die Seite „Kasse“ hat die Knöpfe **„Geld ausgegeben“** und **„Geld ei
 
 Weitere Regeln aus `KassenbuchungService`:
 
+- Kein Datum in der Zukunft, in der Zeitzone des Betriebs (400, `KassenbuchSchreibschutz.assertBuchbar`). Das gilt auch beim Ändern, für Bank- und Privatbewegungen und Lohn.
 - Betrag positiv, höchstens zwei Nachkommastellen; MwSt nur 0, 7 oder 19 %. Bank-, Privat- und Ersatzbeleg-Buchungen haben immer 0 % MwSt.
 - „Von wem?“ / „An wen?“ (`gegenpartei`) höchstens 120 Zeichen.
-- Nur bei „Geld eingenommen“ lässt sich eine Kundenrechnung wählen („Zu welcher Rechnung?“); sie wird dann automatisch als bezahlt markiert.
+- Nur bei „Geld eingenommen“ lässt sich eine Kundenrechnung wählen („Zu welcher Rechnung?“); sie wird dann automatisch als bezahlt markiert. Fehlt etwas zum offenen Betrag, zählt es in der Frist als Skonto; jeder andere Rest braucht die Bestätigung, dass er nicht mehr verlangt wird (`restErlassen`), sonst wird nichts gebucht (400). Eine offene Buchung so zu ändern oder zurückzuholen, dass ein neuer oder größerer Rest entsteht, lehnt der Server ab. Details: [skonto-kundenrechnungen-api.md](skonto-kundenrechnungen-api.md), Abschnitt „Barzahlung in der Kasse“.
 - Bei „Geld ausgegeben“ lassen sich ein Projekt (`projektId`) oder eine Kostenstelle (`kostenstelleId`) gleich mitgeben, höchstens eins davon und nur bei dieser Art (sonst 400). Bleibt das Feld leer, steht die Ausgabe unter Bestellungen, „Kosten zuordnen“ ([BESTELLWESEN.md](BESTELLWESEN.md), Abschnitt 7.5).
 - Ein Ersatzbeleg („Kein Beleg vorhanden“) trägt seit V491 Kosten wie jeder andere Bon (`istUmbuchung = false`); Kontierung, MwSt 0 und DATEV-Zeile sind gleich geblieben. Ältere Ersatzbelege bleiben Umbuchungen ohne Kosten.
 - Fehlt ein Standardkonto (z. B. 1200), antwortet das Backend „Konto … fehlt – bitte in den Stammdaten anlegen“.
@@ -202,11 +203,15 @@ Vor dem Abschluss zeigt das Kassenbuch eine vorläufige Position in Klammern, da
 
 Falsch gebuchte, festgeschriebene Belege werden **storniert** (`POST /api/buchhaltung/kassenbuch/belege/{id}/storno`, Fenster „Buchung stornieren“ mit Grund): Eine Gegenbuchung im laufenden Monat hebt den Betrag auf. Das Original bleibt sichtbar und trägt im Kassenbuch die Markierung „Storniert“, die neue Zeile „Gegenbuchung“ (`stornoFuerBelegId`, `storniertDurchBelegId`, `storniertAm`, `stornoGrund`). So verlangt es § 146 Abs. 4 AO. Noch nicht geprüfte Belege lassen sich stattdessen „verwerfen“ (Status `VERWORFEN`, z. B. „Doppelt gescannt“).
 
+War der Beleg die Barzahlung einer Kundenrechnung, ist sie nach Storno oder Verwerfen wieder offen. Steht dort inzwischen eine andere Zahlung, bleibt sie bezahlt; Verlauf und Storno-Antwort (`hinweis`) sagen das. Wird ein noch offener Beleg in Tag oder Betrag korrigiert, zieht die Zahlung mit (Regeln: `ZAHLUNGSVERKEHR.md` 1.2).
+
 Steht der Beleg mit Lieferant in den Bestellungen, geht sein Dokument beim Storno samt Zuordnung der Kosten heraus, damit nur die Neubuchung zählt. Kam das Dokument auch per E-Mail, bleibt es mit seiner Zuordnung und verliert nur die Verbindung zum Beleg. Gilt es als bezahlt, bleibt es das auch; der Verlauf weist darauf hin. Beides steht im Verlauf, mit jeder entfernten Kostenstelle, jedem Projekt und dem Betrag („… samt Zuordnung der Kosten: Fuhrpark 60,00 €, Werkstatt 40,00 €.“). Ist die Rechnung genehmigt oder der Lieferschein reklamiert, wird nichts storniert (409 mit dem Hinweis, was zuerst zu tun ist). Die Gegenbuchung bekommt nie ein eigenes Dokument. Hängen die Kosten am Beleg selbst (Kassenbon), fällt die Zuordnung dort ebenso weg („… Zuordnung der Kosten entfernt: Fuhrpark 100,00 €.“).
 
 ### Dateien anhängen (`BelegAnhaenge`)
 
-Zu einem Beleg kann später eine Datei dazukommen, z. B. das Foto der unterschriebenen Lohnquittung (`POST /api/buchhaltung/belege/{id}/anhaenge`): dieselben Dateitypen und 25 MB wie beim Hochladen, höchstens 10 je Beleg. Das geht auch nach dem Monatsabschluss, denn es kommt nur etwas dazu. Jeder Anhang bekommt einen Fingerabdruck und einen Eintrag im Verlauf. Löschen gibt es nicht, und die Belegdatei selbst wird nie ersetzt. Ins Steuerberater-Paket gehen Anhänge nicht mit.
+Zu einem Beleg kann später eine Datei dazukommen, z. B. das Foto der unterschriebenen Lohnquittung (`POST /api/buchhaltung/belege/{id}/anhaenge`): dieselben Dateitypen und 25 MB wie beim Hochladen, höchstens 10 je Beleg. Das geht auch nach dem Monatsabschluss, denn es kommt nur etwas dazu. Jeder Anhang bekommt einen Fingerabdruck und einen Eintrag im Verlauf. Löschen gibt es nicht, und eine hochgeladene Belegdatei wird nie ersetzt. Ins Steuerberater-Paket gehen Anhänge nicht mit.
+
+**Vor dem Monatsabschluss korrigieren:** Ändert sich Betrag oder MwSt-Satz, rechnet der Server das Netto neu (`Belegbetraege`); ein ausdrücklich geändertes Netto oder eines mit gemischten Steuersätzen auf einem fremden Beleg bleibt. Die Kundenquittung vom Programm wird neu geschrieben, wenn sich Betrag, Satz, Datum, Verwendungszweck oder Konto ändern (`ErzeugteQuittung`); die alte Datei bleibt liegen. Ersatzbeleg und Lohnquittung bleiben, wie sie sind: Grund und Lohnmonat stehen nicht am Beleg. Dann besser verwerfen und neu buchen.
 
 ### Protokoll und Verfahrensdokumentation
 

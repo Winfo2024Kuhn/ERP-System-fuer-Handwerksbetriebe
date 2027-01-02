@@ -21,7 +21,8 @@ export function useDruckVersand(k: VersandKontext) {
     const [offen, setOffen] = useState(false);
 
     const oeffnen = async () => {
-        if (!k.dokument?.id) await k.handleSave();
+        // Scheitert das Speichern, ist der Grund schon gemeldet.
+        if (!k.dokument?.id && !(await k.handleSave())) return;
         // Nur Rechnungen drucken endgültig, alles andere mit Wasserzeichen.
         k.versandDatum.beginne(!k.istRechnung);
         setOffen(true);
@@ -40,6 +41,11 @@ export function useDruckVersand(k: VersandKontext) {
                 if (!(await k.bucheDokument())) return;
             }
 
+            // Druck ohne PDF-Ablage: Der Stand im Verlauf soll dem Gedruckten entsprechen, also vorher
+            // speichern. Lehnt der Server ab (Sperre, Konflikt, kein Recht), wird nicht gedruckt.
+            const haeltStandFest = !endgueltig && !!k.dokument?.id && !k.standAnsicht;
+            if (haeltStandFest && k.lage !== 'nichtSpeicherbar' && !(await k.sichern()).ok) return;
+
             const anfrage = await k.createPdfRequest(!endgueltig);
             if (!optionen.withBackground) {
                 anfrage.backgroundImagePage1 = null;
@@ -52,11 +58,9 @@ export function useDruckVersand(k: VersandKontext) {
             const pdf = await erzeugePdf('/api/dokument-generator/preview', anfrage);
             if (endgueltig && k.dokument?.id) {
                 await legePdfAb(k.dokument.id, pdf);
-            } else if (k.dokument?.id && !k.standAnsicht) {
-                // Druck ohne PDF-Ablage: Stand für den Verlauf festhalten. Er soll dem
-                // Gedruckten entsprechen, also offene Änderungen vorher speichern.
+            } else if (k.dokument?.id && haeltStandFest) {
                 if (k.lage === 'nichtSpeicherbar') toast.warning(STAND_FEHLT);
-                else if ((await k.sichern()).ok) await halteStandFest(k.dokument.id, toast.warning);
+                else await halteStandFest(k.dokument.id, toast.warning);
             }
             druckePdf(pdf);
             // Verlauf-Reset nur beim endgültigen Druck, der Vorschau-Druck lässt ihn stehen.

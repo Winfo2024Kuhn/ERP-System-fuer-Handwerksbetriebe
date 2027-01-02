@@ -14,6 +14,7 @@ import {
 import type { DocBlock } from './types';
 import type { AbschlussZeilen } from './abschluss/abschlussZeilen';
 import type { Leistungszeit } from './leistung/leistungszeit';
+import type { SkontoWerte } from '../../lib/skonto';
 
 /**
  * Bindet den generischen Aenderungsverlauf (`src/lib/aenderungsVerlauf.ts`) an
@@ -34,6 +35,8 @@ export interface DokumentStand {
     /** Eigene Texte bzw. ausgeblendete Zeilen im Abrechnungsstand; {} = automatisch. */
     abschlussZeilen: AbschlussZeilen;
     leistung: Leistungszeit;
+    /** `null` = kein Skonto. */
+    skonto: SkontoWerte | null;
 }
 
 /** Wohin die UI nach einem Rueckgaengig/Wiederholen scrollen bzw. welches Feld sie fokussieren soll. */
@@ -63,7 +66,11 @@ export interface DokumentVerlaufOptionen {
     leseStand: () => DokumentStand;
     schreibeStand: (werte: Partial<DokumentStand>) => void;
     gesperrt: boolean;
+    /** Nimmt beim Rückgängigmachen und Wiederholen heraus, was der Server nicht mehr annimmt. */
+    bereinigeSprung?: (werte: Partial<DokumentStand>) => Partial<DokumentStand>;
 }
+
+const UNVERAENDERT = (werte: Partial<DokumentStand>) => werte;
 
 export interface DokumentVerlauf {
     /** true = der Stand hat sich geaendert und ein Schritt wurde geschrieben. */
@@ -91,6 +98,7 @@ export function useDokumentVerlauf({
     leseStand,
     schreibeStand,
     gesperrt,
+    bereinigeSprung = UNVERAENDERT,
 }: DokumentVerlaufOptionen): DokumentVerlauf {
     const [verlaufState, setVerlaufState] = useState<Verlauf<DokumentStand, VerlaufsZiel>>(
         () => leererVerlauf<DokumentStand, VerlaufsZiel>(),
@@ -109,10 +117,12 @@ export function useDokumentVerlauf({
     const leseStandRef = useRef(leseStand);
     const schreibeStandRef = useRef(schreibeStand);
     const gesperrtRef = useRef(gesperrt);
+    const bereinigeSprungRef = useRef(bereinigeSprung);
     useEffect(() => {
         leseStandRef.current = leseStand;
         schreibeStandRef.current = schreibeStand;
         gesperrtRef.current = gesperrt;
+        bereinigeSprungRef.current = bereinigeSprung;
     });
 
     const setzeVerlauf = useCallback((neu: Verlauf<DokumentStand, VerlaufsZiel>) => {
@@ -144,7 +154,7 @@ export function useDokumentVerlauf({
         const sprung = verlaufRueckgaengig(verlaufRef.current, anzahl);
         if (!sprung) return null;
 
-        schreibeStandRef.current(sprung.werte);
+        schreibeStandRef.current(bereinigeSprungRef.current(sprung.werte));
         setzeVerlauf(sprung.verlauf);
         // Rueckgaengig liefert die Schritte neuester-zuerst: der Kopf ist genau
         // die Stelle, die gerade eben zurueckgenommen wurde -- dahin soll "Stelle
@@ -157,7 +167,7 @@ export function useDokumentVerlauf({
         const sprung = verlaufWiederholen(verlaufRef.current);
         if (!sprung) return null;
 
-        schreibeStandRef.current(sprung.werte);
+        schreibeStandRef.current(bereinigeSprungRef.current(sprung.werte));
         setzeVerlauf(sprung.verlauf);
         // Wiederholen liefert die Schritte in Ausfuehrungsreihenfolge: das Ende
         // ist die zuletzt angewendete (=juengste) Aenderung.

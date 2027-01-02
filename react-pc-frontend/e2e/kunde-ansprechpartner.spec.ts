@@ -2,6 +2,7 @@ import type { Locator, Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
 import { designPruefung } from './hilfen/design';
 import { spacelosesWort } from './hilfen/testdaten';
+import { KEIN_SKONTO } from './hilfen/skonto';
 
 /**
  * Reiter „Ansprechpartner“ in der Kundenakte: anlegen, Hauptansprechpartner
@@ -45,6 +46,7 @@ async function stubbeKunde(page: Page, start: Person[]) {
         const anfrage = route.request();
         const pfad = new URL(anfrage.url()).pathname;
         const methode = anfrage.method();
+        if (pfad === '/api/firma/skonto') return json(route, KEIN_SKONTO);
         if (pfad === '/api/auth/me') {
             return json(route, { id: 1, username: 'max.buero', displayName: 'Max Büro', active: true, roles: ['USER'], admin: false, requiresInitialSetup: false });
         }

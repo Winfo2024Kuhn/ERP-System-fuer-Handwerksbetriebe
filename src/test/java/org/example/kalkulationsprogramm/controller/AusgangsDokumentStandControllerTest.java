@@ -41,6 +41,7 @@ import org.example.kalkulationsprogramm.service.dokumentstand.DokumentStandFesth
 import org.example.kalkulationsprogramm.testsupport.SitzungsRechteImTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.example.kalkulationsprogramm.service.dokumentstand.DokumentStandWiederherstellenService;
+import org.example.kalkulationsprogramm.domain.Skonto;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -157,7 +158,7 @@ class AusgangsDokumentStandControllerTest {
     @DisplayName("Detail: Inhalt des Stands; fremder Stand 404 mit Meldung")
     void detail() throws Exception {
         StandDetailDto detail = StandDetailDto.aus(eintrag(), "Geländer", LocalDate.of(2026, 11, 3),
-                BigDecimal.ZERO, 14, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 15), null, "{\"blocks\":[]}", "<p>x</p>", true);
+                BigDecimal.ZERO, 14, new Skonto(new BigDecimal("2"), 10), LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 15), null, "{\"blocks\":[]}", "<p>x</p>", true);
         given(abfrage.detail(7L, 11L)).willReturn(detail);
         given(abfrage.detail(7L, 99L)).willThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Diesen Stand gibt es nicht."));
 

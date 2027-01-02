@@ -31,6 +31,17 @@ describe('Bargeld bewegen', () => {
         expect(gebucht()[0].inhalt).toMatchObject({ art: 'ZUR_BANK_GEBRACHT', betragBrutto: 100 });
     });
 
+    it('nimmt kein Datum in der Zukunft', async () => {
+        oeffne('ZUR_BANK_GEBRACHT');
+        const vorher = screen.getByLabelText('Wann?').textContent;
+        fireEvent.click(screen.getByLabelText('Wann?'));
+        const feld = screen.getByPlaceholderText(/TT\.MM\.JJJJ/);
+        fireEvent.change(feld, { target: { value: '31.12.2099' } });
+        fireEvent.keyDown(feld, { key: 'Enter' });
+        expect(screen.getByText(/außerhalb des erlaubten Zeitraums/)).toBeVisible();
+        expect(screen.getByLabelText('Wann?')).toHaveTextContent(vorher!);
+    });
+
     it('belegt den fehlenden Betrag vor', async () => {
         oeffne('EIGENES_GELD_EINGELEGT', 30);
         expect(screen.getByLabelText('Betrag')).toHaveValue('30');

@@ -25,13 +25,15 @@ vi.mock('../EmailComposeModal', () => ({
 
 interface Lage {
     speichernFehler?: boolean;
+    /** Status, mit dem das Speichern eines bestehenden Dokuments abgelehnt wird. */
+    putFehler?: number;
     /** Der Server lehnt das PDF mit diesem Satz ab. */
     pdfFehler?: string;
     /** Hält das endgültige PDF zurück, bis der Test es freigibt. */
     pdfWartet?: Promise<void>;
 }
 
-function mockFetch(abweichung: Record<string, unknown>, { speichernFehler, pdfFehler, pdfWartet }: Lage) {
+function mockFetch(abweichung: Record<string, unknown>, { speichernFehler, putFehler, pdfFehler, pdfWartet }: Lage) {
     let stand: Record<string, unknown> = {
         id: 1, typ: 'ANGEBOT', dokumentNummer: 'AG-2026-0001', datum: heuteIso(), betreff: 'Geländer', betragNetto: 1000,
         htmlInhalt: '', positionenJson: JSON.stringify({ blocks: [], globalRabatt: 0 }),
@@ -41,6 +43,7 @@ function mockFetch(abweichung: Record<string, unknown>, { speichernFehler, pdfFe
     const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }));
     return vi.fn((url: string, init?: RequestInit) => {
         if (url === '/api/ausgangs-dokumente' && init?.method === 'POST' && speichernFehler) return json('Speichern geht nicht.', 500);
+        if (url === '/api/ausgangs-dokumente/1' && init?.method === 'PUT' && putFehler) return json({ message: 'Das geht gerade nicht.' }, putFehler);
         if ((url === '/api/ausgangs-dokumente' && init?.method === 'POST') || (url === '/api/ausgangs-dokumente/1' && init?.method === 'PUT')) {
             stand = { ...stand, ...JSON.parse(init.body as string) };
             return json(stand);
@@ -273,4 +276,25 @@ it.each(['RECHNUNG', 'GUTSCHRIFT', 'STORNO'])('%s: beide Formate zur Wahl', asyn
     const fenster = await screen.findByRole('dialog', { name: 'PDF exportieren' });
     expect(within(fenster).getByRole('button', { name: /Standard PDF/ })).toBeEnabled();
     expect(within(fenster).getByRole('button', { name: /ZUGFeRD PDF/ })).toBeEnabled();
+});
+
+describe('Der Server lehnt das Speichern ab', () => {
+    const RAUS = [
+        '/api/dokument-generator/pdf', '/api/dokument-generator/zugferd-pdf',
+        '/api/ausgangs-dokumente/1/buchen', '/api/ausgangs-dokumente/1/pdf-speichern', '/api/ausgangs-dokumente/1/staende/festhalten',
+    ];
+
+    it.each([
+        [403, /PDF herunterladen/], [409, /PDF herunterladen/], [403, /Per E-Mail senden/], [409, /Per E-Mail senden/],
+    ])('%i bei %s: kein PDF, nichts gebucht, kein Mailfenster', async (putFehler, eintrag) => {
+        vi.spyOn(console, 'error').mockImplementation(() => { });
+        const user = await starte({ typ: 'AUFTRAGSBESTAETIGUNG' }, { putFehler });
+        await kopfAktion(user, 'Versenden', eintrag);
+        await waitFor(() => expect(anfragen('PUT', '/api/ausgangs-dokumente/1').length).toBeGreaterThan(0));
+        expect((await screen.findAllByText(/Das geht gerade nicht\./)).length).toBeGreaterThan(0);
+        await act(async () => { await new Promise(fertig => { setTimeout(fertig, 50); }); });
+        for (const pfad of RAUS) expect(anfragen('POST', pfad)).toHaveLength(0);
+        expect(screen.queryByTestId('mailfenster')).not.toBeInTheDocument();
+        expect(geladen).toEqual([]);
+    });
 });

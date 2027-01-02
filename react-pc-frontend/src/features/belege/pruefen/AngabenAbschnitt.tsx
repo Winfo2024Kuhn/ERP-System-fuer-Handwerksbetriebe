@@ -12,7 +12,7 @@ import { validateDecimalInput } from '../../../lib/numberInput';
 import { cn } from '../../../lib/utils';
 import type { Beleg } from '../../../types';
 import { belegName } from '../belegName';
-import { bruttoVon, mitMwstSatz, type FeldFehler, type PruefFormular } from './pruefFormular';
+import { bruttoVon, mitBetraegen, mitMwstSatz, mitNetto, type FeldFehler, type PruefFormular } from './pruefFormular';
 
 interface Props {
     beleg: Beleg;
@@ -76,7 +76,7 @@ export function AngabenAbschnitt({ beleg, f, setze, fest, fehler, absage = null 
             {offen && (
                 <div className="mt-2 grid gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-2">
                     <Feld titel="Betrag" vonKi={beleg.kiBetragBrutto != null && beleg.kiBetragBrutto === brutto}>
-                        <DecimalInput aria-label="Betrag" error={fehler.betragBrutto} value={f.betragBrutto} disabled={fest} onChange={(betragBrutto) => setze({ betragBrutto })} className="font-semibold tabular-nums disabled:bg-slate-100" />
+                        <DecimalInput aria-label="Betrag" error={fehler.betragBrutto} value={f.betragBrutto} disabled={fest} onChange={(betragBrutto) => setze(mitBetraegen(beleg, f, { betragBrutto }))} className="font-semibold tabular-nums disabled:bg-slate-100" />
                     </Feld>
                     <Feld titel="Datum auf dem Beleg" vonKi={Boolean(beleg.kiBelegdatum) && beleg.kiBelegdatum === f.belegDatum}>
                         <DatePicker aria-label="Datum auf dem Beleg" error={fehler.belegDatum} value={f.belegDatum} disabled={fest} onChange={(belegDatum) => setze({ belegDatum })} />
@@ -88,11 +88,11 @@ export function AngabenAbschnitt({ beleg, f, setze, fest, fehler, absage = null 
                                     className={cn('min-h-9 whitespace-nowrap rounded-lg border px-2.5 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-60 max-lg:min-h-11',
                                         satz === s ? 'border-rose-300 bg-rose-50 font-semibold text-rose-700' : 'border-slate-200 text-slate-700 enabled:hover:border-rose-300')}>{s} %</button>
                             ))}
-                            <DecimalInput aria-label="MwSt-Satz (%)" error={fehler.mwstSatz} value={f.mwstSatz} disabled={fest} nullBehalten onChange={(mwstSatz) => setze({ mwstSatz })} className="min-w-0 disabled:bg-slate-100" />
+                            <DecimalInput aria-label="MwSt-Satz (%)" error={fehler.mwstSatz} value={f.mwstSatz} disabled={fest} nullBehalten onChange={(mwstSatz) => setze(mitBetraegen(beleg, f, { mwstSatz }))} className="min-w-0 disabled:bg-slate-100" />
                         </div>
                     </Feld>
                     <Feld titel="Netto">
-                        <DecimalInput aria-label="Netto" error={fehler.betragNetto} value={f.betragNetto} disabled={fest} onChange={(betragNetto) => setze({ betragNetto })} className="tabular-nums disabled:bg-slate-100" />
+                        <DecimalInput aria-label="Netto" error={fehler.betragNetto} value={f.betragNetto} disabled={fest} onChange={(betragNetto) => setze(mitNetto(f, betragNetto))} className="tabular-nums disabled:bg-slate-100" />
                     </Feld>
                     <Feld titel="Nummer auf dem Beleg">
                         <Input aria-label="Nummer auf dem Beleg" value={f.belegNummer} disabled={fest} onChange={(e) => setze({ belegNummer: e.target.value })} className="disabled:bg-slate-100" />

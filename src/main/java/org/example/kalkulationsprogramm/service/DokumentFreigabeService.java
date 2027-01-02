@@ -404,6 +404,9 @@ public class DokumentFreigabeService
         freigabe.setBasisNetto(dok.getBetragNetto());
         freigabe.setMwstSatz(dok.getMwstSatz());
         freigabe.setSteuerart(dok.getSteuerart());
+        freigabe.setSkontoFestgelegt(true);
+        freigabe.setSkontoProzent(dok.skonto().prozent());
+        freigabe.setSkontoTage(dok.skonto().tage());
 
         freigabe.setHashOriginal(berechneHashOriginal(freigabe));
         return repository.save(freigabe);
@@ -1109,6 +1112,13 @@ public class DokumentFreigabeService
             autoAuftragsbestaetigungVersandService.materialisiereStandardtexte(ab.getId());
         }
 
+        // Es gilt das Skonto, das der Kunde gesehen hat, auch keines, auch wenn das Angebot seitdem geändert wurde.
+        // Links von vor V495 zeigten keines.
+        if (ab != null)
+        {
+            ab.uebernimmSkonto(freigabe.skonto());
+        }
+
         // Auftragsbestätigung ist das verbindliche Folgedokument der Annahme — direkt sperren.
         if (ab != null && !ab.isDigitalAngenommen())
         {
@@ -1580,6 +1590,12 @@ public class DokumentFreigabeService
         if (f.getSteuerart() != null)
         {
             input = String.join("|", input, f.getSteuerart().name());
+        }
+        // Skonto (seit V495): nur angehängt, wenn eingefroren, aus demselben Grund; dann auch „keines“.
+        if (f.isSkontoFestgelegt())
+        {
+            input = String.join("|", input, "SKONTO", f.skonto().istVorhanden()
+                    ? f.skonto().prozent().toPlainString() + "|" + f.skonto().tage() : "KEINES");
         }
         return sha256Hex(input);
     }

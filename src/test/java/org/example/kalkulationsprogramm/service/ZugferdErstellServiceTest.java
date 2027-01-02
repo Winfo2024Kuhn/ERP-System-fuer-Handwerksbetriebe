@@ -16,6 +16,8 @@ import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdArtikelPosition;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdBelegverweis;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
 import org.example.kalkulationsprogramm.exception.FirmenstammdatenUnvollstaendigException;
+import org.example.kalkulationsprogramm.service.erechnung.ERechnungSkonto;
+import org.example.kalkulationsprogramm.service.erechnung.ERechnungZahlungsbedingungen;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -409,6 +411,26 @@ class ZugferdErstellServiceTest {
                             "<udt:DateTimeString format=\"102\">20261111</udt:DateTimeString>",
                             "<udt:DateTimeString format=\"102\">20261005</udt:DateTimeString>")
                     .doesNotContain("Please remit");
+        }
+
+        /** Die Zeile muss genau so aussehen (BR-DE-18), und der eigene Leser muss sie zurücklesen. */
+        @Test
+        void skontoStehtAlsXRechnungZeileUnterDemZahlungsziel(@TempDir Path dir) throws Exception {
+            ZugferdDaten daten = rechnungAnMaxMustermann();
+            daten.setSkontoProzent(new BigDecimal("2"));
+            daten.setSkontoTage(10);
+            mitEinerPosition(daten, "1000.00");
+
+            String[] ergebnis = erzeugeUndPruefe(dir, daten);
+
+            assertThat(xmlFehler(ergebnis[1])).isEmpty();
+            assertThat(ergebnis[0]).contains("<ram:Description>Zahlbar bis 11.11.2026.\n"
+                    + "#SKONTO#TAGE=10#PROZENT=2.00#\n</ram:Description>",
+                    "<ram:GrandTotalAmount>1190.00</ram:GrandTotalAmount>",
+                    "<ram:DuePayableAmount>1190.00</ram:DuePayableAmount>")
+                    .doesNotContain("ApplicableTradePaymentDiscountTerms");
+            assertThat(ERechnungZahlungsbedingungen.ausXml(ergebnis[0])).hasValueSatisfying(
+                    b -> assertThat(b.skonto()).isEqualTo(new ERechnungSkonto(10, new BigDecimal("2"))));
         }
 
         @Test

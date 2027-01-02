@@ -83,4 +83,18 @@ class AusgangsGeschaeftsDokumentAuditServiceTest {
         verify(auditRepository, atLeastOnce()).saveAndFlush(audit.capture());
         assertThat(audit.getValue().getAenderungsgrund()).isEqualTo("Digitale Annahme durch Kunden");
     }
+
+    @Test
+    void zahlung_haengtSichInDieKetteMitDemGrund() {
+        service.protokolliereZahlung(angebot, AusgangsGeschaeftsDokumentAuditAktion.ZAHLUNG_ERFASST, null,
+                "1.166,20 € am 11.01.2027 bezahlt, 23,80 € Skonto", null);
+
+        ArgumentCaptor<AusgangsGeschaeftsDokumentAudit> audit =
+                ArgumentCaptor.forClass(AusgangsGeschaeftsDokumentAudit.class);
+        verify(auditRepository, atLeastOnce()).saveAndFlush(audit.capture());
+        assertThat(audit.getValue().getAktion()).isEqualTo(AusgangsGeschaeftsDokumentAuditAktion.ZAHLUNG_ERFASST);
+        assertThat(audit.getValue().getAenderungsgrund()).contains("1.166,20 €", "Skonto");
+        assertThat(audit.getValue().getChainIndex()).isEqualTo(5L);
+        assertThat(audit.getValue().getEntryHash()).isNotBlank();
+    }
 }

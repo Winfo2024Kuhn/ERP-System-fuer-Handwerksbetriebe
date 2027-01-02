@@ -74,6 +74,9 @@ public class KundenDetailService {
         dto.setTelefon(kunde.getTelefon());
         dto.setMobiltelefon(kunde.getMobiltelefon());
         dto.setZahlungsziel(kunde.getZahlungsziel());
+        dto.setSkontoRegel(kunde.getSkontoRegel());
+        dto.setSkontoProzent(kunde.getSkontoProzent());
+        dto.setSkontoTage(kunde.getSkontoTage());
         dto.setKundenEmails(new ArrayList<>(Objects.requireNonNullElse(kunde.getKundenEmails(), List.of())));
         dto.setGesperrt(kunde.istGesperrt());
         dto.setGesperrtAm(kunde.getGesperrtAm());

@@ -48,8 +48,9 @@ Rechts in der Leiste: der Speicherstand („Gespeichert“ oder „Ungespeichert
 - **Textbausteine im Bauabschnitt** lassen sich wie alle anderen bearbeiten und löschen. „Aus Bauabschnitt entfernen“ holt sie wieder auf die oberste Ebene, direkt hinter den Abschnitt; eine Entweder-Oder-Variante bringt ihre ganze Gruppe mit.
 - **In Stammdaten speichern:** Weicht eine eingefügte Leistung von der gespeicherten ab, erscheint an der Karte „In Stammdaten speichern“. Auch jeder Textbaustein hat diesen Knopf in seiner Aktionsleiste oben rechts. Im Fenster wählen: „Gespeicherte Leistung überschreiben“ bzw. „Gespeicherten Textbaustein überschreiben“ ersetzt den Eintrag in den Stammdaten (die Leistung bleibt in ihrem Ordner); „Als neue Leistung speichern“ bzw. „Als neuen Textbaustein speichern“ legt einen zusätzlichen Eintrag an, bei Leistungen mit Wahl des Ordners. Die Einheit der Position geht unverändert mit (z. B. „h“ oder „Psch“); ist sie länger als 20 Zeichen, ist „Speichern“ gesperrt, bis sie in der Position gekürzt ist. Angebote und Rechnungen, die es schon gibt, bleiben unverändert, auch das offene Dokument. Standen im gespeicherten Textbaustein Platzhalter (z. B. Kundenname), die im Dokument schon durch echte Werte ersetzt sind, weist ein gelber Hinweis darauf hin; vorgeschlagen ist dann „Als neuen Textbaustein speichern“, und wer trotzdem „ändern“ wählt, wird vor dem Überschreiben noch einmal gefragt.
 - **Zahlungsziel:** unten in der Summenzeile „Zahlungsziel: … Tage = fällig …“. Erlaubt sind 1 bis 365 Tage; bei mehr als 8 Tagen fragt das Programm nach („Langes Zahlungsziel“).
+- **Skonto:** unten in der Summenzeile neben dem Zahlungsziel, siehe [Skonto auf der Rechnung](#skonto-auf-der-rechnung).
 - **Leistungsdatum:** der Tag oder Zeitraum, in dem die Arbeit ausgeführt wurde. Im Text steht es dort, wo der Platzhalter `{{LEISTUNGSDATUM}}` sitzt: Ein Klick auf „Datum wählen“ öffnet die Auswahl „Ein Tag“ oder „Von – bis“ (im Dokument steht dann z. B. „01.12.2026 bis 15.12.2026“), „Datum leeren“ nimmt den Eintrag wieder heraus. Bei Rechnungen, Gutschrift und Storno steht es auch unten in der Summenzeile und öffnet dort dieselbe Auswahl. PDF und E-Rechnung zeigen genau diesen Wert. Ist nichts eingetragen, meldet die E-Rechnung das Rechnungsdatum. Statt „Leistungsdatum: Fertigstellung am …“ im Textbaustein jedes Mal umzuschreiben, dort einmal den Platzhalter einsetzen (**Vorlagen & Stammdaten → Textvorlagen**).
-- Ist unten in der Summenzeile wenig Platz, fallen Angaben wie Kundennummer und Betreff weg. Leistungsdatum, Zahlungsziel, Netto und Brutto bleiben immer stehen. Mit Rabatt fällt auf schmalen Bildschirmen auch die MwSt weg; sie erscheint, wenn du mit der Maus auf „Brutto“ zeigst.
+- Ist unten in der Summenzeile wenig Platz, fallen Angaben wie Kundennummer und Betreff weg. Leistungsdatum, Zahlungsziel, Skonto, Netto und Brutto bleiben immer stehen. Mit Rabatt fällt auf schmalen Bildschirmen auch die MwSt weg; sie erscheint, wenn du mit der Maus auf „Brutto“ zeigst.
 - **Umsatzsteuer:** 19 %. Unten stehen „Netto:“, „MwSt 19 %:“ und „Brutto:“. Alte Belege zeigen ihren eigenen Satz, z. B. 16 %. Als Kleinunternehmer steht dort nur „Gesamt:“, siehe [Umsatzsteuer und Kleinunternehmer](#umsatzsteuer-und-kleinunternehmer), genauso bei einer [Bauleistung an einen Baubetrieb](#bauleistung-an-baubetrieb--13b).
 - **Rabatt:** Knopf „Rabatt“ (neben „Einfügen“) – für einzelne Positionen oder als Pauschalrabatt auf das ganze Dokument.
 - **Andere Rechnungsadresse:** über „Rechnungsadresse bearbeiten“.
@@ -135,13 +136,55 @@ Für jedes Angebot, jede Auftragsbestätigung und jede Rechnung hält das Progra
 **Verlauf öffnen:** im Dokument-Editor oben rechts der Knopf „Verlauf und Stände“ (Uhr mit Pfeil). Ungespeicherte Änderungen speichert das Programm vorher. Ebenso vor dem Drucken, damit der Stand dem Gedruckten entspricht. Im Projekt geht es auch über das Menü an der Dokumentkarte → „Verlauf anzeigen“. Der Verlauf hat zwei Reiter:
 
 - **„Stände“** (Standard): oben der Kasten „Seit dem letzten Export geändert“ mit dem, was noch nicht gedruckt oder verschickt ist. Darunter je Stand eine Karte, der neueste zuerst: „Stand 3“, Datum und Uhrzeit, „exportiert von …“, „bearbeitet von …“ (wer dazwischen geändert hat) und der Betrag (netto; bei einem Stand ohne Umsatzsteuer steht „ohne Umsatzsteuer (§ 19 UStG)“ darunter). Die Karte zeigt nur, was sich gegenüber dem vorigen Export geändert hat, z. B. „Pos. 3 „Geländer Edelstahl“ gelöscht“ oder „Rabatt 5 % gegeben“. Bei vielen Änderungen stehen erst fünf da, der Rest über „Alle … Änderungen anzeigen“. „aktueller Inhalt“ heißt: Das Dokument sieht gerade genau so aus. Weitere Stände kommen über „Mehr laden“.
-- **„Protokoll“**: das lückenlose Protokoll aller Aktionen für die Steuerprüfung (wie bisher).
+- **„Protokoll“**: das lückenlose Protokoll aller Aktionen für die Steuerprüfung. Auch Zahlungen stehen dort: „Zahlung eingetragen“, „Zahlung geändert“ und „Zahlung zurückgenommen“, jeweils mit Betrag und Bearbeiter.
 
 **Stand ansehen:** „Im Editor ansehen“ öffnet den Stand in einem neuen Tab, schreibgeschützt. Oben steht „Du siehst Stand 3 vom …, exportiert von …. Dieser Stand ist eingefroren.“ Drucken, PDF und E-Mail gibt es dort nicht. „Zum aktuellen Stand“ wechselt zum bearbeitbaren Dokument. „PDF“ an der Karte zeigt das PDF, das damals rausgegangen ist (wenn eines gespeichert wurde).
 
-**Stand wiederherstellen:** „Wiederherstellen“ an der Karte oder „Diesen Stand wiederherstellen“ in der Ansicht. Nach der Rückfrage wird der Inhalt des Stands wieder der aktuelle Inhalt: Positionen, Preise, Rabatt, Betreff, Leistungsdatum, Zahlungsziel und Rechnungsadresse. Das Datum des Dokuments bleibt. Gespeicherte, noch nicht exportierte Änderungen speichert das Programm vorher als eigenen Stand („Gespeichert vor dem Wiederherstellen“). Ein offener Editor desselben Dokuments lädt danach von selbst neu („Stand 3 wurde wiederhergestellt. Das Dokument ist neu geladen.“). Hatte er noch nicht gespeicherte Eingaben, gehen diese verloren, und das Programm sagt das in einer Warnung. Ein anderes Fenster, das noch den alten Inhalt speichern will, bekommt den Hinweis, dass das Dokument inzwischen auf einen älteren Stand zurückgesetzt wurde, und muss neu laden. Bearbeitet gerade jemand anderes das Dokument, lehnt das Programm das Wiederherstellen ab und sagt das.
+**Stand wiederherstellen:** „Wiederherstellen“ an der Karte oder „Diesen Stand wiederherstellen“ in der Ansicht. Nach der Rückfrage wird der Inhalt des Stands wieder der aktuelle Inhalt: Positionen, Preise, Rabatt, Betreff, Leistungsdatum, Zahlungsziel, Skonto und Rechnungsadresse. Das Datum des Dokuments bleibt. Gespeicherte, noch nicht exportierte Änderungen speichert das Programm vorher als eigenen Stand („Gespeichert vor dem Wiederherstellen“). Ein offener Editor desselben Dokuments lädt danach von selbst neu („Stand 3 wurde wiederhergestellt. Das Dokument ist neu geladen.“). Hatte er noch nicht gespeicherte Eingaben, gehen diese verloren, und das Programm sagt das in einer Warnung. Ein anderes Fenster, das noch den alten Inhalt speichern will, bekommt den Hinweis, dass das Dokument inzwischen auf einen älteren Stand zurückgesetzt wurde, und muss neu laden. Bearbeitet gerade jemand anderes das Dokument, lehnt das Programm das Wiederherstellen ab und sagt das.
 
 Gebuchte, angenommene oder stornierte Dokumente lassen sich nicht mehr ändern; dort ist „Wiederherstellen“ gesperrt, ältere Stände lassen sich nur ansehen. Alte Stände bleiben erhalten, solange das Dokument besteht, und lassen sich nicht verändern. Wird ein Entwurf gelöscht, verschwinden seine Stände mit.
+
+## Skonto auf der Rechnung
+
+Skonto gibt es ab dem Angebot, wenn ein Admin es [eingeschaltet](einstellungen.md#skonto-für-kunden-einstellen) hat: auf Angebot, Nachtragsangebot, Auftragsbestätigung und allen Rechnungen. Auf Gutschrift, Storno und Mahnung nicht.
+
+**Du musst dafür nichts schreiben.** Ein neues Angebot bekommt das Skonto, das für den Kunden gilt. Der Satz steht von selbst unter der Summe, im Editor und im PDF. Auftragsbestätigung und Rechnung übernehmen, was im Angebot steht.
+
+| Dokument | Satz unter der Summe (Beispiel) |
+| --- | --- |
+| Angebot, Nachtragsangebot, Auftragsbestätigung | „2 % Skonto bei Zahlung innerhalb von 10 Tagen nach Rechnungsdatum“ |
+| Rechnung, Teil-, Abschlags- und Schlussrechnung | „Bei Zahlung bis 12.01.2027 2 % Skonto (23,80 €): 1.166,20 €“ |
+
+So änderst du das Skonto auf einem einzelnen Dokument:
+
+1. Im Dokument-Editor unten in der Summenzeile auf den Wert hinter „Skonto:“ klicken (zum Beispiel „2 % in 10 Tagen“ oder „aus“).
+2. Den Schalter „Skonto auf diesem Angebot“ bzw. „Skonto auf dieser Rechnung“ ein- oder ausschalten und bei Bedarf Prozent und Tage ändern. Auf Rechnungen steht darunter, bis wann der Kunde welchen Betrag zahlen kann, zum Beispiel „bis 12.01.2027: 1.166,20 €“.
+3. Fenster schließen und speichern wie gewohnt. Ein falscher Wert (zum Beispiel 100 %) wird nicht übernommen, dann bleibt der alte stehen und du bekommst eine Meldung. Ausgeschaltet ist der Satz sofort weg.
+
+- Die Frist zählt ab dem Rechnungsdatum, der letzte Tag zählt mit. Ändert sich beim Verschicken das Rechnungsdatum, verschiebt sie sich mit.
+- Die E-Rechnung enthält dieselben Angaben.
+- Bei Abschlägen gilt das Skonto für den einzelnen Abschlag, bei der Schlussrechnung nur für den Rest.
+- Ist die Rechnung gebucht, lässt sich das Skonto nicht mehr ändern.
+- Steht beim Öffnen „Skonto ist in den Einstellungen ausgeschaltet.“, hat das Dokument schon Skonto, zum Beispiel aus dem Angebot. Dann lässt es sich abschalten, aber nicht ändern. Hast du es aus Versehen abgeschaltet, schalte es vor dem Speichern wieder ein, dann gilt der alte Wert. Nach dem Speichern geht das nur noch, wenn es dem Kunden zugesagt ist, mit genau den zugesagten Werten. Auch „Rückgängig“ holt es dann nicht zurück, alle anderen Änderungen schon.
+- Steht im Angebot kein Skonto, hat auch die Rechnung dazu keines. Das gilt auch für alte Angebote aus der Zeit vor dieser Funktion, egal was heute in den Einstellungen oder beim Kunden steht. Soll der Kunde trotzdem Skonto bekommen, schalte es auf der Rechnung ein. Der Wert vom Kunden oder aus den Einstellungen kommt nur in Dokumente, die nicht aus einem anderen entstehen.
+
+### Was im Angebot zugesagt ist
+
+Steht im Angebot oder in der Auftragsbestätigung Skonto, gilt es als zugesagt, auch wenn das Dokument noch nicht verschickt ist. Stornierte Dokumente zählen nicht. Beim Klick auf „Skonto:“ steht dann zum Beispiel „Zugesagt im Angebot AN-2027-001: 2 %, 10 Tage“.
+
+- **Mehr Skonto** geht ohne Rückfrage.
+- **Weniger** (aus, weniger Prozent oder weniger Tage) fragt nach: „Zusage behalten“ lässt alles, wie es zugesagt ist, „Trotzdem ändern“ nimmt deinen Wert.
+- Gibt das Dokument weniger als zugesagt, steht oben gelb „Weniger Skonto als im Angebot AN-2027-001 zugesagt“. „Zusage übernehmen“ stellt den zugesagten Wert wieder ein.
+
+### Skonto im eigenen Text
+
+Willst du den Satz selbst formulieren oder an eine andere Stelle setzen, nimm einen [Platzhalter im Textbaustein](formularwesen.md#skonto-im-textbaustein). Der Satz unter der Summe fällt dann weg, damit nichts doppelt steht. Im Editor sind diese Stellen rosa, ein Klick darauf öffnet das Skonto.
+
+Steht „Skonto“ von Hand geschrieben im Text, zeigt der Editor oben einen Hinweis. Solchen Text ändert das Programm nicht mit: Schaltest du das Skonto aus, bleibt er stehen. Lösch ihn, der Satz unter der Summe reicht.
+
+Steht „ohne Abzug“ im Text und gibt es hier Skonto, weist der Editor ebenfalls darauf hin. Mach zum Beispiel aus „zahlbar in 14 Tagen netto ohne Abzug“ ein „zahlbar in 14 Tagen“, sonst widerspricht sich das Dokument. Speichern und verschicken geht trotzdem.
+
+Was bei der Zahlung passiert, steht unter [Offene Posten](offene-posten-und-mahnungen.md#kundenrechnung-als-bezahlt-markieren).
 
 ## Rechnungsnummer
 

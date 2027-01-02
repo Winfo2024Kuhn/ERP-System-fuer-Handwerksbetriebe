@@ -3,6 +3,7 @@ import { AUSGANGS_GESCHAEFTSDOKUMENT_TYPEN, type AusgangsGeschaeftsDokument } fr
 import { notifyDokumentChanged } from '../../../lib/dokumentChannel';
 import { useToast } from '../../ui/toast';
 import type { VorDemSendenErgebnis } from '../../../features/email/compose/emailComposeTypen';
+import { zeigeServerHinweis } from '../../../lib/serverHinweis';
 import { steuerAusDokument } from '../../../lib/umsatzsteuer';
 import { apiJson, leseServerSatz } from '../../../lib/apiFehler';
 import { brauchtBuchungsWarnung } from '../helpers';
@@ -178,6 +179,7 @@ export function useMailfenster(k: VersandKontext) {
                 const res = await fetch(`/api/ausgangs-dokumente/${k.dokument.id}/email-versendet`, { method: 'POST' });
                 if (res.ok) {
                     const aktualisiert = await res.json();
+                    zeigeServerHinweis(toast, aktualisiert);
                     k.setDokument(aktualisiert);
                     notifyDokumentChanged({ projektId: k.projektId, anfrageId: k.anfrageId, dokumentId: aktualisiert.id });
                 } else {

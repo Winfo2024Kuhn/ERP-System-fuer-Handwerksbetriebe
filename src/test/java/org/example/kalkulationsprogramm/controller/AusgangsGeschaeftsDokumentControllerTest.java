@@ -13,6 +13,7 @@ import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsG
 import org.example.kalkulationsprogramm.dto.DatensatzLockDto;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
 import org.example.kalkulationsprogramm.service.DokumentFreigabeService;
+import org.example.kalkulationsprogramm.service.GebuchtesDokument;
 import org.example.kalkulationsprogramm.service.DatensatzLockService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,6 +53,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc(addFilters = false)
 @Import({ ClientIpConfig.class, AusgangsDokumentAnfrageHilfe.class })
 class AusgangsGeschaeftsDokumentControllerTest {
+
+    private static GebuchtesDokument ohneHinweis(Long id) {
+        AusgangsGeschaeftsDokument dokument = new AusgangsGeschaeftsDokument();
+        dokument.setId(id);
+        return new GebuchtesDokument(dokument, null);
+    }
 
     @Autowired
     private MockMvc mockMvc;
@@ -442,7 +449,7 @@ class AusgangsGeschaeftsDokumentControllerTest {
         void aktualisiertDokumentErfolgreich() throws Exception {
             AusgangsGeschaeftsDokument entity = new AusgangsGeschaeftsDokument();
             entity.setId(1L);
-            given(service.aktualisieren(eq(1L), any(AusgangsGeschaeftsDokumentUpdateDto.class))).willReturn(entity);
+            given(service.aktualisieren(eq(1L), any(AusgangsGeschaeftsDokumentUpdateDto.class), any(), any())).willReturn(entity);
             given(service.findById(1L)).willReturn(buildResponseDto(1L, "RE-2026-001"));
 
             AusgangsGeschaeftsDokumentUpdateDto dto = new AusgangsGeschaeftsDokumentUpdateDto();
@@ -473,7 +480,26 @@ class AusgangsGeschaeftsDokumentControllerTest {
                             .content(objectMapper.writeValueAsString(dto)))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.startsWith("Dieses Dokument wurde inzwischen")));
-            verify(service, never()).aktualisieren(anyLong(), any());
+            verify(service, never()).aktualisieren(anyLong(), any(), any(), any());
+        }
+
+        @Test
+        @DisplayName("Weniger Skonto als zugesagt: 409 mit Meldung beim Anlegen und Ändern")
+        void gebrocheneSkontoZusageGibt409MitMeldung() throws Exception {
+            String meldung = "Im Angebot AN-2027-001 sind dem Kunden 2 % Skonto bei Zahlung in 10 Tagen zugesagt.";
+            var konflikt = new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT, meldung);
+            given(service.aktualisieren(anyLong(), any(), any(), any())).willThrow(konflikt);
+            given(service.erstellen(any(AusgangsGeschaeftsDokumentErstellenDto.class), any(), any()))
+                    .willThrow(konflikt);
+
+            mockMvc.perform(put("/api/ausgangs-dokumente/1").principal(testAuth())
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"skontoAktiv\":false}"))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.message").value(meldung));
+            mockMvc.perform(post("/api/ausgangs-dokumente").principal(testAuth())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"typ\":\"RECHNUNG\",\"skontoAktiv\":false}"))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.message").value(meldung));
         }
 
         @Test
@@ -481,7 +507,7 @@ class AusgangsGeschaeftsDokumentControllerTest {
         void vormerkFehlerBrichtSpeichernNichtAb() throws Exception {
             AusgangsGeschaeftsDokument entity = new AusgangsGeschaeftsDokument();
             entity.setId(1L);
-            given(service.aktualisieren(eq(1L), any(AusgangsGeschaeftsDokumentUpdateDto.class))).willReturn(entity);
+            given(service.aktualisieren(eq(1L), any(AusgangsGeschaeftsDokumentUpdateDto.class), any(), any())).willReturn(entity);
             given(service.findById(1L)).willReturn(buildResponseDto(1L, "RE-2026-001"));
             doThrow(new org.springframework.dao.DataIntegrityViolationException("uk"))
                     .when(standService).merkeBearbeitung(1L, 42L);
@@ -511,7 +537,7 @@ class AusgangsGeschaeftsDokumentControllerTest {
         @Test
         @DisplayName("Update eines gebuchten Dokuments gibt 400 zurück")
         void updateGebuchtesDokumentGibt400() throws Exception {
-            given(service.aktualisieren(eq(1L), any(AusgangsGeschaeftsDokumentUpdateDto.class)))
+            given(service.aktualisieren(eq(1L), any(AusgangsGeschaeftsDokumentUpdateDto.class), any(), any()))
                     .willThrow(new RuntimeException("Dokument ist gebucht"));
 
             AusgangsGeschaeftsDokumentUpdateDto dto = new AusgangsGeschaeftsDokumentUpdateDto();
@@ -544,7 +570,7 @@ class AusgangsGeschaeftsDokumentControllerTest {
         void lockPruefungNutztSperrbarerTypAusgang() throws Exception {
             AusgangsGeschaeftsDokument entity = new AusgangsGeschaeftsDokument();
             entity.setId(1L);
-            given(service.aktualisieren(eq(1L), any(AusgangsGeschaeftsDokumentUpdateDto.class))).willReturn(entity);
+            given(service.aktualisieren(eq(1L), any(AusgangsGeschaeftsDokumentUpdateDto.class), any(), any())).willReturn(entity);
             given(service.findById(1L)).willReturn(buildResponseDto(1L, "RE-2026-001"));
 
             AusgangsGeschaeftsDokumentUpdateDto dto = new AusgangsGeschaeftsDokumentUpdateDto();
@@ -574,7 +600,7 @@ class AusgangsGeschaeftsDokumentControllerTest {
         @Test
         @DisplayName("Versionskonflikt beim Speichern gibt 409 mit Handwerker-Meldung zurück")
         void versionskonfliktGibt409() throws Exception {
-            given(service.aktualisieren(eq(1L), any(AusgangsGeschaeftsDokumentUpdateDto.class)))
+            given(service.aktualisieren(eq(1L), any(AusgangsGeschaeftsDokumentUpdateDto.class), any(), any()))
                     .willThrow(new org.springframework.orm.ObjectOptimisticLockingFailureException(
                             AusgangsGeschaeftsDokument.class, 1L));
 
@@ -595,7 +621,7 @@ class AusgangsGeschaeftsDokumentControllerTest {
         @Test
         @DisplayName("Gewöhnlicher Service-Fehler liefert weiterhin 400 (kein Verschlucken des catch)")
         void gewoehnlicherFehlerGibtWeiterhin400() throws Exception {
-            given(service.aktualisieren(eq(1L), any(AusgangsGeschaeftsDokumentUpdateDto.class)))
+            given(service.aktualisieren(eq(1L), any(AusgangsGeschaeftsDokumentUpdateDto.class), any(), any()))
                     .willThrow(new IllegalArgumentException("Betrag muss positiv sein"));
 
             AusgangsGeschaeftsDokumentUpdateDto dto = new AusgangsGeschaeftsDokumentUpdateDto();
@@ -646,7 +672,7 @@ class AusgangsGeschaeftsDokumentControllerTest {
         void buchenIgnoriertUserIdParameter() throws Exception {
             AusgangsGeschaeftsDokument entity = new AusgangsGeschaeftsDokument();
             entity.setId(1L);
-            given(service.buchen(eq(1L), any(), any())).willReturn(entity);
+            given(service.buchen(eq(1L), any(), any())).willReturn(new GebuchtesDokument(entity, null));
 
             mockMvc.perform(post("/api/ausgangs-dokumente/1/buchen")
                             .principal(testAuth())
@@ -657,9 +683,27 @@ class AusgangsGeschaeftsDokumentControllerTest {
         }
 
         @Test
+        @DisplayName("Ändert eine Gutschrift die Zahlung der Rechnung, steht das als hinweis in der Antwort")
+        void hinweisNachDemBuchen() throws Exception {
+            String hinweis = "Die Rechnung RE-1 ist mit 50,00 € Nachlass bezahlt. Prüf sie in den Offenen Posten.";
+            AusgangsGeschaeftsDokument entity = new AusgangsGeschaeftsDokument();
+            entity.setId(1L);
+            given(service.buchen(eq(1L), any(), any())).willReturn(new GebuchtesDokument(entity, hinweis));
+            given(service.buchenNachEmailVersand(eq(1L), any(), any()))
+                    .willReturn(new GebuchtesDokument(entity, hinweis));
+            given(service.findById(1L)).willAnswer(i -> new AusgangsGeschaeftsDokumentResponseDto());
+
+            for (String weg : List.of("buchen", "email-versendet")) {
+                mockMvc.perform(post("/api/ausgangs-dokumente/1/" + weg).principal(testAuth()))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.hinweis").value(hinweis));
+            }
+        }
+
+        @Test
         @DisplayName("E-Mail-Versand: userId-Parameter wird ignoriert")
         void emailVersendetIgnoriertUserIdParameter() throws Exception {
-            given(service.buchenNachEmailVersand(eq(1L), any(), any())).willReturn(new AusgangsGeschaeftsDokument());
+            given(service.buchenNachEmailVersand(eq(1L), any(), any())).willReturn(ohneHinweis(1L));
 
             mockMvc.perform(post("/api/ausgangs-dokumente/1/email-versendet")
                             .principal(testAuth())
@@ -689,7 +733,7 @@ class AusgangsGeschaeftsDokumentControllerTest {
             given(service.findById(1L)).willReturn(buildResponseDto(1L, "RE-2026-001"));
             AusgangsGeschaeftsDokument entity = new AusgangsGeschaeftsDokument();
             entity.setId(1L);
-            given(service.buchen(eq(1L), any(), any())).willReturn(entity);
+            given(service.buchen(eq(1L), any(), any())).willReturn(new GebuchtesDokument(entity, null));
 
             mockMvc.perform(post("/api/ausgangs-dokumente/1/buchen").param("userId", FREMDE_ID))
                     .andExpect(status().isOk());
@@ -707,7 +751,7 @@ class AusgangsGeschaeftsDokumentControllerTest {
         void xForwardedForVomEigenenProxyZaehlt() throws Exception {
             AusgangsGeschaeftsDokument entity = new AusgangsGeschaeftsDokument();
             entity.setId(1L);
-            given(service.buchen(eq(1L), any(), any())).willReturn(entity);
+            given(service.buchen(eq(1L), any(), any())).willReturn(new GebuchtesDokument(entity, null));
 
             mockMvc.perform(post("/api/ausgangs-dokumente/1/buchen")
                             .principal(testAuth())
@@ -769,7 +813,7 @@ class AusgangsGeschaeftsDokumentControllerTest {
         void buchtDokumentErfolgreich() throws Exception {
             AusgangsGeschaeftsDokument entity = new AusgangsGeschaeftsDokument();
             entity.setId(1L);
-            given(service.buchen(eq(1L), any(), any())).willReturn(entity);
+            given(service.buchen(eq(1L), any(), any())).willReturn(new GebuchtesDokument(entity, null));
             given(service.findById(1L)).willReturn(buildResponseDto(1L, "RE-2026-001"));
 
             mockMvc.perform(post("/api/ausgangs-dokumente/1/buchen"))
@@ -808,7 +852,7 @@ class AusgangsGeschaeftsDokumentControllerTest {
         @Test
         @DisplayName("Bucht nach E-Mail-Versand erfolgreich")
         void buchtNachEmailVersandErfolgreich() throws Exception {
-            given(service.buchenNachEmailVersand(eq(1L), any(), any())).willReturn(new AusgangsGeschaeftsDokument());
+            given(service.buchenNachEmailVersand(eq(1L), any(), any())).willReturn(ohneHinweis(1L));
             given(service.findById(1L)).willReturn(buildResponseDto(1L, "RE-2026-001"));
 
             mockMvc.perform(post("/api/ausgangs-dokumente/1/email-versendet"))

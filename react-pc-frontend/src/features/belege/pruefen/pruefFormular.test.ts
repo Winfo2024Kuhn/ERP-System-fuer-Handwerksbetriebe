@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { beleg } from '../belegTestdaten';
-import { feldFehler, hindernis, pruefAnfrage, pruefFormular, mitLieferant, mitMwstSatz } from './pruefFormular';
+import { feldFehler, hindernis, pruefAnfrage, pruefFormular, mitBetraegen, mitLieferant, mitMwstSatz, mitNetto } from './pruefFormular';
 
 const bon = beleg({
     id: 3, dokumentTyp: 'BELEG', belegKategorie: 'KASSE_AUSGABE', zahlungsart: 'Bar', betragBrutto: 23.8, betragNetto: 20, mwstSatz: 19,
@@ -246,5 +246,36 @@ describe('mitMwstSatz', () => {
     });
     it('ohne gültigen Betrag ändert sich nur der Satz', () => {
         expect(mitMwstSatz({ ...pruefFormular(bon), betragBrutto: '', betragNetto: '20' }, 7)).toMatchObject({ mwstSatz: '7', betragNetto: '20' });
+    });
+});
+
+describe('mitBetraegen: das Netto rechnet mit wie auf dem Server', () => {
+    const start = pruefFormular(bon);
+    const netto = (b: typeof bon, teile: Parameters<typeof mitBetraegen>[2][], f = pruefFormular(b)) =>
+        teile.reduce((alt, teil) => mitBetraegen(b, alt, teil), f).betragNetto;
+
+    it('folgt Betrag und getipptem Satz und kehrt mit dem alten Betrag zurück', () => {
+        expect(netto(bon, [{ betragBrutto: '238' }])).toBe('200');
+        expect(netto(bon, [{ betragBrutto: '107' }, { mwstSatz: '7' }])).toBe('100');
+        expect(netto(bon, [{ betragBrutto: '238' }, { betragBrutto: '23,8' }])).toBe('20');
+        expect(netto(bon, [{ betragBrutto: '-119' }])).toBe('-100');
+    });
+    it('bleibt bei einem unfertigen Betrag stehen', () => {
+        expect(netto(bon, [{ betragBrutto: '238' }, { betragBrutto: '238,' }])).toBe('200');
+        expect(netto(bon, [{ betragBrutto: '' }])).toBe('20');
+    });
+    it('ein von Hand geändertes Netto bleibt, auch über kleine Zwischenstände beim Tippen', () => {
+        const vonHand = mitNetto(start, '90');
+        expect(netto(bon, [{ betragBrutto: '1' }, { betragBrutto: '120' }], vonHand)).toBe('90');
+        expect(netto(bon, [{ betragBrutto: '50' }], vonHand)).toBe('42,02');
+    });
+    it('gemischte Steuer bleibt nur auf hochgeladenen Belegen', () => {
+        const gemischt = { ...bon, betragBrutto: 100, betragNetto: 88, quelle: 'SCAN' as const };
+        expect(netto(gemischt, [{ betragBrutto: '120' }])).toBe('88');
+        expect(netto({ ...gemischt, quelle: 'QUITTUNG' }, [{ betragBrutto: '119' }])).toBe('100');
+        expect(netto({ ...gemischt, betragNetto: 84.02 }, [{ betragBrutto: '119' }])).toBe('100');
+    });
+    it('ein Satz-Knopf gibt das Netto wieder frei', () => {
+        expect(netto(bon, [{ betragBrutto: '107' }], mitMwstSatz(mitNetto(start, '19'), 7))).toBe('100');
     });
 });

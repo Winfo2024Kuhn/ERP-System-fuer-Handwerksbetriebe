@@ -4,6 +4,7 @@ import { zahlungsartLabel } from '../../lib/zahlungsart';
 import { ERechnungHinweis } from '../lieferanten/dokumente/ERechnungHinweis';
 import { BittePruefenSchild, PruefGruende } from './BittePruefen';
 import { BankWegHinweis } from './BankWegHinweis';
+import { SkontoZelle } from './SkontoZelle';
 import { ZeilenSchild } from './ZeilenSchild';
 import { GezahltAnzeige } from './bezahlt/GezahltAnzeige';
 import { ZurueckgestelltGrund, ZurueckgestelltSchild } from './zurueckgestellt/Zurueckgestellt';
@@ -106,7 +107,13 @@ export function EingangsrechnungZeile({
             </td>
             {/* Skonto */}
             <td className="px-4 py-3 text-center text-sm whitespace-nowrap">
-                <SkontoZelle item={item} />
+                <SkontoZelle
+                    prozent={item.skontoTage == null ? null : item.skontoProzent}
+                    verbleibendeTage={item.skontoVerbleibendeTage}
+                    abgelaufen={item.skontoAbgelaufen}
+                    bezahlt={item.bezahlt}
+                    genutzt={item.mitSkonto}
+                />
             </td>
             {/* Netto */}
             <td className="px-4 py-3 text-right text-sm text-slate-600 whitespace-nowrap">
@@ -191,36 +198,5 @@ export function EingangsrechnungZeile({
                 </label>
             </td>
         </tr>
-    );
-}
-
-/** Skonto-Prozent mit verbleibenden Tagen, „abgelaufen“ oder „✓ genutzt“. */
-function SkontoZelle({ item }: { item: Eingangsrechnung }) {
-    if (item.skontoProzent == null || item.skontoTage == null) {
-        return <span className="text-slate-400">–</span>;
-    }
-    return (
-        <div className="flex flex-col items-center gap-1">
-            <span className="text-slate-700 font-medium">{item.skontoProzent}%</span>
-            {!item.bezahlt && (
-                item.skontoAbgelaufen ? (
-                    <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">
-                        abgelaufen
-                    </span>
-                ) : item.skontoVerbleibendeTage != null ? (
-                    <span className={cn('inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium',
-                        item.skontoVerbleibendeTage <= 2 ? 'bg-red-100 text-red-700'
-                            : item.skontoVerbleibendeTage <= 5 ? 'bg-amber-100 text-amber-700'
-                                : 'bg-green-100 text-green-700')}>
-                        noch {item.skontoVerbleibendeTage} {item.skontoVerbleibendeTage === 1 ? 'Tag' : 'Tage'}
-                    </span>
-                ) : null
-            )}
-            {item.bezahlt && item.mitSkonto && (
-                <span className="inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">
-                    ✓ genutzt
-                </span>
-            )}
-        </div>
     );
 }

@@ -10,6 +10,7 @@ import org.example.kalkulationsprogramm.domain.Anrede;
 import org.example.kalkulationsprogramm.dto.FirmeninformationDto;
 import org.example.kalkulationsprogramm.service.DokumentFreigabeService;
 import org.example.kalkulationsprogramm.service.EmailTextTemplateService;
+import org.example.kalkulationsprogramm.service.skonto.SkontoMailtexte;
 import org.example.kalkulationsprogramm.service.FirmeninformationService;
 import org.example.kalkulationsprogramm.util.Briefanrede;
 import org.springframework.http.ResponseEntity;
@@ -33,6 +34,7 @@ public class EmailTemplateController {
     private final EmailTextTemplateService emailTextTemplateService;
     private final DokumentFreigabeService dokumentFreigabeService;
     private final FirmeninformationService firmeninformationService;
+    private final SkontoMailtexte skontoMailtexte;
 
     @PostMapping
     public ResponseEntity<EmailTemplateResponse> generateTemplate(@RequestBody EmailTemplateRequest request) {
@@ -94,6 +96,8 @@ public class EmailTemplateController {
         ctx.put("BETRAG", nullToEmpty(req.getBetrag(), ""));
         ctx.put("RECHNUNGSDATUM", formatDate(req.getRechnungsdatum()));
         ctx.put("FAELLIGKEITSDATUM", formatDate(req.getFaelligkeitsdatum()));
+        ctx.putAll(skontoMailtexte.fuer(dokumentTyp, req.getDokumentId(), req.getDokumentnummer(),
+                parseDate(req.getRechnungsdatum(), null)));
         ctx.put("REVIEW_LINK", buildReviewLink());
 
         return emailTextTemplateService.render(dokumentTyp, ctx);

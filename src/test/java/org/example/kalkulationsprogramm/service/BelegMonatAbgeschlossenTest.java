@@ -33,7 +33,7 @@ class BelegMonatAbgeschlossenTest extends BelegKettenTestBasis {
                 throw new KassenbuchGesperrtException("Der Monat dieses Datums ist bereits abgeschlossen.");
             }
             return null;
-        }).when(schreibschutz).assertMonatOffen(any());
+        }).when(schreibschutz).assertBuchbar(any());
     }
 
     @Test

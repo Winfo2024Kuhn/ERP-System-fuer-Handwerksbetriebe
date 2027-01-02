@@ -36,7 +36,6 @@ import org.example.kalkulationsprogramm.exception.UngueltigeEingabeException;
 import org.example.kalkulationsprogramm.mapper.BelegMapper;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
 import org.example.kalkulationsprogramm.repository.EhegattengehaltZahlungRepository;
-import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
 import org.example.kalkulationsprogramm.service.BelegAuditService;
 import org.example.kalkulationsprogramm.service.BelegPdfService;
 import org.example.kalkulationsprogramm.service.KasseSaldoService;
@@ -45,6 +44,7 @@ import org.example.kalkulationsprogramm.service.KassenbuchSchreibschutz;
 import org.example.kalkulationsprogramm.service.KassenbuchungService;
 import org.example.kalkulationsprogramm.service.beleg.BarausgabeKosten;
 import org.example.kalkulationsprogramm.service.lohn.MitarbeiterMonatslohn;
+import org.example.kalkulationsprogramm.service.kundenzahlung.KundenzahlungService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -95,7 +95,7 @@ class EhegattengehaltAuszahlungTest {
     @MockitoBean private BelegPdfService belegPdfService;
     @MockitoBean private BelegMapper mapper;
     @MockitoBean private BarausgabeKosten barausgabeKosten;
-    @MockitoBean private AusgangsGeschaeftsDokumentService ausgangsrechnungen;
+    @MockitoBean private KundenzahlungService kundenzahlungen;
 
     private KasseEinstellung einstellung;
     private Sachkonto lohnkonto;

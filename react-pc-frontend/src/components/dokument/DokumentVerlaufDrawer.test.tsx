@@ -190,6 +190,20 @@ describe('DokumentVerlaufDrawer', () => {
         expect(auditAufrufe()).toBe(0);
     });
 
+    it('nennt Zahlungen beim Namen, ohne sie als Begründung zu beschriften', async () => {
+        stubApi([
+            eintrag({ id: 3, aktion: 'ZAHLUNG_ERFASST', aenderungsgrund: 'Bezahlt am 11.01.2027: 1.166,20 €' }),
+            eintrag({ id: 4, aktion: 'ZAHLUNG_GEAENDERT' }),
+            eintrag({ id: 5, aktion: 'ZAHLUNG_ZURUECK' }),
+        ], { status: 404 });
+        await zeige();
+        expect(await screen.findByText('Zahlung eingetragen')).toBeInTheDocument();
+        expect(screen.getByText('Zahlung geändert')).toBeInTheDocument();
+        expect(screen.getByText('Zahlung zurückgenommen')).toBeInTheDocument();
+        expect(screen.getByText('Bezahlt am 11.01.2027: 1.166,20 €')).toBeInTheDocument();
+        expect(screen.queryByText(/Begründung/)).not.toBeInTheDocument();
+    });
+
     it('zeigt den Nachweis nur am neuesten „Digital angenommen“-Eintrag', async () => {
         const aelter = { ...ANNAHME, id: 1, geaendertAm: '2026-10-01T09:30:00' };
         stubApi([aelter, ANNAHME], { status: 200, body: AUDIT });

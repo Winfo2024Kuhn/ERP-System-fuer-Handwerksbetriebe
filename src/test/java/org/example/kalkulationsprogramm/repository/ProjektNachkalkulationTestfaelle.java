@@ -9,15 +9,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.assertj.core.api.recursive.comparison.RecursiveComparisonConfiguration;
 import org.example.kalkulationsprogramm.domain.Artikel;
 import org.example.kalkulationsprogramm.domain.ArtikelInProjekt;
+import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
+import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentProjektAnteil;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
+import org.example.kalkulationsprogramm.domain.Mahnstufe;
 import org.example.kalkulationsprogramm.domain.Materialkosten;
 import org.example.kalkulationsprogramm.domain.Projekt;
+import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Verrechnungseinheit;
 import org.example.kalkulationsprogramm.service.nachkalkulation.ProjektErgebnis;
 import org.example.kalkulationsprogramm.service.nachkalkulation.ProjektNachkalkulationService;
@@ -31,7 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 import jakarta.persistence.EntityManager;
 
 /**
- * Nachkalkulation mit echten Abfragen: Lagerware und Lieferantenanteile vieler Projekte. Dieselben Fälle
+ * Nachkalkulation mit echten Abfragen: Lagerware, Lieferantenanteile und Kundenabzüge vieler Projekte. Dieselben Fälle
  * laufen auf H2 ({@link ProjektNachkalkulationRepositoryTest}) und gegen echtes PostgreSQL
  * ({@link DatenbankKompatibilitaetNachkalkulationTest}). Fragt nur selbst angelegte IDs ab, nur Dummy-Daten.
  */
@@ -41,7 +46,12 @@ abstract class ProjektNachkalkulationTestfaelle {
     @Autowired ProjektNachkalkulationService service;
     @Autowired LieferantDokumentProjektAnteilRepository anteile;
     @Autowired ArtikelInProjektRepository artikel;
+    @Autowired KundenabzugRepository abzuege;
+    @Autowired ProjektDokumentRepository dokumente;
     @Autowired EntityManager em;
+
+    private static final RecursiveComparisonConfiguration CENTGENAU = RecursiveComparisonConfiguration.builder()
+            .withComparatorForType(BigDecimal::compareTo, BigDecimal.class).build();
 
     private final String kennung = UUID.randomUUID().toString().substring(0, 8);
     private Lieferanten lieferant;
@@ -78,7 +88,7 @@ abstract class ProjektNachkalkulationTestfaelle {
 
         // 100 von Hand + 4 × 2,50 Lager + 50 % von 200 netto; der bestellte Artikel zählt nicht
         assertThat(ergebnisse.get(eins.getId())).isEqualTo(new ProjektErgebnis(new BigDecimal("1000.00"),
-                new BigDecimal("0.00"), new BigDecimal("210.00"), new BigDecimal("790.00")));
+                new BigDecimal("0.00"), new BigDecimal("210.00"), new BigDecimal("0.00"), new BigDecimal("790.00")));
         assertThat(ergebnisse.get(zwei.getId()).material()).isEqualByComparingTo("130.00");
         assertThat(service.fuerProjekt(eins.getId())).contains(ergebnisse.get(eins.getId()));
     }
@@ -119,6 +129,73 @@ abstract class ProjektNachkalkulationTestfaelle {
                     assertThat(a.getId()).isEqualTo(lager.getId());
                     assertThat(Hibernate.isInitialized(a.getArtikel())).isTrue();
                 });
+    }
+
+    @Test
+    @DisplayName("Skonto und Nachlass: nur bezahlte, nicht stornierte Rechnungen, nach Projekt und Monat der Zahlung")
+    void kundenabzuege() {
+        // Weit in der Zukunft, damit eine gefüllte Testdatenbank nichts beisteuert
+        LocalDate maerz = LocalDate.of(2199, 3, 31);
+        posten(eins, "1", maerz, "20.00", true, null);
+        posten(eins, "2", maerz.plusDays(1), "5.00", true, null);
+        posten(zwei, "3", maerz, "7.00", true, null);
+        posten(eins, "4", maerz, null, true, null);
+        posten(eins, "5", maerz, "100.00", false, null);
+        posten(eins, "6", maerz, "100.00", true, Mahnstufe.ERSTE_MAHNUNG);
+        String storniert = posten(eins, "7", maerz, "100.00", true, null).getDokumentid();
+        AusgangsGeschaeftsDokument dokument = new AusgangsGeschaeftsDokument();
+        dokument.setDokumentNummer(storniert);
+        dokument.setTyp(AusgangsGeschaeftsDokumentTyp.RECHNUNG);
+        dokument.setDatum(maerz);
+        dokument.setStorniert(true);
+        em.persist(dokument);
+        em.flush();
+        em.clear();
+
+        assertThat(abzuege.summeJeProjekt(List.of(eins.getId(), zwei.getId())))
+                .usingRecursiveFieldByFieldElementComparator(CENTGENAU)
+                .containsExactlyInAnyOrder(new KundenabzugJeProjekt(eins.getId(), new BigDecimal("25")),
+                        new KundenabzugJeProjekt(zwei.getId(), new BigDecimal("7")));
+        assertThat(abzuege.summeJeMonat(LocalDate.of(2199, 1, 1), LocalDate.of(2199, 12, 31)))
+                .usingRecursiveFieldByFieldElementComparator(CENTGENAU)
+                .containsExactlyInAnyOrder(new KundenabzugJeMonat(3, new BigDecimal("27")),
+                        new KundenabzugJeMonat(4, new BigDecimal("5")));
+        assertThat(service.fuerProjekt(eins.getId())).hasValueSatisfying(ergebnis -> {
+            assertThat(ergebnis.kundenabzuege()).isEqualByComparingTo("25");
+            assertThat(ergebnis.ergebnis()).isEqualByComparingTo("975");
+        });
+    }
+
+    @Test
+    @DisplayName("Eine mit Skonto bezahlte Rechnung zählt für „Projekt bezahlt“ mit ihrem vollen Betrag")
+    void mitAbzugBezahltZaehltVoll() {
+        ProjektGeschaeftsdokument rechnung = posten(eins, "1", LocalDate.of(2026, 12, 20), "20.00", true, null);
+        rechnung.setGezahltBrutto(new BigDecimal("1166.20"));
+        rechnung.setAbzugBrutto(new BigDecimal("23.80"));
+        em.flush();
+        em.clear();
+
+        // Der ProjektpreisService vergleicht genau diese Summe mit dem Auftragspreis
+        assertThat(dokumente.sumBezahlteRechnungenByProjektId(eins.getId())).isEqualByComparingTo("1190.00");
+        assertThat(dokumente.existsOffenePostenByProjektId(eins.getId())).isFalse();
+    }
+
+    private ProjektGeschaeftsdokument posten(Projekt projekt, String nummer, LocalDate bezahltAm, String abzugNetto,
+            boolean bezahlt, Mahnstufe mahnstufe) {
+        ProjektGeschaeftsdokument posten = new ProjektGeschaeftsdokument();
+        posten.setProjekt(projekt);
+        posten.setDokumentid("RE-" + kennung + "-" + nummer);
+        posten.setGeschaeftsdokumentart("Rechnung");
+        posten.setRechnungsdatum(bezahltAm);
+        posten.setOriginalDateiname("rechnung.pdf");
+        posten.setGespeicherterDateiname(kennung + "-" + nummer + ".pdf");
+        posten.setBruttoBetrag(new BigDecimal("1190.00"));
+        posten.setBezahlt(bezahlt);
+        posten.setBezahltAm(bezahltAm);
+        posten.setMahnstufe(mahnstufe);
+        posten.setAbzugNetto(abzugNetto == null ? null : new BigDecimal(abzugNetto));
+        em.persist(posten);
+        return posten;
     }
 
     private Projekt projekt(String nummer, String brutto) {

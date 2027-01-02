@@ -58,6 +58,7 @@ class KassenbuchFestschreibungTest {
     @Mock private BelegPositionRepository belegPositionRepository;
     @Mock private KasseSaldoService kasseSaldoService;
     @Mock private BelegAuditService auditService;
+    @Mock private org.example.kalkulationsprogramm.service.kundenzahlung.KundenzahlungService kundenzahlungen;
     @Mock private KassenbuchSchreibschutz schreibschutz;
 
     private BelegBearbeitung bearbeitung;
@@ -70,7 +71,8 @@ class KassenbuchFestschreibungTest {
         BelegMapper mapper = BelegTestBau.mapper(lieferantDokumentRepository, sachkontoRepository,
                 belegPositionRepository, new BelegVorschlagService(belegRepository, sachkontoRepository));
         bearbeitung = new BelegBearbeitung(belegRepository, lieferantenRepository, sachkontoRepository,
-                belegSplitService, kasseSaldoService, auditService, schreibschutz, kette, null, null, mapper);
+                belegSplitService, kasseSaldoService, auditService, schreibschutz, kette, null,
+                new Rechnungszahlung(kundenzahlungen), org.mockito.Mockito.mock(ErzeugteQuittung.class), null, mapper);
         umbuchung = new BelegUmbuchung(belegRepository, sachkontoRepository, kasseSaldoService, auditService, schreibschutz);
 
         maxMustermann = new Mitarbeiter();
@@ -292,7 +294,7 @@ class KassenbuchFestschreibungTest {
     void umbuchungInAbgeschlossenenMonat() {
         org.mockito.Mockito.doThrow(new KassenbuchGesperrtException(
                         "Der Monat dieses Datums ist bereits abgeschlossen."))
-                .when(schreibschutz).assertMonatOffen(LocalDate.of(2026, 1, 15));
+                .when(schreibschutz).assertBuchbar(LocalDate.of(2026, 1, 15));
 
         BelegDto.UmbuchungCreateRequest req = new BelegDto.UmbuchungCreateRequest();
         req.setBelegKategorie("PRIVATENTNAHME");

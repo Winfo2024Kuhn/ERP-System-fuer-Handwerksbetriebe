@@ -17,7 +17,13 @@ import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsG
 import org.example.kalkulationsprogramm.service.AuditChainVerifier;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentAuditService;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
+import org.example.kalkulationsprogramm.service.kundenzahlung.Gutschriftverrechnung;
+import org.example.kalkulationsprogramm.service.kundenzahlung.Nettoanteile;
+import org.example.kalkulationsprogramm.service.kundenzahlung.Postenstatus;
+import org.example.kalkulationsprogramm.service.kundenzahlung.Zahlungsprotokoll;
 import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
+import org.example.kalkulationsprogramm.service.skonto.SkontoVorgaben;
+import org.example.kalkulationsprogramm.service.skonto.SkontoZusagen;
 import org.example.kalkulationsprogramm.service.steuer.SteuerartErmittlung;
 import org.example.kalkulationsprogramm.util.Rechnungsnummern;
 import org.junit.jupiter.api.DisplayName;
@@ -42,6 +48,8 @@ import org.springframework.transaction.annotation.Transactional;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({ FlywayStartSetupConfig.class, AusgangsGeschaeftsDokumentAuditService.class, AuditChainVerifier.class,
         AusgangsGeschaeftsDokumentService.class, ProjektpreisService.class, SteuerartErmittlung.class,
+        SkontoVorgaben.class, SkontoZusagen.class, Gutschriftverrechnung.class, Postenstatus.class, Nettoanteile.class,
+        Zahlungsprotokoll.class,
         NummernAufPostgres.Nummern.class })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @EnabledIfSystemProperty(named = "kompat.db.url", matches = "jdbc:postgresql:.*")

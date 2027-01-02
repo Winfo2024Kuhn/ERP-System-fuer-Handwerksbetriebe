@@ -20,7 +20,6 @@ import org.example.kalkulationsprogramm.service.BelegSplitService;
 import org.example.kalkulationsprogramm.service.KasseSaldoService;
 import org.example.kalkulationsprogramm.service.KassenbuchGesperrtException;
 import org.example.kalkulationsprogramm.service.KassenbuchSchreibschutz;
-import org.example.kalkulationsprogramm.util.MwstSatz;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,7 +37,8 @@ import java.util.Set;
  * speichern und Fehlscans verwerfen. Festgeschriebene Belege ändern nur ihre Kontierung
  * ({@link FestgeschriebenerBeleg}), Bargeld kommt nie in einen abgeschlossenen Monat, und die Kasse fällt
  * nie unter den Mindestbestand. Jede echte Änderung steht im Beleg-Verlauf. Das Lieferanten-Dokument in der
- * Bestellkette zieht {@link BelegKette} in derselben Transaktion nach.
+ * Bestellkette zieht {@link BelegKette} in derselben Transaktion nach, die Zahlung an der Kundenrechnung
+ * {@link Rechnungszahlung}, das PDF der Kundenquittung {@link ErzeugteQuittung}.
  */
 @Service
 @RequiredArgsConstructor
@@ -59,6 +59,8 @@ public class BelegBearbeitung {
     private final KassenbuchSchreibschutz schreibschutz;
     private final BelegKette kette;
     private final BarausgabeKosten kosten;
+    private final Rechnungszahlung rechnungszahlung;
+    private final ErzeugteQuittung quittung;
     private final BelegAbfrage abfrage;
     private final BelegMapper mapper;
 
@@ -73,7 +75,7 @@ public class BelegBearbeitung {
      * ist, sagt {@code uebernahme} in der Antwort, wo der Beleg jetzt steht, {@code platz}.
      *
      * @return der geänderte Beleg oder {@code null}, wenn es ihn nicht gibt
-     * @throws IllegalArgumentException    ungültiger Zahlungsstatus, unbekannte Art, unbekannter Lieferant, Konto oder
+     * @throws IllegalArgumentException    Bargeld mit Datum in der Zukunft, ungültiger Zahlungsstatus, unbekannte Art, unbekannter Lieferant, Konto oder
      *                                     Zahlstand passen nicht zur Zahlungsart, Projekt oder Kostenstelle passen
      *                                     nicht zum Beleg (400)
      * @throws KassenbuchGesperrtException gesperrtes Feld am festgeschriebenen Beleg oder Bargeld in einem
@@ -116,6 +118,8 @@ public class BelegBearbeitung {
         LocalDate altesDatum = beleg.getBelegDatum();
         boolean kontoFehlteVorher = Zahlungsregeln.fehltKonto(beleg);
         KettenStand vorher = KettenStand.von(beleg);
+        Rechnungszahlung.Stand zahlungVorher = Rechnungszahlung.Stand.von(beleg);
+        ErzeugteQuittung.Stand quittungVorher = ErzeugteQuittung.Stand.von(beleg);
         BelegAenderungen aenderungen = new BelegAenderungen();
 
         uebernehmeArtUndStatus(beleg, req, validierer, aenderungen);
@@ -142,6 +146,15 @@ public class BelegBearbeitung {
             if (zeile != null) {
                 aenderungen.vermerke(zeile);
             }
+        }
+
+        String zahlung = rechnungszahlung.gleicheAb(beleg, zahlungVorher, validierer);
+        if (!zahlung.isEmpty()) {
+            aenderungen.vermerke(zahlung);
+        }
+
+        if (quittung.erneuere(beleg, quittungVorher, validierer)) {
+            aenderungen.vermerke("Quittung mit den neuen Angaben neu erstellt");
         }
 
         boolean wurdeGeprueft = alterStatus != BelegStatus.VALIDIERT && beleg.getStatus() == BelegStatus.VALIDIERT;
@@ -188,7 +201,8 @@ public class BelegBearbeitung {
 
     /**
      * Verwirft einen Beleg (Schrott, Duplikat, Fehlscan) – nur solange er nicht festgeschrieben ist. Die Datei bleibt
-     * liegen; ein Steuerprüfer darf auch sehen, was aussortiert wurde. Aus der Bestellkette verschwindet er.
+     * liegen; ein Steuerprüfer darf auch sehen, was aussortiert wurde. Aus der Bestellkette verschwindet er,
+     * und eine damit bar bezahlte Kundenrechnung ist wieder offen.
      *
      * @param grund ohne Begründung steht „keine Begründung angegeben“ im Verlauf
      * @return {@code false}, wenn es den Beleg nicht gibt
@@ -219,10 +233,12 @@ public class BelegBearbeitung {
             throw new IllegalArgumentException("Begründung zu lang (max. 500 Zeichen)");
         }
         KettenStand vorher = KettenStand.von(beleg);
+        Rechnungszahlung.Stand zahlungVorher = Rechnungszahlung.Stand.von(beleg);
         beleg.setStatus(BelegStatus.VERWORFEN);
         belegRepository.save(beleg);
         kette.gleicheAb(beleg, vorher, null, new BelegAenderungen());
-        auditService.protokolliereVerwerfen(beleg, bearbeiter, begruendung, null);
+        String zahlung = rechnungszahlung.gleicheAb(beleg, zahlungVorher, bearbeiter);
+        auditService.protokolliereVerwerfen(beleg, bearbeiter, (begruendung + " " + zahlung).trim(), null);
         return true;
     }
 
@@ -285,20 +301,7 @@ public class BelegBearbeitung {
             aenderungen.merke("Verwendungszweck", beleg.getBeschreibung(), beschreibung);
             beleg.setBeschreibung(beschreibung);
         }
-        if (req.getBetragNetto() != null) {
-            aenderungen.merke("Netto", beleg.getBetragNetto(), req.getBetragNetto());
-            beleg.setBetragNetto(req.getBetragNetto());
-        }
-        if (req.getBetragBrutto() != null) {
-            aenderungen.merke("Brutto", beleg.getBetragBrutto(), req.getBetragBrutto());
-            beleg.setBetragBrutto(req.getBetragBrutto());
-        }
-        if (req.getMwstSatz() != null) {
-            // Ein alter Dialog schickt noch 0,19. Festgeschriebene Altbelege behalten ihren Satz genau so, wie er ist.
-            BigDecimal satz = beleg.istFestgeschrieben() ? req.getMwstSatz() : MwstSatz.alsProzent(req.getMwstSatz());
-            aenderungen.merke("MwSt-Satz", beleg.getMwstSatz(), satz);
-            beleg.setMwstSatz(satz);
-        }
+        Belegbetraege.uebernimm(beleg, req, aenderungen);
         if (Zahlungsregeln.zahlungsartEntscheidet(req)) {
             aenderungen.merke("Zahlungsart", beleg.getZahlungsart(), req.getZahlungsart());
             beleg.setZahlungsart(req.getZahlungsart());
@@ -356,7 +359,7 @@ public class BelegBearbeitung {
 
     /**
      * Bargeld kommt nicht mehr in einen abgeschlossenen Monat, sein Bestand steht fest: weder beim Prüfen noch durch
-     * den Wechsel auf bar oder ein neues Datum. Alles andere darf nachkommen (die Rechnung vom November im Dezember),
+     * den Wechsel auf bar oder ein neues Datum. Ein Tag in der Zukunft geht dabei auch nicht. Alles andere darf nachkommen (die Rechnung vom November im Dezember),
      * der nächste Abschluss nimmt es mit ({@code BelegRepository.findFestzuschreibendeImZeitraum}).
      */
     private void pruefeMonatOffen(BelegStatus alterStatus, BelegKategorie alteKategorie, LocalDate altesDatum,
@@ -367,7 +370,7 @@ public class BelegBearbeitung {
         boolean warBar = alteKategorie != null && alteKategorie.istKassenBewegung();
         boolean wirdGeprueft = alterStatus != BelegStatus.VALIDIERT && beleg.getStatus() == BelegStatus.VALIDIERT;
         if (!warBar || wirdGeprueft || !Objects.equals(altesDatum, beleg.getBelegDatum())) {
-            schreibschutz.assertMonatOffen(beleg.getBelegDatum());
+            schreibschutz.assertBuchbar(beleg.getBelegDatum());
         }
     }
 

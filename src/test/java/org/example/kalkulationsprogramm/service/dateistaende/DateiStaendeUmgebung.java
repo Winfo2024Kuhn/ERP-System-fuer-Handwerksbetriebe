@@ -30,7 +30,6 @@ import org.example.kalkulationsprogramm.repository.DateiStandRepository;
 import org.example.kalkulationsprogramm.repository.ProduktkategorieRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
-import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
 import org.example.kalkulationsprogramm.service.DateiSpeicherService;
 import org.example.kalkulationsprogramm.service.SystemSettingsService;
 import org.example.kalkulationsprogramm.service.ZugferdExtractorService;
@@ -238,6 +237,6 @@ abstract class DateiStaendeUmgebung {
                 UPLOADS.toString(), "", dokumente, mock(ProjektRepository.class), anfragen,
                 mock(AnfrageRepository.class), mock(ProduktkategorieRepository.class),
                 mock(ZugferdExtractorService.class), mock(ProduktkategorieMapper.class), einstellungen,
-                mock(AusgangsGeschaeftsDokumentService.class), mock(ProjektpreisService.class), staendeVerwaltung);
+                mock(ProjektpreisService.class), staendeVerwaltung);
     }
 }

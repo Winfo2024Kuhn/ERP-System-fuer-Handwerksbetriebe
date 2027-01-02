@@ -319,6 +319,7 @@ public class SecurityConfig {
                         "/api/firma",
                         "/api/firma/logo",
                         "/api/firma/umsatzsteuer",
+                        "/api/firma/skonto",
                         "/api/firma/steuerberater",
                         "/api/firma/steuerberater/*").authenticated()
                 .requestMatchers(HttpMethod.PUT, "/api/abteilungen/*/berechtigungen").hasRole("ADMIN")

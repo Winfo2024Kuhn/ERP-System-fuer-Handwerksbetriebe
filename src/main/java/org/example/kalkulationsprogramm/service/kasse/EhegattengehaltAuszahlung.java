@@ -82,7 +82,7 @@ public class EhegattengehaltAuszahlung {
         if (!pruefung.kannBuchen()) {
             throw new UngueltigeEingabeException(EhegattengehaltKonfiguration.text(pruefung));
         }
-        schreibschutz.assertMonatOffen(anfrage.datum());
+        schreibschutz.assertBuchbar(anfrage.datum());
 
         Beleg ausgleich = gleicheAus(fehlbetrag(pruefung.betrag()), anfrage, ersteller);
         Beleg lohn = bucheLohn(pruefung, monat, anfrage.datum(), ersteller);

@@ -6,6 +6,7 @@ import org.example.kalkulationsprogramm.repository.KassenbuchMonatsabschlussRepo
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDate;
 
 /**
@@ -30,10 +31,14 @@ import java.time.LocalDate;
 @RequiredArgsConstructor
 public class KassenbuchSchreibschutz {
 
+    private static final String DATUM_ZUKUNFT =
+            "Das Datum liegt in der Zukunft. Nimm den Tag, an dem das Geld geflossen ist.";
+
     private final KassenbuchMonatsabschlussRepository abschlussRepository;
+    private final Clock clock;
 
     /**
-     * Wirft, wenn der Monat dieses Belegdatums bereits abgeschlossen ist.
+     * Wirft, wenn das Belegdatum in der Zukunft liegt oder sein Monat bereits abgeschlossen ist.
      *
      * <p>Ein abgeschlossener Monat hat einen festgehaltenen Endbestand und
      * eine feste Nummernfolge. Eine nachträglich eingeschobene Buchung würde
@@ -41,10 +46,14 @@ public class KassenbuchSchreibschutz {
      *
      * @param datum Belegdatum; {@code null} passiert nichts — dass ein Datum
      *              fehlt, fangen die Aufrufer selbst ab
+     * @throws IllegalArgumentException Datum nach heute in der Zeitzone des Betriebs (400)
      */
     @Transactional(readOnly = true)
-    public void assertMonatOffen(LocalDate datum) {
+    public void assertBuchbar(LocalDate datum) {
         if (datum == null) return;
+        if (datum.isAfter(LocalDate.now(clock))) {
+            throw new IllegalArgumentException(DATUM_ZUKUNFT);
+        }
         if (abschlussRepository.existsByJahrAndMonat(datum.getYear(), datum.getMonthValue())) {
             throw new KassenbuchGesperrtException(
                     "Der Monat dieses Datums ist bereits abgeschlossen.",

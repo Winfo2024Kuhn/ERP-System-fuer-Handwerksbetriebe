@@ -9,6 +9,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.Optional;
 
+import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
+import org.example.kalkulationsprogramm.service.skonto.SkontoMailtexte;
+import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
 import org.example.kalkulationsprogramm.domain.EmailTextTemplate;
 import org.example.kalkulationsprogramm.dto.FirmeninformationDto;
 import org.example.kalkulationsprogramm.repository.EmailTextTemplateRepository;
@@ -41,7 +44,9 @@ class EmailTemplateControllerBriefanredeTest {
     void setUp() {
         EmailTextTemplateService vorlagen = new EmailTextTemplateService(repository, firma);
         mvc = MockMvcBuilders.standaloneSetup(
-                new EmailTemplateController(vorlagen, mock(DokumentFreigabeService.class), firma)).build();
+                new EmailTemplateController(vorlagen, mock(DokumentFreigabeService.class), firma,
+                new SkontoMailtexte(mock(AusgangsGeschaeftsDokumentRepository.class),
+                        mock(AusgangsGeschaeftsDokumentService.class)))).build();
         when(firma.getFirmeninformation()).thenReturn(new FirmeninformationDto());
     }
 

@@ -1,13 +1,18 @@
+import { Pencil } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { cn } from '../../../lib/utils';
 import type { OffenerPosten } from '../../../types';
+import { tageBis } from '../../../lib/datum';
 import { formatDate, formatEuro } from '../eingangsrechnung';
+import { SkontoZelle } from '../SkontoZelle';
 import {
     beschreibeFaelligkeit, mahnstufeLabel, mussGedrucktWerden, offenerBetragVon, tageText, type RechnungMitMahnungen,
 } from './ausgangsrechnung';
+import { istDurchGutschriftErledigt } from './kundenzahlung';
 import { MahnungZeile } from './MahnungZeile';
 import { PdfKnopf } from './PdfKnopf';
 import type { MahnungDruck } from './useMahnungDruck';
+import { ZahlungAnzeige } from './ZahlungAnzeige';
 
 export interface AusgangsrechnungZeileProps {
     gruppe: RechnungMitMahnungen;
@@ -15,13 +20,15 @@ export interface AusgangsrechnungZeileProps {
     erledigt: boolean;
     /** Der Haken „Bezahlt“ wird gerade gespeichert. */
     inArbeit: boolean;
-    onBezahlt: (id: number, aktuell: boolean) => void;
+    /** Haken umgestellt: offene Rechnung → Zahlung eintragen, bezahlte → wieder offen. */
+    onBezahlt: (rechnung: OffenerPosten) => void;
+    onZahlungBearbeiten: (rechnung: OffenerPosten) => void;
     onVorschau: (url: string, titel: string) => void;
     drucken: MahnungDruck;
 }
 
 /** Eine Kundenrechnung im Reiter „Ausgangsrechnungen“ mit ihren Mahnungen darunter. */
-export function AusgangsrechnungZeile({ gruppe, erledigt, inArbeit, onBezahlt, onVorschau, drucken }: AusgangsrechnungZeileProps) {
+export function AusgangsrechnungZeile({ gruppe, erledigt, inArbeit, onBezahlt, onZahlungBearbeiten, onVorschau, drucken }: AusgangsrechnungZeileProps) {
     const navigate = useNavigate();
     const { invoice } = gruppe;
     // Bei bezahlten Rechnungen sind Mahnungen und Fälligkeit erledigt.
@@ -71,9 +78,20 @@ export function AusgangsrechnungZeile({ gruppe, erledigt, inArbeit, onBezahlt, o
                 <td className="px-2 py-3 2xl:px-3 text-sm text-slate-600 whitespace-nowrap">{formatDate(invoice.faelligkeitsdatum)}</td>
                 {/* Tage */}
                 <td className={`px-2 py-3 2xl:px-3 text-sm ${faellig.className}`} title={faellig.label}>{tageText(faellig.diffTage)}</td>
+                {/* Skonto */}
+                <td className="px-2 py-3 2xl:px-3 text-center text-sm">
+                    <SkontoZelle
+                        prozent={invoice.skontoProzent}
+                        verbleibendeTage={tageBis(invoice.skontoFrist)}
+                        abgelaufen={invoice.skontoAbgelaufen === true}
+                        bezahlt={erledigt}
+                        genutzt={invoice.abzugArt === 'SKONTO'}
+                    />
+                </td>
                 {/* Betrag */}
                 <td className={cn('px-2 py-3 2xl:px-3 text-right text-sm font-semibold whitespace-nowrap', erledigt ? 'text-slate-500' : 'text-slate-900')}>
                     <OffenerBetrag rechnung={invoice} />
+                    {erledigt && <ZahlungAnzeige rechnung={invoice} />}
                 </td>
                 {/* Dokument */}
                 <td className="px-2 py-3 2xl:px-3 text-center">
@@ -93,11 +111,23 @@ export function AusgangsrechnungZeile({ gruppe, erledigt, inArbeit, onBezahlt, o
                             type="checkbox"
                             checked={invoice.bezahlt}
                             disabled={inArbeit}
-                            onChange={() => onBezahlt(invoice.id, invoice.bezahlt)}
+                            onChange={() => onBezahlt(invoice)}
                             className="h-4 w-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
                         />
                         Bezahlt
                     </label>
+                    {erledigt && !istDurchGutschriftErledigt(invoice) && (
+                        <button
+                            type="button"
+                            disabled={inArbeit}
+                            onClick={() => onZahlungBearbeiten(invoice)}
+                            aria-label={`Zahlung von ${invoice.rechnungsnummer || invoice.id} bearbeiten`}
+                            className="mx-auto mt-1 flex items-center gap-1 rounded text-xs font-medium text-slate-600 hover:text-rose-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:opacity-60"
+                        >
+                            <Pencil aria-hidden className="h-3 w-3" />
+                            Bearbeiten
+                        </button>
+                    )}
                 </td>
             </tr>
             {mahnungen.map(mahnung => <MahnungZeile key={mahnung.id} mahnung={mahnung} onVorschau={onVorschau} drucken={drucken} />)}

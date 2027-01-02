@@ -138,7 +138,7 @@ class KasseShortcutServiceTest {
 
         service.bankAbhebung(new BigDecimal("500.00"), datum, "AB-1", "Abhebung", mitarbeiter());
 
-        verify(schreibschutz).assertMonatOffen(datum);
+        verify(schreibschutz).assertBuchbar(datum);
         verify(auditService).protokolliereErfassung(any(Beleg.class), any(), any());
     }
 
@@ -149,7 +149,7 @@ class KasseShortcutServiceTest {
 
         service.privatEinlage(new BigDecimal("100.00"), datum, "Einlage", mitarbeiter());
 
-        verify(schreibschutz).assertMonatOffen(datum);
+        verify(schreibschutz).assertBuchbar(datum);
         verify(auditService).protokolliereErfassung(any(Beleg.class), any(), any());
     }
 
@@ -162,7 +162,7 @@ class KasseShortcutServiceTest {
 
         service.privatEntnahme(new BigDecimal("100.00"), datum, "Entnahme", mitarbeiter());
 
-        verify(schreibschutz).assertMonatOffen(datum);
+        verify(schreibschutz).assertBuchbar(datum);
         verify(auditService).protokolliereErfassung(any(Beleg.class), any(), any());
     }
 
@@ -171,7 +171,7 @@ class KasseShortcutServiceTest {
     void abgeschlossenerMonatBlocktSchnellbuchung() {
         LocalDate datum = LocalDate.of(2026, 1, 15);
         org.mockito.Mockito.doThrow(new KassenbuchGesperrtException("Monat ist abgeschlossen."))
-                .when(schreibschutz).assertMonatOffen(datum);
+                .when(schreibschutz).assertBuchbar(datum);
 
         assertThatThrownBy(() -> service.bankAbhebung(
                 new BigDecimal("500.00"), datum, "AB-1", "Abhebung", mitarbeiter()))

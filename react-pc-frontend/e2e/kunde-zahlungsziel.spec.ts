@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
+import { KEIN_SKONTO } from './hilfen/skonto';
 
 /**
  * Issue #289/#264: Das Zahlungsziel eines Kunden liess sich nicht aendern.
@@ -41,6 +42,7 @@ async function stubbeKundenApi(page: Page, gespeichert: Record<string, unknown>[
         const pfad = new URL(route.request().url()).pathname;
         const methode = route.request().method();
 
+        if (pfad === '/api/firma/skonto') return json(route, KEIN_SKONTO);
         if (pfad === '/api/auth/me') {
             return json(route, {
                 id: 1, username: 'anna.buero', displayName: 'Anna Büro',

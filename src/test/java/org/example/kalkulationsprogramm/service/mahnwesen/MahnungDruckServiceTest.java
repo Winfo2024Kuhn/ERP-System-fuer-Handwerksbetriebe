@@ -161,6 +161,19 @@ class MahnungDruckServiceTest
         assertThat(mahnung.getBruttoBetrag()).isEqualByComparingTo("69.00");
     }
 
+    /** Skonto gibt es nur für pünktliche Zahler; eine Mahnung nennt es nicht. */
+    @Test
+    void mahnungNenntTrotzSkontoDenVollenOffenenBetrag()
+    {
+        rechnung.setRechnungsdatum(HEUTE.minusDays(5));
+        rechnung.setSkontoProzent(new BigDecimal("2.00"));
+        rechnung.setSkontoTage(10);
+
+        service.druckVorbereiten(5L);
+
+        assertThat(mahnung.getBruttoBetrag()).isEqualByComparingTo("100.00");
+    }
+
     @Test
     void nichtsMehrOffenBrauchtKeinenBrief()
     {

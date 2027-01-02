@@ -20,6 +20,7 @@ const KUNDE: KundeDetail = {
 };
 
 let gespeichert: Record<string, unknown>[];
+let skontoVorgabe: unknown;
 let serverAntwort: { status: number; body: unknown } | null;
 
 beforeEach(() => {
@@ -27,6 +28,7 @@ beforeEach(() => {
     vi.setSystemTime(new Date(2026, 11, 14, 10, 0));
     gespeichert = [];
     serverAntwort = null;
+    skontoVorgabe = { modus: 'AUS', prozent: null, tage: null };
     vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
         if (url === '/api/kunden/7' && init?.method === 'PUT') {
             const body = JSON.parse(String(init.body));
@@ -37,6 +39,7 @@ beforeEach(() => {
             }
             return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
         }
+        if (url === '/api/firma/skonto') return Promise.resolve(Response.json(skontoVorgabe));
         if (url === '/api/kunden/next-kundennummer') {
             return Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({}) });
         }
@@ -211,6 +214,34 @@ describe('KundenFormular – Kundenart, USt-IdNr. und Leitweg-ID', () => {
         expect(screen.getByRole('radio', { name: /Privatkunde/ })).toHaveAttribute('aria-checked', 'true');
         await user.click(screen.getByRole('radio', { name: /Firma/ }));
         expect(screen.getByText('Firma', { selector: 'span.truncate' })).toBeInTheDocument();
+    });
+});
+
+describe('KundenFormular – Skonto', () => {
+    const MIT_SKONTO: KundeDetail = { ...KUNDE, skontoRegel: 'EIGENES', skontoProzent: 3, skontoTage: 7 };
+
+    it('speichert eigene Werte, wenn sie je Kunde einstellbar sind', async () => {
+        skontoVorgabe = { modus: 'JE_KUNDE', prozent: 2, tage: 10 };
+        const user = userEvent.setup();
+        const onSave = renderFormular(MIT_SKONTO);
+        const tage = await screen.findByLabelText('Tage für Skonto');
+        await user.clear(tage);
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
+        expect(screen.getByText('Trag beim Skonto Prozent und Tage ein.')).toBeInTheDocument();
+        expect(gespeichert).toHaveLength(0);
+        await user.type(tage, '14');
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
+        await waitFor(() => expect(onSave).toHaveBeenCalled());
+        expect(gespeichert[0]).toMatchObject({ skontoRegel: 'EIGENES', skontoProzent: 3, skontoTage: 14 });
+    });
+
+    it.each(['AUS', 'FUER_ALLE'])('schickt bei %s kein Skonto mit, sonst käme eine Ablehnung', async modus => {
+        skontoVorgabe = { modus, prozent: 2, tage: 10 };
+        const user = userEvent.setup();
+        const onSave = renderFormular(MIT_SKONTO);
+        await user.click(screen.getByRole('button', { name: 'Speichern' }));
+        await waitFor(() => expect(onSave).toHaveBeenCalled());
+        expect(Object.keys(gespeichert[0]).filter(feld => feld.startsWith('skonto'))).toEqual([]);
     });
 });
 

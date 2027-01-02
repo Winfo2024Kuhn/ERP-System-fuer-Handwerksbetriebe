@@ -27,6 +27,7 @@ import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentServic
 import org.example.kalkulationsprogramm.service.DatensatzLockService;
 import org.example.kalkulationsprogramm.service.steuer.Bauleistung13b;
 import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
+import org.example.kalkulationsprogramm.service.skonto.TestSkonto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -85,7 +86,7 @@ class DokumentStandWiederherstellenSteuerartTest {
         stand.setMwstSatz(frueher.getSatz());
         stand.setInhaltFingerabdruck(DokumentStandInhalt.von(stand).fingerabdruck());
         new DokumentStandWiederherstellenService(staende, dokumente, benutzer, standService, dokumentService, audit,
-                sperren, TestSteuer.ermittlung(firma, dokumente)).wiederherstellen(7L, 11L, 42L, null);
+                sperren, TestSteuer.ermittlung(firma, dokumente), TestSkonto.aus()).wiederherstellen(7L, 11L, 42L, null);
     }
 
     private void assertAbgelehnt(Steuerart firma, Steuerart jetzt, Steuerart frueher, String meldung) {

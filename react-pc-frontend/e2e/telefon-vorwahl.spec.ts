@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
+import { KEIN_SKONTO } from './hilfen/skonto';
 
 /**
  * Reine Ortsvorwahl wird nicht als Telefonnummer gespeichert.
@@ -28,6 +29,7 @@ async function stubbeApi(page: Page): Promise<Mitschrift> {
         const pfad = new URL(route.request().url()).pathname;
         const methode = route.request().method();
 
+        if (pfad === '/api/firma/skonto') return json(route, KEIN_SKONTO);
         if (pfad === '/api/auth/me') {
             return json(route, {
                 id: 1, username: 'anna.buero', displayName: 'Anna Büro',

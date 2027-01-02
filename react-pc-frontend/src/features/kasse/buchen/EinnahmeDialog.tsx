@@ -1,27 +1,33 @@
-import { useState } from 'react';
-import { AuswahlKarten } from '../../../components/ui/auswahl-karten';
+import { useId, useState } from 'react';
 import { DatePicker } from '../../../components/ui/datepicker';
 import { DecimalInput } from '../../../components/ui/decimal-input';
 import { Input } from '../../../components/ui/input';
 import { useToast } from '../../../components/ui/toast';
 import { useGeladeneDaten } from '../../../hooks/useGeladeneDaten';
-import { formatDatum, heuteIso } from '../../../lib/datum';
+import { heuteIso } from '../../../lib/datum';
 import { formatEur } from '../../../lib/dezimalZahl';
 import type { Beleg, Sachkonto } from '../../../types';
 import { KontoWahl } from '../../belege/KontoWahl';
+import { werteZahlung } from '../../offenePosten/ausgang/kundenzahlung';
+import { ZahlungsBetrag, type ZahlungsTexte } from '../../offenePosten/ausgang/ZahlungsBetrag';
 import { ladeOffeneRechnungen } from '../kasseApi';
-import type { OffeneAusgangsrechnung } from '../kasseTypen';
 import { useKassenstand } from '../useKassenstand';
 import { betragAus, betragFehlt } from './betrag';
 import { BuchungsDialog } from './BuchungsDialog';
 import { FormFeld } from './FormFeld';
 import { MwstWahl } from './MwstWahl';
+import { RechnungsWahl } from './RechnungsWahl';
+import { forderungAus, rechnungName } from './rechnungZahlung';
 import { useBuchung } from './useBuchung';
 
-const OHNE = 'OHNE';
-/** Ab so vielen offenen Rechnungen hilft ein Suchfeld. */
-const SUCHE_AB = 6;
-const name = (r: OffeneAusgangsrechnung) => r.dokumentNummer || `Rechnung ${r.id}`;
+const TEXTE: ZahlungsTexte = {
+    soll: 'So viel bekommst du bar',
+    anderer: 'Anderer Betrag',
+    feld: 'Wie viel hast du bekommen?',
+    restOffen: 'War das nur eine Anzahlung, muss die Rechnung offen bleiben. Dann speichere hier nicht.',
+};
+/** Der berechnete Betrag gilt, nichts ist erlassen. */
+const WIE_BERECHNET = { eigenerBetrag: null as string | null, restErlassen: false };
 
 interface Props {
     sachkonten: Sachkonto[];
@@ -31,12 +37,13 @@ interface Props {
 
 /** „Geld eingenommen“: erst welche Rechnung (oder ohne), dann nur noch das, was dazu fehlt. */
 export function EinnahmeDialog({ sachkonten, onClose, onGebucht }: Props) {
+    const betragId = useId();
     const toast = useToast();
-    const { stand } = useKassenstand();
+    const { stand: kasse } = useKassenstand();
     const { daten: rechnungen, laedt } = useGeladeneDaten('offene-rechnungen', ladeOffeneRechnungen, toast.error);
     const standardKonto = sachkonten.find((k) => k.nummer === '8400')?.id ?? null;
     const [wahl, setWahl] = useState<string | null>(null);
-    const [suche, setSuche] = useState('');
+    const [zahlung, setZahlung] = useState(WIE_BERECHNET);
     const [text, setText] = useState('');
     const [wofuer, setWofuer] = useState('');
     const [werText, setWer] = useState<string | null>(null);
@@ -48,14 +55,23 @@ export function EinnahmeDialog({ sachkonten, onClose, onGebucht }: Props) {
     const rechnung = rechnungen?.find((r) => String(r.id) === wahl) ?? null;
     // Bis jemand etwas einträgt, steht der Kunde der gewählten Rechnung da.
     const wer = werText ?? rechnung?.kundeName?.slice(0, 120) ?? '';
-    const betrag = rechnung ? rechnung.bruttoBetrag : betragAus(text);
+    const forderung = rechnung && forderungAus(rechnung);
+    const stand = forderung && werteZahlung(forderung, { bezahltAm: datum, ...zahlung });
+    const betrag = stand ? stand.gezahlt : betragAus(text);
     const sachkontoId = konto === undefined ? standardKonto : konto;
-    const danach = stand && betrag !== null ? stand.saldo + betrag : null;
-    const begriff = suche.trim().toLocaleLowerCase('de-DE');
-    const gezeigt = (rechnungen ?? []).filter((r) => String(r.id) === wahl || !begriff || `${name(r)} ${r.kundeName ?? ''} ${formatEur(r.bruttoBetrag ?? 0)}`.toLocaleLowerCase('de-DE').includes(begriff));
+    const danach = kasse && betrag !== null ? kasse.saldo + betrag : null;
 
+    const waehle = (neu: string) => { setWahl(neu); setZahlung(WIE_BERECHNET); };
+    // Ob das Skonto gilt, hängt am Tag: Die Zusage von vorhin gilt nicht weiter.
+    const setzeDatum = (tag: string) => { setDatum(tag); setZahlung((alt) => ({ ...alt, restErlassen: false })); };
+
+    const rechnungFehlt = () => {
+        if (!stand || stand.erwartung.offen === null) return 'An dieser Rechnung fehlt der Betrag.';
+        if (stand.restOffen) return `Es fehlen ${formatEur(stand.fehlt)}. Setz den Haken oder lass die Rechnung offen.`;
+        return stand.betragFehler;
+    };
     const grund = wahl === null ? 'Wähl zuerst eine Rechnung oder „Ohne Rechnung“.'
-        : (rechnung ? (rechnung.bruttoBetrag === null ? 'An dieser Rechnung fehlt der Betrag.' : null) : betragFehlt(text))
+        : (rechnung ? rechnungFehlt() : betragFehlt(text))
         ?? (rechnung || wofuer.trim() ? null : 'Schreib dazu, wofür das Geld war.')
         ?? (wer.trim() ? null : 'Schreib dazu, von wem das Geld ist.')
         ?? (sachkontoId === null ? 'Wähl das Konto für die Einnahme.' : null)
@@ -63,24 +79,12 @@ export function EinnahmeDialog({ sachkonten, onClose, onGebucht }: Props) {
 
     const speichern = () => buche({
         art: 'GELD_EINGENOMMEN', belegDatum: datum, betragBrutto: betrag!, mwstSatz: mwst, gegenpartei: wer.trim(),
-        beschreibung: rechnung ? wofuer.trim() || `Rechnung ${name(rechnung)} bar bezahlt` : wofuer.trim(), sachkontoId, ausgangsrechnungId: rechnung?.id ?? null, keinBelegVorhanden: false,
-    }, rechnung ? `${name(rechnung)} ist bezahlt. Quittung liegt an der Buchung.` : 'Einnahme gespeichert. Quittung liegt an der Buchung.');
+        beschreibung: rechnung ? wofuer.trim() || `Rechnung ${rechnungName(rechnung)} bar bezahlt` : wofuer.trim(), sachkontoId, ausgangsrechnungId: rechnung?.id ?? null, restErlassen: Boolean(stand?.fehlt) && zahlung.restErlassen, keinBelegVorhanden: false,
+    }, rechnung ? `${rechnungName(rechnung)} ist bezahlt, ${formatEur(betrag!)} bar bekommen. Quittung liegt an der Buchung.` : 'Einnahme gespeichert. Quittung liegt an der Buchung.');
 
     return (
         <BuchungsDialog titel="Geld eingenommen" danach={danach} grund={grund} speichert={speichert} ungespeichert={Boolean(wahl || text || wofuer || werText)} onClose={onClose} onSpeichern={speichern}>
-            <FormFeld titel="Welche Rechnung hat der Kunde bezahlt?">
-                {laedt ? <div role="status" aria-label="Rechnungen werden geladen" className="h-24 rounded-lg bg-slate-100 motion-safe:animate-pulse" /> : (
-                    <div className="space-y-2">
-                        {(rechnungen?.length ?? 0) >= SUCHE_AB && <Input aria-label="Rechnung suchen" value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="Kunde, Nummer oder Betrag suchen" />}
-                        <div className="max-h-64 overflow-y-auto p-0.5">
-                            <AuswahlKarten untereinander beschriftung="Welche Rechnung hat der Kunde bezahlt?" wert={wahl} onChange={setWahl} optionen={[
-                                ...gezeigt.map((r) => ({ wert: String(r.id), titel: name(r), text: [r.kundeName, `vom ${formatDatum(r.datum)}`].filter(Boolean).join(', '), zusatz: r.bruttoBetrag === null ? undefined : formatEur(r.bruttoBetrag) })),
-                                { wert: OHNE, titel: 'Ohne Rechnung', text: 'z. B. Schrott verkauft' },
-                            ]} />
-                        </div>
-                    </div>
-                )}
-            </FormFeld>
+            <RechnungsWahl rechnungen={rechnungen ?? []} laedt={laedt} wahl={wahl} onWahl={waehle} />
             {wahl !== null && (
                 <>
                     {!rechnung && (
@@ -93,8 +97,14 @@ export function EinnahmeDialog({ sachkonten, onClose, onGebucht }: Props) {
                     )}
                     <div className="grid gap-5 sm:grid-cols-2">
                         <FormFeld titel="Von wem?"><Input aria-label="Von wem?" value={wer} maxLength={120} onChange={(e) => setWer(e.target.value)} placeholder="Name oder Firma" /></FormFeld>
-                        <FormFeld titel="Wann?"><DatePicker aria-label="Wann?" value={datum} onChange={setDatum} /></FormFeld>
+                        <FormFeld titel="Wann?"><DatePicker aria-label="Wann?" value={datum} onChange={setzeDatum} max={heuteIso()} /></FormFeld>
                     </div>
+                    {forderung && stand && stand.erwartung.offen !== null && (
+                        <div className="space-y-3">
+                            <ZahlungsBetrag id={betragId} forderung={forderung} bezahltAm={datum} {...zahlung} stand={stand} texte={TEXTE}
+                                onBetrag={(eigenerBetrag) => setZahlung({ eigenerBetrag, restErlassen: false })} onErlassen={(restErlassen) => setZahlung((alt) => ({ ...alt, restErlassen }))} />
+                        </div>
+                    )}
                     <MwstWahl titel="Mehrwertsteuer" wert={mwst} onChange={setMwst} />
                     {(!rechnung || standardKonto === null) && (
                         <FormFeld titel="Konto für die Buchhaltung"><KontoWahl beschriftung="Konto für die Buchhaltung" sachkonten={sachkonten.filter((k) => k.kontoTyp === 'ERTRAG')} wert={sachkontoId} onChange={setKonto} /></FormFeld>

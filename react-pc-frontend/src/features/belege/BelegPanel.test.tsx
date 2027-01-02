@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Beleg } from '../../types';
 import { stubbeKasse, zeige } from '../kasse/kasseTestdaten';
@@ -26,6 +26,30 @@ describe('Seitenfenster einer Buchung', () => {
         oeffne(teil);
         expect(Object.fromEntries(Object.keys(knoepfe).map((name) => [name, da(name)]))).toEqual(knoepfe);
         if (stand) expect(screen.getByText(stand)).toBeVisible();
+    });
+
+    it.each([
+        ['mit Hinweis als Warnung', 'Die Rechnung RE-2027-001 bleibt bezahlt, weil dort eine andere Zahlung steht. Prüf sie in den Offenen Posten.'],
+        ['ohne Hinweis nur die Erfolgsmeldung', null],
+    ])('Storno: %s', async (_, hinweis) => {
+        const { onGeaendert } = oeffne({ festgeschrieben: true });
+        stubbeKasse(({ methode, pfad }) => methode === 'POST' && pfad.endsWith('/storno') ? { id: 8, hinweis } : undefined);
+        fireEvent.click(screen.getByRole('button', { name: 'Stornieren' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Doppelt eingetragen' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Buchung stornieren' }));
+        expect(await screen.findByText(/^Buchung storniert\./)).toBeVisible();
+        await waitFor(() => expect(onGeaendert).toHaveBeenCalledWith(true));
+        if (hinweis) expect(screen.getByRole('alert')).toHaveTextContent(hinweis);
+        else expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it.each([
+        ['mit Kundenrechnung', { belegKategorie: 'KASSE_EINNAHME', ausgangsrechnungId: 5 }, true],
+        ['ohne Kundenrechnung', { belegKategorie: 'KASSE_EINNAHME' }, false],
+    ] as [string, Partial<Beleg>, boolean][])('Verwerfen %s', (_, teil, wiederOffen) => {
+        oeffne(teil);
+        fireEvent.click(screen.getByRole('button', { name: 'Verwerfen' }));
+        expect(screen.queryByText('Die Kundenrechnung dazu ist danach wieder offen, außer sie ist inzwischen anders erledigt.') !== null).toBe(wiederOffen);
     });
 
     it('zeigt bei Bargeld die Richtung am Betrag und öffnet das Bearbeiten', () => {

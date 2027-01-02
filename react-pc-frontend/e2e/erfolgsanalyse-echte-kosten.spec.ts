@@ -13,6 +13,8 @@ import { inhalt } from './hilfen/seite';
 
 interface Monat {
     monat: number; diesesJahr: number; lieferantenkosten: number; belegausgaben: number; lohnkosten: number | null;
+    /** Skonto und Nachlässe; ohne Angabe 0. */
+    kundenabzuege?: number;
 }
 
 interface Fehlend { mitarbeiterId: number; mitarbeiterName: string; jahr: number; monat: number }
@@ -88,7 +90,7 @@ async function stubbeErfolgsanalyse(page: Page, start: Stand) {
             body = {
                 kategorien: [],
                 monatsUmsaetze: stand.monate.map(m => ({
-                    ...m, letztesJahr: 8_000, lieferantenkostenVorjahr: 500, belegausgabenVorjahr: 0, lohnkostenVorjahr: m.lohnkosten,
+                    kundenabzuege: 0, kundenabzuegeVorjahr: 0, ...m, letztesJahr: 8_000, lieferantenkostenVorjahr: 500, belegausgabenVorjahr: 0, lohnkostenVorjahr: m.lohnkosten,
                     festeKosten: 0, festeKostenVorjahr: 0,
                 })),
                 konversion: { jahr: 2026, anfragenGesamt: 0, anfragenZuProjekt: 0, conversionRate: 0 },
@@ -112,8 +114,8 @@ async function stubbeErfolgsanalyse(page: Page, start: Stand) {
 
 const karte = (page: Page, name: string) => inhalt(page).getByRole('group', { name, exact: true });
 /** Oben die drei Summen, darunter die vier Einzelposten, je eine Reihe gleich hoher Kacheln; Titel und Unterzeile einzeilig. */
-async function erwarteKachelReihen(page: Page) {
-    for (const namen of [['Bleibt übrig', 'Umsatz (netto)', 'Ausgaben'], ['Einkauf', 'Kassenbons & Barausgaben', 'Löhne', 'Feste Kosten']]) {
+async function erwarteKachelReihen(page: Page, oben = ['Bleibt übrig', 'Umsatz (netto)', 'Ausgaben']) {
+    for (const namen of [oben, ['Einkauf', 'Kassenbons & Barausgaben', 'Löhne', 'Feste Kosten']]) {
         const rahmen = await Promise.all(namen.map(async n => (await karte(page, n).boundingBox())!));
         for (const r of rahmen) {
             expect(Math.abs(r.y - rahmen[0].y)).toBeLessThan(1);
@@ -195,6 +197,19 @@ test('Erfolgsanalyse als Admin: „Bleibt übrig“ aus echtem Geld, Hinweis auf
     await page.screenshot({ path: info.outputPath('umsatz-info-offen.png') });
     await page.keyboard.press('Escape');
     await page.screenshot({ path: info.outputPath('verlauf.png') });
+});
+
+test('Skonto & Nachlässe: eigene Kachel und Zeile, mindern „Bleibt übrig“', async ({ page }, info) => {
+    await stubbeErfolgsanalyse(page, { admin: true, monate: ADMIN_MONATE.map(m => (m.monat === 3 ? { ...m, kundenabzuege: 400 } : m)), fehlend: [] });
+    await stubbeFinanzenSichtbarkeit(page);
+    await page.goto('/analyse');
+
+    await expect(karte(page, 'Skonto & Nachlässe')).toHaveText(/400,00\s€.*Von Kunden abgezogen, netto/);
+    await expect(karte(page, 'Umsatz (netto)')).toHaveText(/45\.000,00\s€/);
+    await expect(karte(page, 'Bleibt übrig')).toHaveText(/24\.100,00\s€.*Nach allen Abzügen, vor Steuern/);
+    await erwarteKachelReihen(page, ['Bleibt übrig', 'Umsatz (netto)', 'Skonto & Nachlässe', 'Ausgaben']);
+    await expect(inhalt(page).getByRole('row', { name: /– Skonto & Nachlässe/ })).toContainText(/400,00\s€/);
+    await designPruefung(page, info, 'erfolgsanalyse-skonto', { primaerAktion: inhalt(page).getByRole('button', { name: 'Filtern' }) });
 });
 
 test('Erfolgsanalyse ohne Lohnzahlen: neutraler Hinweis statt Betrag, keine „Bleibt übrig“-Linie', async ({ page }, info) => {

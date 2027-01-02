@@ -24,6 +24,22 @@ describe('Beleg aus der Adresse', () => {
         expect(await screen.findByRole('button', { name: 'Bearbeiten' })).toBeVisible();
     });
 
+    it('zeigt nach dem Ändern des Betrags das Netto, das der Server gerechnet hat', async () => {
+        let stand = beleg({ id: 7, status: 'VALIDIERT', seite: 'BELEGE', dokumentTyp: 'BELEG', belegKategorie: 'SONSTIGER_BELEG', zahlungsart: 'EC-Karte', bezahlt: true, belegDatum: '2026-11-30', beschreibung: 'Diesel', betragBrutto: 119, betragNetto: 100, mwstSatz: 19 });
+        const anfragen = stubbeKasse((a) => {
+            if (a.pfad !== '/api/buchhaltung/belege/7') return undefined;
+            if (a.methode === 'PUT') stand = { ...stand, betragBrutto: 238, betragNetto: 200 };
+            return stand;
+        });
+        zeige(<Seite />, '/belege?belegId=7&bearbeiten=1');
+        fireEvent.click(await screen.findByRole('button', { name: 'Angaben bearbeiten' }));
+        fireEvent.change(screen.getByLabelText('Betrag'), { target: { value: '238' } });
+        expect(screen.getByLabelText('Netto')).toHaveValue('200');
+        fireEvent.click(screen.getByRole('button', { name: /^Speichern/ }));
+        expect(await screen.findByText(/netto 200,00\s€/)).toBeVisible();
+        expect(anfragen.filter((a) => a.methode === 'PUT')).toHaveLength(1);
+    });
+
     it('leitet einen fremden Beleg auf seine eigene Seite', async () => {
         const { router } = oeffne(() => beleg({ id: 7, status: 'VALIDIERT', seite: 'KASSE', belegDatum: '2026-11-30' }));
         await waitFor(() => expect(router.state.location.pathname).toBe('/kasse'));

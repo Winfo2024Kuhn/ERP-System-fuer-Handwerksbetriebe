@@ -25,7 +25,10 @@ Der Zahlungsstatus einer Ausgangsrechnung steht **nicht** am Geschäftsdokument 
 | `rechnungsdatum` | `LocalDate` | Rechnungsdatum |
 | `faelligkeitsdatum` | `LocalDate` | Fälligkeitsdatum |
 | `bruttoBetrag` | `BigDecimal` | Bruttobetrag |
-| `bezahlt` | `boolean` | `true` = bezahlt |
+| `bezahlt` | `boolean` | `true` = bezahlt oder anders erledigt (Storno, ganz gutgeschrieben) |
+| `skontoProzent`, `skontoTage` | `BigDecimal`, `Integer` | Skonto der Rechnung, beim Buchen übernommen, leer = keines |
+| `bezahltAm`, `gezahltBrutto` | `LocalDate`, `BigDecimal` | Tag und Betrag des Geldeingangs; leer bei Zahlungen vor V495 |
+| `abzugArt`, `abzugBrutto`, `abzugNetto`, `abzugSteuer` | `KundenabzugArt`, `BigDecimal` | Fehlbetrag als Skonto oder Nachlass, brutto und aufgeteilt in Netto und Steuer (§ 17 UStG) |
 | `emailVersandDatum` | `LocalDate` | Versanddatum der Rechnung |
 | `systemGeneriert` | `boolean` | `true` = automatisch beim Buchen angelegt (nur diese werden automatisch gemahnt) |
 | `mahnstufe` | `Mahnstufe` | Nur bei Mahnungen gesetzt |
@@ -35,7 +38,19 @@ Der Zahlungsstatus einer Ausgangsrechnung steht **nicht** am Geschäftsdokument 
 
 ### 1.2 Bezahlt markieren
 
-Offene Posten → Reiter „Ausgangsrechnungen“ → Häkchen **„Bezahlt“** in der Zeile der Rechnung (`PATCH /api/projekte/dokumente/{id}/bezahlt?bezahlt=true|false`). Das Häkchen lässt sich auch wieder entfernen.
+Offene Posten → Reiter „Ausgangsrechnungen“ → Häkchen **„Bezahlt“** in der Zeile der Rechnung (`PUT /api/projekte/dokumente/{id}/bezahlt`). Eingetragen werden der Tag des Geldeingangs und der gezahlte Betrag. Fehlt etwas zum offenen Betrag, gilt:
+
+- **Skonto:** Die Rechnung nennt Skonto, der Geldeingang liegt in der Frist und es fehlt höchstens der Skontobetrag (plus 1 Cent). Die Rechnung ist erledigt.
+- **Nachlass:** Jeder andere Fehlbetrag, auch Skonto nach Fristende. Erledigt ist die Rechnung nur, wenn bestätigt wird, dass der Rest nicht mehr verlangt wird.
+
+Auf einer bezahlten Rechnung ändert derselbe Aufruf Datum und Betrag, `bezahlt: false` leert alles und öffnet sie wieder. Jede Zahlung, Änderung und Rücknahme wird mit Bearbeiter protokolliert (siehe `GOBD_COMPLIANCE.md` 10.7). Rechnungen, die vor V495 bezahlt wurden, haben weder Datum noch Betrag („Datum unbekannt“); beides lässt sich nachtragen.
+
+- **Kasse:** Eine Barzahlung trägt Belegdatum und Kassenbetrag ein. Für einen Rest gelten dieselben Regeln: Skonto nur in der Frist, sonst Nachlass nur mit Bestätigung (`restErlassen`), sonst `400` und nichts wird gebucht. Das Storno der Barzahlung öffnet die Rechnung wieder, außer sie ist storniert oder ganz gutgeschrieben. Die Zahlung merkt sich ihren Kassenbeleg (`kassenbeleg_id`): Wird der noch offene Beleg in Tag oder Betrag korrigiert, zieht sie mit; wird er verworfen, ist die Rechnung wieder offen. Entstünde beim Korrigieren oder Zurückholen ein neuer oder größerer Rest ohne Skonto, lehnt der Server ab (`400`). Wer in den Offenen Posten nur das Datum ändert, behält die Verbindung; ein anderer Betrag oder eine neu erfasste Zahlung löst sie. Dann bleibt die Rechnung beim Storno bezahlt, und Antwort und Verlauf des Belegs weisen darauf hin. Barzahlungen von vor V495 kennen ihren Beleg nicht und gehen beim Storno zurück.
+- **Mahnung:** lässt sich nicht als bezahlt markieren, nur die Rechnung dazu (`400`).
+- **Gutschrift nach der Zahlung:** Die Rechnung bleibt bezahlt, der Abzug wird mit dem neuen offenen Betrag neu gerechnet und protokolliert. Das Storno der Gutschrift rechnet ihn zurück. Entsteht oder wächst dadurch ein Nachlass, steht das im `hinweis` der Antwort.
+- **Storno der Rechnung nach der Zahlung:** Die Zahlung bleibt stehen, zählt aber in keiner Auswertung mehr.
+
+Die Zahlung schreibt nur `service/kundenzahlung/KundenzahlungService`; Felder und Meldungen: [skonto-kundenrechnungen-api.md](skonto-kundenrechnungen-api.md).
 
 Danach prüft das System automatisch, ob das ganze Projekt bezahlt ist (siehe 3.3).
 
@@ -43,7 +58,7 @@ Danach prüft das System automatisch, ob das ganze Projekt bezahlt ist (siehe 3.
 
 ## 2. Keine Teilzahlungen
 
-Für Ausgangsrechnungen gibt es nur **bezahlt** oder **nicht bezahlt**. Einzelne Zahlungseingänge (Teilzahlungen) werden nicht erfasst und kein offener Restbetrag je Rechnung berechnet.
+Für Ausgangsrechnungen gibt es nur **bezahlt** oder **nicht bezahlt**. Datum und Betrag der Zahlung werden festgehalten, mehrere Teilzahlungen auf eine Rechnung aber nicht: Wer weniger als den offenen Betrag bekommt, erlässt den Rest oder lässt die Rechnung offen.
 
 Wer in Raten abrechnen möchte, schreibt stattdessen **Abschlagsrechnungen** (siehe `RECHNUNGSWESEN.md`) – jede hat ihren eigenen Offenen Posten.
 
@@ -63,9 +78,10 @@ Beim Buchen einer Rechnung, Teil-, Abschlags- oder Schlussrechnung (Drucken & Bu
 | `bruttoBetrag` | Bruttobetrag des Dokuments |
 | `bezahlt` | Initial `false` |
 | `faelligkeitsdatum` | `datum + zahlungszielTage` (fehlt das, Zahlungsziel des Kunden) |
+| `skontoProzent`, `skontoTage` | Skonto des Dokuments, leer = keines |
 | `systemGeneriert` | `true` |
 
-Wird eine Rechnung **storniert**, wird ihr Offener Posten automatisch als bezahlt markiert und verschwindet aus der Liste.
+Wird eine Rechnung **storniert**, wird ihr Offener Posten automatisch als bezahlt markiert und verschwindet aus der Liste. Das ist keine Zahlung: Datum, Betrag und Abzug bleiben leer.
 
 **Ansicht „Ausgangsrechnungen“:**
 - Kacheln: **Offene Summe**, **Rechnungen**, **Überfällig**, **Mit Mahnung**
@@ -87,7 +103,7 @@ Ein Projekt gilt erst als bezahlt (und wird automatisch beendet), wenn
 1. die nicht stornierten Rechnungen den Auftragspreis inkl. Nachträgen abdecken (nach einer Schlussrechnung ist der Auftragspreis die Rechnungssumme, siehe `ANGEBOTSWESEN.md` 5.3),
 2. keine Rechnung mehr ein ungebuchter Entwurf ist,
 3. kein Offener Posten des Projekts mehr unbezahlt ist und
-4. die bezahlten Rechnungen den Auftragspreis erreichen (Toleranz 1 Cent).
+4. die bezahlten Rechnungen den Auftragspreis erreichen (Toleranz 1 Cent). Es zählt der volle Rechnungsbetrag, auch wenn der Kunde Skonto gezogen oder einen Nachlass bekommen hat.
 
 Hat jemand den Haken „Beendet“ am Projekt von Hand gesetzt oder entfernt, fasst die Automatik ihn nicht mehr an.
 
@@ -114,7 +130,7 @@ Lieferantenrechnungen (`LieferantGeschaeftsdokument`) verwalten den Zahlungsstat
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/api/projekte/offene-posten` | Offene Posten Ausgang (inkl. Mahnungen) |
-| `PATCH` | `/api/projekte/dokumente/{id}/bezahlt?bezahlt=…` | Ausgangsrechnung als bezahlt/unbezahlt markieren |
+| `PUT` | `/api/projekte/dokumente/{id}/bezahlt` | Zahlung einer Ausgangsrechnung mit Datum und Betrag erfassen, ändern oder zurücknehmen |
 | `POST` | `/api/offene-posten/ausgang/analyze` | Hochgeladene Ausgangsrechnung per KI auslesen (Vorschau; derzeit ohne Oberfläche) |
 | `POST` | `/api/offene-posten/ausgang/import` | Ausgangsrechnung nacherfassen (derzeit ohne Oberfläche) |
 | `GET` | `/api/offene-posten/eingang` | Offene Eingangsrechnungen (gefiltert nach Abteilungsrechten) |
@@ -234,6 +250,10 @@ Im `Dokumenttyp`-Enum (u. a. für Textbausteine) sind Mahnungen als eigene Typen
 
 ## 6. Skonto-Verwaltung
 
+Ein Skonto sind immer Prozent und Tage ab Rechnungsdatum, der letzte Tag zählt mit. Frist und Betrag rechnet für Kunden- und Lieferantenrechnungen nur `domain/Skonto`.
+
+**Kundenrechnungen (V495):** Ein Admin stellt in den Einstellungen ein, ob es Skonto gar nicht (`AUS`, so wird ausgeliefert), für alle Kunden gleich (`FUER_ALLE`) oder je Kunde (`JE_KUNDE`) gibt. Nur bei `JE_KUNDE` lässt es sich am Kunden ändern. Ein neues Angebot oder eine Rechnung ohne Vorgänger bekommt das Skonto von selbst; danach läuft es über die Auftragsbestätigung bis in die Rechnung mit. Auf dem einzelnen Dokument lässt es sich bis zum Buchen ändern, bei `AUS` nur abschalten, und schlechter als zugesagt nur mit Bestätigung. PDF und E-Rechnung nennen es, der offene Posten zeigt Frist und Betrag. Mahnungen verlangen immer den vollen offenen Betrag. Vertrag: [skonto-kundenrechnungen-api.md](skonto-kundenrechnungen-api.md).
+
 ### 6.1 Felder auf Lieferantenrechnungen
 
 | Feld | Typ | Beschreibung |
@@ -283,6 +303,7 @@ Lieferantenrechnung: 5.000 € brutto
 | `zahlungszielTage` | `Integer` | `AusgangsGeschaeftsDokument` | Zahlungsziel der Rechnung in Tagen; ohne Angabe wird das des Kunden übernommen |
 | `faelligkeitsdatum` | `LocalDate` | `ProjektGeschaeftsdokument` | Fälligkeit des Offenen Postens |
 | `zahlungsziel` | `LocalDate` | `LieferantGeschaeftsdokument` | Fälligkeitsdatum der Lieferantenrechnung |
+| `skontoProzent` / `skontoTage` | | `Firmeninformation`, `Kunde`, `AusgangsGeschaeftsDokument`, `ProjektGeschaeftsdokument` | Skonto auf Kundenrechnungen (siehe 6) |
 | `skontoTage` / `skontoProzent` / `nettoTage` | | `LieferantGeschaeftsdokument` | Skonto- und Netto-Konditionen |
 
 ### 7.2 Fälligkeitsberechnung
@@ -302,7 +323,7 @@ Beim endgültigen Drucken, PDF-Export oder E-Mail-Versand wird das Rechnungsdatu
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/api/projekte/offene-posten` | Offene Posten Ausgang |
-| `PATCH` | `/api/projekte/dokumente/{id}/bezahlt?bezahlt=…` | Ausgang bezahlt/unbezahlt |
+| `PUT` | `/api/projekte/dokumente/{id}/bezahlt` | Ausgang bezahlt (Datum, Betrag) oder wieder offen |
 | `POST` | `/api/offene-posten/ausgang/analyze` | Nacherfassung: Datei per KI auslesen (derzeit ohne Oberfläche) |
 | `POST` | `/api/offene-posten/ausgang/import` | Nacherfassung: speichern (derzeit ohne Oberfläche) |
 | `GET` | `/api/offene-posten/eingang` | Offene Eingangsrechnungen (abteilungsbasiert) |
@@ -325,18 +346,24 @@ Beim endgültigen Drucken, PDF-Export oder E-Mail-Versand wird das Rechnungsdatu
 | Entity | Zweck |
 |---|---|
 | `AusgangsGeschaeftsDokument` | Ausgangsdokumente (Angebot, AB, Rechnungen) mit Zahlungsziel |
-| `ProjektGeschaeftsdokument` | Offener Posten mit Bezahlt-Status und Mahnstufen-Tracking |
+| `ProjektGeschaeftsdokument` | Offener Posten mit Zahlung (Datum, Betrag, Abzug), Skonto und Mahnstufen-Tracking |
+| `KundenzahlungProtokoll` | Zahlungsprotokoll für Rechnungen, die nicht im Programm geschrieben wurden |
 | `Mahnstufe` (Enum) | Mahnstufen: Zahlungserinnerung, 1. Mahnung, 2. Mahnung |
 | `Dokumenttyp` (Enum) | Dokumenttypen inkl. Mahnungsdokumente |
 | `LieferantGeschaeftsdokument` | Eingangsrechnungen mit Skonto-/Zahlungsverwaltung |
-| `Firmeninformation` | Einstellungen des automatischen Mahnverfahrens |
+| `Firmeninformation` | Einstellungen des automatischen Mahnverfahrens und Skonto-Vorgabe |
 | `Zahlungsart` | Stammdaten der Zahlungsarten für Belege/Kasse (Bar, EC-Karte, Überweisung …) |
 
 | Service | Verantwortung |
 |---|---|
 | `AusgangsGeschaeftsDokumentService` | Offene Posten beim Buchen anlegen, bei Storno als bezahlt markieren |
 | `ProjektpreisService` | Auftragspreis und Projekt-Bezahlt-Status aus Dokumenten und Offenen Posten |
-| `DateiSpeicherService` | Offene Posten lesen, bezahlt setzen |
+| `DateiSpeicherService` | Offene Posten lesen |
+| `service/kundenzahlung/KundenzahlungService` | Einziger Schreibweg für Kundenzahlungen (Büro und Kasse) |
+| `service/kundenzahlung/Gutschriftverrechnung` | Offenen Betrag und Abzug nach Gutschrift oder deren Storno neu rechnen |
+| `service/skonto/SkontoVorgaben` | Welches Skonto für Kunde und Dokument gilt und wer es ändern darf |
+| `service/skonto/SkontoZusage` | Was dem Kunden im Vorgang schon zugesagt ist |
+| `service/skonto/SkontoTexte` | Skontosatz und Platzhalter für PDF, Mail und Freigabe |
 | `AutoMahnVersandService` | Tägliches automatisches Mahnverfahren: Lauf und E-Mail-Versand |
 | `service/mahnwesen/Mahnfolge` | Welche Mahnstufe wann folgt |
 | `service/mahnwesen/MahnungPdfBau` | Mahn-PDF für Lauf und Druck |

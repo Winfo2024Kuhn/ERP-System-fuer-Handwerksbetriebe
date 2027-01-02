@@ -6,13 +6,10 @@ import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.BelegQuelle;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.service.BelegPdfService;
+import org.example.kalkulationsprogramm.service.beleg.Belegablage;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.YearMonth;
 
@@ -47,9 +44,9 @@ public class LohnquittungAnhang {
                     lohn.getBelegDatum(), e.getClass().getSimpleName());
             return;
         }
-        Path datei = belegPfad(pdf.gespeicherterDateiname());
+        Path datei = Belegablage.pfad(uploadPath, pdf.gespeicherterDateiname());
         if (pdf.sha256() == null || pdf.sha256().isBlank()) {
-            loesche(datei);
+            Belegablage.loesche(datei);
             log.warn("Lohnquittung zur Lohnbuchung vom {} ohne Fingerabdruck verworfen - Buchung ohne Datei",
                     lohn.getBelegDatum());
             return;
@@ -59,37 +56,6 @@ public class LohnquittungAnhang {
         lohn.setMimeType(pdf.mimeType());
         lohn.setDateiHash(pdf.sha256());
         lohn.setQuelle(BelegQuelle.QUITTUNG);
-        loescheBeiRollback(datei);
-    }
-
-    private Path belegPfad(String name) {
-        Path basis = Path.of(uploadPath, "belege").toAbsolutePath().normalize();
-        Path ziel = basis.resolve(Path.of(name).getFileName().toString()).normalize();
-        if (!ziel.startsWith(basis) || ziel.equals(basis)) {
-            throw new IllegalStateException("Ungültiger Belegpfad");
-        }
-        return ziel;
-    }
-
-    private void loescheBeiRollback(Path datei) {
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            return;
-        }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCompletion(int status) {
-                if (status != STATUS_COMMITTED) {
-                    loesche(datei);
-                }
-            }
-        });
-    }
-
-    private static void loesche(Path datei) {
-        try {
-            Files.deleteIfExists(datei);
-        } catch (IOException e) {
-            log.warn("Lohnquittung nach fehlgeschlagener Buchung konnte nicht gelöscht werden: {}", datei.getFileName());
-        }
+        Belegablage.loescheBeiRollback(datei);
     }
 }

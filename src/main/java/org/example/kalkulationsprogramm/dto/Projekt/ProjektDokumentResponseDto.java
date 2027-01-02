@@ -1,5 +1,6 @@
 package org.example.kalkulationsprogramm.dto.Projekt;
 
+import org.example.kalkulationsprogramm.domain.KundenabzugArt;
 import org.example.kalkulationsprogramm.dto.dateistaende.DokumentMitStaenden;
 
 import lombok.Getter;
@@ -39,6 +40,22 @@ public class ProjektDokumentResponseDto implements DokumentMitStaenden {
     /** Rechnungsbetrag minus Gutschriften; null ohne Rechnungsbetrag. */
     private BigDecimal offenerBetrag;
     private boolean bezahlt;
+    /** Skonto der Rechnung; ohne Skonto sind die Felder leer und {@link #skontoAbgelaufen} false. */
+    private BigDecimal skontoProzent;
+    private Integer skontoTage;
+    /** Letzter Tag mit Skonto. */
+    private LocalDate skontoFrist;
+    private boolean skontoAbgelaufen;
+    /** Offener Betrag minus Skonto, auch nach der Frist. */
+    private BigDecimal betragMitSkonto;
+    /** Tag des Geldeingangs; null bei bezahlt = „Datum unbekannt“ oder erledigt ohne Zahlung. */
+    private LocalDate bezahltAm;
+    private BigDecimal gezahltBrutto;
+    /** Was der Kunde weniger gezahlt hat als offen war; null = nichts. */
+    private BigDecimal abzugBrutto;
+    private BigDecimal abzugNetto;
+    private BigDecimal abzugSteuer;
+    private KundenabzugArt abzugArt;
     /** Mahnung ohne E-Mail-Adresse: wird gedruckt und per Post verschickt. */
     private boolean perPost;
     /** Tag des ersten Drucks einer Mahnung per Post; null = noch nicht gedruckt. */

@@ -1,6 +1,9 @@
 import type { BrowserContext, Page, Route } from '@playwright/test';
 import { isoDatum } from '../../src/lib/datum';
+import type { SkontoVorgabe } from '../../src/lib/skonto';
+import type { SkontoZusage } from '../../src/lib/skontoZusage';
 import type { Bauleistung, Steuerart, SteuerartVorschlagGrund } from '../../src/lib/umsatzsteuer';
+import { KEIN_SKONTO } from './skonto';
 
 /**
  * Stubbt alle /api-Routen, die die Seite /dokument-editor beim Oeffnen und
@@ -43,6 +46,11 @@ export interface AusgangsDokumentStand {
     /** Tag der Arbeit bzw. Beginn und Ende (ISO); ohne Angabe nichts eingetragen. */
     leistungsdatum?: string | null;
     leistungsdatumBis?: string | null;
+    /** Ohne Angabe kein Skonto. */
+    skontoProzent?: number | null;
+    skontoTage?: number | null;
+    /** Was dem Kunden im Angebot zugesagt ist. */
+    skontoZusage?: SkontoZusage | null;
     /** Umsatzsteuer des Dokuments, wie der Server sie liefert. */
     steuerart: Steuerart;
     mwstSatz: number;
@@ -98,6 +106,8 @@ export interface DokumentEditorStubOptionen {
      * Specs, die einen Textbaustein brauchen (Zahlungsziel-Chip).
      */
     dokument?: Partial<AusgangsDokumentStand>;
+    /** Skonto-Einstellung des Betriebs, Standard: ausgeschaltet. */
+    skonto?: SkontoVorgabe;
 }
 
 export async function stubbeDokumentEditorApi(
@@ -121,6 +131,7 @@ export async function stubbeDokumentEditorApi(
     }));
 
     await page.route('**/api/firma', route => json(route, {}));
+    await page.route('**/api/firma/skonto', route => json(route, optionen.skonto ?? KEIN_SKONTO));
     await page.route('**/api/firma/umsatzsteuer', route => json(route, { steuerart: 'REGEL', satz: 0.19, hinweis: null }));
 
     // Seiten-Lock (useDatensatzLock) -- muss bedient werden, sonst haengt die

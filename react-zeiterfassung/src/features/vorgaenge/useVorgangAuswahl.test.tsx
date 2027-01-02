@@ -75,8 +75,9 @@ describe('useVorgangAuswahl', () => {
         const ladeBilder = vi.fn().mockRejectedValue(new Error('500'))
         const { result } = aufbau('/projekte?id=1', { ladeBilder })
         expect(await screen.findByText('Bilder konnten nicht geladen werden. Bitte Verbindung prüfen und erneut öffnen.')).toBeInTheDocument()
-        expect(result.current.auswahl.ausgewaehlt?.id).toBe(1)
-        expect(result.current.auswahl.detailLaedt).toBe(false)
+        // Der Toast steht schon im DOM, bevor der Hook seinen neuen Stand herausgibt.
+        await waitFor(() => expect(result.current.auswahl.ausgewaehlt?.id).toBe(1))
+        await waitFor(() => expect(result.current.auswahl.detailLaedt).toBe(false))
     })
 
     it('lädt die Bilder auf Wunsch neu', async () => {

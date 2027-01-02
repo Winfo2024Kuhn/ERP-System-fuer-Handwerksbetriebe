@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import { useConfirm } from '../../components/ui/confirm-dialog';
 import { useToast } from '../../components/ui/toast';
+import { zeigeServerHinweis } from '../../lib/serverHinweis';
 import { stornoHinweiseAus, zeigeStornoHinweise } from '../../lib/stornoHinweise';
 import type { AusgangsGeschaeftsDokument } from '../../types';
 import { istRechnungsTyp, stornoErfolgText, stornoFehlermeldung, stornoFrage } from './stornoRegeln';
@@ -45,6 +46,7 @@ export function useDokumentStornieren(optionen: DokumentStornierenOptionen) {
                 }
                 : undefined);
             zeigeStornoHinweise(toast, stornoHinweiseAus(stornoDok));
+            zeigeServerHinweis(toast, stornoDok);
             optionenRef.current.neuLaden();
         } catch (e) {
             console.error('Storno fehlgeschlagen:', e);

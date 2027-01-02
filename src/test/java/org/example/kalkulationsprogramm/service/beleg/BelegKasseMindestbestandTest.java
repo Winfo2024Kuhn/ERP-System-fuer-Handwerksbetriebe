@@ -63,7 +63,9 @@ class BelegKasseMindestbestandTest {
         BelegMapper mapper = BelegTestBau.mapper(lieferantDokumentRepository, sachkontoRepository,
                 belegPositionRepository, new BelegVorschlagService(belegRepository, sachkontoRepository));
         bearbeitung = new BelegBearbeitung(belegRepository, lieferantenRepository, sachkontoRepository,
-                belegSplitService, kasseSaldoService, auditService, schreibschutz, kette, null, null, mapper);
+                belegSplitService, kasseSaldoService, auditService, schreibschutz, kette, null,
+                org.mockito.Mockito.mock(Rechnungszahlung.class, i -> ""),
+                org.mockito.Mockito.mock(ErzeugteQuittung.class), null, mapper);
         umbuchung = new BelegUmbuchung(belegRepository, sachkontoRepository, kasseSaldoService, auditService, schreibschutz);
 
         org.mockito.Mockito.lenient()

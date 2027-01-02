@@ -23,7 +23,7 @@ function stand(teil: Partial<StandDetail> = {}): StandDetail {
         id: 3, nummer: 3, art: 'EXPORT', festgehaltenAm: '2026-11-12T14:32:00', festgehaltenVon: 'Max Mustermann',
         bearbeitetVon: [], betragNetto: 950, steuerart: 'REGEL', aenderungen: [], wiederhergestelltAusNummer: null, aktuell: false,
         pdfVorhanden: true, betreff: 'Geländer Edelstahl', datum: '2026-11-12', mwstSatz: 0.19, zahlungszielTage: 14,
-        leistungsdatum: null, leistungsdatumBis: null,
+        leistungsdatum: null, leistungsdatumBis: null, skontoProzent: null, skontoTage: null,
         rechnungsadresseOverride: null,
         positionenJson: JSON.stringify({ blocks: [{ id: 'alt', type: 'SERVICE' }], globalRabatt: 5 }),
         htmlInhalt: '<p>alt</p>', dokumentBearbeitbar: true,
@@ -48,6 +48,14 @@ describe('ueberlagereDokumentMitStand', () => {
         expect(ergebnis.id).toBe(5);
         expect(ergebnis.kundenName).toBe('Max Mustermann');
         expect(DOKUMENT.betreff).toBe('Geländer neu');
+    });
+
+    it('zeigt das Skonto des Stands, nicht das heutige', () => {
+        const heute = { ...DOKUMENT, skontoProzent: 2, skontoTage: 10 };
+        const mitSkonto = ueberlagereDokumentMitStand(heute, stand({ skontoProzent: 3, skontoTage: 8 }));
+        expect([mitSkonto.skontoProzent, mitSkonto.skontoTage]).toEqual([3, 8]);
+        const ohne = ueberlagereDokumentMitStand(heute, stand());
+        expect([ohne.skontoProzent, ohne.skontoTage]).toEqual([null, null]);
     });
 
     it('zeigt das Leistungsdatum des Stands, nicht das heutige', () => {

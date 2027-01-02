@@ -56,6 +56,18 @@ public class TextbausteinKatalogService {
             p("{{ZAHLUNGSZIEL}}", "Zahlungsziel (Datum)", "Datum, bis zu dem bezahlt werden soll",
                     "29.03.2026", ZAHLUNG),
             p("{{ZAHLUNGSZIEL_TAGE}}", "Zahlungsziel (Tage)", "Zahlungsfrist des Kunden in Tagen", "14", ZAHLUNG),
+            p("{{SKONTO}}", "Skonto (ganzer Satz)", "Nur nötig, wenn das Skonto an einer anderen Stelle stehen soll: "
+                    + "Ohne Platzhalter steht der Satz von selbst unter der Summe. Ohne Skonto verschwindet er. Auf "
+                    + "Angeboten und Auftragsbestätigungen nennt er Prozent und Tage.",
+                    "Bei Zahlung bis 25.03.2026 2 % Skonto (23,80 €): 1.166,20 €", ZAHLUNG),
+            p("{{SKONTO_PROZENT}}", "Skonto in Prozent", "Zahl ohne %-Zeichen, leer ohne Skonto", "2", ZAHLUNG),
+            p("{{SKONTO_TAGE}}", "Skonto (Tage)", "Tage ab Rechnungsdatum, leer ohne Skonto", "10", ZAHLUNG),
+            p("{{SKONTO_DATUM}}", "Skonto bis (Datum)", "Letzter Tag mit Skonto. Nur auf Rechnungen, sonst leer",
+                    "25.03.2026", ZAHLUNG),
+            p("{{SKONTO_BETRAG}}", "Skonto in Euro", "Was der Kunde abziehen darf. Nur auf Rechnungen, sonst leer",
+                    "23,80 €", ZAHLUNG),
+            p("{{SKONTO_ZAHLBETRAG}}", "Betrag mit Skonto", "Was der Kunde mit Skonto zahlt. Nur auf Rechnungen, "
+                    + "sonst leer", "1.166,20 €", ZAHLUNG),
             p("{{BEZUGSDOKUMENTTYP}}", "Art des Vorgängers", "Art des vorherigen Dokuments", "Angebot", VORGAENGER),
             p("{{BEZUGSDOKUMENTNUMMER}}", "Nummer des Vorgängers", "Nummer des vorherigen Dokuments",
                     "AN-2026-0042", VORGAENGER),

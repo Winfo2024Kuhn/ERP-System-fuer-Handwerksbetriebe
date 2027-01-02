@@ -53,7 +53,7 @@ export function tageText(diffTage: number | null): string {
  * Was der Kunde noch zahlen muss: der offene Betrag nach Gutschriften. Kennt der
  * Server ihn nicht (ältere Antwort, Mahnung), gilt der Rechnungsbetrag.
  */
-export function offenerBetragVon(posten: OffenerPosten): number | undefined {
+export function offenerBetragVon(posten: Pick<OffenerPosten, 'offenerBetrag' | 'rechnungsbetrag'>): number | undefined {
     const betrag = posten.offenerBetrag ?? posten.rechnungsbetrag;
     return betrag != null && Number.isFinite(betrag) ? betrag : undefined;
 }

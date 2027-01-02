@@ -43,6 +43,14 @@ export function plusTage(datum: string, tage: number): string | null {
     return isoDatum(start);
 }
 
+/** Tage von heute bis zu einem ISO-Datum (0 = heute, negativ = vorbei); `null` ohne gültiges Datum. */
+export function tageBis(datum: string | null | undefined): number | null {
+    const ziel = parseIsoDatum((datum ?? '').slice(0, 10));
+    const heute = parseIsoDatum(heuteIso());
+    // Runden gleicht die Stunde der Zeitumstellung aus.
+    return ziel && heute ? Math.round((ziel.getTime() - heute.getTime()) / 86_400_000) : null;
+}
+
 /**
  * Wandelt eine deutsche Eingabe in ein ISO-Datum. Akzeptiert `9.9.1967`,
  * `09.09.1967` und `09091967`; zweistellige Jahre werden bewusst NICHT

@@ -1,7 +1,6 @@
 package org.example.kalkulationsprogramm.domain;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -286,14 +285,18 @@ public class LieferantGeschaeftsdokument {
         }
     }
 
+    private Skonto skonto() {
+        return new Skonto(skontoProzent, skontoTage);
+    }
+
     /** Die Rechnung nennt Skonto (Prozentsatz über 0). */
     public boolean hatSkonto() {
-        return skontoProzent != null && skontoProzent.signum() > 0;
+        return skonto().istVorhanden();
     }
 
     /** Letzter Tag mit Skonto (Rechnungsdatum + Skonto-Tage) oder {@code null}. */
     public LocalDate skontoFrist() {
-        return dokumentDatum != null && skontoTage != null ? dokumentDatum.plusDays(skontoTage) : null;
+        return skonto().frist(dokumentDatum);
     }
 
     /**
@@ -304,9 +307,7 @@ public class LieferantGeschaeftsdokument {
         if (betragBrutto == null || !hatSkonto() || istGutschrift()) {
             return null;
         }
-        BigDecimal abzug = betragBrutto.multiply(skontoProzent).divide(BigDecimal.valueOf(100), 2,
-                RoundingMode.HALF_UP);
-        return betragBrutto.subtract(abzug).setScale(2, RoundingMode.HALF_UP);
+        return skonto().betragMitSkonto(betragBrutto);
     }
 
     /**

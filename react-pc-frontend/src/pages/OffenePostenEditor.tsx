@@ -8,7 +8,6 @@ import type { OffenerPosten } from '../types';
 import EingangsrechnungenTab from '../components/EingangsrechnungenTab';
 import DocumentPreviewModal, { type PreviewDoc } from '../components/DocumentPreviewModal';
 import { scrolleMittigInDenBlick } from '../lib/scrollInDenBlick';
-import { useHakenSpeichern } from '../hooks/useHakenSpeichern';
 import { useToast } from '../components/ui/toast';
 import { leseFehlermeldung } from '../lib/apiFehler';
 import { formatEuro } from '../features/offenePosten/eingangsrechnung';
@@ -16,7 +15,10 @@ import { BezahltInfo, BezahlteAnzeigenInfo } from '../features/offenePosten/ausg
 import { AusgangsrechnungZeile } from '../features/offenePosten/ausgang/AusgangsrechnungZeile';
 import { ZumDruckenHinweis } from '../features/offenePosten/ausgang/ZumDruckenHinweis';
 import { gruppiereRechnungen, offenerBetragVon, zumDruckenAnzahl, type RechnungMitMahnungen } from '../features/offenePosten/ausgang/ausgangsrechnung';
+import { KundenzahlungDialog } from '../features/offenePosten/ausgang/KundenzahlungDialog';
+import { useKundenzahlung } from '../features/offenePosten/ausgang/useKundenzahlung';
 import { useMahnungDruck } from '../features/offenePosten/ausgang/useMahnungDruck';
+import { useZahlungZuruecknehmen } from '../features/offenePosten/ausgang/useZahlungZuruecknehmen';
 
 export default function OffenePostenEditor() {
     const toast = useToast();
@@ -174,27 +176,8 @@ export default function OffenePostenEditor() {
         return { overdue, mitMahnung, overdueSum };
     }, [groupedInvoices]);
 
-    // Haken „Bezahlt“: Zeile während des Speicherns gesperrt, Fehler als Toast, danach neu laden.
-    const { inArbeit: bezahltWirdGespeichert, speichern } = useHakenSpeichern(neuLaden);
-
-    const toggleBezahlt = async (id: number, currentValue: boolean) => {
-        let gespeichert = false;
-        await speichern({
-            id,
-            senden: async () => {
-                const res = await fetch(`/api/projekte/dokumente/${id}/bezahlt?bezahlt=${!currentValue}`, { method: 'PATCH' });
-                gespeichert = res.ok;
-                return res;
-            },
-            fehlertext: currentValue
-                ? 'Die Rechnung konnte nicht wieder auf offen gesetzt werden.'
-                : 'Die Rechnung konnte nicht als bezahlt markiert werden.',
-        });
-        if (!gespeichert) return;
-        // Der Toast kann keine Knöpfe – deshalb der Hinweis, wo man den Haken zurücknimmt.
-        if (currentValue) toast.success('Die Rechnung ist wieder offen.');
-        else toast.success('Als bezahlt markiert. Über „Bezahlte anzeigen“ kannst du den Haken wieder herausnehmen.', 6000);
-    };
+    const zahlung = useKundenzahlung(ladeAlles);
+    const { inArbeit: bezahltWirdGespeichert, zuruecknehmen } = useZahlungZuruecknehmen(neuLaden);
 
     const drucken = useMahnungDruck(ladeAlles);
     const zumDrucken = zumDruckenAnzahl(groupedInvoices);
@@ -204,7 +187,8 @@ export default function OffenePostenEditor() {
             gruppe={gruppe}
             erledigt={erledigt}
             inArbeit={bezahltWirdGespeichert.has(gruppe.invoice.id)}
-            onBezahlt={toggleBezahlt}
+            onBezahlt={rechnung => (rechnung.bezahlt ? void zuruecknehmen(rechnung) : zahlung.oeffnen(rechnung))}
+            onZahlungBearbeiten={zahlung.oeffnen}
             onVorschau={(url, title) => setPreviewDoc({ url, title })}
             drucken={drucken}
         />
@@ -347,6 +331,7 @@ export default function OffenePostenEditor() {
                                                 <th className="px-2 py-2.5 2xl:px-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Versandt</th>
                                                 <th className="px-2 py-2.5 2xl:px-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Fällig</th>
                                                 <th className="px-2 py-2.5 2xl:px-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Tage</th>
+                                                <th className="px-2 py-2.5 2xl:px-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Skonto</th>
                                                 <th className="px-2 py-2.5 2xl:px-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Betrag</th>
                                                 <th className="px-2 py-2.5 2xl:px-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Dokument</th>
                                                 <th className="px-2 py-2.5 2xl:px-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -360,7 +345,7 @@ export default function OffenePostenEditor() {
                                         <tbody className="divide-y divide-slate-100">
                                             {groupedInvoices.length === 0 ? (
                                                 <tr>
-                                                    <td colSpan={10} className="px-4 py-6 text-center text-sm text-slate-500">
+                                                    <td colSpan={11} className="px-4 py-6 text-center text-sm text-slate-500">
                                                         Keine offenen Rechnungen vorhanden
                                                     </td>
                                                 </tr>
@@ -369,10 +354,10 @@ export default function OffenePostenEditor() {
                                         {bezahlteGruppen.length > 0 && (
                                             <tbody className="divide-y divide-slate-100 border-t-2 border-slate-200" aria-label="Bezahlte Rechnungen">
                                                 <tr className="bg-slate-50">
-                                                    <th colSpan={10} scope="colgroup" className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                                                    <th colSpan={11} scope="colgroup" className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
                                                         <span className="inline-flex items-center gap-1.5">
                                                             <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                                                            Bezahlt (letzte 12 Monate) – zählt nicht zu den offenen Posten
+                                                            Bezahlt (letzte 12 Monate), zählt nicht zu den offenen Posten
                                                         </span>
                                                     </th>
                                                 </tr>
@@ -388,6 +373,15 @@ export default function OffenePostenEditor() {
             ) : (
                 <EingangsrechnungenTab
                     onOpenPdf={(url, title) => setPreviewDoc({ url, title })}
+                />
+            )}
+
+            {zahlung.offen && (
+                <KundenzahlungDialog
+                    rechnung={zahlung.offen}
+                    speichert={zahlung.speichert}
+                    onSpeichern={zahlung.speichern}
+                    onSchliessen={zahlung.schliessen}
                 />
             )}
 

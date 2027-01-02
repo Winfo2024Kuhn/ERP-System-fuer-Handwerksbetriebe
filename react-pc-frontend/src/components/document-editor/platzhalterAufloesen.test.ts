@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { loesePlatzhalterAuf, type PlatzhalterQuelle } from './platzhalterAufloesen';
 import { KEINE_LEISTUNGSZEIT } from './leistung/leistungszeit';
+import { skontoTexte } from '../../lib/skontoPlatzhalter';
 import type { KontextDaten } from './types';
 
 function quelle(kontext: KontextDaten = {}, weitere: Partial<PlatzhalterQuelle> = {}): PlatzhalterQuelle {
@@ -11,6 +12,7 @@ function quelle(kontext: KontextDaten = {}, weitere: Partial<PlatzhalterQuelle> 
         datumIso: '2026-11-04',
         betreff: 'Geländer Treppenhaus',
         leistung: KEINE_LEISTUNGSZEIT,
+        skonto: skontoTexte({ werte: null, dokumentTyp: 'ANGEBOT', datumIso: '2026-11-04', brutto: null }),
         ...weitere,
     };
 }
@@ -142,5 +144,26 @@ describe('loesePlatzhalterAuf: übrige Platzhalter unverändert', () => {
 
     it('leere Kontextwerte werden zu leerem Text', () => {
         expect(loesePlatzhalterAuf('[{{KUNDENNAME}}][{{ANSPRECHPARTNER}}]', quelle({}))).toBe('[][]');
+    });
+});
+
+describe('loesePlatzhalterAuf: Skonto', () => {
+    const TEXT = '<p>Zahlbar sofort.</p><p>{{SKONTO}}</p><p>Abzug {{SKONTO_PROZENT}} %</p>';
+    const skonto = skontoTexte({ werte: { prozent: 2, tage: 10 }, dokumentTyp: 'RECHNUNG', datumIso: '2027-01-02', brutto: 1190 });
+
+    it('setzt Satz und Einzelwerte ein', () => {
+        expect(loesePlatzhalterAuf(TEXT, quelle({}, { skonto }))).toBe('<p>Zahlbar sofort.</p><p>Bei Zahlung bis 12.01.2027 2 % Skonto (23,80 €): 1.166,20 €</p><p>Abzug 2 %</p>');
+    });
+
+    it('ohne Skonto fällt der Absatz mit {{SKONTO}} weg, Einzelwerte sind leer', () => {
+        expect(loesePlatzhalterAuf(TEXT, quelle())).toBe('<p>Zahlbar sofort.</p><p>Abzug  %</p>');
+    });
+
+    it('löst auch gespeicherte Chips zum aktuellen Wert auf', () => {
+        expect(loesePlatzhalterAuf('<p><span data-skonto-chip="tage">99</span> Tage</p>', quelle({}, { skonto }))).toBe('<p>10 Tage</p>');
+    });
+
+    it('für den Editor bleiben die Platzhalter samt Absatz stehen', () => {
+        expect(loesePlatzhalterAuf(TEXT, quelle(), { chipPlatzhalterBehalten: true })).toBe(TEXT);
     });
 });

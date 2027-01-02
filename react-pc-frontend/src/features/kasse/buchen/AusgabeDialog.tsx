@@ -74,7 +74,7 @@ export function AusgabeDialog({ sachkonten, onClose, onGebucht, onZuBelegen }: P
                 <FormFeld titel="Wo gekauft?">
                     <Input aria-label="Wo gekauft?" value={wo} maxLength={120} onChange={(e) => setWo(e.target.value)} placeholder="z. B. Baumarkt Beispiel" />
                 </FormFeld>
-                <FormFeld titel="Wann?"><DatePicker aria-label="Wann?" value={datum} onChange={setDatum} /></FormFeld>
+                <FormFeld titel="Wann?"><DatePicker aria-label="Wann?" value={datum} onChange={setDatum} max={heuteIso()} /></FormFeld>
             </div>
             <BonFeld bon={bon} onChange={setBon} gesperrt={speichert} />
             {bon.datei && <MwstWahl titel="Mehrwertsteuer auf dem Bon" wert={mwst} onChange={setMwst} />}

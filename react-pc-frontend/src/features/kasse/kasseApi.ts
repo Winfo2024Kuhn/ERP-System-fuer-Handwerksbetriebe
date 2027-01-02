@@ -29,6 +29,8 @@ export interface BuchungsAnfrage {
     beschreibung?: string | null;
     sachkontoId?: number | null;
     ausgangsrechnungId?: number | null;
+    /** Der Betrieb verlangt den Rest der Rechnung nicht mehr; nötig, wenn ihn kein Skonto deckt. */
+    restErlassen?: boolean;
     keinBelegVorhanden?: boolean;
     grundOhneBeleg?: string | null;
     projektId?: number;

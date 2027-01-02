@@ -14,6 +14,7 @@ import org.example.kalkulationsprogramm.service.KasseSaldoService;
 import org.example.kalkulationsprogramm.service.KassenbuchSchreibschutz;
 import org.example.kalkulationsprogramm.service.beleg.BelegAbfrage;
 import org.example.kalkulationsprogramm.service.beleg.BelegBearbeitung;
+import org.example.kalkulationsprogramm.service.beleg.ErzeugteQuittung;
 import org.example.kalkulationsprogramm.service.beleg.BelegKette;
 import org.example.kalkulationsprogramm.service.beleg.BelegUpload;
 import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
@@ -59,8 +60,10 @@ class MobileBelegSecurityTest {
     @MockitoBean private BelegKette kette;
     @MockitoBean private org.example.kalkulationsprogramm.service.beleg.BarausgabeKosten kosten;
     @MockitoBean private KasseSaldoService kasseSaldo;
+    @MockitoBean private org.example.kalkulationsprogramm.service.beleg.Rechnungszahlung rechnungszahlung;
     @MockitoBean private BelegAuditService audit;
     @MockitoBean private KassenbuchSchreibschutz schreibschutz;
+    @MockitoBean private ErzeugteQuittung quittung;
     // Echte Prüfmethoden (Handy-Eigentum, 403); nur Aufrufer und Rechte sind festgelegt.
     @MockitoBean(answers = Answers.CALLS_REAL_METHODS) private BelegZugriff service;
     private Mitarbeiter caller;

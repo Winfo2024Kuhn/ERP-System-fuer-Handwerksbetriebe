@@ -7,6 +7,7 @@ import { pruefeZahlungszielTage } from '../../lib/zahlungsziel';
 import type { Kunde } from '../../types';
 import { anredeNachArtwechsel } from './kundenArt';
 import { kundenSpeichernFehler } from './kundenSpeichernFehler';
+import { useKundenSkonto } from './skonto/useKundenSkonto';
 
 export interface KundeAnlegenDaten {
     kundenart: KundenArt;
@@ -39,6 +40,7 @@ const START: KundeAnlegenDaten = {
 export function useKundeAnlegen(onSuccess: (kunde: Kunde) => void) {
     const toast = useToast();
     const [daten, setDaten] = useState<KundeAnlegenDaten>(START);
+    const skonto = useKundenSkonto({});
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [kundennummerError, setKundennummerError] = useState<string | null>(null);
@@ -81,6 +83,8 @@ export function useKundeAnlegen(onSuccess: (kunde: Kunde) => void) {
         if (steuerFehler) return { fehler: steuerFehler, steuer: true };
         const zahlungsziel = pruefeZahlungszielTage(daten.zahlungsziel);
         if (!zahlungsziel.gueltig) return { fehler: zahlungsziel.meldung };
+        const skontoFelder = skonto.baueFelder();
+        if ('fehler' in skontoFelder) return skontoFelder;
         return {
             payload: {
                 name: daten.name.trim(),
@@ -93,6 +97,7 @@ export function useKundeAnlegen(onSuccess: (kunde: Kunde) => void) {
                 telefon: ohneReineVorwahl(daten.telefon) || null,
                 mobiltelefon: ohneReineVorwahl(daten.mobiltelefon) || null,
                 zahlungsziel: zahlungsziel.tage,
+                ...skontoFelder.felder,
                 kundenEmails: daten.email.trim() ? [daten.email.trim()] : [],
             },
         };
@@ -166,7 +171,7 @@ export function useKundeAnlegen(onSuccess: (kunde: Kunde) => void) {
     };
 
     return {
-        daten, setFeld, setDaten, artWaehlen,
+        daten, setFeld, setDaten, artWaehlen, skonto,
         autoKundennummer, setAutomatisch,
         saving, error, kundennummerError, steuerFehlerZeigen,
         speichern, duplikate, setDuplikate, bestehendenWaehlen,

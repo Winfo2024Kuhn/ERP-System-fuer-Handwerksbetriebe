@@ -15,6 +15,7 @@ import org.example.kalkulationsprogramm.controller.KassenbuchController;
 import org.example.kalkulationsprogramm.controller.KassenbuchungController;
 import org.example.kalkulationsprogramm.controller.KostenstelleController;
 import org.example.kalkulationsprogramm.controller.KostenstellenAuswertungController;
+import org.example.kalkulationsprogramm.controller.KundenzahlungController;
 import org.example.kalkulationsprogramm.controller.OffenePostenController;
 import org.example.kalkulationsprogramm.controller.SammelueberweisungController;
 import org.example.kalkulationsprogramm.controller.RechnungsuebersichtController;
@@ -35,7 +36,7 @@ import org.springframework.util.AntPathMatcher;
  * Test an. Neue Finanzen-Controller hier in {@code FINANZEN_CONTROLLER} eintragen.
  *
  * <p>Der {@code ProjektController} gehört nicht dazu: Nur einzelne seiner Pfade sind Finanzen
- * (Offene Posten, Erfolgsanalyse, Bezahlt-Haken), das prüft der Interceptor-Test.</p>
+ * (Offene Posten, Erfolgsanalyse), das prüft der Interceptor-Test.</p>
  */
 class FinanzenSperreAbdeckungTest {
 
@@ -49,7 +50,7 @@ class FinanzenSperreAbdeckungTest {
             MietobjektController.class, MietabrechnungController.class, KostenVerteilungController.class,
             RaumVerbrauchController.class,
             KostenstelleController.class, KostenstellenAuswertungController.class,
-            FesteKostenController.class);
+            FesteKostenController.class, KundenzahlungController.class);
 
     private final AntPathMatcher matcher = new AntPathMatcher();
 

@@ -74,6 +74,7 @@ import tools.jackson.databind.ObjectMapper;
         org.example.kalkulationsprogramm.service.beleg.BelegKettenNachlauf.class,
         org.example.kalkulationsprogramm.service.beleg.ScanZahlstand.class,
         org.example.kalkulationsprogramm.service.beleg.BarausgabeKosten.class,
+        org.example.kalkulationsprogramm.service.beleg.Rechnungszahlung.class,
         org.example.kalkulationsprogramm.service.beleg.BelegDokumente.class,
         org.example.kalkulationsprogramm.service.beleg.BelegKostenAnzeige.class,
         org.example.kalkulationsprogramm.service.beleg.BelegZusatzLader.class,
@@ -147,7 +148,10 @@ abstract class BelegKettenTestBasis {
     @MockitoBean protected KasseSaldoService kasseSaldoService;
     @MockitoBean protected org.example.kalkulationsprogramm.service.anmeldecode.AnmeldeCodes anmeldeCodes;
     @MockitoBean protected BelegAuditService auditService;
+    // Zahlung auf die Kundenrechnung ist hier nicht Thema, das Kassenbuch braucht den Dienst nur zum Start
+    @MockitoBean protected org.example.kalkulationsprogramm.service.kundenzahlung.KundenzahlungService kundenzahlungen;
     @MockitoBean protected KassenbuchSchreibschutz schreibschutz;
+    @MockitoBean protected org.example.kalkulationsprogramm.service.beleg.ErzeugteQuittung quittung;
     @MockitoBean protected BelegVorschlagService vorschlagService;
     // Belege hier haben keinen Hochlader, dann gilt die Art laut KI
     @MockitoBean protected org.example.kalkulationsprogramm.service.scan.ScanZugriff scanZugriff;

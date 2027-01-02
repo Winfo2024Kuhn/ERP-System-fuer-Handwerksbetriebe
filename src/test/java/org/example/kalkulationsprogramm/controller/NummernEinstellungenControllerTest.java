@@ -43,7 +43,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/** Einstellungen → Nummern für Belege: Rechte, CSRF, Prüfungen und die Form der Antworten. */
+/** Einstellungen → Nummern & Belege: Rechte, CSRF, Prüfungen und die Form der Antworten. */
 @WebMvcTest(NummernEinstellungenController.class)
 @Import({ SecurityConfig.class, NummernEinstellungenControllerTest.Beans.class })
 @DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_EACH_TEST_METHOD)

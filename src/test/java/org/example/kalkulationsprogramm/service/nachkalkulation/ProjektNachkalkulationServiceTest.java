@@ -23,6 +23,7 @@ import org.example.kalkulationsprogramm.repository.BelegKostenstellenAnteilRepos
 import org.example.kalkulationsprogramm.repository.LieferantDokumentProjektAnteilRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.service.steuer.TestSteuer;
+import org.example.kalkulationsprogramm.repository.KundenabzugRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -39,12 +40,14 @@ class ProjektNachkalkulationServiceTest {
     @Mock private LieferantDokumentProjektAnteilRepository anteile;
     @Mock private BelegKostenstellenAnteilRepository belegAnteile;
 
+    @Mock private KundenabzugRepository kundenabzuege;
+
     private ProjektNachkalkulationService service;
 
     @BeforeEach
     void setUp() {
         service = new ProjektNachkalkulationService(projekte, artikel, anteile, belegAnteile,
-                TestSteuer.nettopreise(Steuerart.REGEL));
+                TestSteuer.nettopreise(Steuerart.REGEL), kundenabzuege);
     }
 
     private static Projekt projekt(Long id, String brutto) {

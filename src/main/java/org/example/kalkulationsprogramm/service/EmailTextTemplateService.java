@@ -12,8 +12,10 @@ import org.example.kalkulationsprogramm.domain.EmailTextTemplate;
 import org.example.kalkulationsprogramm.dto.Email.EmailTextTemplateDto;
 import org.example.kalkulationsprogramm.dto.FirmeninformationDto;
 import org.example.kalkulationsprogramm.repository.EmailTextTemplateRepository;
+import org.example.kalkulationsprogramm.service.skonto.SkontoTexte;
 import org.example.kalkulationsprogramm.util.Briefanrede;
 import org.example.kalkulationsprogramm.util.EmailButtonHtml;
+import org.example.kalkulationsprogramm.util.Platzhalter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -26,10 +28,10 @@ public class EmailTextTemplateService {
 
     private static final Logger log = LoggerFactory.getLogger(EmailTextTemplateService.class);
     /**
-     * Einzel-Platzhalter in E-Mail-Vorlagen: nur Großbuchstaben ({@code {{KUNDENNAME}}}). Das Paar
-     * {@code {{ANREDE}} {{KUNDENNAME}}} erkennt {@link Briefanrede} zusätzlich Groß/klein-unabhängig.
+     * Einzel-Platzhalter in E-Mail-Vorlagen, Groß/klein egal wie überall ({@link Platzhalter}). Das Paar
+     * {@code {{ANREDE}} {{KUNDENNAME}}} erkennt {@link Briefanrede} zusätzlich.
      */
-    private static final Briefanrede.Muster PLATZHALTER = Briefanrede.muster("\\{\\{\\s*+([A-Z0-9_]++)\\s*+\\}\\}");
+    private static final Briefanrede.Muster PLATZHALTER = Briefanrede.muster(Platzhalter.REGEX);
 
     /**
      * Platzhalter, deren Wert bereits fertiges, abgesichertes HTML ist (z. B. der
@@ -158,7 +160,8 @@ public class EmailTextTemplateService {
         UnaryOperator<String> maskierung = html
                 ? wert -> HtmlUtils.htmlEscape(wert, "UTF-8")
                 : UnaryOperator.identity();
-        return Briefanrede.ersetze(input, context, PLATZHALTER, token -> {
+        return Briefanrede.ersetze(SkontoTexte.ohneLeereAbsaetze(input, context), context, PLATZHALTER, name -> {
+            String token = Platzhalter.schluessel(name);
             String value = context != null ? context.get(token) : null;
             if (value == null) {
                 return "";

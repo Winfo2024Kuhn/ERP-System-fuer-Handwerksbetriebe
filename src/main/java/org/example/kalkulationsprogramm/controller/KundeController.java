@@ -24,6 +24,7 @@ import org.example.kalkulationsprogramm.service.KundeDuplikatService;
 import org.example.kalkulationsprogramm.service.KundenDetailService;
 import org.example.kalkulationsprogramm.service.KundennummerService;
 import org.example.kalkulationsprogramm.service.PostfachSichtbarkeitService;
+import org.example.kalkulationsprogramm.service.skonto.SkontoVorgaben;
 import org.example.kalkulationsprogramm.util.Telefonnummer;
 import org.example.kalkulationsprogramm.util.kunde.KundenSteuerAngaben;
 import org.springframework.context.ApplicationEventPublisher;
@@ -68,6 +69,7 @@ public class KundeController {
     private final KundeDuplikatService kundeDuplikatService;
     private final KundeNotizRepository kundeNotizRepository;
     private final KundeDatenschutzService kundeDatenschutzService;
+    private final SkontoVorgaben skontoVorgaben;
 
     @GetMapping
     public KundeSearchResponseDto sucheKunden(@RequestParam(value = "q", required = false) String query,
@@ -297,6 +299,8 @@ public class KundeController {
         if (request.getZahlungsziel() != null) {
             kunde.setZahlungsziel(request.getZahlungsziel());
         }
+        skontoVorgaben.uebernimmAmKunden(kunde, request.getSkontoRegel(), request.getSkontoProzent(),
+                request.getSkontoTage());
     }
 
     private String trimToNull(String value) {

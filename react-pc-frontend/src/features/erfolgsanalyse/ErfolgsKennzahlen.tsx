@@ -1,11 +1,11 @@
 import { useId, type ReactNode } from 'react';
-import { AlertTriangle, ChevronRight, HandCoins, Home, Package, Receipt, TrendingUp, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, ChevronRight, HandCoins, Home, Package, Percent, Receipt, TrendingUp, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { HintergrundInfo } from '../../components/ui/info-button';
 import { formatEur } from '../../lib/dezimalZahl';
 import { cn } from '../../lib/utils';
-import { FesteKostenInfo, KassenbonsInfo } from './erfolgsInfos';
+import { FesteKostenInfo, KassenbonsInfo, KundenabzuegeInfo } from './erfolgsInfos';
 import type { ErfolgsSumme } from './erfolgsRechnung';
 
 interface KarteProps {
@@ -95,7 +95,7 @@ function FesteKostenFehlen({ id, onEintragen }: { id: string; onEintragen?: () =
 const BLEIBT_UEBRIG_INFO = (
     <HintergrundInfo
         titel="So wird „Bleibt übrig“ gerechnet"
-        hintergrund="Vom Umsatz (netto) aller gebuchten oder verschickten Kundenrechnungen, auch der noch nicht bezahlten, werden die bezahlten Eingangsrechnungen, die geprüften Kassenbons und Barausgaben ohne Lieferantenrechnung, die gezahlten Löhne und die festen Kosten abgezogen. Die Löhne kommen aus den Lohnabrechnungen, mit Arbeitgeberanteil und Beitrag zur Berufsgenossenschaft. Im laufenden Jahr zählen die Monate bis heute."
+        hintergrund="Vom Umsatz (netto) aller gebuchten oder verschickten Kundenrechnungen, auch der noch nicht bezahlten, werden die bezahlten Eingangsrechnungen, die geprüften Kassenbons und Barausgaben ohne Lieferantenrechnung, die gezahlten Löhne und die festen Kosten abgezogen. Skonto und Nachlässe deiner Kunden gehen ebenfalls ab. Die Löhne kommen aus den Lohnabrechnungen, mit Arbeitgeberanteil und Beitrag zur Berufsgenossenschaft. Im laufenden Jahr zählen die Monate bis heute."
         wirkung="Die Zahl zeigt, was im Betrieb übrig geblieben ist. Deine eigenen Stunden und die Stundensätze aus der Kalkulation werden hier nicht abgezogen. Noch nicht geprüfte Belege fehlen. Steuern sind noch nicht abgezogen. Die Auswertung deines Steuerberaters ersetzt die Zahl nicht."
     />
 );
@@ -118,19 +118,22 @@ interface Props {
 }
 
 /**
- * Kennzahl-Karten der Erfolgsanalyse in zwei Reihen: oben „Bleibt übrig“, Umsatz (netto) und Ausgaben;
+ * Kennzahl-Karten der Erfolgsanalyse in zwei Reihen: oben „Bleibt übrig“, Umsatz (netto), Skonto & Nachlässe (nur wenn
+ * Kunden etwas abgezogen haben) und Ausgaben;
  * unten die Ausgaben einzeln (Einkauf, Kassenbons & Barausgaben, Löhne, feste Kosten). `erfolg` = null heißt: keine Zahlen
  * geladen (Fehler wird von der Seite per Toast gemeldet).
  */
 export function ErfolgsKennzahlen({ erfolg, laedt, onFesteKosten, festeKostenFehlen }: Props) {
     const hinweisId = useId();
+    const mitAbzug = !laedt && !!erfolg?.kundenabzuege;
     const warnt = !laedt && !!festeKostenFehlen;
     return (
         <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-3 gap-3">
-                <KennzahlKarte titel="Bleibt übrig" icon={TrendingUp} wert={erfolg?.bleibtUebrig} laedt={laedt} unterzeile="Umsatz minus Ausgaben, vor Steuern" info={BLEIBT_UEBRIG_INFO} ergebnis beschreibungId={warnt ? hinweisId : undefined} />
+            <div className={cn('grid gap-3', mitAbzug ? 'grid-cols-4' : 'grid-cols-3')}>
+                <KennzahlKarte titel="Bleibt übrig" icon={TrendingUp} wert={erfolg?.bleibtUebrig} laedt={laedt} unterzeile={mitAbzug ? 'Nach allen Abzügen, vor Steuern' : 'Umsatz minus Ausgaben, vor Steuern'} info={BLEIBT_UEBRIG_INFO} ergebnis beschreibungId={warnt ? hinweisId : undefined} />
                 <KennzahlKarte titel="Umsatz (netto)" icon={Wallet} wert={erfolg?.netto} laedt={laedt} unterzeile="Gestellte Kundenrechnungen" />
-                <KennzahlKarte titel="Ausgaben" icon={HandCoins} wert={erfolg?.ausgaben} laedt={laedt} unterzeile="Einkauf, Kassenbons, Löhne und feste Kosten" />
+                {mitAbzug && <KennzahlKarte titel="Skonto & Nachlässe" icon={Percent} wert={erfolg?.kundenabzuege} laedt={laedt} unterzeile="Von Kunden abgezogen, netto" info={<KundenabzuegeInfo />} />}
+                <KennzahlKarte titel="Ausgaben" icon={HandCoins} wert={erfolg?.ausgaben} laedt={laedt} unterzeile={mitAbzug ? 'Summe der vier Posten darunter' : 'Einkauf, Kassenbons, Löhne und feste Kosten'} />
             </div>
             <div className="grid grid-cols-4 gap-3">
                 <KennzahlKarte titel="Einkauf" icon={Package} wert={erfolg?.einkauf} laedt={laedt} unterzeile="Bezahlte Eingangsrechnungen" />

@@ -77,7 +77,10 @@ public class VerfahrensdokumentationService {
         s.append("   Vorgänge, zu denen es naturgemäß keinen fremden Beleg gibt (Privatentnahme,\n");
         s.append("   Privateinlage, Geld zwischen Kasse und Bank), erzeugt das Programm\n");
         s.append("   stattdessen einen Ersatzbeleg. Beide tragen Ersteller, Zeitpunkt und einen\n");
-        s.append("   Fingerabdruck (SHA-256) wie jede andere Beleg-Datei.\n\n");
+        s.append("   Fingerabdruck (SHA-256) wie jede andere Beleg-Datei. Wird eine Bareinnahme\n");
+        s.append("   vor dem Monatsabschluss korrigiert, schreibt das Programm die Quittung mit\n");
+        s.append("   den neuen Angaben neu. Die alte Datei bleibt erhalten, das Protokoll nennt\n");
+        s.append("   beide Fingerabdrücke.\n\n");
         s.append("Bei a) und b) verlangt die Datenbank eine Datei zum Beleg: das Foto oder\n");
         s.append("den Upload. Bei c) erstellt das Programm die Quittung oder den Ersatzbeleg.\n");
         s.append("Die Datenbank erlaubt für Umbuchungen ausdrücklich Ausnahmen von der\n");

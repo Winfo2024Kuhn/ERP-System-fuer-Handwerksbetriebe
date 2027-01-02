@@ -518,12 +518,15 @@ class FreigabeInternalControllerTest {
                 .andExpect(jsonPath("$.status").value("PENDING"))
                 .andExpect(jsonPath("$.pdfPfad").value("/api/internal/freigabe/uuid-ansicht/pdf"))
                 .andExpect(jsonPath("$.basisBrutto").value(119.00))
+                .andExpect(jsonPath("$.skontoHinweis").isEmpty())
                 .andExpect(jsonPath("$.hatAlternativen").value(true));
     }
 
     @Test
     void ansicht_kleinunternehmer_liefertHinweisUndNullProzent() throws Exception {
         DokumentFreigabe f = ansichtFreigabe("uuid-klein", FreigabeStatus.PENDING);
+        f.setSkontoProzent(new java.math.BigDecimal("2.00"));
+        f.setSkontoTage(10);
         given(freigabeService.findByUuidUndAktualisiereStatus("uuid-klein")).willReturn(java.util.Optional.of(f));
         given(freigabeService.ladePositionsAnsicht(f)).willReturn(new DokumentFreigabeService.FreigabePositionsAnsicht(
                 List.of(), new java.math.BigDecimal("3200.00"), new java.math.BigDecimal("3200.00"),
@@ -532,6 +535,8 @@ class FreigabeInternalControllerTest {
         mockMvc.perform(get("/api/internal/freigabe/uuid-klein"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mwstProzent").value(0))
+                .andExpect(jsonPath("$.skontoHinweis")
+                        .value("2 % Skonto bei Zahlung innerhalb von 10 Tagen nach Rechnungsdatum"))
                 .andExpect(jsonPath("$.steuerHinweis").value("Steuerfrei als Kleinunternehmer nach § 19 UStG."));
     }
 

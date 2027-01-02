@@ -11,6 +11,7 @@ import org.example.kalkulationsprogramm.domain.KasseEinstellung;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Sachkonto;
+import org.example.kalkulationsprogramm.domain.Skonto;
 import org.example.kalkulationsprogramm.dto.KassenbuchungDto;
 import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.dto.KassenbuchungDto.Art;
@@ -19,13 +20,13 @@ import org.example.kalkulationsprogramm.repository.SachkontoRepository;
 import org.example.kalkulationsprogramm.repository.ProjektDokumentRepository;
 import org.example.kalkulationsprogramm.repository.KasseEinstellungRepository;
 import org.example.kalkulationsprogramm.service.beleg.BarausgabeKosten;
+import org.example.kalkulationsprogramm.service.beleg.Belegablage;
 import org.example.kalkulationsprogramm.util.MwstSatz;
+import org.example.kalkulationsprogramm.service.kundenzahlung.KundenzahlungService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -60,7 +61,7 @@ public class KassenbuchungService {
     private final BelegAuditService auditService;
     private final BelegPdfService belegPdfService;
     private final KasseEinstellungRepository kasseEinstellungRepository;
-    private final AusgangsGeschaeftsDokumentService ausgangsGeschaeftsDokumentService;
+    private final KundenzahlungService kundenzahlungService;
     private final BarausgabeKosten barausgabeKosten;
 
     @Value("${upload.path:uploads}")
@@ -108,11 +109,16 @@ public class KassenbuchungService {
                 : legacy.getSachkontoId() == null ? null
                 : sachkontoRepository.findById(legacy.getSachkontoId()).orElse(null);
         ProjektGeschaeftsdokument rechnung = ladeRechnung(req);
+        // Vor dem Rest an der Rechnung: Ob Skonto gilt, hängt am Tag.
+        schreibschutz.assertBuchbar(req.getBelegDatum());
+        boolean restErlassen = Boolean.TRUE.equals(req.getRestErlassen());
+        if (rechnung != null) {
+            kundenzahlungService.pruefeBarzahlung(rechnung, req.getBelegDatum(), req.getBetragBrutto(), restErlassen);
+        }
         BarausgabeKosten.Ziel kosten = req.getProjektId() == null && req.getKostenstelleId() == null ? null
                 : barausgabeKosten.pruefe(req.getProjektId(), req.getKostenstelleId());
 
-        // Erst Eingaben, dann abgeschlossenen Monat, dann den Mindestbestand prüfen.
-        schreibschutz.assertMonatOffen(req.getBelegDatum());
+        // Erst Eingaben und Rechnung, dann den Mindestbestand prüfen.
         if (ableitung.kategorie().istKassenBewegung()) {
             BigDecimal projiziert = kasseSaldoService.projiziereSaldo(
                     null, null, ableitung.kategorie(), req.getBetragBrutto());
@@ -149,8 +155,8 @@ public class KassenbuchungService {
             if (ableitung.quelle() == BelegQuelle.SCAN) {
                 String original = sichererDateiname(datei);
                 String gespeichert = UUID.randomUUID() + "_" + original;
-                dateipfad = belegPfad(gespeichert);
-                registriereRollback(dateipfad);
+                dateipfad = Belegablage.pfad(uploadPath, gespeichert);
+                Belegablage.loescheBeiRollback(dateipfad);
                 Files.createDirectories(dateipfad.getParent());
                 datei.transferTo(dateipfad);
                 beleg.setOriginalDateiname(original);
@@ -168,19 +174,11 @@ public class KassenbuchungService {
                                 req.getBeschreibung() == null ? ableitung.beschreibung() : req.getBeschreibung(),
                                 ableitung.quelle() == BelegQuelle.EIGENBELEG ? req.getGrundOhneBeleg() : ableitung.beschreibung(),
                                 beleg.getZahlungsart(), kontoLabel, ersteller));
-                dateipfad = belegPfad(erzeugt.gespeicherterDateiname());
-                registriereRollback(dateipfad);
-                if (erzeugt.sha256() == null || erzeugt.sha256().isBlank()) {
-                    throw new IllegalStateException("Fingerabdruck der Belegdatei konnte nicht erstellt werden");
-                }
-                beleg.setGespeicherterDateiname(erzeugt.gespeicherterDateiname());
-                beleg.setOriginalDateiname(erzeugt.originalDateiname());
-                beleg.setMimeType(erzeugt.mimeType());
-                beleg.setDateiHash(erzeugt.sha256());
+                dateipfad = Belegablage.haengeAn(beleg, erzeugt, uploadPath);
             }
             Beleg gespeichert = belegRepository.save(beleg);
             if (rechnung != null) {
-                ausgangsGeschaeftsDokumentService.setzeOffenenPostenBezahlt(rechnung, true);
+                kundenzahlungService.bucheBar(rechnung, gespeichert, restErlassen, ersteller);
             }
             auditService.protokolliereErfassung(gespeichert, ersteller, null);
             if (kosten != null) {
@@ -189,10 +187,10 @@ public class KassenbuchungService {
             }
             return gespeichert;
         } catch (IOException e) {
-            loescheDatei(dateipfad);
+            Belegablage.loesche(dateipfad);
             throw new UncheckedIOException("Belegdatei konnte nicht gespeichert werden", e);
         } catch (RuntimeException e) {
-            loescheDatei(dateipfad);
+            Belegablage.loesche(dateipfad);
             throw e;
         }
     }
@@ -298,11 +296,23 @@ public class KassenbuchungService {
                 .sorted(Comparator.comparing(ProjektGeschaeftsdokument::getRechnungsdatum,
                         Comparator.nullsLast(Comparator.<LocalDate>reverseOrder())))
                 .limit(100)
-                .map(g -> KassenbuchungDto.OffeneRechnung.builder()
-                        .id(g.getId()).dokumentNummer(g.getDokumentid()).datum(g.getRechnungsdatum())
-                        .bruttoBetrag(g.getBruttoBetrag())
-                        .kundeName(g.getProjekt() == null ? null : g.getProjekt().getKunde()).build())
+                .map(KassenbuchungService::offeneRechnung)
                 .toList();
+    }
+
+    private static KassenbuchungDto.OffeneRechnung offeneRechnung(ProjektGeschaeftsdokument rechnung) {
+        BigDecimal offen = rechnung.getOffenerBetrag();
+        var dto = KassenbuchungDto.OffeneRechnung.builder()
+                .id(rechnung.getId()).dokumentNummer(rechnung.getDokumentid()).datum(rechnung.getRechnungsdatum())
+                .bruttoBetrag(rechnung.getBruttoBetrag()).offenerBetrag(offen)
+                .kundeName(rechnung.getProjekt() == null ? null : rechnung.getProjekt().getKunde());
+        Skonto skonto = rechnung.skonto();
+        if (skonto.istVorhanden()) {
+            dto.skontoProzent(skonto.prozent()).skontoTage(skonto.tage())
+                    .skontoFrist(skonto.frist(rechnung.getRechnungsdatum()))
+                    .skontoBetrag(offen == null ? null : skonto.betrag(offen));
+        }
+        return dto.build();
     }
 
     private void validiereDatei(MultipartFile datei) {
@@ -327,16 +337,6 @@ public class KassenbuchungService {
         return Path.of(name).getFileName().toString().replaceAll("[\\\\/:*?\"<>|]", "_");
     }
 
-    private Path belegPfad(String name) {
-        Path basis = Path.of(uploadPath, "belege").toAbsolutePath().normalize();
-        if (name == null || name.isBlank() || name.contains("/") || name.contains("\\")) {
-            throw new IllegalStateException("Ungültiger gespeicherter Dateiname");
-        }
-        Path ziel = basis.resolve(name).normalize();
-        if (!ziel.startsWith(basis) || ziel.equals(basis)) throw new IllegalStateException("Ungültiger Belegpfad");
-        return ziel;
-    }
-
     private String berechneDateiHash(Path datei) throws IOException {
         try (InputStream input = Files.newInputStream(datei)) {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -345,22 +345,6 @@ public class KassenbuchungService {
             while ((gelesen = input.read(puffer)) != -1) digest.update(puffer, 0, gelesen);
             return HexFormat.of().formatHex(digest.digest());
         } catch (NoSuchAlgorithmException e) { throw new IllegalStateException("SHA-256 nicht verfügbar", e); }
-    }
-
-    private void registriereRollback(Path datei) {
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override public void afterCompletion(int status) {
-                    if (status != STATUS_COMMITTED) loescheDatei(datei);
-                }
-            });
-        }
-    }
-
-    private void loescheDatei(Path datei) {
-        if (datei == null) return;
-        try { Files.deleteIfExists(datei); }
-        catch (IOException e) { log.error("Belegdatei nach fehlgeschlagener Buchung konnte nicht gelöscht werden", e); }
     }
 
     private static void laenge(String wert, int max, String feld) {

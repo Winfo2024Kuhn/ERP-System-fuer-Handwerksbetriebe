@@ -1,11 +1,13 @@
 import React from 'react';
-import { Cake, CreditCard, FileCheck, Landmark, Mail, MapPin, Phone, Smartphone, User } from 'lucide-react';
+import { BadgePercent, Cake, CreditCard, FileCheck, Landmark, Mail, MapPin, Phone, Smartphone, User } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import GoogleMapsEmbed from '../../components/GoogleMapsEmbed';
 import { alsKundenArt } from '../../lib/kundenSteuerAngaben';
 import type { KundeDetail } from '../../types';
 import { WeitereRufnummern } from '../telefon/WeitereRufnummern';
+import { skontoFuerKunden, skontoText } from '../../lib/skonto';
 import { geburtstagAnzeige } from './kundenGeburtstag';
+import { useSkontoVorgabe } from '../../hooks/useSkontoVorgabe';
 
 /** Eine Zeile der Kontaktdaten. min-w-0 + break-words: lange Werte brechen um, statt die Spalte aufzuschieben. */
 const KontaktZeile: React.FC<{ symbol: LucideIcon; beschriftung: string; children: React.ReactNode }> = ({ symbol: Symbol, beschriftung, children }) => (
@@ -38,6 +40,7 @@ interface KundenKontaktSpalteProps {
 export const KundenKontaktSpalte: React.FC<KundenKontaktSpalteProps> = ({ kunde, gesperrt, darfTelefon }) => {
     const geburtstag = geburtstagAnzeige(kunde.geburtstag);
     const art = alsKundenArt(kunde.kundenart);
+    const skontoVorgabe = useSkontoVorgabe();
     return (
         <>
             <h2 className="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2">
@@ -89,6 +92,11 @@ export const KundenKontaktSpalte: React.FC<KundenKontaktSpalteProps> = ({ kunde,
                 <KontaktZeile symbol={CreditCard} beschriftung="Zahlungsziel">
                     <p className={WERT}>{kunde.zahlungsziel ?? 8} Tage</p>
                 </KontaktZeile>
+                {skontoVorgabe && skontoVorgabe.modus !== 'AUS' && (
+                    <KontaktZeile symbol={BadgePercent} beschriftung="Skonto">
+                        <p className={WERT}>{skontoText(skontoFuerKunden(skontoVorgabe, kunde))}</p>
+                    </KontaktZeile>
+                )}
             </div>
 
             <div className="mt-8 pt-6 border-t border-slate-100 flex-1 flex flex-col min-h-0">

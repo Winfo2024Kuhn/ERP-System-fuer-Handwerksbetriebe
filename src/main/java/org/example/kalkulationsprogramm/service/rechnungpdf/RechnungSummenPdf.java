@@ -31,6 +31,7 @@ import org.openpdf.text.pdf.PdfPTable;
  *
  * <p>Ohne Umsatzsteuer ({@link DokumentSteuer#weistSteuerAus()} ist {@code false}) fehlen die Zeile
  * „Umsatzsteuer“ und die Wörter „netto“/„brutto“; unter der Summe steht der Hinweis der Steuerart.
+ * Ganz unten folgt bei Dokumenten mit Skonto der {@link SkontoSatz}.
  */
 public final class RechnungSummenPdf {
 
@@ -77,8 +78,17 @@ public final class RechnungSummenPdf {
         // Immer drei Spalten: Bezeichnung | Prozent | Betrag
         PdfPTable summen = new PdfPTable(new float[] { 6f, 2f, 2f });
         summen.setWidthPercentage(100);
-        new RechnungSummenPdf(bloecke, daten).fuelle(summen, daten.abrechnungsverlauf(), daten.kopfdaten().dokumentTyp());
+        BigDecimal zahlbetrag = new RechnungSummenPdf(bloecke, daten).fuelle(summen, daten.abrechnungsverlauf(),
+                daten.kopfdaten().dokumentTyp());
+        SkontoSatz.haengeAn(summen, daten, zahlbetrag);
         return Optional.of(zusammengehalten(summen));
+    }
+
+    /** Gedruckter Zahlbetrag des ganzen Dokuments, aus derselben Rechnung wie {@link #tabelle}. */
+    static BigDecimal zahlbetrag(RechnungDto daten) {
+        List<ContentBlockDto> bloecke = daten.contentBlocks() == null ? List.of() : daten.contentBlocks();
+        return new RechnungSummenPdf(bloecke, daten).fuelle(new PdfPTable(3), daten.abrechnungsverlauf(),
+                daten.kopfdaten().dokumentTyp());
     }
 
     private static PdfPTable zusammengehalten(PdfPTable summen) {
@@ -96,21 +106,19 @@ public final class RechnungSummenPdf {
         return huelle;
     }
 
-    private void fuelle(PdfPTable summen, AbrechnungsverlaufPdfDto verlauf, String dokumentTyp) {
+    /** @return gedruckter Zahlbetrag */
+    private BigDecimal fuelle(PdfPTable summen, AbrechnungsverlaufPdfDto verlauf, String dokumentTyp) {
         boolean hatBasisdokument = verlauf != null && verlauf.basisdokumentBetragNetto() != null
                 && verlauf.basisdokumentBetragNetto().signum() > 0;
         if (hatBasisdokument) {
-            RechnungAbrechnungsstandPdf.fuelle(summen, new RechnungAbrechnungsstandPdf.Eingabe(verlauf,
+            return RechnungAbrechnungsstandPdf.fuelle(summen, new RechnungAbrechnungsstandPdf.Eingabe(verlauf,
                     dokumentTyp, abschlag, netto, rabattProzent, rabattBetrag, nettoNachRabatt, abschlagInfo,
                     steuer));
-        } else if (steuer.weistSteuerAus()) {
-            mitUmsatzsteuer(summen);
-        } else {
-            ohneUmsatzsteuer(summen);
         }
+        return steuer.weistSteuerAus() ? mitUmsatzsteuer(summen) : ohneUmsatzsteuer(summen);
     }
 
-    private void mitUmsatzsteuer(PdfPTable summen) {
+    private BigDecimal mitUmsatzsteuer(PdfPTable summen) {
         obereLinie(summen);
         if (abschlag && positionenNetto.signum() > 0) {
             gesamtauftragssumme(summen, "Gesamtauftragssumme (netto)");
@@ -120,11 +128,13 @@ public final class RechnungSummenPdf {
         rabatt(summen);
         BigDecimal betrag = SteuerRechnung.steuer(nettoNachRabatt, steuer.satz());
         zeile(summen, "Umsatzsteuer", steuer.prozentText() + " %", euro(betrag), normalFont, 3f);
-        gesamt(summen, nettoNachRabatt.add(betrag));
+        BigDecimal brutto = nettoNachRabatt.add(betrag);
+        gesamt(summen, brutto);
+        return brutto;
     }
 
     /** Ohne Umsatzsteuer; ohne Rabatt und Abschlag reicht die Gesamtsumme, sie stünde sonst doppelt da. */
-    private void ohneUmsatzsteuer(PdfPTable summen) {
+    private BigDecimal ohneUmsatzsteuer(PdfPTable summen) {
         obereLinie(summen);
         if (abschlag && positionenNetto.signum() > 0) {
             gesamtauftragssumme(summen, "Gesamtauftragssumme");
@@ -138,6 +148,7 @@ public final class RechnungSummenPdf {
         rabatt(summen);
         gesamt(summen, nettoNachRabatt);
         SummenblockBausteine.steuerHinweis(summen, steuer);
+        return nettoNachRabatt;
     }
 
     private static void obereLinie(PdfPTable summen) {

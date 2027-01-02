@@ -29,6 +29,9 @@ public class KundeMapper {
         dto.setMobiltelefon(kunde.getMobiltelefon());
         dto.setKundenEmails(kunde.getKundenEmails());
         dto.setZahlungsziel(kunde.getZahlungsziel());
+        dto.setSkontoRegel(kunde.getSkontoRegel());
+        dto.setSkontoProzent(kunde.getSkontoProzent());
+        dto.setSkontoTage(kunde.getSkontoTage());
         dto.setHatProjekte(kunde.getProjekts() != null && !kunde.getProjekts().isEmpty());
         dto.setGesperrt(kunde.istGesperrt());
         return dto;

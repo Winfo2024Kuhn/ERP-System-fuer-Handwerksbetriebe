@@ -61,7 +61,13 @@ export const PLACEHOLDER_MAP: Record<string, string> = {
     '{{ANSPRECHPARTNER}}': SAMPLE_DATA.ansprechpartner,
     '{{BEZUGSDOKUMENT}}': SAMPLE_DATA.bezugsdokument,
     '{{BEZUGSDOKUMENTNUMMER}}': SAMPLE_DATA.bezugsdokument,
-    '{{BEZUGSDOKUMENTTYP}}': SAMPLE_DATA.bezugsdokumentTyp
+    '{{BEZUGSDOKUMENTTYP}}': SAMPLE_DATA.bezugsdokumentTyp,
+    '{{SKONTO}}': 'Bei Zahlung bis 25.03.2026 2 % Skonto (23,80 €): 1.166,20 €',
+    '{{SKONTO_PROZENT}}': '2',
+    '{{SKONTO_TAGE}}': '10',
+    '{{SKONTO_DATUM}}': '25.03.2026',
+    '{{SKONTO_BETRAG}}': '23,80 €',
+    '{{SKONTO_ZAHLBETRAG}}': '1.166,20 €',
 };
 
 export const SIZE_DEFAULTS: Record<FormBlockType, { width: number; height: number }> = {

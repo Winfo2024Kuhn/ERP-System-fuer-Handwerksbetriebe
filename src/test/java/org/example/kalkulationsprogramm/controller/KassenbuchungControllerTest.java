@@ -86,6 +86,19 @@ class KassenbuchungControllerTest {
                 .andExpect(jsonPath("$.hinweis").value("Laufenden Monat wählen"));
     }
 
+    @Test void offenerRestIst400MitBetrag() throws Exception {
+        auth();
+        when(buchungen.buche(argThat(r -> r != null && !Boolean.TRUE.equals(r.getRestErlassen())), isNull(), any()))
+                .thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "Es fehlen noch 30,00 €."));
+        when(buchungen.buche(argThat(r -> r != null && Boolean.TRUE.equals(r.getRestErlassen())), isNull(), any()))
+                .thenReturn(new Beleg());
+        String json = "{\"art\":\"GELD_EINGENOMMEN\",\"betragBrutto\":1160,\"belegDatum\":\"2026-09-14\",\"ausgangsrechnungId\":7";
+        mvc.perform(multipart("/api/buchhaltung/kassenbuch/buchungen").file(daten(json + "}")))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("Es fehlen noch 30,00 €."));
+        mvc.perform(multipart("/api/buchhaltung/kassenbuch/buchungen").file(daten(json + ",\"restErlassen\":true}")))
+                .andExpect(status().isOk());
+    }
+
     @Test void fehlendesStandardkontoIst404() throws Exception {
         auth();
         when(buchungen.buche(any(), isNull(), any())).thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Konto 1200 bitte in den Stammdaten anlegen"));
