@@ -6,7 +6,7 @@ import FirmaEditor from './FirmaEditor';
 import { ToastProvider } from '../components/ui/toast';
 import { ConfirmProvider } from '../components/ui/confirm-dialog';
 
-const FIRMA = { id: 1, firmenname: 'Testbetrieb', firmenfarbe: '#500010', mahnverfahrenAktiv: true, tageBisZahlungserinnerung: 7, tageBisErsteMahnung: 7, tageBisZweiteMahnung: 7, mahnverfahrenNeuesZahlungszielTage: 7, bgSatzOverride: 0 };
+const FIRMA = { id: 1, firmenname: 'Testbetrieb', firmenfarbe: '#500010', bgSatzOverride: 0 };
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -36,29 +36,17 @@ const reiter = (name: RegExp) => screen.getByRole('tab', { name });
 const speichern = () => screen.getByRole('button', { name: 'Speichern' });
 
 describe('Prüfen und Speichern', () => {
-    it('erhält leere Tagesentwürfe und prüft ganze Tage sowie Komma-Prozente vor dem Speichern', async () => {
+    it('speichert die Firmenfarbe und prüft den eigenen BG-Satz vor dem Speichern', async () => {
         const user = userEvent.setup();
         const { gespeichert } = stubbe();
-        zeige('/firma?reiter=firma&unterreiter=mahnverfahren');
-        const days = await screen.findByRole('textbox', { name: 'Tage nach Fälligkeit' });
-        await user.clear(days);
-        expect(days).toHaveValue('');
-        await user.click(speichern());
-        expect(gespeichert()).toHaveLength(0);
-        await user.type(days, '8,5');
-        await user.click(speichern());
-        expect(gespeichert()).toHaveLength(0);
-        await user.clear(days); await user.type(days, '8');
-        await user.click(speichern());
-        await waitFor(() => expect(gespeichert().at(-1)?.tageBisZahlungserinnerung).toBe(8));
-
-        await waitFor(() => expect(screen.getByText('Alles gespeichert')).toBeVisible());
+        zeige();
+        await screen.findByRole('textbox', { name: 'Firmenname *' });
         await user.click(thema(/^Logo und Firmenfarbe/));
         await user.click(screen.getByRole('button', { name: 'Firmenfarbe wählen' }));
         expect(screen.getByRole('dialog', { name: 'Firmenfarbe wählen auswählen' })).toBeVisible();
         await user.click(screen.getByRole('button', { name: 'Rose (#e11d48)' }));
         await user.click(speichern());
-        await waitFor(() => expect(gespeichert().at(-1)).toMatchObject({ firmenfarbe: '#e11d48', tageBisZahlungserinnerung: 8 }));
+        await waitFor(() => expect(gespeichert().at(-1)).toMatchObject({ firmenfarbe: '#e11d48' }));
 
         await waitFor(() => expect(screen.getByText('Alles gespeichert')).toBeVisible());
         await user.click(reiter(/Unfallversicherung/));
@@ -74,17 +62,17 @@ describe('Prüfen und Speichern', () => {
 
     it('öffnet das Thema mit dem Fehler, wenn das Feld woanders steht', async () => {
         const user = userEvent.setup();
-        const { gespeichert } = stubbe({ ...FIRMA, tageBisErsteMahnung: 0 });
-        const router = zeige('/firma?reiter=unfallversicherung&unterreiter=gewerk');
-        await user.type(await screen.findByRole('textbox', { name: 'Eigener Satz, solange kein Bescheid vorliegt' }), '2');
+        const { gespeichert } = stubbe({ ...FIRMA, bgSatzOverride: 150 });
+        const router = zeige('/firma?reiter=firma&unterreiter=anschrift');
+        await user.type(await screen.findByRole('textbox', { name: 'Ort' }), 'Musterstadt');
         await user.click(speichern());
-        const feld = await screen.findByRole('textbox', { name: 'Tage nach der Zahlungserinnerung' });
-        expect(screen.getByText('Tage nach der Zahlungserinnerung muss mindestens 1 sein.')).toBeVisible();
-        expect(router.state.location.search).toBe('?reiter=firma&unterreiter=mahnverfahren');
+        const feld = await screen.findByRole('textbox', { name: 'Eigener Satz, solange kein Bescheid vorliegt' });
+        expect(screen.getByText('Eigener BG-Satz darf höchstens 100 sein.')).toBeVisible();
+        expect(router.state.location.search).toBe('?reiter=unfallversicherung&unterreiter=gewerk');
         expect(screen.queryByRole('dialog')).toBeNull();
         await user.clear(feld); await user.type(feld, '5');
         await user.click(speichern());
-        await waitFor(() => expect(gespeichert()).toEqual([expect.objectContaining({ tageBisErsteMahnung: 5, bgSatzOverride: 2 })]));
+        await waitFor(() => expect(gespeichert()).toEqual([expect.objectContaining({ ort: 'Musterstadt', bgSatzOverride: 5 })]));
     });
 });
 
@@ -255,6 +243,14 @@ describe('Adresse', () => {
         const { fetcher } = stubbe();
         zeige('/firma?reiter=steuerberater&unterreiter=lohnabrechnungen');
         await waitFor(() => expect(fetcher.mock.calls.some(([url]) => String(url).startsWith('/api/lohnabrechnungen/suche?'))).toBe(true));
+    });
+
+    it('öffnet mit der alten Adresse des Mahnverfahrens das erste Thema', async () => {
+        stubbe();
+        zeige('/firma?reiter=firma&unterreiter=mahnverfahren');
+        expect(await screen.findByRole('textbox', { name: 'Firmenname *' })).toHaveValue('Testbetrieb');
+        expect(thema(/^Name und Anschrift/)).toHaveAttribute('aria-current', 'true');
+        expect(screen.queryByRole('link', { name: /Mahnverfahren/ })).not.toBeInTheDocument();
     });
 
     it('lädt Unterlagen erst mit ihrem Thema und schreibt das Thema in die Adresse', async () => {

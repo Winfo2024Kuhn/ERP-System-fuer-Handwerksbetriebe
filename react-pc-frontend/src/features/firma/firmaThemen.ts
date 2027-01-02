@@ -2,7 +2,7 @@
 import type { FirmaReiter, FirmenPruefFeld, SteuerberaterUnterreiter } from './firmaTypen';
 
 export interface FirmaThemen {
-    firma: 'anschrift' | 'kontakt' | 'logo' | 'steuer' | 'bank' | 'mahnverfahren';
+    firma: 'anschrift' | 'kontakt' | 'logo' | 'steuer' | 'bank';
     'lohn-stammdaten': 'krankenkassen' | 'sv-saetze' | 'minijob' | 'gewerke';
     unfallversicherung: 'gewerk' | 'beitraege';
     steuerberater: SteuerberaterUnterreiter;
@@ -31,7 +31,6 @@ export const FIRMA_THEMEN: { readonly [R in FirmaReiter]: readonly { id: FirmaTh
         { id: 'logo', label: 'Logo und Firmenfarbe' },
         { id: 'steuer', label: 'Steuer' },
         { id: 'bank', label: 'Bankverbindung' },
-        { id: 'mahnverfahren', label: 'Mahnverfahren' },
     ],
     'lohn-stammdaten': [
         { id: 'krankenkassen', label: 'Krankenkassen' },
@@ -81,10 +80,6 @@ export const firmaPfad = <R extends FirmaReiter>(reiter: R, thema: FirmaThemen[R
     `/firma?${schreibeFirmaAdresse(new URLSearchParams(), reiter, thema).toString()}`;
 
 const FELD_ORT: Record<FirmenPruefFeld, FirmaOrt> = {
-    tageBisZahlungserinnerung: { reiter: 'firma', thema: 'mahnverfahren' },
-    tageBisErsteMahnung: { reiter: 'firma', thema: 'mahnverfahren' },
-    tageBisZweiteMahnung: { reiter: 'firma', thema: 'mahnverfahren' },
-    mahnverfahrenNeuesZahlungszielTage: { reiter: 'firma', thema: 'mahnverfahren' },
     bgSatzOverride: { reiter: 'unfallversicherung', thema: 'gewerk' },
     firmenfarbe: { reiter: 'firma', thema: 'logo' },
 };

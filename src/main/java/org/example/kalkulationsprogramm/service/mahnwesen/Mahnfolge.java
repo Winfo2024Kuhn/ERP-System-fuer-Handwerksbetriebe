@@ -14,26 +14,21 @@ public final class Mahnfolge
     private Mahnfolge() {}
 
     /**
-     * Ermittelt die naechste faellige Mahnstufe. Stufen werden in fester
-     * Reihenfolge eskaliert (Zahlungserinnerung → 1. Mahnung → 2. Mahnung)
-     * mit garantierten Abstaenden:
+     * Ermittelt die nächste fällige Mahnstufe. Die Stufen folgen in fester Reihenfolge
+     * (Zahlungserinnerung → 1. Mahnung → 2. Mahnung):
      *
      * <ul>
-     *   <li><strong>Zahlungserinnerung</strong>: faellig, sobald die Rechnung
-     *       {@code tageBisZahlungserinnerung} Tage ueberfaellig ist.</li>
-     *   <li><strong>1. Mahnung</strong>: fruehestens
-     *       {@code tageBisErsteMahnung} Tage nach dem Versand der
-     *       Zahlungserinnerung.</li>
-     *   <li><strong>2. Mahnung</strong>: fruehestens
-     *       {@code tageBisZweiteMahnung} Tage nach dem Versand der
-     *       1. Mahnung.</li>
+     *   <li><strong>Zahlungserinnerung</strong>: sobald die Rechnung {@code tageBisZahlungserinnerung} Tage
+     *       überfällig ist.</li>
+     *   <li><strong>1. und 2. Mahnung</strong>: frühestens am Tag nach Ablauf der Frist auf dem vorigen
+     *       Schreiben. Endet sie am 8., folgt die nächste Stufe ab dem 9.</li>
      * </ul>
      *
-     * <p>Bei einer Mahnung per Post zählt statt des Versands der Druck. Ist die Vorstufe noch nicht
-     * gedruckt, folgt keine höhere Stufe – der Kunde hat den Brief ja noch nicht.</p>
+     * <p>Bei einer Mahnung per Post läuft die Frist ab dem Druck. Ist die Vorstufe weder gedruckt noch gemailt, folgt
+     * keine höhere Stufe – der Kunde hat den Brief ja noch nicht.</p>
      *
-     * <p>Damit folgen die Stufen auch bei einer bei Aktivierung schon lange
-     * ueberfaelligen Rechnung nicht im Tagesabstand aufeinander.</p>
+     * <p>Damit folgen die Stufen auch bei einer schon lange überfälligen Rechnung nie im Tagesabstand
+     * aufeinander.</p>
      */
     public static Mahnstufe naechsteStufe(ProjektGeschaeftsdokument rechnung, Firmeninformation firma,
             long tageUeberfaellig, LocalDate heute)
@@ -48,34 +43,28 @@ public final class Mahnfolge
         }
         if (!bereits.contains(Mahnstufe.ERSTE_MAHNUNG))
         {
-            return istAbstandSeitVorstufeErreicht(rechnung, Mahnstufe.ZAHLUNGSERINNERUNG,
-                    firma.getTageBisErsteMahnung(), heute)
+            return istFristAbgelaufen(rechnung, Mahnstufe.ZAHLUNGSERINNERUNG, firma, heute)
                     ? Mahnstufe.ERSTE_MAHNUNG
                     : null;
         }
         if (!bereits.contains(Mahnstufe.ZWEITE_MAHNUNG))
         {
-            return istAbstandSeitVorstufeErreicht(rechnung, Mahnstufe.ERSTE_MAHNUNG,
-                    firma.getTageBisZweiteMahnung(), heute)
+            return istFristAbgelaufen(rechnung, Mahnstufe.ERSTE_MAHNUNG, firma, heute)
                     ? Mahnstufe.ZWEITE_MAHNUNG
                     : null;
         }
         return null;
     }
 
-    /**
-     * {@code true}, wenn seit dem Datum der bereits versendeten Vorstufe
-     * mindestens {@code abstandTage} Tage vergangen sind. Der Abstand wird
-     * auf mindestens 1 geklemmt, damit nie am selben Tag eskaliert wird.
-     */
-    private static boolean istAbstandSeitVorstufeErreicht(ProjektGeschaeftsdokument rechnung,
-            Mahnstufe vorstufe,
-            int abstandTage,
-            LocalDate heute)
+    /** Ist die Frist auf allen Schreiben dieser Stufe vorbei? Der letzte Tag der Frist gehört noch dem Kunden. */
+    private static boolean istFristAbgelaufen(ProjektGeschaeftsdokument rechnung, Mahnstufe stufe,
+            Firmeninformation firma, LocalDate heute)
     {
-        if (wartetAufDruck(rechnung, vorstufe)) return false;
-        LocalDate vorstufenDatum = datumDerStufe(rechnung, vorstufe, heute);
-        return !heute.isBefore(vorstufenDatum.plusDays(Math.max(1, abstandTage)));
+        if (wartetAufDruck(rechnung, stufe)) return false;
+        int fristTage = firma.mahnfristTage(stufe);
+        return rechnung.getMahnungen().stream()
+                .filter(m -> m.getMahnstufe() == stufe)
+                .allMatch(m -> heute.isAfter(fristende(m, fristTage, heute)));
     }
 
     /** Liegt unter der Rechnung noch ein Brief dieser Stufe, den niemand gedruckt (oder gemailt) hat? */
@@ -86,31 +75,21 @@ public final class Mahnfolge
     }
 
     /**
-     * Datum, an dem die uebergebene Mahnstufe versendet wurde. Existieren
-     * mehrere Mahn-Dokumente derselben Stufe (z.B. manuell erstellte neben
-     * automatisch versendeten — die Listen-Reihenfolge aus der DB ist dabei
-     * zufaellig), zaehlt konservativ das SPAETESTE Datum. Fallback-Kette pro
-     * Mahn-Dokument: {@code gedrucktAm} (nur per Post) → {@code emailVersandDatum} → {@code rechnungsdatum} →
-     * {@code uploadDatum}. Ist alles {@code null} (oder das Mahn-Dokument
-     * unauffindbar), gilt die Stufe als heute versendet — Ergebnis: keine
-     * Eskalation am selben Tag.
+     * Das spätere von: Versand bzw. Druck plus eingestellte Frist und dem Datum, das dem Kunden genannt wurde. So
+     * überholt keine Mahnung die Frist auf dem vorigen Schreiben, auch wenn die Einstellung inzwischen kürzer ist.
      */
-    private static LocalDate datumDerStufe(ProjektGeschaeftsdokument rechnung,
-            Mahnstufe stufe,
-            LocalDate heute)
+    private static LocalDate fristende(ProjektGeschaeftsdokument mahnung, int fristTage, LocalDate heute)
     {
-        if (rechnung.getMahnungen() == null) return heute;
-        LocalDate spaetestes = null;
-        for (ProjektGeschaeftsdokument mahnung : rechnung.getMahnungen())
-        {
-            if (mahnung.getMahnstufe() != stufe) continue;
-            LocalDate datum = datumDesMahnDokuments(mahnung, heute);
-            if (spaetestes == null || datum.isAfter(spaetestes)) spaetestes = datum;
-        }
-        return spaetestes != null ? spaetestes : heute;
+        LocalDate eingestellt = datumDesMahnDokuments(mahnung, heute).plusDays(fristTage);
+        LocalDate genannt = mahnung.getFaelligkeitsdatum();
+        return genannt != null && genannt.isAfter(eingestellt) ? genannt : eingestellt;
     }
 
-    /** Fallback-Kette fuer das Versanddatum eines einzelnen Mahn-Dokuments. */
+    /**
+     * Wann das Schreiben hinausging: {@code gedrucktAm} (nur per Post) → {@code emailVersandDatum} →
+     * {@code rechnungsdatum} → {@code uploadDatum}. Ist alles leer, gilt es als heute verschickt, also keine
+     * höhere Stufe am selben Tag.
+     */
     private static LocalDate datumDesMahnDokuments(ProjektGeschaeftsdokument mahnung, LocalDate heute)
     {
         if (mahnung.isPerPost() && mahnung.getGedrucktAm() != null) return mahnung.getGedrucktAm();

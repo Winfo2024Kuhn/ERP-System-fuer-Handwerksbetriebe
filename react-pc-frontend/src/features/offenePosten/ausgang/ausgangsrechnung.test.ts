@@ -8,6 +8,10 @@ const mahnung: OffenerPosten = {
 };
 
 describe('mussGedrucktWerden', () => {
+    it('gilt nicht mehr, wenn der Brief von Hand per E-Mail rausging', () => {
+        expect(mussGedrucktWerden({ ...mahnung, perPost: true, gedrucktAm: null, emailVersandDatum: '2026-12-03' })).toBe(false);
+    });
+
     it('gilt nur für Mahnungen per Post ohne Druckdatum', () => {
         expect(mussGedrucktWerden({ ...mahnung, perPost: true, gedrucktAm: null })).toBe(true);
         expect(mussGedrucktWerden({ ...mahnung, perPost: true, gedrucktAm: '2026-12-28' })).toBe(false);
@@ -24,6 +28,7 @@ describe('zumDruckenAnzahl', () => {
             { ...mahnung, perPost: true, gedrucktAm: '2026-12-01' },
             { ...mahnung, id: 71, perPost: true, gedrucktAm: null },
             { ...mahnung, id: 72 },
+            { ...mahnung, id: 73, perPost: true, gedrucktAm: null, emailVersandDatum: '2026-12-03' },
         ]);
         expect(gruppen).toHaveLength(1);
         expect(zumDruckenAnzahl(gruppen)).toBe(1);

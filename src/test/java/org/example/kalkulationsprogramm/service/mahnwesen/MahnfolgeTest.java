@@ -9,19 +9,19 @@ import org.example.kalkulationsprogramm.domain.Mahnstufe;
 import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
 import org.junit.jupiter.api.Test;
 
-/** Garantierte Abstände zwischen den Mahnstufen ({@link Mahnfolge}). */
+/** Die nächste Mahnstufe folgt erst, wenn die Frist auf der vorigen abgelaufen ist ({@link Mahnfolge}). */
 class MahnfolgeTest
 {
     /** Fixes "heute" fuer deterministische Tests (Dummy-Datum, keine Echtdaten). */
     private static final LocalDate HEUTE = LocalDate.of(2026, 6, 11);
 
-    private static Firmeninformation firmaMitAbstaenden(int bisZe, int nachZe, int nachM1)
+    private static Firmeninformation firmaMitFristen(int bisZe, int fristZe, int fristM1)
     {
         Firmeninformation firma = new Firmeninformation();
         firma.setMahnverfahrenAktiv(true);
         firma.setTageBisZahlungserinnerung(bisZe);
-        firma.setTageBisErsteMahnung(nachZe);
-        firma.setTageBisZweiteMahnung(nachM1);
+        firma.setTageBisErsteMahnung(fristZe);
+        firma.setTageBisZweiteMahnung(fristM1);
         return firma;
     }
 
@@ -46,7 +46,7 @@ class MahnfolgeTest
     @Test
     void zahlungserinnerungSobaldSchwelleNachFaelligkeitErreicht()
     {
-        Firmeninformation firma = firmaMitAbstaenden(7, 7, 7);
+        Firmeninformation firma = firmaMitFristen(7, 7, 7);
 
         Mahnstufe stufe = Mahnfolge.naechsteStufe(
                 offeneRechnung(), firma, 7, HEUTE);
@@ -57,7 +57,7 @@ class MahnfolgeTest
     @Test
     void keineZahlungserinnerungVorDerSchwelle()
     {
-        Firmeninformation firma = firmaMitAbstaenden(7, 7, 7);
+        Firmeninformation firma = firmaMitFristen(7, 7, 7);
 
         Mahnstufe stufe = Mahnfolge.naechsteStufe(
                 offeneRechnung(), firma, 6, HEUTE);
@@ -66,11 +66,11 @@ class MahnfolgeTest
     }
 
     @Test
-    void ersteMahnungWennAbstandSeitVersandDerZahlungserinnerungErreicht()
+    void ersteMahnungAmTagNachAblaufDerFristAufDerZahlungserinnerung()
     {
-        Firmeninformation firma = firmaMitAbstaenden(7, 7, 7);
+        Firmeninformation firma = firmaMitFristen(7, 7, 7);
         ProjektGeschaeftsdokument rechnung = offeneRechnung();
-        rechnung.getMahnungen().add(mahnDokument(Mahnstufe.ZAHLUNGSERINNERUNG, HEUTE.minusDays(7)));
+        rechnung.getMahnungen().add(mahnDokument(Mahnstufe.ZAHLUNGSERINNERUNG, HEUTE.minusDays(8)));
 
         Mahnstufe stufe = Mahnfolge.naechsteStufe(
                 rechnung, firma, 14, HEUTE);
@@ -79,13 +79,13 @@ class MahnfolgeTest
     }
 
     @Test
-    void keineErsteMahnungSolangeAbstandNichtErreicht()
+    void keineErsteMahnungAmLetztenTagDerFrist()
     {
-        Firmeninformation firma = firmaMitAbstaenden(7, 7, 7);
+        Firmeninformation firma = firmaMitFristen(7, 7, 7);
         ProjektGeschaeftsdokument rechnung = offeneRechnung();
         // Rechnung ist schon 100 Tage ueberfaellig — frueher haette das die
         // 1. Mahnung sofort am Folgetag der Zahlungserinnerung ausgeloest.
-        rechnung.getMahnungen().add(mahnDokument(Mahnstufe.ZAHLUNGSERINNERUNG, HEUTE.minusDays(6)));
+        rechnung.getMahnungen().add(mahnDokument(Mahnstufe.ZAHLUNGSERINNERUNG, HEUTE.minusDays(7)));
 
         Mahnstufe stufe = Mahnfolge.naechsteStufe(
                 rechnung, firma, 100, HEUTE);
@@ -96,10 +96,10 @@ class MahnfolgeTest
     @Test
     void fallbackAufRechnungsdatumWennVersandDatumFehlt()
     {
-        Firmeninformation firma = firmaMitAbstaenden(7, 7, 7);
+        Firmeninformation firma = firmaMitFristen(7, 7, 7);
         ProjektGeschaeftsdokument rechnung = offeneRechnung();
         ProjektGeschaeftsdokument zahlungserinnerung = mahnDokument(Mahnstufe.ZAHLUNGSERINNERUNG, null);
-        zahlungserinnerung.setRechnungsdatum(HEUTE.minusDays(7));
+        zahlungserinnerung.setRechnungsdatum(HEUTE.minusDays(8));
         rechnung.getMahnungen().add(zahlungserinnerung);
 
         Mahnstufe stufe = Mahnfolge.naechsteStufe(
@@ -111,10 +111,10 @@ class MahnfolgeTest
     @Test
     void fallbackAufUploadDatumWennAuchRechnungsdatumFehlt()
     {
-        Firmeninformation firma = firmaMitAbstaenden(7, 7, 7);
+        Firmeninformation firma = firmaMitFristen(7, 7, 7);
         ProjektGeschaeftsdokument rechnung = offeneRechnung();
         ProjektGeschaeftsdokument zahlungserinnerung = mahnDokument(Mahnstufe.ZAHLUNGSERINNERUNG, null);
-        zahlungserinnerung.setUploadDatum(HEUTE.minusDays(7));
+        zahlungserinnerung.setUploadDatum(HEUTE.minusDays(8));
         rechnung.getMahnungen().add(zahlungserinnerung);
 
         Mahnstufe stufe = Mahnfolge.naechsteStufe(
@@ -126,10 +126,10 @@ class MahnfolgeTest
     @Test
     void mahnungGanzOhneDatenEskaliertNichtAmSelbenTag()
     {
-        Firmeninformation firma = firmaMitAbstaenden(7, 7, 7);
+        Firmeninformation firma = firmaMitFristen(7, 7, 7);
         ProjektGeschaeftsdokument rechnung = offeneRechnung();
         // Weder Versand- noch Rechnungs- noch Upload-Datum → Stufe gilt als
-        // heute versendet, der Abstand kann am selben Tag nicht erreicht sein.
+        // heute versendet, die Frist kann am selben Tag nicht abgelaufen sein.
         rechnung.getMahnungen().add(mahnDokument(Mahnstufe.ZAHLUNGSERINNERUNG, null));
 
         Mahnstufe stufe = Mahnfolge.naechsteStufe(
@@ -139,12 +139,12 @@ class MahnfolgeTest
     }
 
     @Test
-    void zweiteMahnungRelativZumVersandDerErstenMahnung()
+    void zweiteMahnungAmTagNachAblaufDerFristAufDerErstenMahnung()
     {
-        Firmeninformation firma = firmaMitAbstaenden(7, 7, 7);
+        Firmeninformation firma = firmaMitFristen(7, 7, 7);
         ProjektGeschaeftsdokument rechnung = offeneRechnung();
         rechnung.getMahnungen().add(mahnDokument(Mahnstufe.ZAHLUNGSERINNERUNG, HEUTE.minusDays(20)));
-        rechnung.getMahnungen().add(mahnDokument(Mahnstufe.ERSTE_MAHNUNG, HEUTE.minusDays(7)));
+        rechnung.getMahnungen().add(mahnDokument(Mahnstufe.ERSTE_MAHNUNG, HEUTE.minusDays(8)));
 
         Mahnstufe stufe = Mahnfolge.naechsteStufe(
                 rechnung, firma, 30, HEUTE);
@@ -153,12 +153,12 @@ class MahnfolgeTest
     }
 
     @Test
-    void keineZweiteMahnungSolangeAbstandZurErstenNichtErreicht()
+    void keineZweiteMahnungAmLetztenTagDerFrist()
     {
-        Firmeninformation firma = firmaMitAbstaenden(7, 7, 7);
+        Firmeninformation firma = firmaMitFristen(7, 7, 7);
         ProjektGeschaeftsdokument rechnung = offeneRechnung();
         rechnung.getMahnungen().add(mahnDokument(Mahnstufe.ZAHLUNGSERINNERUNG, HEUTE.minusDays(20)));
-        rechnung.getMahnungen().add(mahnDokument(Mahnstufe.ERSTE_MAHNUNG, HEUTE.minusDays(6)));
+        rechnung.getMahnungen().add(mahnDokument(Mahnstufe.ERSTE_MAHNUNG, HEUTE.minusDays(7)));
 
         Mahnstufe stufe = Mahnfolge.naechsteStufe(
                 rechnung, firma, 30, HEUTE);
@@ -167,12 +167,12 @@ class MahnfolgeTest
     }
 
     @Test
-    void abstandNullWirdAufEinenTagGeklemmt_keineSameDayEskalation()
+    void fristNullGiltAlsEinTag()
     {
-        // Abstand 0 nach der Zahlungserinnerung: Math.max(1, 0) klemmt auf 1 Tag.
-        Firmeninformation firma = firmaMitAbstaenden(7, 0, 7);
+        // Frist 0 gilt als 1 Tag; der Tag, an dem sie endet, gehört noch dem Kunden.
+        Firmeninformation firma = firmaMitFristen(7, 0, 7);
         ProjektGeschaeftsdokument rechnung = offeneRechnung();
-        rechnung.getMahnungen().add(mahnDokument(Mahnstufe.ZAHLUNGSERINNERUNG, HEUTE));
+        rechnung.getMahnungen().add(mahnDokument(Mahnstufe.ZAHLUNGSERINNERUNG, HEUTE.minusDays(1)));
 
         Mahnstufe stufe = Mahnfolge.naechsteStufe(
                 rechnung, firma, 7, HEUTE);
@@ -181,11 +181,11 @@ class MahnfolgeTest
     }
 
     @Test
-    void abstandNullEskaliertFruehestensAmFolgetag()
+    void fristNullEskaliertFruehestensNachEinemGanzenTag()
     {
-        Firmeninformation firma = firmaMitAbstaenden(7, 0, 7);
+        Firmeninformation firma = firmaMitFristen(7, 0, 7);
         ProjektGeschaeftsdokument rechnung = offeneRechnung();
-        rechnung.getMahnungen().add(mahnDokument(Mahnstufe.ZAHLUNGSERINNERUNG, HEUTE.minusDays(1)));
+        rechnung.getMahnungen().add(mahnDokument(Mahnstufe.ZAHLUNGSERINNERUNG, HEUTE.minusDays(2)));
 
         Mahnstufe stufe = Mahnfolge.naechsteStufe(
                 rechnung, firma, 8, HEUTE);
@@ -198,8 +198,8 @@ class MahnfolgeTest
     {
         // Manuelle + automatische Zahlungserinnerung koexistieren; die
         // Listen-Reihenfolge aus der DB ist zufaellig. Konservativ zaehlt
-        // das spaetere Datum — der Abstand (7 Tage) ist hier erst 5 Tage alt.
-        Firmeninformation firma = firmaMitAbstaenden(7, 7, 7);
+        // das spaetere Datum — die Frist (7 Tage) laeuft hier erst 5 Tage.
+        Firmeninformation firma = firmaMitFristen(7, 7, 7);
         ProjektGeschaeftsdokument rechnung = offeneRechnung();
         rechnung.getMahnungen().add(mahnDokument(Mahnstufe.ZAHLUNGSERINNERUNG, HEUTE.minusDays(20)));
         rechnung.getMahnungen().add(mahnDokument(Mahnstufe.ZAHLUNGSERINNERUNG, HEUTE.minusDays(5)));
@@ -213,7 +213,7 @@ class MahnfolgeTest
     @Test
     void alleStufenVersendetLiefertNull()
     {
-        Firmeninformation firma = firmaMitAbstaenden(7, 7, 7);
+        Firmeninformation firma = firmaMitFristen(7, 7, 7);
         ProjektGeschaeftsdokument rechnung = offeneRechnung();
         rechnung.getMahnungen().add(mahnDokument(Mahnstufe.ZAHLUNGSERINNERUNG, HEUTE.minusDays(30)));
         rechnung.getMahnungen().add(mahnDokument(Mahnstufe.ERSTE_MAHNUNG, HEUTE.minusDays(20)));
@@ -240,7 +240,7 @@ class MahnfolgeTest
     {
         ProjektGeschaeftsdokument rechnung = offeneRechnung();
         rechnung.getMahnungen().addAll(java.util.List.of(mahnungen));
-        return Mahnfolge.naechsteStufe(rechnung, firmaMitAbstaenden(7, 7, 7), 100, HEUTE);
+        return Mahnfolge.naechsteStufe(rechnung, firmaMitFristen(7, 7, 7), 100, HEUTE);
     }
 
     @Test
@@ -252,8 +252,8 @@ class MahnfolgeTest
     @Test
     void gedruckteMahnungPerPostZaehltAbDemDruckdatum()
     {
-        assertThat(folgeAuf(briefMahnung(HEUTE.minusDays(60), HEUTE.minusDays(6)))).isNull();
-        assertThat(folgeAuf(briefMahnung(HEUTE.minusDays(60), HEUTE.minusDays(7)))).isEqualTo(Mahnstufe.ERSTE_MAHNUNG);
+        assertThat(folgeAuf(briefMahnung(HEUTE.minusDays(60), HEUTE.minusDays(7)))).isNull();
+        assertThat(folgeAuf(briefMahnung(HEUTE.minusDays(60), HEUTE.minusDays(8)))).isEqualTo(Mahnstufe.ERSTE_MAHNUNG);
     }
 
     @Test
@@ -271,7 +271,56 @@ class MahnfolgeTest
     void vonHandGemailteMahnungPerPostGiltAlsZugestellt()
     {
         ProjektGeschaeftsdokument mahnung = briefMahnung(HEUTE.minusDays(60), null);
-        mahnung.setEmailVersandDatum(HEUTE.minusDays(7));
+        mahnung.setEmailVersandDatum(HEUTE.minusDays(8));
         assertThat(folgeAuf(mahnung)).isEqualTo(Mahnstufe.ERSTE_MAHNUNG);
+    }
+
+    /** Beispiel aus dem Betrieb: angelegt 29.12., gedruckt 2.1. mit Frist bis 8.1., also frühestens am 9.1. weiter. */
+    @Test
+    void briefMitFristBis8JanuarWirdFruehestensAm9JanuarGemahnt()
+    {
+        ProjektGeschaeftsdokument brief = briefMahnung(LocalDate.of(2027, 1, 2), LocalDate.of(2027, 1, 2));
+        brief.setFaelligkeitsdatum(LocalDate.of(2027, 1, 8));
+        ProjektGeschaeftsdokument rechnung = offeneRechnung();
+        rechnung.getMahnungen().add(brief);
+        Firmeninformation firma = firmaMitFristen(7, 6, 7);
+
+        assertThat(Mahnfolge.naechsteStufe(rechnung, firma, 30, LocalDate.of(2027, 1, 8))).isNull();
+        assertThat(Mahnfolge.naechsteStufe(rechnung, firma, 31, LocalDate.of(2027, 1, 9)))
+                .isEqualTo(Mahnstufe.ERSTE_MAHNUNG);
+    }
+
+    /** Die Frist wurde inzwischen verkürzt: Es gilt, was dem Kunden geschrieben wurde. */
+    @Test
+    void schriftlichGenannteFristWirdNieUeberholt()
+    {
+        ProjektGeschaeftsdokument mahnung = mahnDokument(Mahnstufe.ZAHLUNGSERINNERUNG, HEUTE.minusDays(20));
+        mahnung.setFaelligkeitsdatum(HEUTE);
+        assertThat(folgeAuf(mahnung)).isNull();
+
+        mahnung.setFaelligkeitsdatum(HEUTE.minusDays(1));
+        assertThat(folgeAuf(mahnung)).isEqualTo(Mahnstufe.ERSTE_MAHNUNG);
+    }
+
+    /** Auf dem Schreiben stand eine kürzere Frist als eingestellt: Es gilt die spätere. */
+    @Test
+    void eingestellteFristZaehltWennSieSpaeterEndet()
+    {
+        ProjektGeschaeftsdokument mahnung = mahnDokument(Mahnstufe.ZAHLUNGSERINNERUNG, HEUTE.minusDays(7));
+        mahnung.setFaelligkeitsdatum(HEUTE.minusDays(5));
+        assertThat(folgeAuf(mahnung)).isNull();
+
+        mahnung.setEmailVersandDatum(HEUTE.minusDays(8));
+        assertThat(folgeAuf(mahnung)).isEqualTo(Mahnstufe.ERSTE_MAHNUNG);
+    }
+
+    /** Je Schreiben zählt das spätere Datum, über alle Schreiben der Stufe das späteste. */
+    @Test
+    void spaetesteFristAllerSchreibenDerStufeZaehlt()
+    {
+        ProjektGeschaeftsdokument langeFrist = mahnDokument(Mahnstufe.ZAHLUNGSERINNERUNG, HEUTE.minusDays(30));
+        langeFrist.setFaelligkeitsdatum(HEUTE.plusDays(3));
+        ProjektGeschaeftsdokument spaeterVerschickt = mahnDokument(Mahnstufe.ZAHLUNGSERINNERUNG, HEUTE.minusDays(10));
+        assertThat(folgeAuf(langeFrist, spaeterVerschickt)).isNull();
     }
 }

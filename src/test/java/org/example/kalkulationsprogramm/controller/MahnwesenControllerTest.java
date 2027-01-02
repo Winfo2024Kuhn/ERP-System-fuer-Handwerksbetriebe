@@ -71,7 +71,9 @@ class MahnwesenControllerTest
         mockMvc.perform(post("/api/mahnwesen/lauf"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("VERFAHREN_INAKTIV"))
-                .andExpect(jsonPath("$.message").value(Matchers.containsString("ausgeschaltet")));
+                .andExpect(jsonPath("$.message").value(Matchers.allOf(
+                        Matchers.containsString("ausgeschaltet"),
+                        Matchers.containsString("Einstellungen → Nummern & Belege"))));
     }
 
     @Test

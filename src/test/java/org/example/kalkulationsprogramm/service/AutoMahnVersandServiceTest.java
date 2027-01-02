@@ -122,7 +122,7 @@ class AutoMahnVersandServiceTest
     @Test
     void fuehreMahnlaufAus_zaehltFehlgeschlageneRechnungenStattSieZuVerschlucken()
     {
-        Firmeninformation firma = firmaMitAbstaenden(3, 7, 7);
+        Firmeninformation firma = firmaMitFristen(3, 7, 7);
         when(firmaRepository.findById(1L)).thenReturn(Optional.of(firma));
 
         // Dokument, dessen Verarbeitung sofort crasht (Mock wirft beim
@@ -143,7 +143,7 @@ class AutoMahnVersandServiceTest
     @Test
     void fuehreMahnlaufAus_versandFehlerZaehltAlsFehlgeschlagenNichtAlsNichtFaellig()
     {
-        Firmeninformation firma = firmaMitAbstaenden(3, 7, 7);
+        Firmeninformation firma = firmaMitFristen(3, 7, 7);
         when(firmaRepository.findById(1L)).thenReturn(Optional.of(firma));
 
         // Faellige Rechnung mit allem, was der Versand braucht (Dummy-Daten)
@@ -192,7 +192,7 @@ class AutoMahnVersandServiceTest
         when(projektDokumentRepository.findById(4711L)).thenReturn(Optional.of(mahnung));
 
         assertThat(service.erzeugeUndVersende(MahnungAngaben.fuer(rechnung,
-                Mahnstufe.ZAHLUNGSERINNERUNG, firmaMitAbstaenden(3, 7, 7), LocalDate.of(2026, 7, 11)),
+                Mahnstufe.ZAHLUNGSERINNERUNG, firmaMitFristen(3, 7, 7), LocalDate.of(2026, 7, 11)),
                 "max.mustermann@example.org")).isTrue();
 
         var reihenfolge = org.mockito.Mockito.inOrder(
@@ -236,7 +236,7 @@ class AutoMahnVersandServiceTest
                         org.mockito.ArgumentMatchers.anyString());
 
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.erzeugeUndVersende(MahnungAngaben.fuer(rechnung,
-                Mahnstufe.ZAHLUNGSERINNERUNG, firmaMitAbstaenden(3, 7, 7), LocalDate.of(2026, 7, 11)),
+                Mahnstufe.ZAHLUNGSERINNERUNG, firmaMitFristen(3, 7, 7), LocalDate.of(2026, 7, 11)),
                 "max.mustermann@example.org"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("per SMTP versendet")
@@ -253,7 +253,7 @@ class AutoMahnVersandServiceTest
         when(projektDokumentRepository.findById(4711L)).thenReturn(Optional.empty());
 
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.erzeugeUndVersende(MahnungAngaben.fuer(versandbereiteRechnung(),
-                Mahnstufe.ZAHLUNGSERINNERUNG, firmaMitAbstaenden(3, 7, 7), LocalDate.of(2026, 7, 11)),
+                Mahnstufe.ZAHLUNGSERINNERUNG, firmaMitFristen(3, 7, 7), LocalDate.of(2026, 7, 11)),
                 "max.mustermann@example.org"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("manueller Eingriff");
@@ -361,13 +361,13 @@ class AutoMahnVersandServiceTest
     /** Fixes "heute" fuer deterministische Tests (Dummy-Datum, keine Echtdaten). */
     private static final LocalDate HEUTE = LocalDate.of(2026, 6, 11);
 
-    private static Firmeninformation firmaMitAbstaenden(int bisZe, int nachZe, int nachM1)
+    private static Firmeninformation firmaMitFristen(int bisZe, int fristZe, int fristM1)
     {
         Firmeninformation firma = new Firmeninformation();
         firma.setMahnverfahrenAktiv(true);
         firma.setTageBisZahlungserinnerung(bisZe);
-        firma.setTageBisErsteMahnung(nachZe);
-        firma.setTageBisZweiteMahnung(nachM1);
+        firma.setTageBisErsteMahnung(fristZe);
+        firma.setTageBisZweiteMahnung(fristM1);
         return firma;
     }
 
@@ -383,7 +383,7 @@ class AutoMahnVersandServiceTest
     @Test
     void verarbeiteRechnung_ignoriertStornorechnung()
     {
-        Firmeninformation firma = firmaMitAbstaenden(7, 7, 7);
+        Firmeninformation firma = firmaMitFristen(7, 7, 7);
         ProjektGeschaeftsdokument storno = offeneRechnung();
         storno.setSystemGeneriert(true);
         storno.setGeschaeftsdokumentart("Stornorechnung");
@@ -407,7 +407,7 @@ class AutoMahnVersandServiceTest
         rechnung.getProjekt().setKundenId(kunde);
 
         service.erzeugeUndVersende(MahnungAngaben.fuer(rechnung,
-                Mahnstufe.ZAHLUNGSERINNERUNG, firmaMitAbstaenden(3, 7, 7), LocalDate.of(2026, 7, 11)),
+                Mahnstufe.ZAHLUNGSERINNERUNG, firmaMitFristen(3, 7, 7), LocalDate.of(2026, 7, 11)),
                 "max.mustermann@example.org");
 
         org.mockito.Mockito.verify(emailTextTemplateService).render(

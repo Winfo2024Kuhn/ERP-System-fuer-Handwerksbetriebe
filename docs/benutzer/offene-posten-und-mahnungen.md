@@ -65,10 +65,20 @@ Die Mahnung bekommt die Rechnungsnummer mit Endung `-Z` (Zahlungserinnerung), `-
 
 Das darf nur ein Admin:
 
-1. **Vorlagen & Stammdaten → Firma → Firmendaten → Mahnverfahren**.
+1. **Vorlagen & Stammdaten → Einstellungen → Nummern & Belege → Mahnungen**.
 2. „Automatisch mahnen“ einschalten.
-3. Die Abstände eintragen: „Tage nach Fälligkeit“ (bis zur Zahlungserinnerung), „Tage nach der Zahlungserinnerung“ (bis zur 1. Mahnung) und „Tage nach der 1. Mahnung“ (bis zur 2. Mahnung). Voreingestellt sind je 7 Tage.
-4. Unter „Neues Zahlungsziel auf der Mahnung (Tage)“ festlegen, wie viel Zeit der Kunde auf jeder Mahnung noch bekommt.
+3. Je Schritt eine Zahl eintragen (1 bis 365 Tage):
+
+| Schritt | Was die Zahl bedeutet | Voreingestellt |
+| --- | --- | --- |
+| „Rechnung fällig“ | So viele Tage wartet das Programm bis zur Zahlungserinnerung. | 7 |
+| „Zahlungserinnerung“, „1. Mahnung“, „2. Mahnung“ | So viele Tage hat der Kunde Zeit zum Zahlen. Die Frist steht auf dem Schreiben. Ist sie abgelaufen, kommt am Tag danach die nächste Stufe. | je 7 |
+
+4. „Speichern“.
+
+Rechts daneben rechnet ein Beispiel beim Tippen mit. Mit 3 Tagen Warten und je 7 Tagen Zeit zum Zahlen: Rechnung fällig am 1.3., Zahlungserinnerung am 4.3. (zahlbar bis 11.3.), 1. Mahnung am 12.3. (zahlbar bis 19.3.), 2. Mahnung am 20.3. (zahlbar bis 27.3.). Danach mahnt das Programm nicht weiter.
+
+Geänderte Tage gelten für neue Schreiben und für Briefe, die noch nicht gedruckt sind. Die nächste Stufe kommt nie, bevor die Frist abgelaufen ist, die schon auf einem Schreiben steht. Bei Briefen läuft die Frist erst ab dem Druck.
 
 Rechnungen, die beim Einschalten schon überfällig sind, beginnen mit der Zahlungserinnerung.
 
@@ -76,19 +86,19 @@ Den Text der Mahn-E-Mails pflegt man unter **Kommunikation → E-Mail Vorlagen**
 
 ## Mahnungen ansehen
 
-In **Finanzen & Controlling → Offene Posten** steht jede Mahnung als gelbe Zeile unter ihrer Rechnung („↳ Zahlungserinnerung“, „↳ 1. Mahnung“ …). „Fällig“ zeigt dort das neue Zahlungsziel. „Versandt“ zeigt den Tag der E-Mail, bei Briefen „Nicht versendet“ oder „Gedruckt am …“. Das Symbol „Mahnung öffnen“ zeigt das PDF. An der Rechnungsnummer hängt ein gelbes Zeichen mit der letzten Mahnstufe; muss sie noch gedruckt werden, steht darunter „Noch nicht gedruckt“. Mahnungen stehen auch im Projekt (Reiter „Geschäftsdokumente“) und beim Kunden (Reiter „Dokumente“).
+In **Finanzen & Controlling → Offene Posten** steht jede Mahnung als gelbe Zeile unter ihrer Rechnung („↳ Zahlungserinnerung“, „↳ 1. Mahnung“ …). „Fällig“ zeigt dort die Frist, die auf dem Schreiben steht. Bei einem Brief, der noch nicht gedruckt ist, steht „ab Druck“. „Versandt“ zeigt den Tag der E-Mail, bei Briefen „Nicht versendet“ oder „Gedruckt am …“. Das Symbol „Mahnung öffnen“ zeigt das PDF, vor dem Druck nur als Vorschau. An der Rechnungsnummer hängt ein gelbes Zeichen mit der letzten Mahnstufe; muss sie noch gedruckt werden, steht darunter „Noch nicht gedruckt“. Mahnungen stehen auch im Projekt (Reiter „Geschäftsdokumente“) und beim Kunden (Reiter „Dokumente“).
 
 ## Mahnung drucken und per Post verschicken
 
 Hat der Kunde keine E-Mail-Adresse, steht an der Mahnung „Nicht versendet“ und darunter „Keine E-Mail-Adresse hinterlegt. Bitte drucken und per Post verschicken.“ Über der Tabelle zählt „… Mahnungen zum Drucken“, wie viele es sind; das (i) daneben erklärt den Ablauf.
 
 1. **Finanzen & Controlling → Offene Posten**, Reiter „Ausgangsrechnungen“.
-2. In der gelben Zeile rechts auf „Drucken“ klicken. Bis du ihn als gedruckt bestätigst, bekommt der Brief bei jedem Drucken das heutige Datum, die aktuelle Anschrift und eine neue Zahlungsfrist.
+2. In der gelben Zeile rechts auf „Drucken“ klicken. Bis du ihn als gedruckt bestätigst, bekommt der Brief bei jedem Drucken das heutige Datum, die aktuelle Anschrift und die Frist ab heute. Druck nicht aus der Vorschau: Dort können noch ein altes Datum und eine alte Frist stehen.
 3. Im Druckfenster drucken. Danach fragt das Programm, ob die Mahnung gedruckt wurde, denn der Browser meldet das nicht.
-4. „Ja, gedruckt“ klicken. In der Zeile steht dann „Gedruckt am …“ und „Per Post“. Mit „Noch nicht“ bleibt es bei „Nicht versendet“, und beim nächsten Drucken wird der Brief wieder auf den aktuellen Stand gebracht, auch mit dem Betrag, der noch offen ist.
+4. „Ja, gedruckt“ klicken. Ab diesem Tag läuft die Zahlungsfrist. In der Zeile stehen dann „Gedruckt am …“, „Per Post“ und unter „Fällig“ der letzte Tag der Frist. Mit „Noch nicht“ bleibt es bei „Nicht versendet“, und beim nächsten Drucken wird der Brief wieder auf den aktuellen Stand gebracht, auch mit dem Betrag, der noch offen ist.
 5. Den Brief selbst per Post verschicken.
 
-Die nächste Mahnstufe kommt erst, wenn die vorige gedruckt ist. Der Abstand zählt ab dem Druckdatum. Trägst du beim Kunden eine E-Mail-Adresse ein, geht die nächste Stufe wieder per E-Mail raus.
+Solange der Brief nicht gedruckt ist, läuft keine Frist. Die nächste Mahnstufe kommt erst, wenn die vorige gedruckt und ihre Frist abgelaufen ist. Trägst du beim Kunden eine E-Mail-Adresse ein, geht die nächste Stufe wieder per E-Mail raus. Hast du den Brief selbst per E-Mail verschickt, gilt er auch ohne Druck als versendet: „Versandt“ zeigt den Tag der E-Mail, „Fällig“ die Frist, und er zählt nicht mehr zu den „Mahnungen zum Drucken“.
 
 Mit „Drucken“ lässt sich ein Brief später noch einmal drucken. Das Druckdatum ändert sich dabei nicht.
 

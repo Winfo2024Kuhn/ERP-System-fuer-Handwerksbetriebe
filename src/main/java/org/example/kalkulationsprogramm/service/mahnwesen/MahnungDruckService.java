@@ -21,7 +21,8 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * Mahnung eines Kunden ohne E-Mail-Adresse drucken. Der Mahnlauf legt sie nur ab; bis jemand druckt,
  * vergehen oft Tage. „Druck vorbereiten“ bringt den Brief deshalb auf den heutigen Tag, „gedruckt“ merkt sich
- * den Tag – erst danach folgt die nächste Mahnstufe ({@link Mahnfolge}).
+ * den Tag. Erst damit läuft die Zahlungsfrist, und erst nach ihrem Ablauf folgt die nächste Mahnstufe
+ * ({@link Mahnfolge}). Solange der Brief weder gedruckt noch gemailt ist, ist das Fälligkeitsdatum leer.
  */
 @Service
 public class MahnungDruckService
@@ -46,7 +47,7 @@ public class MahnungDruckService
      * Liefert die druckfertige Mahnung. Solange sie nicht gedruckt ist, wird der Brief jedes Mal neu gebaut:
      * heutiges Datum, neue Zahlungsfrist, aktuelle Anschrift und aktuell offener Betrag; die Nummer bleibt. Auch am
      * selben Tag, denn Anschrift oder Betrag können sich gerade geändert haben. Das Druckdatum setzt erst
-     * {@link #alsGedrucktMerken}.
+     * {@link #alsGedrucktMerken}. Das Fälligkeitsdatum bleibt leer, solange der Brief weder gedruckt noch gemailt ist.
      *
      * @throws ResponseStatusException 404 unbekannt, 400 per E-Mail verschickt, Rechnung bezahlt oder nichts mehr offen
      */
@@ -72,16 +73,32 @@ public class MahnungDruckService
         return MahnungDruckDto.von(mahnung);
     }
 
-    /** Merkt sich den heutigen Tag als Druckdatum; ein schon gesetztes bleibt. */
+    /**
+     * Merkt sich den heutigen Tag als Druckdatum und setzt als Fälligkeit die Frist, die auf dem Brief steht, auch
+     * wenn die Einstellung inzwischen anders ist. Ist der Brief schon gedruckt, ändert sich nichts.
+     */
     @Transactional
     public MahnungDruckDto alsGedrucktMerken(Long mahnungId)
     {
         ProjektGeschaeftsdokument mahnung = ladeBrief(mahnungId);
         if (mahnung.getGedrucktAm() == null)
         {
-            mahnung.setGedrucktAm(LocalDate.now(clock));
+            LocalDate heute = LocalDate.now(clock);
+            mahnung.setFaelligkeitsdatum(fristende(mahnung, heute));
+            mahnung.setGedrucktAm(heute);
         }
         return MahnungDruckDto.von(mahnung);
+    }
+
+    /** Was auf dem Papier steht, gilt. Gerechnet wird nur, wenn das nicht gespeichert ist. */
+    private LocalDate fristende(ProjektGeschaeftsdokument mahnung, LocalDate heute)
+    {
+        if (mahnung.getFristLautBrief() != null)
+        {
+            return mahnung.getFristLautBrief();
+        }
+        LocalDate briefdatum = mahnung.getRechnungsdatum() != null ? mahnung.getRechnungsdatum() : heute;
+        return briefdatum.plusDays(firma().mahnfristTage(mahnung.getMahnstufe()));
     }
 
     /** Gesperrt bis zum Commit: Gleichzeitige Aufrufe laufen nacheinander, jeder baut auf dem Stand des vorigen auf. */
@@ -100,13 +117,13 @@ public class MahnungDruckService
 
     /**
      * Die neue PDF liegt unter einem neuen Namen daneben, die alte fällt erst nach dem Commit weg: Ein Fehler
-     * lässt immer den alten Brief vollständig stehen.
+     * lässt immer den alten Brief vollständig stehen. Hat der Kunde schon eine Fassung per E-Mail, bleibt deren
+     * Fälligkeit bis zum Druck.
      */
     private void erneuere(ProjektGeschaeftsdokument mahnung, LocalDate heute)
     {
         ProjektGeschaeftsdokument rechnung = mahnung.getReferenzDokument();
-        Firmeninformation firma = firmen.findById(1L).orElseGet(Firmeninformation::new);
-        MahnungAngaben angaben = MahnungAngaben.fuer(rechnung, mahnung.getMahnstufe(), firma, heute)
+        MahnungAngaben angaben = MahnungAngaben.fuer(rechnung, mahnung.getMahnstufe(), firma(), heute)
                 .alsBrief(mahnung.getDokumentid());
         byte[] pdf = pdfBau.pdf(pdfBau.entwurf(angaben));
 
@@ -114,8 +131,17 @@ public class MahnungDruckService
         mahnung.setGespeicherterDateiname(ablage.speichereBisZumRollback(pdf));
         mahnung.setDateigroesse((long) pdf.length);
         mahnung.setRechnungsdatum(angaben.datum());
-        mahnung.setFaelligkeitsdatum(angaben.faelligAm());
+        mahnung.setFristLautBrief(angaben.faelligAm());
+        if (mahnung.getEmailVersandDatum() == null)
+        {
+            mahnung.setFaelligkeitsdatum(null);
+        }
         mahnung.setBruttoBetrag(rechnung.getOffenerBetrag());
         NachCommit.ausfuehren(() -> ablage.loesche(alterName));
+    }
+
+    private Firmeninformation firma()
+    {
+        return firmen.findById(1L).orElseGet(Firmeninformation::new);
     }
 }

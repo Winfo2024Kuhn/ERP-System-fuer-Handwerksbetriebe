@@ -14,7 +14,7 @@ const PASST_AUF_EINEN_SCHIRM = [
     'email', 'ki/anbieter', 'ki/webseite', 'zeiterfassung/start', 'zeiterfassung/resturlaub', 'zeiterfassung/eintrittsjahr', 'zeiterfassung/zeitkorrekturen',
     'zeiterfassung/steuerberater', 'zeiterfassung/datev', 'zeiterfassung/handy', 'zeiterfassung/unterwegs', 'zeiterfassung/wareneingang', 'kalender/anfragen', 'kalender/sichtbarkeit', 'telefon/fritzbox',
     'telefon/rechner', 'telefon/telefonbuch', 'telefon/abrufen', 'ids', 'nummern/auftraege', 'nummern/dokumente', 'nummern/anfragen',
-    'nummern/protokoll', 'dateien/ablageort', 'dateien/oeffnen', 'berechtigungen/abteilungen',
+    'nummern/protokoll', 'nummern/mahnungen', 'dateien/ablageort', 'dateien/oeffnen', 'berechtigungen/abteilungen',
 ];
 
 test('Themenwechsel: rechts steht nur das gewählte Thema, die Adresse zieht mit', async ({ page }, info) => {

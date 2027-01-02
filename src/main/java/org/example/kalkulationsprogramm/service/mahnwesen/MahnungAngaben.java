@@ -17,14 +17,14 @@ public record MahnungAngaben(ProjektGeschaeftsdokument rechnung, Mahnstufe stufe
         LocalDate faelligAm, long tageUeberfaellig, boolean perPost)
 {
     /**
-     * Angaben mit Briefdatum {@code heute}, der Frist aus den Firmeneinstellungen (mindestens 1 Tag) und
-     * der festen Mahnnummer der Stufe. Die Rechnung muss ein Fälligkeitsdatum haben.
+     * Angaben mit Briefdatum {@code heute}, der eingestellten Frist dieser Stufe und der festen Mahnnummer.
+     * Die Rechnung muss ein Fälligkeitsdatum haben.
      */
     public static MahnungAngaben fuer(ProjektGeschaeftsdokument rechnung, Mahnstufe stufe, Firmeninformation firma,
             LocalDate heute)
     {
         return new MahnungAngaben(rechnung, stufe, nummer(rechnung, stufe), heute,
-                heute.plusDays(Math.max(1, firma.getMahnverfahrenNeuesZahlungszielTage())),
+                heute.plusDays(firma.mahnfristTage(stufe)),
                 Math.max(1, ChronoUnit.DAYS.between(rechnung.getFaelligkeitsdatum(), heute)), false);
     }
 

@@ -25,11 +25,6 @@ export interface Firmeninformation {
     googleBewertungsLink: string;
     /** Hausfarbe als Hex mit fuehrendem #, z.B. "#500010". Leer = Standardfarbe. */
     firmenfarbe: string;
-    mahnverfahrenAktiv: boolean;
-    tageBisZahlungserinnerung: number;
-    tageBisErsteMahnung: number;
-    tageBisZweiteMahnung: number;
-    mahnverfahrenNeuesZahlungszielTage: number;
     /** Kürzel des Bundeslands (z. B. "BY"); bestimmt die gesetzlichen Feiertage. */
     bundesland?: string;
     gewerkId?: number | null;
@@ -39,11 +34,10 @@ export interface Firmeninformation {
     bgSatzOverride?: number | null;
 }
 
-/** Zahlenfelder, die im Formular als Text (Dezimalkomma) bearbeitet werden. */
-export type FirmenZahlenFeld = 'tageBisZahlungserinnerung' | 'tageBisErsteMahnung' | 'tageBisZweiteMahnung' | 'mahnverfahrenNeuesZahlungszielTage' | 'bgSatzOverride';
 /** Felder, die beim Speichern geprüft werden. */
-export type FirmenPruefFeld = FirmenZahlenFeld | 'firmenfarbe';
-export type FirmenEntwurf = Omit<Firmeninformation, FirmenZahlenFeld> & Record<FirmenZahlenFeld, string>;
+export type FirmenPruefFeld = 'bgSatzOverride' | 'firmenfarbe';
+/** Der BG-Satz wird im Formular als Text (Dezimalkomma) bearbeitet. */
+export type FirmenEntwurf = Omit<Firmeninformation, 'bgSatzOverride'> & { bgSatzOverride: string };
 /** Ändert einzelne Felder des Entwurfs. */
 export type FirmaAendern = (teil: Partial<FirmenEntwurf>) => void;
 

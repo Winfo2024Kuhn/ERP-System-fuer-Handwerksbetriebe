@@ -13,7 +13,6 @@ const FORMULARE = [
     ['firma', 'logo', 'Logo und Firmenfarbe'],
     ['firma', 'steuer', 'Steuer'],
     ['firma', 'bank', 'Bankverbindung'],
-    ['firma', 'mahnverfahren', 'Mahnverfahren'],
     ['unfallversicherung', 'gewerk', 'Gewerk und Satz'],
 ] as const;
 
@@ -114,9 +113,9 @@ test('Firma: Logo hochladen wirkt sofort und gilt nicht als ungespeichert', asyn
 test('Firma: im schmalen Fenster wird das Verzeichnis zur Auswahl', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 900, height: 900 });
     await stubbeFirma(page);
-    await page.goto('/firma?reiter=firma&unterreiter=mahnverfahren');
+    await page.goto('/firma?reiter=firma&unterreiter=steuer');
     await expect(page.getByRole('navigation', { name: /^Themen: / })).toBeHidden();
-    await expect(page.getByRole('switch', { name: 'Automatisch mahnen' })).toBeChecked();
+    await expect(page.getByRole('textbox', { name: 'Steuernummer' })).toBeVisible();
     await designPruefung(page, testInfo, 'firma-schmal');
     await page.getByRole('combobox', { name: 'Themen: Firmendaten' }).click();
     await page.getByRole('option', { name: 'Kontakt' }).click();

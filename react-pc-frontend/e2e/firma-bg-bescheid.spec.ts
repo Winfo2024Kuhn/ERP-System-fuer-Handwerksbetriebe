@@ -29,7 +29,6 @@ trailer<</Root 1 0 R>>
 
 const FIRMA = {
     id: 1, firmenname: 'Mustermann Metallbau GmbH', geschaeftsfuehrer: 'Max Mustermann', firmenfarbe: '#500010', logoDateiname: '',
-    mahnverfahrenAktiv: true, tageBisZahlungserinnerung: 7, tageBisErsteMahnung: 14, tageBisZweiteMahnung: 14, mahnverfahrenNeuesZahlungszielTage: 7,
     gewerkId: 4, gewerkName: 'Metallbau', bgName: 'BGHM', bgSatzVorschlag: 1.85, bgSatzOverride: null,
 };
 

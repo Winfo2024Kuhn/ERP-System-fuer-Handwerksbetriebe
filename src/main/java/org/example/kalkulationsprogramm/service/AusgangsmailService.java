@@ -17,6 +17,7 @@ import org.example.kalkulationsprogramm.domain.EmailAbsender;
 import org.example.kalkulationsprogramm.domain.EmailAttachment;
 import org.example.kalkulationsprogramm.domain.EmailDirection;
 import org.example.kalkulationsprogramm.domain.ProjektDokument;
+import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
 import org.example.kalkulationsprogramm.repository.AnfrageDokumentRepository;
 import org.example.kalkulationsprogramm.repository.AnfrageRepository;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
@@ -146,11 +147,14 @@ public class AusgangsmailService {
         return email;
     }
 
-    /** Versanddatum auf dem angehängten Projekt- bzw. Anfrage-Dokument setzen. */
+    /** Versanddatum auf dem angehängten Projekt- bzw. Anfrage-Dokument setzen; bei Mahnbriefen beginnt die Frist. */
     @Transactional
     public void vermerkeVersand(ProjektDokument projektDokument, AnfrageDokument anfrageDokument) {
         if (projektDokument != null) {
             projektDokument.setEmailVersandDatum(LocalDate.now());
+            if (projektDokument instanceof ProjektGeschaeftsdokument geschaeftsdokument) {
+                geschaeftsdokument.uebernimmFristNachMailversand();
+            }
             projektDokumentRepository.save(projektDokument);
             log.info("Versanddatum für ProjektDokument {} gesetzt", projektDokument.getId());
         }

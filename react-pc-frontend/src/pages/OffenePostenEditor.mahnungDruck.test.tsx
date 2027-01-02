@@ -24,6 +24,8 @@ const erinnerung: OffenerPosten = {
     id: 70, rechnungsnummer: 'RE-2026-001-Z', rechnungsdatum: '2026-12-01', faelligkeitsdatum: '2026-12-08', rechnungsbetrag: 1190,
     bezahlt: false, mahnung: true, mahnstufe: 'ZAHLUNGSERINNERUNG', referenzDokumentId: 7, perPost: true, gedrucktAm: null,
 };
+/** Ungedruckter Brief, den jemand von Hand gemailt hat: Die Frist läuft ab der Mail. */
+const gemailt: OffenerPosten = { ...erinnerung, emailVersandDatum: '2026-12-03', faelligkeitsdatum: '2026-12-10' };
 const PDF_URL = '/api/dokumente/RE-2026-001-Z.pdf';
 
 type Fehler = { status: number; message: string };
@@ -31,16 +33,16 @@ type Fehler = { status: number; message: string };
 function stubServer(start: OffenerPosten = erinnerung, fehler: { vorbereiten?: Fehler; gedruckt?: Fehler } = {}) {
     let mahnung = start;
     const antwort = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-    const daten = () => ({ id: 70, url: PDF_URL, rechnungsdatum: '2026-12-28', faelligkeitsdatum: '2027-01-04', gedrucktAm: mahnung.gedrucktAm ?? null });
+    const daten = () => ({ id: 70, url: PDF_URL, rechnungsdatum: '2026-12-28', faelligkeitsdatum: mahnung.gedrucktAm ? '2027-01-04' : null, gedrucktAm: mahnung.gedrucktAm ?? null });
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
         if (init?.method === 'POST' && url.endsWith('/70/druck-vorbereiten')) {
             if (fehler.vorbereiten) return antwort({ message: fehler.vorbereiten.message }, fehler.vorbereiten.status);
-            if (!mahnung.gedrucktAm) mahnung = { ...mahnung, rechnungsdatum: '2026-12-28', faelligkeitsdatum: '2027-01-04' };
+            if (!mahnung.gedrucktAm) mahnung = { ...mahnung, rechnungsdatum: '2026-12-28', faelligkeitsdatum: mahnung.emailVersandDatum ? mahnung.faelligkeitsdatum : null };
             return antwort(daten());
         }
         if (init?.method === 'POST' && url.endsWith('/70/gedruckt')) {
             if (fehler.gedruckt) return antwort({ message: fehler.gedruckt.message }, fehler.gedruckt.status);
-            mahnung = { ...mahnung, gedrucktAm: '2026-12-28' };
+            mahnung = { ...mahnung, gedrucktAm: '2026-12-28', faelligkeitsdatum: '2027-01-04' };
             return antwort(daten());
         }
         return antwort(url === '/api/projekte/offene-posten' ? [rechnung, mahnung] : []);
@@ -72,6 +74,25 @@ describe('Anzeige', () => {
         expect(within(rechnungsZeile).getByText('Noch nicht gedruckt')).toBeInTheDocument();
     });
 
+    it.each([['einem alten Datum', '2026-12-08'], ['null', null]])('zeigt ungedruckt bei %s vom Server „ab Druck“ ohne Tage', async (_was, faelligkeitsdatum) => {
+        stubServer({ ...erinnerung, faelligkeitsdatum });
+        zeige();
+        const zellen = within(await mahnZeile()).getAllByRole('cell');
+        expect(zellen[4]).toHaveTextContent(/^ab Druck$/);
+        expect(zellen[5]).toHaveTextContent(/^–$/);
+        expect(zellen[5]).not.toHaveAttribute('title');
+    });
+
+    it('kennzeichnet das PDF vor dem Druck als Vorschau, danach nicht mehr', async () => {
+        stubServer({ ...erinnerung, url: PDF_URL });
+        zeige();
+        expect(within(await mahnZeile()).getByRole('button', { name: 'Vorschau öffnen. Datum und Frist setzt erst „Drucken“.' })).toBeInTheDocument();
+        cleanup();
+        stubServer({ ...erinnerung, url: PDF_URL, gedrucktAm: '2026-12-05' });
+        zeige();
+        expect(within(await mahnZeile()).getByRole('button', { name: 'Mahnung öffnen' })).toBeInTheDocument();
+    });
+
     it('erklärt den Druck einmal über der Tabelle', async () => {
         stubServer();
         zeige();
@@ -79,8 +100,8 @@ describe('Anzeige', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Mehr zu: Nicht versendet' }));
         const info = screen.getByRole('dialog', { name: 'Nicht versendet' });
         expect(info).toHaveTextContent('Das Programm legt die Mahnung deshalb nur an und verschickt nichts.');
-        expect(info).toHaveTextContent('Bis du ihn als gedruckt bestätigst, bekommt der Brief bei jedem Drucken das heutige Datum, die aktuelle Anschrift und eine neue Zahlungsfrist.');
-        expect(info).toHaveTextContent('Der Abstand zählt ab dem Druckdatum.');
+        expect(info).toHaveTextContent('Bis du ihn als gedruckt bestätigst, bekommt der Brief bei jedem Drucken das heutige Datum und die aktuelle Anschrift.');
+        expect(info).toHaveTextContent('Die Zahlungsfrist beginnt erst mit dem Druck.');
     });
 
     it('zeigt nach dem Druck das Druckdatum und „Per Post“', async () => {
@@ -89,9 +110,34 @@ describe('Anzeige', () => {
         const zeile = await mahnZeile();
         expect(within(zeile).getByText('Gedruckt am 05.12.2026')).toBeInTheDocument();
         expect(within(zeile).getByText('Per Post')).toBeInTheDocument();
+        expect(within(zeile).getAllByRole('cell')[4]).toHaveTextContent('8.12.2026');
+        expect(within(zeile).getAllByRole('cell')[5]).toHaveTextContent(/\d/);
         expect(within(zeile).queryByText('Nicht versendet')).not.toBeInTheDocument();
         expect(screen.queryByText('Noch nicht gedruckt')).not.toBeInTheDocument();
         expect(screen.queryByText(/zum Drucken/)).not.toBeInTheDocument();
+    });
+
+    it('zeigt beim von Hand gemailten Brief Maildatum und Frist, ohne Druck-Hinweise', async () => {
+        stubServer({ ...gemailt, url: PDF_URL });
+        zeige();
+        const zeile = await mahnZeile();
+        const zellen = within(zeile).getAllByRole('cell');
+        expect(zellen[3]).toHaveTextContent(/^3\.12\.2026$/);
+        expect(zellen[4]).toHaveTextContent(/^10\.12\.2026$/);
+        expect(zellen[5]).toHaveTextContent(/\d/);
+        expect(within(zeile).getByRole('button', { name: 'Mahnung öffnen' })).toBeInTheDocument();
+        expect(await druckKnopf()).toBeEnabled();
+        expect(await druckKnopf()).not.toHaveAttribute('title');
+        expect(screen.queryByText(/Keine E-Mail-Adresse hinterlegt/)).not.toBeInTheDocument();
+        expect(screen.queryByText('Noch nicht gedruckt')).not.toBeInTheDocument();
+        expect(screen.queryByText(/zum Drucken/)).not.toBeInTheDocument();
+    });
+
+    it('zeigt „Gedruckt am …“, wenn der Brief gemailt und gedruckt ist', async () => {
+        stubServer({ ...gemailt, gedrucktAm: '2026-12-05' });
+        zeige();
+        expect(within(await mahnZeile()).getByText('Gedruckt am 05.12.2026')).toBeInTheDocument();
+        expect(await druckKnopf()).toHaveAttribute('title', 'Noch einmal drucken, das Druckdatum bleibt');
     });
 
     it('lässt Mahnungen per E-Mail unverändert', async () => {
@@ -120,9 +166,11 @@ describe('Drucken', () => {
 
         druckFertig();
         const frage = await screen.findByRole('dialog', FRAGE);
+        expect(frage).toHaveTextContent('Ab heute läuft dann die Zahlungsfrist.');
         await userEvent.click(within(frage).getByRole('button', { name: 'Ja, gedruckt' }));
 
         expect(await screen.findByText('Gedruckt am 28.12.2026')).toBeInTheDocument();
+        expect(within(await mahnZeile()).getByText('4.1.2027')).toBeInTheDocument();
         expect(posts()).toEqual(['/api/mahnwesen/mahnungen/70/druck-vorbereiten', '/api/mahnwesen/mahnungen/70/gedruckt']);
         expect(screen.getByText('Druckdatum für RE-2026-001-Z gespeichert. Bitte per Post verschicken.')).toBeInTheDocument();
     });
@@ -137,6 +185,15 @@ describe('Drucken', () => {
         expect(within(await mahnZeile()).getByText('Nicht versendet')).toBeInTheDocument();
         expect(posts()).toEqual(['/api/mahnwesen/mahnungen/70/druck-vorbereiten']);
         await waitFor(async () => expect(await druckKnopf()).toBeEnabled());
+    });
+
+    it('fragt auch beim gemailten Brief nach und speichert das Druckdatum', async () => {
+        const { posts } = stubServer(gemailt);
+        zeige();
+        await userEvent.click(await druckKnopf());
+        await userEvent.click(within(await screen.findByRole('dialog', FRAGE)).getByRole('button', { name: 'Ja, gedruckt' }));
+        expect(await screen.findByText('Gedruckt am 28.12.2026')).toBeInTheDocument();
+        expect(posts()).toEqual(['/api/mahnwesen/mahnungen/70/druck-vorbereiten', '/api/mahnwesen/mahnungen/70/gedruckt']);
     });
 
     it('fragt beim Nachdruck nicht nach', async () => {

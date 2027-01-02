@@ -14,7 +14,7 @@ const rechnung = (id: number, nummer: string, kunde: string) => ({
 });
 const erinnerung = (id: number, zu: number, nummer: string) => ({
     ...basis, id, mahnung: true, mahnstufe: 'ZAHLUNGSERINNERUNG', referenzDokumentId: zu, rechnungsnummer: `${nummer}-Z`,
-    rechnungsdatum: '2026-12-01', faelligkeitsdatum: '2026-12-08', url: `/api/dokumente/${id}.pdf`, perPost: true, gedrucktAm: null as string | null,
+    rechnungsdatum: '2026-12-01', faelligkeitsdatum: null as string | null, url: `/api/dokumente/${id}.pdf`, perPost: true, gedrucktAm: null as string | null,
 });
 
 /** Eine leere A4-Seite, die der PDF-Betrachter wirklich lädt. */
@@ -30,8 +30,8 @@ async function stubbeApi(page: Page) {
     const offen = erinnerung(70, 1, 'RE-2026-001');
     const posten = [
         rechnung(1, 'RE-2026-001', 'Max Mustermann'), offen,
-        rechnung(2, 'RE-2026-002', 'Musterbau und Beispielverwaltung GmbH & Co. KG'), { ...erinnerung(71, 2, 'RE-2026-002'), gedrucktAm: '2026-12-05' },
-        rechnung(3, 'RE-2026-003', 'Erika Musterfrau'), { ...erinnerung(72, 3, 'RE-2026-003'), perPost: false, emailVersandDatum: '2026-12-01' },
+        rechnung(2, 'RE-2026-002', 'Musterbau und Beispielverwaltung GmbH & Co. KG'), { ...erinnerung(71, 2, 'RE-2026-002'), gedrucktAm: '2026-12-05', faelligkeitsdatum: '2026-12-12' },
+        rechnung(3, 'RE-2026-003', 'Erika Musterfrau'), { ...erinnerung(72, 3, 'RE-2026-003'), perPost: false, emailVersandDatum: '2026-12-01', faelligkeitsdatum: '2026-12-08' },
     ];
     const daten = () => ({ id: 70, url: offen.url, rechnungsdatum: offen.rechnungsdatum, faelligkeitsdatum: offen.faelligkeitsdatum, gedrucktAm: offen.gedrucktAm });
     // Nur `print()` ist ersetzt: Der Druckdialog „steht offen“, bis der Test ihn mit `schliesseDruckdialog`
@@ -53,11 +53,11 @@ async function stubbeApi(page: Page) {
         if (pfad.endsWith('.pdf')) return route.fulfill({ contentType: 'application/pdf', body: LEERES_PDF });
         if (pfad === '/api/mahnwesen/mahnungen/70/druck-vorbereiten') {
             offen.rechnungsdatum = '2026-12-28';
-            offen.faelligkeitsdatum = '2027-01-04';
             return json(route, daten());
         }
         if (pfad === '/api/mahnwesen/mahnungen/70/gedruckt') {
             offen.gedrucktAm = '2026-12-28';
+            offen.faelligkeitsdatum = '2027-01-04';
             return json(route, daten());
         }
         return json(route, []);
@@ -77,6 +77,8 @@ test('Mahnung ohne E-Mail-Adresse drucken: danach steht das Druckdatum da', asyn
     const knopf = zeile.getByRole('button', { name: 'RE-2026-001-Z drucken' });
     await expect(zeile.getByText('Nicht versendet')).toBeVisible();
     await expect(page.getByText('1 Mahnung zum Drucken')).toBeVisible();
+    await expect(zeile.getByRole('cell', { name: 'ab Druck', exact: true })).toBeVisible();
+    await expect(zeile.getByRole('button', { name: 'Vorschau öffnen. Datum und Frist setzt erst „Drucken“.' })).toBeVisible();
     // Ganz im Bild, nicht nur angeschnitten: Die letzte Spalte rutschte auf 14 Zoll aus der Tabelle.
     await expect(knopf).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole('checkbox', { name: 'Bezahlt', exact: true }).first()).toBeInViewport({ ratio: 1 });
@@ -93,6 +95,8 @@ test('Mahnung ohne E-Mail-Adresse drucken: danach steht das Druckdatum da', asyn
 
     await frage.getByRole('button', { name: 'Ja, gedruckt' }).click();
     await expect(zeile.getByText('Gedruckt am 28.12.2026')).toBeVisible();
+    await expect(zeile.getByText('4.1.2027')).toBeVisible();
+    await expect(zeile.getByText('ab Druck')).toHaveCount(0);
     await expect(zeile.getByText('Nicht versendet')).toHaveCount(0);
     await expect(page.getByText('1 Mahnung zum Drucken')).toHaveCount(0);
     await designPruefung(page, testInfo, 'mahnung-post-gedruckt');
@@ -130,6 +134,6 @@ test('Info-Knopf erklärt, was beim Drucken passiert', async ({ page }, testInfo
     await page.goto('/offeneposten');
 
     await page.getByRole('button', { name: 'Mehr zu: Nicht versendet' }).click();
-    await expect(page.getByRole('dialog', { name: 'Nicht versendet' })).toContainText('Der Abstand zählt ab dem Druckdatum.');
+    await expect(page.getByRole('dialog', { name: 'Nicht versendet' })).toContainText('Die Zahlungsfrist beginnt erst mit dem Druck.');
     await designPruefung(page, testInfo, 'mahnung-post-info');
 });

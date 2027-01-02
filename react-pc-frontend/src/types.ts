@@ -952,7 +952,8 @@ export interface OffenerPosten {
   emailVersandDatum?: string;
   rechnungsnummer?: string;
   rechnungsdatum?: string;
-  faelligkeitsdatum?: string;
+  /** `null` bei einer Mahnung, die noch nicht gedruckt ist. */
+  faelligkeitsdatum?: string | null;
   rechnungsbetrag?: number;
   /** Brutto der gebuchten Gutschriften zu dieser Rechnung (0 ohne Gutschrift). */
   gutgeschrieben?: number;

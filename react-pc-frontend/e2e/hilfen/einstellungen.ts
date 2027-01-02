@@ -41,6 +41,9 @@ const postfach = (id: number, emailAdresse: string, anzeigename: string | null, 
     sichtbarFuerBenutzer: [], ...teil,
 });
 
+/** Automatische Mahnungen eingeschaltet, mit 3 Tagen Warten und je 7 Tagen Frist (ausgeliefert: aus, überall 7). */
+export const MAHNVERFAHREN = { aktiv: true, tageBisZahlungserinnerung: 3, fristZahlungserinnerung: 7, fristErsteMahnung: 7, fristZweiteMahnung: 7 };
+
 export const UEBLICHE_ABTEILUNGEN = ['Büro', 'Montage', 'Werkstatt'];
 
 export interface EinstellungenStub {
@@ -80,6 +83,7 @@ export async function stubbeEinstellungen(page: Page, optionen: { abteilungen?: 
         '/api/kalender/anfrage-frist/vorschau': { beispielDatum: '2026-12-18' },
         '/api/settings/nummern': { regeln: ['AUFTRAG', 'DOKUMENT', 'ANFRAGE'].map(nummernRegel) },
         '/api/settings/nummern/protokoll': { eintraege: [], page: 0, size: 10, gesamt: 0 },
+        '/api/firma/mahnverfahren': MAHNVERFAHREN,
         '/api/ids/einstellungen': {
             aktiv: true, verschluesselungEingerichtet: true, zugaenge: [{
                 lieferantId: 9, lieferantName: 'Muster Großhandel GmbH', aktiv: true, protokoll: 'IDS_CONNECT_2_5', kundennummer: '4711',

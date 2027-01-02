@@ -8,7 +8,7 @@ Unterpaket `miete`) und der `SecurityConfig`.
 
 - **Port:** `8080` (`server.port` in `application.properties`, im Docker-Image
   ebenso). Lokal also `http://localhost:8080`.
-- **Umfang:** 166 Controller mit zusammen 932 Endpunkt-Methoden
+- **Umfang:** 167 Controller mit zusammen 934 Endpunkt-Methoden
   (Stand 02.01.2027; einige Pfade gibt es zweimal, getrennt nach JSON oder multipart bzw. nach
   Query-Parameter). Dazu kommt `RestExceptionHandler` (`@ControllerAdvice`,
   wandelt Fehler in Antworten um, keine eigenen Endpunkte).
@@ -327,7 +327,7 @@ Antworten mit einem Projekt tragen neben `bruttoPreis` auch `nettoPreis`; beim K
 | `GET` | `/{projektID}/eingangsrechnungen` | Zugeordnete Lieferanten-Rechnungen (Nachkalkulation „Materialkosten“) und Belege ohne Dokument (Kassenbon, Ersatzbeleg). Bei Belegen ist `dokumentId` leer und `belegId` gesetzt; `pdfUrl` steht dort nur mit dem Recht „Belege sehen“. In `dokumentenKette` stehen Werkstoffzeugnisse nur, wenn ein Teil zum Projekt gehört ([WERKSTOFFZEUGNISSE.md](WERKSTOFFZEUGNISSE.md)) |
 | `GET` | `/{projektID}/nachkalkulation` | Ergebnis laut Nachkalkulation: `{netto, arbeitskosten, material, kundenabzuege, ergebnis}` (`kundenabzuege` = Skonto und Nachlässe netto, im Ergebnis schon abgezogen), netto mit zwei Nachkommastellen. Rechte wie `/eingangsrechnungen` (ohne Anmeldung 401, für die Handy-App nicht freigegeben). Ohne Recht auf Lieferantenrechnungen sind `material` und `ergebnis` `null`, sonst immer die volle Summe. Unbekanntes Projekt 404. Regeln: `docs/erfolgsanalyse-finanzen-api.md` |
 | `GET` | `/{projektID}/email-dokumente` | Versendbare Dokumente für den Mail-Dialog |
-| `GET` | `/offene-posten` | Offene Geschäftsdokumente aller Projekte; Mahnungen mit `perPost` (ohne E-Mail, zum Drucken) und `gedrucktAm`; Rechnungen mit Skonto, Frist und Zahlung ([skonto-kundenrechnungen-api.md](skonto-kundenrechnungen-api.md)) |
+| `GET` | `/offene-posten` | Offene Geschäftsdokumente aller Projekte; Mahnungen mit `perPost` (ohne E-Mail, zum Drucken) und `gedrucktAm`, weder gedruckt noch gemailt ist ihr `faelligkeitsdatum` `null`; Rechnungen mit Skonto, Frist und Zahlung ([skonto-kundenrechnungen-api.md](skonto-kundenrechnungen-api.md)) |
 | `GET` | `/umsatz/statistiken` | Erfolgsanalyse für Jahr/Monat (`jahr`, optional `monat`). Umsatz überall netto aus allen gestellten Rechnungen (wie die Rechnungsübersicht, egal ob bezahlt; Gutschrift/Storno mindern). `monatsUmsaetze[]`: `diesesJahr`/`letztesJahr` (Umsatz netto nach Rechnungsdatum), `lieferantenkosten`/`…Vorjahr` (bezahlte Eingangsrechnungen netto, je einmal), `belegausgaben`/`belegausgabenVorjahr` („Kassenbons & Barausgaben“: geprüfte Belege ohne Lieferantenrechnung nach Belegdatum, netto, beim Kleinunternehmer brutto; nie `null`), `kundenabzuege`/`kundenabzuegeVorjahr` (Skonto und Nachlässe netto im Monat der Zahlung), `lohnkosten`/`lohnkostenVorjahr` (Brutto laut Lohnabrechnungen + AG-Anteil SV + BG). `fehlendeLohnabrechnungen[]` = `{mitarbeiterId, mitarbeiterName, jahr, monat}`, sortiert nach Monat, dann Name; nur das angefragte Jahr, mit `monat` nur Januar bis dahin. Fehlt = Monat vorbei, Mitarbeiter aktiv, Mensch, nicht „Geschäftsführer sozialversicherungsfrei“, mit Haken „Geschäftsführer“ nur bei „Geschäftsführer sozialversicherungspflichtig“ (Inhaber zählt nicht), zu Monatsende eingetreten, keine Abrechnung mit Bruttolohn, kein Vermerk „Kein Lohn“. `keineLohnabrechnungenImJahr` = vergangenes Jahr ohne eine einzige Abrechnung mit Bruttolohn (Liste dann leer). Ohne Lohnrecht (Admin, Geschäftsführung oder Abteilung mit „Löhne sehen“, `LohnZugriff`) sind `lohnkosten*`, `fehlendeLohnabrechnungen` und `keineLohnabrechnungenImJahr` `null`. Nur mit Finanzen-Recht: `monatsUmsaetze[].festeKosten`/`festeKostenVorjahr` (feste Kosten gleichmäßig je Monat), `offeneKundenrechnungen {anzahl, summeBrutto}` und `bwaAbgleich {jahr, bisMonat, ergebnisVorSteuern} \| null`, sonst `null` – Details in `docs/erfolgsanalyse-finanzen-api.md`. `topKunden[].umsatzNetto` = Nettosumme der Rechnungen je Kunde (kein `umsatzBrutto` mehr), `ortHeatmap[].umsatz` netto; `topKunden[].ergebnisNachkalkulation` = Summe der Projektergebnisse, dieselbe Zahl wie `/{projektID}/nachkalkulation` |
 | `GET` | `/umsatz/lieferantenkosten-jahresuebersicht` | Lieferantenkosten je Jahr (Erfolgsanalyse) |
 | `GET` | `/umsatz/lieferanten-performance` | Lieferanten-Auswertung (optional Jahr/Monat) |
@@ -601,10 +601,10 @@ Briefpapier und Dokumentvorlagen. Schreiben (POST/PUT/DELETE) nur Admins, außer
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `POST` | `/lauf` | Mahnlauf sofort starten (verschickt echte Mails); `409`, wenn schon einer läuft *(nur Admin)*. Antwort: `success`, `status`, `versendet` (nur E-Mails), `zumDrucken` (Kunden ohne E-Mail-Adresse), `fehlgeschlagen`, `message` |
-| `POST` | `/mahnungen/{id}/druck-vorbereiten` | Mahnung per Post druckfertig machen, ohne Body. Solange ungedruckt, bei jedem Aufruf neue PDF mit heutigem Datum, neuer Frist, aktueller Anschrift und offenem Betrag (neue `url`). Setzt kein Druckdatum. `400` auch, wenn nichts mehr offen ist |
-| `POST` | `/mahnungen/{id}/gedruckt` | Heute als Druckdatum merken, ohne Body; ein zweiter Aufruf ändert nichts |
+| `POST` | `/mahnungen/{id}/druck-vorbereiten` | Mahnung per Post druckfertig machen, ohne Body. Solange ungedruckt, bei jedem Aufruf neue PDF mit heutigem Datum, neuer Frist, aktueller Anschrift und offenem Betrag (neue `url`). Setzt weder Druckdatum noch `faelligkeitsdatum`; wurde der Brief schon von Hand gemailt, bleibt dessen `faelligkeitsdatum` stehen. `400` auch, wenn nichts mehr offen ist |
+| `POST` | `/mahnungen/{id}/gedruckt` | Heute als Druckdatum merken und `faelligkeitsdatum` auf die Frist setzen, die auf dem Brief steht, ohne Body; ein zweiter Aufruf ändert nichts |
 
-Beide `/mahnungen`-Endpunkte antworten mit `{id, url, rechnungsdatum, faelligkeitsdatum, gedrucktAm}` (`gedrucktAm` leer = noch nicht gedruckt; `url` kann sich beim Vorbereiten ändern). `404` ohne solche Mahnung, `400` bei einer E-Mail-Mahnung, beim Vorbereiten auch bei bezahlter Rechnung. Rechte wie `PATCH /api/projekte/dokumente/{id}/bezahlt`: Büro-Anmeldung mit Zugriff auf Finanzen & Controlling, nicht am Handy.
+Beide `/mahnungen`-Endpunkte antworten mit `{id, url, rechnungsdatum, faelligkeitsdatum, gedrucktAm}` (`gedrucktAm` leer = noch nicht gedruckt; `faelligkeitsdatum` leer = weder gedruckt noch gemailt; `url` kann sich beim Vorbereiten ändern). `404` ohne solche Mahnung, `400` bei einer E-Mail-Mahnung, beim Vorbereiten auch bei bezahlter Rechnung. Rechte wie `PATCH /api/projekte/dokumente/{id}/bezahlt`: Büro-Anmeldung mit Zugriff auf Finanzen & Controlling, nicht am Handy.
 
 ---
 
@@ -2770,6 +2770,17 @@ Skonto auf Kundenrechnungen. Felder, Regeln und Meldungen: [skonto-kundenrechnun
 | `PUT` | `/api/firma/skonto` | Vorgabe speichern *(nur Admin am PC)*; wirkt nur auf neue Dokumente ohne Vorgänger |
 | `GET` | `/api/kunden/{id}/skonto` | Was für ein neues Dokument ohne Vorgänger an diesen Kunden gilt: `{prozent, tage, herkunft}`; 404 ohne Kunden |
 
+### MahnEinstellungController
+
+**Basis-URL:** `/api/firma/mahnverfahren` – *(nur Admin am PC)*. Einstellungen → Nummern & Belege → Mahnungen. Regeln: [ZAHLUNGSVERKEHR.md](ZAHLUNGSVERKEHR.md) 5.2.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| `GET` | `/` | `{aktiv, tageBisZahlungserinnerung, fristZahlungserinnerung, fristErsteMahnung, fristZweiteMahnung}` (Tage) |
+| `PUT` | `/` | Gleicher Body, Antwort = gespeicherter Stand. Alle vier Zahlen Pflicht, ganze Zahl 1 bis 365, sonst `400` „Trag bei jedem Schritt 1 bis 365 Tage ein.“; ohne `aktiv` `400`. Ändert kein anderes Firmenfeld |
+
+`GET`/`PUT /api/firma` enthalten die Mahn-Einstellungen nicht mehr.
+
 ### BgBescheidController (BG-Beitrag laut Bescheid)
 
 **Basis-URL:** `/api/firma` – alle Endpunkte *(nur Admin)* über die Zeile `/api/firma/**`. Firma → Firmeninformationen → Reiter „Unfallversicherung“.
@@ -3051,6 +3062,7 @@ Alphabetisch, noch nicht alle Controller sind eingetragen. „Endpunkte“ zähl
 | 37 | `FirmaController` | `/api/firma` | 18 | 18 |
 | 37a | `BgBescheidController` | `/api/firma` (`/bg-beitraege/**`, `/bg-satz`, `/bg-bescheide/**`) | 9 | 18 |
 | 37b | `SkontoController` | `/api/firma/skonto`, `/api/kunden/{id}/skonto` (ohne Klassen-Mapping) | 3 | 18 |
+| 37c | `MahnEinstellungController` | `/api/firma/mahnverfahren` | 2 | 18 |
 | 38 | `FormularTemplateController` | `/api/formulare` (ohne Klassen-Mapping) | 17 | 5 |
 | 39 | `FreigabeInternalController` | `/api/internal/freigabe` | 5 | 20 |
 | 40 | `FrontendUserController` | `/api/frontend-users` | 3 | 1 |

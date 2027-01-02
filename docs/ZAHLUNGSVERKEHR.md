@@ -8,7 +8,7 @@ Dieses Dokument beschreibt die Zahlungsverfolgung im Kalkulationsprogramm – vo
 - Menü: Finanzen & Controlling → Buchhaltung → **„Offene Posten“** (Seite „Offene Posten – Übersicht aller unbezahlten Rechnungen“).
 - Reiter **„Ausgangsrechnungen“**: deine Rechnungen an Kunden. Ist das Geld da, setzt du das Häkchen **„Bezahlt“**.
 - Reiter **„Eingangsrechnungen“**: Rechnungen deiner Lieferanten – genehmigen und als bezahlt markieren.
-- Automatische Zahlungserinnerungen und Mahnungen schaltest du unter Administration → **Firma** → Firmendaten → „Mahnverfahren“ ein.
+- Automatische Zahlungserinnerungen und Mahnungen schaltest du unter **Einstellungen → Nummern & Belege → Mahnungen** ein (nur Admins).
 
 ---
 
@@ -23,7 +23,7 @@ Der Zahlungsstatus einer Ausgangsrechnung steht **nicht** am Geschäftsdokument 
 | `dokumentid` | `String` | Rechnungsnummer (z. B. `RE-2026/10/00042`) |
 | `geschaeftsdokumentart` | `String` | „Rechnung“, „Teilrechnung“, „Abschlagsrechnung“, „Schlussrechnung“ (bei Mahnungen „Mahnung“) |
 | `rechnungsdatum` | `LocalDate` | Rechnungsdatum |
-| `faelligkeitsdatum` | `LocalDate` | Fälligkeitsdatum |
+| `faelligkeitsdatum` | `LocalDate` | Fälligkeitsdatum; bei Mahnungen das Ende der Frist auf dem Schreiben, leer bei einer Mahnung per Post, die weder gedruckt noch gemailt ist (V497) |
 | `bruttoBetrag` | `BigDecimal` | Bruttobetrag |
 | `bezahlt` | `boolean` | `true` = bezahlt oder anders erledigt (Storno, ganz gutgeschrieben) |
 | `skontoProzent`, `skontoTage` | `BigDecimal`, `Integer` | Skonto der Rechnung, beim Buchen übernommen, leer = keines |
@@ -35,6 +35,7 @@ Der Zahlungsstatus einer Ausgangsrechnung steht **nicht** am Geschäftsdokument 
 | `referenzDokument` | FK | Bei Mahnungen: Verweis auf die Original-Rechnung |
 | `perPost` | `boolean` | `true` = Mahnung an einen Kunden ohne E-Mail-Adresse, wird gedruckt und per Post verschickt |
 | `gedrucktAm` | `LocalDate` | Tag des ersten Drucks einer Mahnung per Post, leer = noch nicht gedruckt |
+| `fristLautBrief` | `LocalDate` | Spalte `frist_laut_brief` (V497): Fristende auf der gespeicherten PDF einer Mahnung per Post; wird beim Druck oder beim Mailen von Hand zum `faelligkeitsdatum`. Nur intern, nicht in der API |
 
 ### 1.2 Bezahlt markieren
 
@@ -183,15 +184,21 @@ Eingangsrechnung eingegangen
 
 ### 5.2 Automatisches Mahnverfahren einrichten
 
-Vorlagen & Stammdaten → Administration → **Firma** → Reiter „Firmendaten“ → Thema **„Mahnverfahren“**:
+**Einstellungen → Nummern & Belege → Mahnungen** (nur Admins). Je Schreiben gibt es genau eine Zahl: die Frist, die darauf steht. Ist sie abgelaufen, folgt die nächste Stufe.
 
-| Einstellung | Bedeutung | Vorgabe |
+| Feld (`/api/firma/mahnverfahren`) | Bedeutung | Vorgabe |
 |---|---|---|
-| **Automatisch mahnen** | Mahnverfahren ein/aus | aus |
-| **Tage nach Fälligkeit** | Abstand Fälligkeit → Zahlungserinnerung | 7 |
-| **Tage nach der Zahlungserinnerung** | Abstand Zahlungserinnerung → 1. Mahnung | 7 |
-| **Tage nach der 1. Mahnung** | Abstand 1. Mahnung → 2. Mahnung | 7 |
-| **Neues Zahlungsziel auf der Mahnung (Tage)** | So viele Tage bekommt der Kunde auf jeder Mahnung | 7 |
+| `aktiv` | Automatisch mahnen ein/aus | aus |
+| `tageBisZahlungserinnerung` | Tage nach Fälligkeit der Rechnung bis zur Zahlungserinnerung | 7 |
+| `fristZahlungserinnerung` | Frist auf der Zahlungserinnerung, danach folgt die 1. Mahnung | 7 |
+| `fristErsteMahnung` | Frist auf der 1. Mahnung, danach folgt die 2. Mahnung | 7 |
+| `fristZweiteMahnung` | Frist auf der 2. Mahnung | 7 |
+
+Erlaubt sind je 1 bis 365 ganze Tage. Eine Änderung gilt für neue Schreiben und noch nicht gedruckte Briefe; das Datum auf einem schon verschickten Schreiben bleibt. Eine verlängerte Frist schiebt die nächste Stufe auch bei schon verschickten Schreiben hinaus, eine verkürzte zieht sie nicht vor.
+
+Gespeichert wird weiter in den alten Spalten von `firmeninformation`, deren Namen aus der Zeit mit getrenntem Abstand und Zahlungsziel stammen: `tage_bis_erste_mahnung` = Frist auf der Zahlungserinnerung, `tage_bis_zweite_mahnung` = Frist auf der 1. Mahnung, `mahnverfahren_neues_zahlungsziel_tage` = Frist auf der 2. Mahnung. Zugeordnet wird nur in `Firmeninformation.mahnfristTage(Mahnstufe)`.
+
+**Nach dem Update einmal prüfen:** Die gespeicherten Zahlen bleiben, bedeuten aber etwas anderes. Der bisherige Abstand bis zur nächsten Stufe ist jetzt die Frist auf der Zahlungserinnerung und der 1. Mahnung. Das alte Zahlungsziel für Mahnungen gilt nur noch für die 2. Mahnung.
 
 Für den Versand per E-Mail braucht jede Stufe eine aktive E-Mail-Vorlage (Kommunikation → E-Mail → E-Mail Vorlagen). Eine Mahnung per Post braucht keine.
 
@@ -205,19 +212,20 @@ Rechnung offen, systemGeneriert, mit Fälligkeitsdatum und Projekt
    ├─[X Tage nach Fälligkeit]────────────► ZAHLUNGSERINNERUNG
    │                                         (referenzDokument → Original-Rechnung)
    │
-   ├─[Y Tage nach Versand/Druck der Erinnerung]─► ERSTE_MAHNUNG
+   ├─[Frist auf der Erinnerung abgelaufen]─► ERSTE_MAHNUNG
    │
-   └─[Z Tage nach Versand/Druck der 1. Mahnung]─► ZWEITE_MAHNUNG
+   └─[Frist auf der 1. Mahnung abgelaufen]─► ZWEITE_MAHNUNG
 ```
 
 Pro Stufe passiert:
-1. Mahn-PDF erzeugen – **ohne Leistungspositionen**, nur mit Verweis auf die offene Rechnung und einem neuen Zahlungsziel (heute + eingestellte Tage)
+1. Mahn-PDF erzeugen – **ohne Leistungspositionen**, nur mit Verweis auf die offene Rechnung und der Frist dieser Stufe (heute + eingestellte Tage)
 2. Mahnung als `ProjektGeschaeftsdokument` (`geschaeftsdokumentart = "Mahnung"`, `mahnstufe`, `referenzDokument`) speichern
 3. Hat der Kunde eine E-Mail-Adresse: Mail an die erste Adresse senden, `emailVersandDatum` setzen und die Mail im Projekt archivieren
 4. Hat er keine: nichts verschicken. Die Mahnung liegt mit `perPost = true` zum Drucken unter der Rechnung (5.4)
 
 Regeln:
-- Es wird immer nur die nächste fehlende Stufe verschickt – auch bei lange überfälligen Rechnungen folgen die Stufen nie im Tagesabstand aufeinander (Mindestabstand 1 Tag).
+- Es wird immer nur die nächste fehlende Stufe verschickt – auch bei lange überfälligen Rechnungen folgen die Stufen nie im Tagesabstand aufeinander.
+- Die nächste Stufe kommt frühestens am Tag **nach** Ablauf der Frist (Frist bis 8.1. → ab 9.1.). Es zählt das spätere von Versand- bzw. Druckdatum + eingestellter Frist und dem Datum, das auf dem Schreiben steht. So überholt keine Mahnung die Frist, die dem Kunden genannt wurde, auch wenn sie inzwischen kürzer eingestellt ist.
 - Gemahnt werden nur Rechnungen, die mit dem Programm geschrieben wurden; nacherfasste Rechnungen nicht.
 - Rechnung, Teil-, Abschlags- und Schlussrechnung sind mahnfähig.
 - Ein Lauf kann nicht doppelt laufen; ein Admin kann ihn sofort starten mit `POST /api/mahnwesen/lauf` (Antwort nennt getrennt, wie viele Mahnungen per E-Mail verschickt wurden, zum Drucken bereitliegen und fehlgeschlagen sind).
@@ -225,10 +233,11 @@ Regeln:
 
 ### 5.4 Mahnung ohne E-Mail-Adresse: drucken und per Post
 
-- **Eskalation:** Solange eine Mahnung per Post nicht gedruckt ist (`gedrucktAm` leer), folgt keine höhere Stufe. Danach zählt der Abstand ab dem Druckdatum. Liegen mehrere Mahnungen derselben Stufe vor, gilt das späteste Datum; ein ungedruckter Brief hält immer an.
-- **Druck vorbereiten** (`POST /api/mahnwesen/mahnungen/{id}/druck-vorbereiten`): Solange der Brief nicht gedruckt ist, wird die PDF bei jedem Aufruf neu erzeugt, auch mehrmals am selben Tag – mit heutigem Datum, neuer Zahlungsfrist, aktueller Anschrift und dem aktuell offenen Betrag. Die Nummer bleibt. Die neue PDF hat eine neue Adresse (`url`), die alte Datei wird erst nach dem Speichern gelöscht. Ist die Rechnung bezahlt oder nach Gutschriften nichts mehr offen, kommt `400`. Ein schon gedruckter Brief bleibt unverändert.
-- **Gedruckt** (`POST /api/mahnwesen/mahnungen/{id}/gedruckt`): setzt das Druckdatum auf heute. Ein zweiter Druck ändert weder Datum noch PDF.
-- **E-Mail-Adresse später eingetragen:** Die nächste Stufe geht per E-Mail. Ein schon abgelegter Brief bleibt ein Brief und muss gedruckt werden, sonst folgt keine Stufe.
+- **Eskalation:** Solange eine Mahnung per Post weder gedruckt noch gemailt ist (`gedrucktAm` und `emailVersandDatum` leer), folgt keine höhere Stufe und sie hat kein Fälligkeitsdatum: Die Frist läuft erst, wenn der Brief hinausgeht. Liegen mehrere Mahnungen derselben Stufe vor, gilt die späteste Frist; ein Brief, der weder gedruckt noch gemailt ist, hält immer an.
+- **Druck vorbereiten** (`POST /api/mahnwesen/mahnungen/{id}/druck-vorbereiten`): Solange der Brief nicht gedruckt ist, wird die PDF bei jedem Aufruf neu erzeugt, auch mehrmals am selben Tag – mit heutigem Datum, neuer Zahlungsfrist, aktueller Anschrift und dem aktuell offenen Betrag. Die Nummer bleibt. Die neue PDF hat eine neue Adresse (`url`), die alte Datei wird erst nach dem Speichern gelöscht. Ist die Rechnung bezahlt oder nach Gutschriften nichts mehr offen, kommt `400`. Ein schon gedruckter Brief bleibt unverändert. Die Frist steht auf der PDF, `faelligkeitsdatum` bleibt leer, solange der Brief weder gedruckt noch gemailt ist.
+- **Gedruckt** (`POST /api/mahnwesen/mahnungen/{id}/gedruckt`): setzt das Druckdatum auf heute und das Fälligkeitsdatum auf die Frist, die auf dem Brief steht (`fristLautBrief`, gesetzt beim Anlegen und bei jedem „Druck vorbereiten“). Eine inzwischen geänderte Einstellung ändert daran nichts; nur wenn der Wert fehlt, gilt Briefdatum + eingestellte Tage der Stufe. Ein zweiter Druck ändert weder Datum noch PDF.
+- **Brief von Hand per E-Mail verschickt, bevor er gedruckt ist:** Das Fälligkeitsdatum wird ebenfalls auf `fristLautBrief` gesetzt. Das Druckdatum bleibt leer, die nächste Stufe folgt trotzdem. Wann, richtet sich nach dem späteren Datum aus 5.3 (Versand + eingestellte Frist oder Datum auf dem Schreiben).
+- **E-Mail-Adresse später eingetragen:** Die nächste Stufe geht per E-Mail. Ein schon abgelegter Brief bleibt ein Brief und muss gedruckt oder von Hand gemailt werden, sonst folgt keine Stufe.
 - Drucken darf jeder im Büro, der Finanzen & Controlling sehen darf (wie beim Bezahlt-Haken).
 
 ### 5.5 Anzeige
@@ -337,7 +346,8 @@ Beim endgültigen Drucken, PDF-Export oder E-Mail-Versand wird das Rechnungsdatu
 |---|---|---|
 | `POST` | `/api/mahnwesen/lauf` | Mahnlauf sofort starten (nur Admins) |
 | `POST` | `/api/mahnwesen/mahnungen/{id}/druck-vorbereiten` | Mahnung per Post neu erzeugen (solange ungedruckt), liefert die PDF-Adresse |
-| `POST` | `/api/mahnwesen/mahnungen/{id}/gedruckt` | Druckdatum merken |
+| `POST` | `/api/mahnwesen/mahnungen/{id}/gedruckt` | Druckdatum merken, Zahlungsfrist beginnt |
+| `GET`, `PUT` | `/api/firma/mahnverfahren` | Automatisch mahnen und Fristen lesen, speichern (nur Admins) |
 
 ---
 
@@ -366,5 +376,6 @@ Beim endgültigen Drucken, PDF-Export oder E-Mail-Versand wird das Rechnungsdatu
 | `service/skonto/SkontoTexte` | Skontosatz und Platzhalter für PDF, Mail und Freigabe |
 | `AutoMahnVersandService` | Tägliches automatisches Mahnverfahren: Lauf und E-Mail-Versand |
 | `service/mahnwesen/Mahnfolge` | Welche Mahnstufe wann folgt |
+| `service/mahnwesen/MahnEinstellungService` | Automatisch mahnen und Fristen lesen, speichern |
 | `service/mahnwesen/MahnungPdfBau` | Mahn-PDF für Lauf und Druck |
-| `service/mahnwesen/MahnungDruckService` | Mahnung per Post drucken |
+| `service/mahnwesen/MahnungDruckService` | Mahnung per Post drucken, Frist ab dem Druck setzen |
