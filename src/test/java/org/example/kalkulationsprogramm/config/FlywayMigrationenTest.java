@@ -136,7 +136,7 @@ class FlywayMigrationenTest {
             Map.entry("V492__beleg_zahlstand.sql", -2142933105),
             Map.entry("V493__werkstoffzeugnisse_aufteilen.sql", -998120834),
             Map.entry("V494__aufteilung_neu_pruefen.sql", -1027083770),
-            Map.entry("V495__skonto_kundenrechnungen.sql", 1231069327));
+            Map.entry("V495__skonto_kundenrechnungen.sql", 2029444127));
 
     private static final char BOM = 0xFEFF;
 

@@ -2,7 +2,6 @@ package org.example.kalkulationsprogramm.service.skonto;
 
 import java.math.BigDecimal;
 import java.util.Optional;
-import java.util.stream.Stream;
 
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
 import org.example.kalkulationsprogramm.domain.Kunde;
@@ -10,6 +9,7 @@ import org.example.kalkulationsprogramm.domain.KundenSkontoRegel;
 import org.example.kalkulationsprogramm.domain.Skonto;
 import org.example.kalkulationsprogramm.domain.SkontoModus;
 import org.example.kalkulationsprogramm.repository.FirmeninformationRepository;
+import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -37,12 +37,19 @@ public class SkontoVorgaben {
 
     private final FirmeninformationRepository firmeninformationen;
     private final SkontoZusagen zusagen;
+    private final KundeRepository kunden;
 
     /** Was für ein neues Dokument ohne Vorgänger gilt. */
     public record Vorgabe(Skonto skonto, SkontoHerkunft herkunft) {
     }
 
     private record Einstellung(SkontoModus modus, Skonto skonto) {
+    }
+
+    /** @throws ResponseStatusException 404 bei unbekanntem Kunden */
+    public Vorgabe fuerKunden(Long id) {
+        return kunden.findById(id).map(this::fuer)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Kunde wurde nicht gefunden."));
     }
 
     /** @param kunde {@code null} = Dokument ohne Kunden, dann zählen die Einstellungen */
@@ -86,9 +93,9 @@ public class SkontoVorgaben {
 
     /**
      * Setzt das Skonto eines neuen Dokuments; Typ, Kunde, Vorgänger und Ersatz-Bezug müssen feststehen. Zuerst das
-     * Skonto der stornierten Rechnung, die ersetzt wird, sonst das des Vorgängers, auch wenn es dort bewusst aus ist;
-     * nur ohne sie zählen Einstellung und Kunde. Was die Anfrage ausdrücklich angibt, gilt danach wie bei
-     * {@link #aendere}. Ohne Angabe wird eine Zusage an den Kunden immer eingehalten, ohne Rückfrage.
+     * Skonto der stornierten Rechnung, die ersetzt wird, sonst das des Vorgängers, beides auch, wenn es dort keines
+     * gibt: Der Kunde bekommt nie ein Skonto, das nicht in seinem Angebot stand. Nur ohne beide zählen Einstellung und
+     * Kunde. Was die Anfrage ausdrücklich angibt, gilt danach wie bei {@link #aendere}.
      *
      * @return wie {@link #aendere}
      */
@@ -97,23 +104,25 @@ public class SkontoVorgaben {
             dokument.uebernimmSkonto(Skonto.KEINES);
             return Optional.empty();
         }
-        uebernimmVorlage(dokument);
-        zusagen.fuer(dokument).map(SkontoZusage::skonto)
-                .filter(zusage -> istUnbestaetigtSchlechter(dokument, dokument.skonto(), zusage))
-                .ifPresent(dokument::legeSkontoFest);
+        if (dokument.getErsatzFuer() != null) {
+            uebernimm(dokument, dokument.getErsatzFuer());
+        } else {
+            zusagen.vorgaenger(dokument).ifPresentOrElse(vorgaenger -> uebernimmVomVorgaenger(dokument, vorgaenger),
+                    () -> dokument.uebernimmSkonto(fuer(dokument.getKunde()).skonto()));
+        }
         return aendere(dokument, wunsch);
     }
 
-    private void uebernimmVorlage(AusgangsGeschaeftsDokument dokument) {
-        AusgangsGeschaeftsDokument vorlage = Stream.of(Optional.ofNullable(dokument.getErsatzFuer()),
-                        Optional.ofNullable(dokument.getVorgaenger()))
-                .flatMap(Optional::stream).filter(d -> zusagen.festgelegt(d).isPresent())
-                .findFirst().orElse(null);
-        if (vorlage == null) {
-            dokument.legeSkontoFest(fuer(dokument.getKunde()).skonto());
-            return;
-        }
-        dokument.legeSkontoFest(zusagen.festgelegt(vorlage).orElseThrow());
+    /** Ist der Vorgänger storniert, kann weiter vorne mehr zugesagt sein; das wird ohne Rückfrage eingehalten. */
+    private void uebernimmVomVorgaenger(AusgangsGeschaeftsDokument dokument, AusgangsGeschaeftsDokument vorgaenger) {
+        uebernimm(dokument, vorgaenger);
+        zusagen.fuer(dokument).map(SkontoZusage::skonto)
+                .filter(zusage -> istUnbestaetigtSchlechter(dokument, dokument.skonto(), zusage))
+                .ifPresent(dokument::uebernimmSkonto);
+    }
+
+    private void uebernimm(AusgangsGeschaeftsDokument dokument, AusgangsGeschaeftsDokument vorlage) {
+        dokument.uebernimmSkonto(zusagen.skonto(vorlage));
         if (vorlage.isSkontoAbweichungBestaetigt()) {
             dokument.bestaetigeSkontoAbweichung(
                     new Skonto(vorlage.getSkontoBestaetigtProzent(), vorlage.getSkontoBestaetigtTage()));
@@ -122,8 +131,7 @@ public class SkontoVorgaben {
 
     /**
      * Ändert das Skonto eines Entwurfs. Ist Skonto ausgeschaltet, lässt es sich nur noch abschalten oder auf die
-     * Zusage zurückstellen. Unverändert gespeichert ist keine Entscheidung: Ein Dokument von vor V495 bleibt dann
-     * nicht festgelegt, denn der Editor schickt die Angaben bei jedem Speichern mit.
+     * Zusage zurückstellen.
      *
      * @return Text fürs Protokoll, wenn gerade bestätigt wurde, dass es weniger gibt als zugesagt; sonst leer
      * @throws ResponseStatusException 400 bei ungültigen Werten, 403 bei ausgeschaltetem Skonto, 409 wenn es ohne
@@ -152,12 +160,10 @@ public class SkontoVorgaben {
             }
             String protokoll = zusage.abweichung(dokument.skonto(), neu);
             dokument.bestaetigeSkontoAbweichung(neu);
-            dokument.legeSkontoFest(neu);
+            dokument.uebernimmSkonto(neu);
             return Optional.of(protokoll);
         }
-        if (dokument.isSkontoFestgelegt() || !neu.equals(dokument.skonto())) {
-            dokument.legeSkontoFest(neu);
-        }
+        dokument.uebernimmSkonto(neu);
         return Optional.empty();
     }
 

@@ -15,6 +15,7 @@ import org.example.kalkulationsprogramm.domain.FreigabeStatus;
 import org.example.kalkulationsprogramm.domain.Skonto;
 import org.example.kalkulationsprogramm.domain.SkontoModus;
 import org.example.kalkulationsprogramm.repository.FirmeninformationRepository;
+import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -44,7 +45,7 @@ class SkontoZusageTest {
 
     private static AusgangsGeschaeftsDokument angebot(Skonto skonto) {
         AusgangsGeschaeftsDokument angebot = dokument(AusgangsGeschaeftsDokumentTyp.ANGEBOT, "AN-2027-001", null);
-        angebot.legeSkontoFest(skonto);
+        angebot.uebernimmSkonto(skonto);
         angebot.setVersandDatum(LocalDate.of(2027, 1, 2));
         return angebot;
     }
@@ -81,7 +82,6 @@ class SkontoZusageTest {
 
             assertThat(ab.skonto()).isEqualTo(ZWEI_PROZENT);
             assertThat(rechnung.skonto()).isEqualTo(ZWEI_PROZENT);
-            assertThat(rechnung.isSkontoFestgelegt()).isTrue();
         }
     }
 
@@ -96,14 +96,14 @@ class SkontoZusageTest {
     }
 
     @Test
-    void vorgaengerAusDerZeitDavorZaehltNicht() {
+    void vorgaengerOhneSkontoGibtKeinesAuchAusDerZeitDavor() {
         AusgangsGeschaeftsDokument alt = dokument(AusgangsGeschaeftsDokumentTyp.ANGEBOT, "AN-2026-001", null);
         alt.setVersandDatum(LocalDate.of(2026, 12, 1));
         AusgangsGeschaeftsDokument rechnung = rechnung(alt);
 
         JE_KUNDE.setzeFuerNeues(rechnung, SkontoWunsch.KEINE_ANGABE);
 
-        assertThat(rechnung.skonto()).isEqualTo(new Skonto(BigDecimal.ONE, 5));
+        assertThat(rechnung.skonto()).isEqualTo(Skonto.KEINES);
         assertThat(JE_KUNDE.zusage(rechnung)).isEmpty();
     }
 
@@ -126,18 +126,16 @@ class SkontoZusageTest {
     }
 
     @Test
-    void dasNaechsteFestgelegteDokumentGiltStornierteWerdenUebersprungen() {
+    void dasNaechsteDokumentGiltStornierteWerdenUebersprungen() {
         AusgangsGeschaeftsDokument ab = dokument(AusgangsGeschaeftsDokumentTyp.AUFTRAGSBESTAETIGUNG, "AB-1",
                 angebot(ZWEI_PROZENT));
         AusgangsGeschaeftsDokument rechnung = rechnung(ab);
-        assertThat(JE_KUNDE.zusage(rechnung)).get().extracting(SkontoZusage::dokumentNummer)
-                .isEqualTo("AN-2027-001");
 
-        ab.legeSkontoFest(FUENF_PROZENT);
+        ab.uebernimmSkonto(FUENF_PROZENT);
         assertThat(JE_KUNDE.zusage(rechnung)).get().extracting(SkontoZusage::dokumentArt, SkontoZusage::skonto)
                 .containsExactly("Auftragsbestätigung", FUENF_PROZENT);
 
-        ab.legeSkontoFest(Skonto.KEINES);
+        ab.uebernimmSkonto(Skonto.KEINES);
         assertThat(JE_KUNDE.zusage(rechnung)).isEmpty();
 
         ab.setStorniert(true);
@@ -212,36 +210,29 @@ class SkontoZusageTest {
         assertThat(zweite.skonto()).isEqualTo(Skonto.KEINES);
     }
 
-    /** Der Ersatz übernimmt das Skonto der stornierten Rechnung; war es schlechter als zugesagt, zählt die Zusage. */
+    /** Der Ersatz übernimmt immer das Skonto der stornierten Rechnung, auch „keines“ trotz besserer Zusage. */
     @Test
-    void automatischerWegNimmtDieZusageStattEinerUnbestaetigtenVerschlechterung() {
+    void ersatzUebernimmtGenauDasSkontoDerStorniertenRechnung() {
         AusgangsGeschaeftsDokument angebot = angebot(ZWEI_PROZENT);
-        AusgangsGeschaeftsDokument storniert = rechnung(angebot);
-        storniert.legeSkontoFest(Skonto.KEINES);
         AusgangsGeschaeftsDokument ersatz = rechnung(angebot);
-        ersatz.setErsatzFuer(storniert);
+        ersatz.setErsatzFuer(rechnung(angebot));
 
         JE_KUNDE.setzeFuerNeues(ersatz, SkontoWunsch.KEINE_ANGABE);
 
-        assertThat(ersatz.skonto()).isEqualTo(ZWEI_PROZENT);
+        assertThat(ersatz.skonto()).isEqualTo(Skonto.KEINES);
     }
 
-    /** Dokument von vor V495: Der Editor schickt bei jedem Speichern {@code skontoAktiv: false} mit. */
+    /** Hängt die Rechnung an einem Dokument, das nie Skonto trägt, zählt das nächste davor. */
     @Test
-    void altesDokumentUnveraendertGespeichertLegtNichtsFest() {
-        AusgangsGeschaeftsDokument alt = dokument(AusgangsGeschaeftsDokumentTyp.ANGEBOT, "AN-2026-001", null);
+    void stornoInDerKetteSagtNichtsUeberDasSkonto() {
+        AusgangsGeschaeftsDokument storno = dokument(AusgangsGeschaeftsDokumentTyp.STORNO, "ST-1",
+                angebot(ZWEI_PROZENT));
+        AusgangsGeschaeftsDokument rechnung = rechnung(storno);
 
-        JE_KUNDE.aendere(alt, aus(null));
-
-        assertThat(alt.isSkontoFestgelegt()).isFalse();
-        AusgangsGeschaeftsDokument rechnung = rechnung(alt);
         JE_KUNDE.setzeFuerNeues(rechnung, SkontoWunsch.KEINE_ANGABE);
-        assertThat(rechnung.skonto()).isEqualTo(new Skonto(BigDecimal.ONE, 5));
 
-        // Erst eine echte Entscheidung zählt, danach auch das Abschalten
-        JE_KUNDE.aendere(alt, an("2", 10, null));
-        JE_KUNDE.aendere(alt, aus(null));
-        assertThat(alt.isSkontoFestgelegt()).isTrue();
+        assertThat(rechnung.skonto()).isEqualTo(ZWEI_PROZENT);
+        assertThat(JE_KUNDE.zusage(rechnung)).get().extracting(SkontoZusage::dokumentNummer).isEqualTo("AN-2027-001");
     }
 
     @Test
@@ -251,7 +242,6 @@ class SkontoZusageTest {
         erwarte409(() -> JE_KUNDE.aendere(alt, aus(null)));
         JE_KUNDE.aendere(alt, aus(true));
 
-        assertThat(alt.isSkontoFestgelegt()).isTrue();
         assertThat(alt.skonto()).isEqualTo(Skonto.KEINES);
     }
 
@@ -288,8 +278,8 @@ class SkontoZusageTest {
         AusgangsGeschaeftsDokument angebot = angebot(Skonto.KEINES);
         angebot.setId(1L);
         angebot.setDigitalAngenommen(true);
-        SkontoVorgaben vorgaben = mitFreigaben(freigabe(FreigabeStatus.REVOKED, FUENF_PROZENT, true),
-                freigabe(FreigabeStatus.ACCEPTED, ZWEI_PROZENT, true));
+        SkontoVorgaben vorgaben = mitFreigaben(freigabe(FreigabeStatus.REVOKED, FUENF_PROZENT),
+                freigabe(FreigabeStatus.ACCEPTED, ZWEI_PROZENT));
         AusgangsGeschaeftsDokument rechnung = rechnung(angebot);
 
         vorgaben.setzeFuerNeues(rechnung, SkontoWunsch.KEINE_ANGABE);
@@ -300,30 +290,26 @@ class SkontoZusageTest {
     }
 
     @Test
-    void ohneSkontoAngenommenIstNichtsZugesagtAlteFreigabenZaehlenNicht() {
+    void ohneSkontoAngenommenIstNichtsZugesagt() {
         AusgangsGeschaeftsDokument angebot = angebot(ZWEI_PROZENT);
         angebot.setId(1L);
         angebot.setDigitalAngenommen(true);
         AusgangsGeschaeftsDokument rechnung = rechnung(angebot);
-        SkontoVorgaben ohne = mitFreigaben(freigabe(FreigabeStatus.ACCEPTED, Skonto.KEINES, true));
+        SkontoVorgaben ohne = mitFreigaben(freigabe(FreigabeStatus.ACCEPTED, Skonto.KEINES));
 
         ohne.setzeFuerNeues(rechnung, SkontoWunsch.KEINE_ANGABE);
         assertThat(rechnung.skonto()).isEqualTo(Skonto.KEINES);
         assertThat(ohne.zusage(rechnung)).isEmpty();
-
-        assertThat(mitFreigaben(freigabe(FreigabeStatus.ACCEPTED, Skonto.KEINES, false)).zusage(rechnung)).get()
-                .extracting(SkontoZusage::skonto).isEqualTo(ZWEI_PROZENT);
     }
 
     private static SkontoVorgaben mitFreigaben(DokumentFreigabe... freigaben) {
         FirmeninformationRepository firmen = mock(FirmeninformationRepository.class);
-        return new SkontoVorgaben(firmen, TestSkonto.zusagen(freigaben));
+        return new SkontoVorgaben(firmen, TestSkonto.zusagen(freigaben), mock(KundeRepository.class));
     }
 
-    private static DokumentFreigabe freigabe(FreigabeStatus status, Skonto skonto, boolean festgelegt) {
+    private static DokumentFreigabe freigabe(FreigabeStatus status, Skonto skonto) {
         DokumentFreigabe freigabe = new DokumentFreigabe();
         freigabe.setStatus(status);
-        freigabe.setSkontoFestgelegt(festgelegt);
         freigabe.setSkontoProzent(skonto.prozent());
         freigabe.setSkontoTage(skonto.tage());
         return freigabe;

@@ -199,6 +199,15 @@ describe('PDF-Export einer Rechnung', () => {
         expect(index('/api/ausgangs-dokumente/1/buchen')).toBeLessThan(index('/api/dokument-generator/pdf'));
     });
 
+    it('zeigt den Hinweis des Servers, wenn das Buchen an der bezahlten Rechnung einen Nachlass hinterlässt', async () => {
+        const hinweis = 'Die Rechnung RE-2026-014 ist mit 50,00 € Nachlass bezahlt. Prüf sie in den Offenen Posten.';
+        const user = userEvent.setup();
+        starte({ nachBuchung: { hinweis } });
+        await pdfExportStarten(user);
+        await user.click(within(await screen.findByRole('dialog', { name: 'Dokument exportieren?' })).getByRole('button', { name: 'Exportieren & Buchen' }));
+        expect(await screen.findByText(hinweis)).toBeInTheDocument();
+    });
+
     it('meldet ein abgelehntes Buchen genau einmal, mit dem Satz des Servers', async () => {
         const user = userEvent.setup();
         starte({ buchenFehler: { text: 'Stell die Umsatzsteuer erst um.' } });

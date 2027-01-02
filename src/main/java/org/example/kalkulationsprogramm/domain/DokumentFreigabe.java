@@ -157,8 +157,8 @@ public class DokumentFreigabe
     private Steuerart steuerart;
 
     /**
-     * Seit V495 wird das Skonto beim Versand eingefroren, auch „keines“. {@code false} = ältere Freigabe, bei der
-     * unbekannt ist, was der Kunde gesehen hat.
+     * Seit V495 wird das Skonto beim Versand eingefroren, auch „keines“. {@code false} = ältere Freigabe; sie
+     * nennt kein Skonto, und der Fingerabdruck bleibt wie damals.
      */
     @Column(name = "skonto_festgelegt", nullable = false)
     private boolean skontoFestgelegt;

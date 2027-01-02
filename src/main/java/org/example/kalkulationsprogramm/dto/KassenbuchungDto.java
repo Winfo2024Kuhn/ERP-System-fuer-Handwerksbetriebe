@@ -23,6 +23,8 @@ public class KassenbuchungDto {
         private String beschreibung;
         private Long sachkontoId;
         private Long ausgangsrechnungId;
+        /** Den Rest der Kundenrechnung, den kein Skonto deckt, nicht mehr verlangen; fehlt = nein. */
+        private Boolean restErlassen;
         private Boolean keinBelegVorhanden;
         private String grundOhneBeleg;
         private String notiz;
@@ -38,5 +40,13 @@ public class KassenbuchungDto {
         private LocalDate datum;
         private BigDecimal bruttoBetrag;
         private String kundeName;
+        /** Rechnungsbetrag minus Gutschriften. */
+        private BigDecimal offenerBetrag;
+        /** Skonto wie in den Offenen Posten; alle {@code null}, wenn die Rechnung keines hat. */
+        private BigDecimal skontoProzent;
+        private Integer skontoTage;
+        private LocalDate skontoFrist;
+        /** Abzug auf den offenen Betrag, unabhängig von der Frist. */
+        private BigDecimal skontoBetrag;
     }
 }

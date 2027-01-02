@@ -56,7 +56,7 @@ class GutschriftverrechnungTest {
     void gutschriftUeberDenErlassenenRestZaehltNichtDoppelt() {
         gezahlt("1071.00", "119.00");
 
-        verrechnung.verrechne(gutschrift, false, null, null);
+        assertThat(verrechnung.verrechne(gutschrift, false, null, null)).isNull();
 
         assertThat(rechnung.isBezahlt()).isTrue();
         assertThat(rechnung.getAbzugBrutto()).isNull();
@@ -71,11 +71,39 @@ class GutschriftverrechnungTest {
         rechnung.setBezahltAm(LocalDate.of(2026, 6, 5));
         rechnung.setGezahltBrutto(new BigDecimal("1071.00"));
 
-        verrechnung.verrechne(gutschrift, true, null, null);
+        assertThat(verrechnung.verrechne(gutschrift, true, null, null)).isEqualTo(
+                "Die Rechnung RE-1 ist mit 119,00 € Nachlass bezahlt. Prüf sie in den Offenen Posten.");
 
         assertThat(rechnung.isBezahlt()).isTrue();
         assertThat(rechnung.getAbzugBrutto()).isEqualByComparingTo("119.00");
         assertThat(rechnung.getAbzugNetto()).isEqualByComparingTo("100.00");
         assertThat(rechnung.getAbzugArt()).isEqualTo(KundenabzugArt.NACHLASS);
+    }
+
+    @Test
+    void hinweisAuchWennDerNachlassNurWaechst() {
+        gezahlt("1000.00", "71.00");
+        rechnung.setGutgeschrieben(new BigDecimal("119.00"));
+
+        assertThat(verrechnung.verrechne(gutschrift, true, null, null)).contains("190,00 € Nachlass");
+    }
+
+    /** Kleiner gewordener Nachlass, Skonto und Rechnungen ohne erfasste Zahlung brauchen keinen Hinweis. */
+    @Test
+    void sonstKeinHinweis() {
+        gezahlt("1000.00", "190.00");
+        assertThat(verrechnung.verrechne(gutschrift, false, null, null)).isNull();
+        assertThat(rechnung.getAbzugBrutto()).isEqualByComparingTo("71.00");
+
+        rechnung.setSkontoProzent(new BigDecimal("2"));
+        rechnung.setSkontoTage(10);
+        rechnung.setGezahltBrutto(new BigDecimal("1166.20"));
+        assertThat(verrechnung.verrechne(gutschrift, true, null, null)).isNull();
+        assertThat(rechnung.getAbzugArt()).isEqualTo(KundenabzugArt.SKONTO);
+
+        rechnung.setGezahltBrutto(null);
+        assertThat(verrechnung.verrechne(gutschrift, true, null, null)).isNull();
+        gutschrift.setVorgaenger(null);
+        assertThat(verrechnung.verrechne(gutschrift, true, null, null)).isNull();
     }
 }

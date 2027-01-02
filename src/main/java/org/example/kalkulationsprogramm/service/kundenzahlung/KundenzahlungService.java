@@ -85,15 +85,30 @@ public class KundenzahlungService {
     }
 
     /**
-     * Barzahlung aus der Kasse mit denselben Regeln. Der Betrag liegt schon in der Kasse, deshalb gilt ein Rest ohne
-     * Rückfrage als erlassen. Die Zahlung merkt sich ihren Beleg.
+     * Barzahlung aus der Kasse mit denselben Regeln für Skonto und Rest. Die Zahlung merkt sich ihren Beleg.
      *
      * @param rechnung vom Aufrufer mit Schreibsperre geladen
      * @param beleg    schon gespeichert
+     * @throws ResponseStatusException wie {@link #pruefeBarzahlung}
      */
     @Transactional
-    public void bucheBar(ProjektGeschaeftsdokument rechnung, Beleg beleg, Mitarbeiter bearbeiter) {
-        bucheBar(rechnung, beleg, beleg.getBelegDatum(), bearbeiter);
+    public void bucheBar(ProjektGeschaeftsdokument rechnung, Beleg beleg, boolean restErlassen,
+            Mitarbeiter bearbeiter) {
+        bucheBar(rechnung, beleg, beleg.getBelegDatum(), restErlassen, bearbeiter);
+    }
+
+    /**
+     * Prüft die Barzahlung, bevor die Kasse Datei und Beleg anlegt. Anders als im Büro darf das Geld vor dem
+     * Rechnungsdatum gekommen sein.
+     *
+     * @throws ResponseStatusException 400 ohne Datum oder Betrag, oder wenn ein Rest bleibt, den weder Skonto deckt
+     *                                 noch {@code restErlassen} erlässt
+     */
+    @Transactional(readOnly = true)
+    public void pruefeBarzahlung(ProjektGeschaeftsdokument rechnung, LocalDate am, BigDecimal betrag,
+            boolean restErlassen) {
+        pruefeAngaben(am, betrag);
+        berechneAbzug(rechnung, am, betrag, restErlassen);
     }
 
     /**
@@ -102,6 +117,7 @@ public class KundenzahlungService {
      *
      * @param neuesDatum {@code false} = nur der Betrag ist neu, ein im Büro geändertes Zahldatum bleibt
      * @return {@code true}, wenn die Zahlung angepasst wurde
+     * @throws ResponseStatusException 400, wenn dadurch ein neuer oder größerer Rest ohne Skonto entstünde
      */
     @Transactional
     public boolean zieheBarzahlungNach(Beleg beleg, boolean neuesDatum, Mitarbeiter bearbeiter) {
@@ -109,7 +125,7 @@ public class KundenzahlungService {
         if (rechnung == null || !stammtAus(rechnung, beleg)) {
             return false;
         }
-        bucheBar(rechnung, beleg, neuesDatum ? beleg.getBelegDatum() : rechnung.getBezahltAm(), bearbeiter);
+        bucheOhneNeuenRest(rechnung, beleg, neuesDatum ? beleg.getBelegDatum() : rechnung.getBezahltAm(), bearbeiter);
         return true;
     }
 
@@ -117,6 +133,8 @@ public class KundenzahlungService {
      * Ein verworfener Beleg gilt wieder: Die Rechnung ist damit wieder bezahlt, außer sie wurde es inzwischen anders.
      *
      * @return {@code true}, wenn die Zahlung eingetragen wurde
+     * @throws ResponseStatusException 400, wenn ein Rest ohne Skonto bliebe; auch ein früher bestätigter ging mit der
+     *                                 Zahlung verloren
      */
     @Transactional
     public boolean bucheBarErneut(Beleg beleg, Mitarbeiter bearbeiter) {
@@ -124,7 +142,7 @@ public class KundenzahlungService {
         if (rechnung == null || rechnung.isBezahlt()) {
             return false;
         }
-        bucheBar(rechnung, beleg, beleg.getBelegDatum(), bearbeiter);
+        bucheOhneNeuenRest(rechnung, beleg, beleg.getBelegDatum(), bearbeiter);
         return true;
     }
 
@@ -150,16 +168,32 @@ public class KundenzahlungService {
         return Barstorno.von(bleibtErledigt ? Barstorno.Art.UNVERAENDERT : Barstorno.Art.WIEDER_OFFEN, rechnung);
     }
 
-    private void bucheBar(ProjektGeschaeftsdokument rechnung, Beleg beleg, LocalDate am, Mitarbeiter bearbeiter) {
-        BigDecimal betrag = beleg.getBetragBrutto();
+    /** Beim Korrigieren eines Belegs fragt niemand nach dem Rest; erlassen ist nur, was es an der Rechnung schon war. */
+    private void bucheOhneNeuenRest(ProjektGeschaeftsdokument rechnung, Beleg beleg, LocalDate am,
+            Mitarbeiter bearbeiter) {
+        pruefeAngaben(am, beleg.getBetragBrutto());
+        BigDecimal rest = berechneAbzug(rechnung, am, beleg.getBetragBrutto(), true).nachlass();
+        if (rest.compareTo(Zahlungsabzug.von(rechnung).nachlass()) > 0) {
+            throw ungueltig("An der Rechnung " + rechnung.getDokumentid() + " würden dann " + Geldtext.euro(rest)
+                    + " fehlen. Verwirf die Buchung und trag sie unter „Geld eingenommen“ neu ein.");
+        }
+        bucheBar(rechnung, beleg, am, true, bearbeiter);
+    }
+
+    private void bucheBar(ProjektGeschaeftsdokument rechnung, Beleg beleg, LocalDate am, boolean restErlassen,
+            Mitarbeiter bearbeiter) {
+        pruefeAngaben(am, beleg.getBetragBrutto());
+        buche(rechnung, am, beleg.getBetragBrutto(), restErlassen, aus(bearbeiter, null), "Barzahlung über die Kasse");
+        rechnung.setKassenbelegId(beleg.getId());
+    }
+
+    private static void pruefeAngaben(LocalDate am, BigDecimal betrag) {
         if (am == null) {
             throw ungueltig(DATUM_FEHLT);
         }
         if (betrag == null || betrag.signum() <= 0) {
             throw ungueltig(BETRAG_UNGUELTIG);
         }
-        buche(rechnung, am, betrag, true, aus(bearbeiter, null), "Barzahlung über die Kasse");
-        rechnung.setKassenbelegId(beleg.getId());
     }
 
     private ProjektGeschaeftsdokument rechnungZu(Beleg beleg) {
@@ -177,11 +211,7 @@ public class KundenzahlungService {
 
     private void buche(ProjektGeschaeftsdokument rechnung, LocalDate am, BigDecimal gezahlt, boolean restErlassen,
             Zahlungsbearbeiter wer, String anlass) {
-        Zahlungsabzug abzug = Zahlungsabzug.berechne(rechnung, am, gezahlt, nettoanteile.fuer(rechnung));
-        if (abzug.art() == KundenabzugArt.NACHLASS && !restErlassen) {
-            throw ungueltig("Es fehlen noch " + Geldtext.euro(abzug.brutto())
-                    + ". Lass die Rechnung offen oder bestätige, dass du den Rest nicht mehr verlangst.");
-        }
+        Zahlungsabzug abzug = berechneAbzug(rechnung, am, gezahlt, restErlassen);
         Zahlung vorher = rechnung.hatZahlung() ? Zahlung.von(rechnung) : null;
         rechnung.setBezahltAm(am);
         rechnung.setGezahltBrutto(gezahlt);
@@ -192,6 +222,16 @@ public class KundenzahlungService {
         } else if (!vorher.text().equals(Zahlung.von(rechnung).text())) {
             protokoll.geaendert(rechnung, vorher, wer, anlass + " geändert");
         }
+    }
+
+    private Zahlungsabzug berechneAbzug(ProjektGeschaeftsdokument rechnung, LocalDate am, BigDecimal gezahlt,
+            boolean restErlassen) {
+        Zahlungsabzug abzug = Zahlungsabzug.berechne(rechnung, am, gezahlt, nettoanteile.fuer(rechnung));
+        if (abzug.art() == KundenabzugArt.NACHLASS && !restErlassen) {
+            throw ungueltig("Es fehlen noch " + Geldtext.euro(abzug.brutto())
+                    + ". Lass die Rechnung offen oder bestätige, dass du den Rest nicht mehr verlangst.");
+        }
+        return abzug;
     }
 
     private void nimmZurueck(ProjektGeschaeftsdokument rechnung, Zahlungsbearbeiter wer) {
@@ -231,7 +271,9 @@ public class KundenzahlungService {
         if (am.isAfter(LocalDate.now())) {
             throw ungueltig(DATUM_ZUKUNFT);
         }
-        if (rechnung.getRechnungsdatum() != null && am.isBefore(rechnung.getRechnungsdatum())) {
+        // Bar kann das Geld vor der Rechnung gekommen sein; was schon so gespeichert ist, darf stehen bleiben
+        if (rechnung.getRechnungsdatum() != null && am.isBefore(rechnung.getRechnungsdatum())
+                && !am.equals(rechnung.getBezahltAm())) {
             throw ungueltig(DATUM_ZU_FRUEH);
         }
         BigDecimal gezahlt = anfrage.gezahltBrutto();

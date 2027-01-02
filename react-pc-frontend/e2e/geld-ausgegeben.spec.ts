@@ -90,6 +90,42 @@ test('Geld eingenommen: Rechnung des Kunden wählen, Betrag kommt mit', async ({
     expect(s.gespeichert[0].body).toMatchObject({ art: 'GELD_EINGENOMMEN', ausgangsrechnungId: 7, betragBrutto: 119 });
 });
 
+test('Geld eingenommen: Barzahlung mit Skonto, dann ein kleinerer Betrag mit erlassenem Rest', async ({ page }, info) => {
+    await page.clock.setFixedTime(new Date('2027-01-11T10:00:00'));
+    const rechnung = { id: 7, dokumentNummer: 'RE-2027-007', kundeName: 'Max Mustermann', datum: '2027-01-02', bruttoBetrag: 1190, offenerBetrag: 1190, skontoProzent: 2, skontoTage: 10, skontoFrist: '2027-01-12', skontoBetrag: 23.8 };
+    const s = await stubbeKasse(page, { sonst: (route, pfad) => pfad.endsWith('/offene-ausgangsrechnungen') ? route.fulfill({ json: [rechnung] }) : undefined });
+    await page.goto('/kasse');
+    await page.getByRole('button', { name: 'Geld eingenommen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Geld eingenommen' });
+    const speichern = dialog.getByRole('button', { name: 'Speichern', exact: true });
+    await dialog.getByRole('radio', { name: /RE-2027-007/ }).click();
+    await expect(dialog.getByTestId('erwarteter-betrag')).toHaveText(/1\.166,20\s€/);
+    await expect(dialog.getByText(/− 2\s% Skonto 23,80\s€, Frist bis 12\.01\.2027/)).toBeVisible();
+    await expect(dialog.getByTestId('danach')).toHaveText(/1\.466,20\s€/);
+    await designPruefung(page, info, 'geld-eingenommen-skonto', { primaerAktion: speichern });
+
+    await dialog.getByRole('button', { name: 'Anderer Betrag' }).click();
+    await dialog.getByRole('textbox', { name: 'Wie viel hast du bekommen?' }).fill('1100');
+    await expect(dialog.getByText(/^Es fehlen 90,00\s€\.$/)).toBeVisible();
+    await expect(speichern).toBeDisabled();
+    await dialog.getByRole('checkbox', { name: 'Den Rest verlange ich nicht mehr' }).scrollIntoViewIfNeeded();
+    await designPruefung(page, info, 'geld-eingenommen-rest');
+    await dialog.getByRole('button', { name: 'Mit Skonto' }).click();
+    await speichern.click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText(/RE-2027-007 ist bezahlt, 1\.166,20\s€ bar bekommen\./)).toBeVisible();
+    expect(s.gespeichert[0].body).toMatchObject({ ausgangsrechnungId: 7, betragBrutto: 1166.2, belegDatum: '2027-01-11', restErlassen: false });
+
+    await page.getByRole('button', { name: 'Geld eingenommen' }).click();
+    await dialog.getByRole('radio', { name: /RE-2027-007/ }).click();
+    await dialog.getByRole('button', { name: 'Anderer Betrag' }).click();
+    await dialog.getByRole('textbox', { name: 'Wie viel hast du bekommen?' }).fill('1100');
+    await dialog.getByRole('checkbox', { name: 'Den Rest verlange ich nicht mehr' }).check();
+    await speichern.click();
+    await expect(dialog).toHaveCount(0);
+    expect(s.gespeichert[1].body).toMatchObject({ betragBrutto: 1100, restErlassen: true });
+});
+
 for (const [eintrag, art] of [['Geld von der Bank geholt', 'VON_BANK_GEHOLT'], ['Geld zur Bank gebracht', 'ZUR_BANK_GEBRACHT'], ['Eigenes Geld eingelegt', 'EIGENES_GELD_EINGELEGT'], ['Geld privat entnommen', 'GELD_PRIVAT_ENTNOMMEN']]) {
     test(`Weitere: ${eintrag}`, async ({ page }) => {
         const s = await stubbeKasse(page);

@@ -243,4 +243,13 @@ describe('GutschriftErstellenDialog', () => {
         expect(await screen.findByText(/mit Nummer GU-… erstellt/)).toBeInTheDocument();
         expect(screen.getByText(/Der Auftragswert des Projekts ändert sich nicht/)).toBeInTheDocument();
     });
+
+    it('warnt, wenn die bezahlte Rechnung dadurch einen Nachlass bekommt', async () => {
+        const hinweis = 'Die Rechnung RE-2026-0042 ist mit 50,00 € Nachlass bezahlt. Prüf sie in den Offenen Posten.';
+        mocken(rahmenStandard, { ok: true, status: 200, body: { id: 99, dokumentNummer: 'GU-2026-0001', typ: 'GUTSCHRIFT', hinweis } });
+        oeffnen();
+        await userEvent.click(await screen.findByRole('radio', { name: /Ganze Rechnung gutschreiben/ }));
+        await userEvent.click(screen.getByRole('button', { name: 'Gutschrift erstellen' }));
+        expect(await screen.findByRole('alert')).toHaveTextContent(hinweis);
+    });
 });

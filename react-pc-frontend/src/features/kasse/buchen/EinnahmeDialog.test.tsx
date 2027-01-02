@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Sachkonto } from '../../../types';
-import { stubbeKasse, zeige } from '../kasseTestdaten';
+import { klar, stubbeKasse, zeige } from '../kasseTestdaten';
 import { EinnahmeDialog } from './EinnahmeDialog';
 
 const sachkonten = [{ id: 8, nummer: '8400', bezeichnung: 'Erlöse', kontoTyp: 'ERTRAG', aktiv: true, sortierung: 1 }] as Sachkonto[];
@@ -28,7 +28,8 @@ describe('Geld eingenommen', () => {
         fireEvent.click(speichern());
         await waitFor(() => expect(onGebucht).toHaveBeenCalled());
         expect(gebucht()[0].inhalt).toMatchObject({ art: 'GELD_EINGENOMMEN', ausgangsrechnungId: 5, betragBrutto: 119, gegenpartei: 'Max Mustermann' });
-        expect(await screen.findByText(/RE-2026-014 ist bezahlt\. Quittung liegt an der Buchung\./)).toBeVisible();
+        expect(gebucht()[0].inhalt).toMatchObject({ restErlassen: false });
+        expect(await screen.findByText(/RE-2026-014 ist bezahlt, 119,00\s€ bar bekommen\. Quittung liegt an der Buchung\./)).toBeVisible();
     });
 
     it('zeigt den Kunden an der Rechnung und findet sie über seinen Namen', async () => {
@@ -48,5 +49,81 @@ describe('Geld eingenommen', () => {
         fireEvent.click(speichern());
         await waitFor(() => expect(onGebucht).toHaveBeenCalled());
         expect(gebucht()[0].inhalt).toMatchObject({ betragBrutto: 50, beschreibung: 'Schrott verkauft', sachkontoId: 8, ausgangsrechnungId: null });
+    });
+});
+
+/** Rechnung über 1.190 € mit 2 % Skonto bis 12.01.2027, schon 190 € gutgeschrieben. */
+const MIT_SKONTO = {
+    id: 5, dokumentNummer: 'RE-2027-001', datum: '2027-01-02', bruttoBetrag: 1190, offenerBetrag: 1000, kundeName: 'Max Mustermann',
+    skontoProzent: 2, skontoTage: 10, skontoFrist: '2027-01-12', skontoBetrag: 20,
+};
+
+describe('Geld eingenommen: Rechnung mit Skonto', () => {
+    beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date(2027, 0, 11, 9) }));
+    afterEach(() => vi.useRealTimers());
+
+    const waehle = async (rechnung: object = MIT_SKONTO) => {
+        const lage = oeffne([rechnung]);
+        fireEvent.click(await screen.findByRole('radio', { name: /RE-2027-001/ }));
+        return lage;
+    };
+    const setzeDatum = (deutsch: string) => {
+        fireEvent.click(screen.getByLabelText('Wann?'));
+        const feld = screen.getByPlaceholderText(/TT\.MM\.JJJJ/);
+        fireEvent.change(feld, { target: { value: deutsch } });
+        fireEvent.keyDown(feld, { key: 'Enter' });
+    };
+    const andererBetrag = (wert: string) => {
+        fireEvent.click(screen.getByRole('button', { name: 'Anderer Betrag' }));
+        tippe('Wie viel hast du bekommen?', wert);
+    };
+
+    it('zieht in der Frist das Skonto vom Rest nach Gutschrift ab und erklärt es', async () => {
+        const { gebucht } = await waehle();
+        expect(screen.getByTestId('erwarteter-betrag')).toHaveTextContent('980,00 €');
+        expect(screen.getByText(/Rest nach Gutschrift 1\.000,00\s€ − 2\s% Skonto 20,00\s€, Frist bis 12\.01\.2027/)).toBeVisible();
+        expect(await screen.findByTestId('danach')).toHaveTextContent('1.280,00 €');
+        fireEvent.click(speichern());
+        await waitFor(() => expect(gebucht()).toHaveLength(1));
+        expect(gebucht()[0].inhalt).toMatchObject({ betragBrutto: 980, belegDatum: '2027-01-11', restErlassen: false });
+        expect(await screen.findByText(/RE-2027-001 ist bezahlt, 980,00\s€ bar bekommen\./)).toBeVisible();
+    });
+
+    it('rechnet bei anderem Datum neu, ein eigener Betrag bleibt stehen', async () => {
+        await waehle();
+        setzeDatum('13.01.2027');
+        expect(screen.getByTestId('erwarteter-betrag')).toHaveTextContent('1.000,00 €');
+        expect(screen.getByText('Voller Betrag, die Skontofrist ist am 12.01.2027 abgelaufen.')).toBeVisible();
+        andererBetrag('980');
+        expect(speichern()).toBeDisabled();
+        setzeDatum('12.01.2027');
+        expect(screen.getByLabelText('Wie viel hast du bekommen?')).toHaveValue('980');
+        expect(speichern()).toBeEnabled();
+    });
+
+    it('bucht einen Rest ohne Skonto erst, wenn er ausdrücklich erlassen ist', async () => {
+        const { gebucht } = await waehle();
+        andererBetrag('500');
+        expect(screen.getByText('Es fehlen 500,00 €.', { normalizer: klar })).toBeVisible();
+        expect(screen.getByText('War das nur eine Anzahlung, muss die Rechnung offen bleiben. Dann speichere hier nicht.')).toBeVisible();
+        expect(speichern()).toBeDisabled();
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Den Rest verlange ich nicht mehr' }));
+        fireEvent.click(speichern());
+        await waitFor(() => expect(gebucht()).toHaveLength(1));
+        expect(gebucht()[0].inhalt).toMatchObject({ betragBrutto: 500, restErlassen: true });
+    });
+
+    it('nimmt die Zusage und den eigenen Betrag bei einer anderen Rechnung nicht mit', async () => {
+        oeffne([MIT_SKONTO, { ...MIT_SKONTO, id: 6, dokumentNummer: 'RE-2027-002', offenerBetrag: 200, skontoBetrag: 4 }]);
+        fireEvent.click(await screen.findByRole('radio', { name: /RE-2027-001/ }));
+        andererBetrag('500');
+        fireEvent.click(screen.getByRole('radio', { name: /RE-2027-002/ }));
+        expect(screen.getByTestId('erwarteter-betrag')).toHaveTextContent('196,00 €');
+        expect(screen.queryByLabelText('Wie viel hast du bekommen?')).not.toBeInTheDocument();
+    });
+
+    it('zeigt in der Liste, was noch offen ist', async () => {
+        oeffne([MIT_SKONTO]);
+        expect(await screen.findByRole('radio', { name: /RE-2027-001.*1\.000,00\s€/ })).toBeVisible();
     });
 });

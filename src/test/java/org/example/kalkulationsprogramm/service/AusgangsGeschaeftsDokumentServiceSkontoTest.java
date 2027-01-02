@@ -202,7 +202,7 @@ class AusgangsGeschaeftsDokumentServiceSkontoTest {
         AusgangsGeschaeftsDokument storniert = new AusgangsGeschaeftsDokument();
         storniert.setTyp(AusgangsGeschaeftsDokumentTyp.RECHNUNG);
         storniert.wendeSteuerartAn(Steuerart.REGEL);
-        storniert.legeSkontoFest(ZWEI_PROZENT);
+        storniert.uebernimmSkonto(ZWEI_PROZENT);
 
         assertThat(service.erstellen(neu(AusgangsGeschaeftsDokumentTyp.RECHNUNG)).skonto()).isEqualTo(Skonto.KEINES);
         assertThat(service.erstellen(neu(AusgangsGeschaeftsDokumentTyp.RECHNUNG), null, null, storniert).skonto())
@@ -222,7 +222,7 @@ class AusgangsGeschaeftsDokumentServiceSkontoTest {
         AusgangsGeschaeftsDokument storniert = new AusgangsGeschaeftsDokument();
         storniert.setTyp(AusgangsGeschaeftsDokumentTyp.RECHNUNG);
         storniert.wendeSteuerartAn(Steuerart.REGEL);
-        storniert.legeSkontoFest(new Skonto(new BigDecimal("3"), 14));
+        storniert.uebernimmSkonto(new Skonto(new BigDecimal("3"), 14));
 
         assertThat(service(SkontoModus.JE_KUNDE).erstellen(neu(AusgangsGeschaeftsDokumentTyp.RECHNUNG), null, null,
                 storniert).skonto()).isEqualTo(new Skonto(new BigDecimal("3"), 14));

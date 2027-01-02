@@ -8,6 +8,7 @@ import { fehlerText } from '../../lib/apiFehler';
 import { formatDatum } from '../../lib/datum';
 import { formatEur } from '../../lib/dezimalZahl';
 import { druckePdfAusUrl } from '../../lib/pdfDrucken';
+import { zeigeServerHinweis } from '../../lib/serverHinweis';
 import type { Beleg } from '../../types';
 import { ladeKassenstand } from '../kasse/kasseApi';
 import { AnhaengeInfo, BelegAnhaenge } from './BelegAnhaenge';
@@ -26,9 +27,6 @@ interface Props {
     /** Buchung oder Dateien haben sich geändert; `schliessen` nach Storno und Verwerfen. */
     onGeaendert: (schliessen: boolean) => void;
 }
-
-/** Der Hinweis nach dem Storno nennt Rechnung und nächsten Schritt: lang genug zum Lesen und Merken. */
-const HINWEIS_MS = 15_000;
 
 const KASSE_ART: Partial<Record<Beleg['belegKategorie'], string>> = {
     KASSE_EINNAHME: 'Eingenommen', KASSE_AUSGABE: 'Ausgegeben', PRIVATEINLAGE: 'Eigenes Geld eingelegt', PRIVATENTNAHME: 'Privat entnommen',
@@ -64,9 +62,9 @@ export function BelegPanel({ beleg, onClose, onBearbeiten, onGeaendert }: Props)
     const zeichen = !bar || betrag === null ? '' : (GEHT_RAUS.includes(beleg.belegKategorie) ? '−' : '+');
     const istPdf = beleg.mimeType?.includes('pdf');
 
-    const nachStorno = ({ hinweis }: StornoAntwort) => {
+    const nachStorno = (antwort: StornoAntwort) => {
         setFrage(null);
-        if (hinweis) toast.warning(hinweis, HINWEIS_MS);
+        zeigeServerHinweis(toast, antwort);
         ladeKassenstand().then(
             ({ saldo }) => toast.success(bar ? `Buchung storniert. In der Kasse sind jetzt ${formatEur(saldo)}.` : 'Buchung storniert.'),
             () => toast.success('Buchung storniert.'),

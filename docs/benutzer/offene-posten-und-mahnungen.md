@@ -28,6 +28,8 @@ Den Abzug teilt das Programm in Netto und Umsatzsteuer auf. In der [Erfolgsanaly
 
 **Zahlung bearbeiten:** „Bezahlte anzeigen“ einschalten. Unter dem Betrag steht, wann und wie viel gezahlt wurde. „Bearbeiten“ unter dem Häkchen öffnet Datum und Betrag noch einmal. Änderst du nur das Datum, bleibt der gespeicherte Betrag stehen. Liegt das neue Datum nach der Skontofrist, fehlt damit ein Rest, und du musst bestätigen, dass du ihn nicht mehr verlangst. Bei Rechnungen, die vor dieser Funktion abgehakt wurden, steht „Datum unbekannt“; dort lässt sich das Datum nachtragen.
 
+**Gutschrift nach der Zahlung:** Buchst oder stornierst du eine Gutschrift zu einer bezahlten Rechnung und entsteht dadurch ein Nachlass, zeigt das Programm einen Hinweis mit Rechnungsnummer und Betrag. Prüf die Rechnung dann hier.
+
 Ein versehentlich gesetztes „Bezahlt“ nimmt man zurück, indem man „Bezahlte anzeigen“ einschaltet und bei der Rechnung das Häkchen „Bezahlt“ wieder entfernt. Das Programm fragt vorher nach, weil Datum und Betrag der Zahlung dabei gelöscht werden. Die Rechnung steht dann wieder in den offenen Posten und kann wieder gemahnt werden; ein Projekt, das dadurch nicht mehr voll bezahlt ist, gilt wieder als offen. Stornierte Rechnungen erscheinen dort nicht und bleiben erledigt.
 
 Teilzahlungen gibt es bei Kundenrechnungen nicht: Eine Rechnung ist entweder offen oder bezahlt. Einen Abgleich mit dem Bankkonto oder einen Kontoauszug-Import gibt es nicht.
@@ -36,10 +38,17 @@ Sind alle Rechnungen eines Projekts bezahlt und decken sie samt Skonto und erlas
 
 ## Barzahlung über die Kasse buchen
 
-Zahlt ein Kunde bar, geht es auch über **Finanzen & Controlling → Kasse** → „Geld eingenommen“. Dort die offene Rechnung auswählen und speichern. Die Rechnung wird dann automatisch als bezahlt markiert, mit dem Belegdatum und dem Betrag aus der Kasse. Ist es weniger als der offene Betrag, gilt der Unterschied als Skonto, wenn Frist und Höhe passen, sonst als Nachlass.
+Zahlt ein Kunde bar, geht es auch über **Finanzen & Controlling → Kasse** → „Geld eingenommen“. Gerechnet wird wie beim Haken „Bezahlt“:
+
+1. Die offene Rechnung auswählen und unter „Wann?“ den Tag eintragen, an dem du das Geld bekommen hast.
+2. Unter „So viel bekommst du bar“ steht der Betrag. In der Skontofrist ist das Skonto schon abgezogen, darunter steht die Rechnung dazu.
+3. Hat der Kunde mehr oder weniger gegeben, „Anderer Betrag“ anklicken und eintragen. Fehlt etwas, das kein Skonto deckt, musst du „Den Rest verlange ich nicht mehr“ anhaken. Sonst lässt sich nicht speichern.
+4. „Speichern“. Die Rechnung ist als bezahlt markiert, mit Datum und Betrag aus der Kasse.
+
+War es nur eine Anzahlung, muss die Rechnung offen bleiben. Dann hier nicht speichern.
 
 - **Kassenbuchung stornieren:** Die Rechnung ist wieder offen. Steht dort inzwischen eine andere Zahlung, bleibt sie bezahlt, und das Programm weist dich darauf hin. Prüf sie dann in den Offenen Posten.
-- **Vor dem Monatsabschluss ändern oder verwerfen:** Die Rechnung zieht mit. Änderst du Betrag oder Datum, gilt das auch für die Zahlung. Verwirfst du die Buchung, ist die Rechnung wieder offen.
+- **Vor dem Monatsabschluss ändern oder verwerfen:** Die Rechnung zieht mit. Änderst du Betrag oder Datum, gilt das auch für die Zahlung. Würde dadurch Geld fehlen, das kein Skonto deckt, lehnt das Programm die Änderung ab. Verwirf die Buchung dann und trag sie unter „Geld eingenommen“ neu ein. Verwirfst du die Buchung, ist die Rechnung wieder offen.
 
 ## Wie funktionieren Mahnungen?
 

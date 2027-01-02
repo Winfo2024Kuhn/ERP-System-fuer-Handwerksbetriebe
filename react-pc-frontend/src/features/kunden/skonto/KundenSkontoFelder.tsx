@@ -20,7 +20,7 @@ export function KundenSkontoFelder({ skonto }: { skonto: KundenSkontoSteuerung }
                 <span className="text-sm font-medium text-slate-700">Skonto</span>
                 <HintergrundInfo
                     titel="Skonto"
-                    hintergrund="Der Wert kommt in neue Angebote für diesen Kunden und von dort in Auftragsbestätigung und Rechnung."
+                    hintergrund="Der Wert kommt in neue Angebote für diesen Kunden und von dort in Auftragsbestätigung und Rechnung. Bei Rechnungen ohne Angebot gilt er direkt."
                     wirkung="Bestehende Dokumente ändern sich nicht. Auf dem einzelnen Dokument kannst du davon abweichen."
                 />
             </div>

@@ -15,6 +15,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Optional;
 
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentAuditAktion;
 import org.example.kalkulationsprogramm.domain.Beleg;
@@ -282,7 +283,7 @@ class KundenzahlungServiceTest {
 
         @Test
         void barzahlungMitRestIstNachlass() {
-            service.bucheBar(rechnung, beleg(13L, NACH_DER_FRIST), mitarbeiter);
+            service.bucheBar(rechnung, beleg(13L, NACH_DER_FRIST), true, mitarbeiter);
 
             assertThat(rechnung.isBezahlt()).isTrue();
             assertThat(rechnung.getAbzugArt()).isEqualTo(KundenabzugArt.NACHLASS);
@@ -290,9 +291,48 @@ class KundenzahlungServiceTest {
                     .startsWith("Barzahlung über die Kasse: 1.166,20 €");
         }
 
+        /** Dieselben Regeln wie im Büro; die Kasse prüft vor dem Buchen, damit nichts liegen bleibt. */
+        @Test
+        void restOhneSkontoBrauchtDieBestaetigung() {
+            BigDecimal betrag = new BigDecimal("1166.20");
+            service.pruefeBarzahlung(rechnung, IN_DER_FRIST, betrag, false);
+            service.pruefeBarzahlung(rechnung, NACH_DER_FRIST, betrag, true);
+            service.pruefeBarzahlung(rechnung, NACH_DER_FRIST, new BigDecimal("1200"), false);
+
+            String meldung = "Es fehlen noch 23,80 €. Lass die Rechnung offen oder bestätige, dass du den Rest nicht "
+                    + "mehr verlangst.";
+            erwarte400(() -> service.pruefeBarzahlung(rechnung, NACH_DER_FRIST, betrag, false), meldung);
+            erwarte400(() -> service.bucheBar(rechnung, beleg(13L, NACH_DER_FRIST), false, mitarbeiter), meldung);
+
+            istOffenOhneZahlung();
+            verifyNoInteractions(audit, protokoll);
+        }
+
+        /** Das Geld kam vor der Rechnung in die Kasse; beim Bearbeiten steht das Datum schon so da. */
+        @Test
+        void gespeichertesDatumVorDerRechnungDarfBleiben() {
+            LocalDate vorher = RECHNUNGSDATUM.minusDays(3);
+            service.bucheBar(rechnung, beleg(13L, vorher), false, mitarbeiter);
+
+            setze(zahlung(vorher, "1190.00", false));
+            assertThat(rechnung.getBezahltAm()).isEqualTo(vorher);
+            assertThat(rechnung.getGezahltBrutto()).isEqualByComparingTo("1190.00");
+
+            erwarte400(() -> setze(zahlung(vorher.plusDays(1), "1190.00", false)), KundenzahlungService.DATUM_ZU_FRUEH);
+            setze(zurueck());
+            erwarte400(() -> setze(zahlung(vorher, "1190.00", false)), KundenzahlungService.DATUM_ZU_FRUEH);
+        }
+
+        private void erwarte400(ThrowingCallable aufruf, String meldung) {
+            assertThatThrownBy(aufruf).isInstanceOfSatisfying(ResponseStatusException.class, e -> {
+                assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                assertThat(e.getReason()).isEqualTo(meldung);
+            });
+        }
+
         @Test
         void barstornoOeffnetDieRechnungWieder() {
-            service.bucheBar(rechnung, beleg(13L, IN_DER_FRIST), mitarbeiter);
+            service.bucheBar(rechnung, beleg(13L, IN_DER_FRIST), false, mitarbeiter);
 
             barstornoErgibt(13L, Barstorno.Art.WIEDER_OFFEN);
 
@@ -303,7 +343,7 @@ class KundenzahlungServiceTest {
         /** Nur der Tag ist anders, das Geld ist dasselbe aus der Kasse. */
         @Test
         void imBueroGeaendertesDatumBehaeltDenBeleg() {
-            service.bucheBar(rechnung, beleg(13L, IN_DER_FRIST), mitarbeiter);
+            service.bucheBar(rechnung, beleg(13L, IN_DER_FRIST), false, mitarbeiter);
             setze(zahlung(NACH_DER_FRIST, "1166.2", true));
 
             barstornoErgibt(13L, Barstorno.Art.WIEDER_OFFEN);
@@ -313,7 +353,7 @@ class KundenzahlungServiceTest {
 
         @Test
         void zuruecknehmenUndNeuErfassenLoestDenBeleg() {
-            service.bucheBar(rechnung, beleg(13L, IN_DER_FRIST), mitarbeiter);
+            service.bucheBar(rechnung, beleg(13L, IN_DER_FRIST), false, mitarbeiter);
             setze(zurueck());
             setze(zahlung(IN_DER_FRIST, "1166.20", false));
 
@@ -322,7 +362,7 @@ class KundenzahlungServiceTest {
 
         @Test
         void andererBetragImBueroLoestDenBeleg() {
-            service.bucheBar(rechnung, beleg(13L, IN_DER_FRIST), mitarbeiter);
+            service.bucheBar(rechnung, beleg(13L, IN_DER_FRIST), false, mitarbeiter);
             setze(zahlung(IN_DER_FRIST, "1190.00", false));
 
             bleibtStehen("1190.00");
@@ -349,7 +389,7 @@ class KundenzahlungServiceTest {
 
         @Test
         void barstornoLaesstStornierteRechnungErledigt() {
-            service.bucheBar(rechnung, beleg(13L, IN_DER_FRIST), mitarbeiter);
+            service.bucheBar(rechnung, beleg(13L, IN_DER_FRIST), false, mitarbeiter);
             when(posten.istStorniert(NUMMER)).thenReturn(true);
 
             assertThat(barstornoErgibt(13L, Barstorno.Art.UNVERAENDERT).hinweis()).isNull();

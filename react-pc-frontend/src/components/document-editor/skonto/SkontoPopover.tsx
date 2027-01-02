@@ -74,7 +74,7 @@ export function SkontoPopover({ anker, dokumentTyp, skonto, vorschlag, ausgescha
             info={(
                 <HintergrundInfo
                     titel="Skonto"
-                    hintergrund="Was im Angebot steht, übernimmt das Programm in Auftragsbestätigung und Rechnung. Steht {{SKONTO}} in einem Textbaustein, erscheint der Satz dort. Sonst steht er automatisch unter der Summe."
+                    hintergrund="Was im Angebot steht, übernimmt das Programm in Auftragsbestätigung und Rechnung. Steht dort kein Skonto, haben sie auch keines. Steht {{SKONTO}} in einem Textbaustein, erscheint der Satz dort. Sonst steht er automatisch unter der Summe."
                     wirkung="Auf der Rechnung kommen der letzte Tag und der Betrag nach Abzug dazu, in der E-Rechnung steht dasselbe. Nach dem Buchen lässt es sich nicht mehr ändern. Bei Abschlägen gilt es für den einzelnen Abschlag, bei der Schlussrechnung nur für den Rest."
                 />
             )}

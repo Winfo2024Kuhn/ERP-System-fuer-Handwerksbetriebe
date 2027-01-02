@@ -171,7 +171,7 @@ Pro versendetem Link wird ein Datensatz `DokumentFreigabe` angelegt (Snapshot-Pr
 | `quellTyp` / `quellDokumentId` | Quelle: `AUSGANGS_DOKUMENT` für Angebote aus dem Dokument-Editor; `ANFRAGE` bzw. `PROJEKT` für hochgeladene Angebots-/AB-Dateien (Altweg) |
 | `dokumentNummer`, `dokumentArt`, `dokumentBetrag`, `bauvorhaben`, `kundeName`, `kundeEmail` | Daten zum Versandzeitpunkt |
 | `positionenSnapshot`, `basisNetto`, `mwstSatz`, `steuerart` | Positionen, Beträge und Umsatzsteuer zum Versandzeitpunkt. Ansicht, Annahme und automatische AB folgen ihnen, auch wenn das Angebot danach umgestellt wird. `steuerart` gibt es seit V475; bei älteren Links ist sie `null` und wird aus Satz und Angebot abgeleitet, bei 0 % aber nie § 13b (gab es damals nicht) |
-| `skontoFestgelegt`, `skontoProzent`, `skontoTage` | Skonto zum Versandzeitpunkt (V495); die automatische AB bekommt genau dieses, auch „keines“ (Prozent und Tage leer). `skontoFestgelegt = false` = älterer Link, dort gilt das Skonto des Angebots |
+| `skontoFestgelegt`, `skontoProzent`, `skontoTage` | Skonto zum Versandzeitpunkt (V495); die automatische AB bekommt genau dieses, auch „keines“ (Prozent und Tage leer). `skontoFestgelegt = false` = älterer Link ohne Skonto, die AB bekommt keines |
 | `hashOriginal` | SHA-256-Fingerabdruck der Geschäftsdaten beim Versand; `steuerart` und Skonto zählen nur mit, wenn sie eingefroren sind (alte Hashes bleiben gültig) |
 | `ablaufDatum` | Ende der Gültigkeit |
 | `status` | `PENDING` (Wartet auf Kunde), `ACCEPTED` (Angenommen), `EXPIRED` (Abgelaufen), `REVOKED` (Zurückgezogen) |

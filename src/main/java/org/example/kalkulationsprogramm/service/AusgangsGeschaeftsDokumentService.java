@@ -670,7 +670,7 @@ public class AusgangsGeschaeftsDokumentService {
      */
     @Transactional
     public AusgangsGeschaeftsDokument buchen(Long id) {
-        return buchen(id, null, null);
+        return buchen(id, null, null).dokument();
     }
 
     /**
@@ -678,12 +678,12 @@ public class AusgangsGeschaeftsDokumentService {
      * mit Bearbeiter und IP-Adresse.
      */
     @Transactional
-    public AusgangsGeschaeftsDokument buchen(Long id, Long bearbeiterId, String ipAdresse) {
+    public GebuchtesDokument buchen(Long id, Long bearbeiterId, String ipAdresse) {
         AusgangsGeschaeftsDokument dokument = dokumentRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Dokument nicht gefunden: " + id));
 
         if (dokument.isGebucht()) {
-            return dokument;
+            return new GebuchtesDokument(dokument, null);
         }
 
         if (dokument.isStorniert()) {
@@ -694,7 +694,7 @@ public class AusgangsGeschaeftsDokumentService {
         if (NICHT_BUCHBARE_TYPEN.contains(dokument.getTyp())) {
             log.info("Dokument {} (Typ: {}) wird nicht gebucht – Anfragen/ABs bleiben immer bearbeitbar",
                     dokument.getDokumentNummer(), dokument.getTyp());
-            return dokument;
+            return new GebuchtesDokument(dokument, null);
         }
 
         steuerartErmittlung.pruefeBuchbar(dokument);
@@ -709,12 +709,12 @@ public class AusgangsGeschaeftsDokumentService {
 
         AusgangsGeschaeftsDokument saved = dokumentRepository.save(dokument);
         erstelleOffenenPostenEintrag(saved);
-        gutschriftverrechnung.verrechne(saved, false, bearbeiterId, ipAdresse);
+        String hinweis = gutschriftverrechnung.verrechne(saved, false, bearbeiterId, ipAdresse);
 
         if (AUDIT_RELEVANTE_TYPEN.contains(saved.getTyp())) {
             auditService.protokolliereBuchung(saved, bearbeiter, ipAdresse);
         }
-        return saved;
+        return new GebuchtesDokument(saved, hinweis);
     }
 
     /**
@@ -771,7 +771,7 @@ public class AusgangsGeschaeftsDokumentService {
      */
     @Transactional
     public AusgangsGeschaeftsDokument buchenNachEmailVersand(Long id) {
-        return buchenNachEmailVersand(id, null, null);
+        return buchenNachEmailVersand(id, null, null).dokument();
     }
 
     /**
@@ -779,7 +779,7 @@ public class AusgangsGeschaeftsDokumentService {
      * GoBD-Audit-Eintrag (Versand und ggf. Buchung) mit Bearbeiter und IP-Adresse.
      */
     @Transactional
-    public AusgangsGeschaeftsDokument buchenNachEmailVersand(Long id, Long bearbeiterId, String ipAdresse) {
+    public GebuchtesDokument buchenNachEmailVersand(Long id, Long bearbeiterId, String ipAdresse) {
         AusgangsGeschaeftsDokument dokument = dokumentRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Dokument nicht gefunden: " + id));
 
@@ -806,9 +806,10 @@ public class AusgangsGeschaeftsDokumentService {
         }
 
         AusgangsGeschaeftsDokument saved = dokumentRepository.save(dokument);
+        String hinweis = null;
         if (!warBereitsGebucht && !istNichtBuchbar) {
             erstelleOffenenPostenEintrag(saved);
-            gutschriftverrechnung.verrechne(saved, false, bearbeiterId, ipAdresse);
+            hinweis = gutschriftverrechnung.verrechne(saved, false, bearbeiterId, ipAdresse);
         }
 
         // Versanddatum auch auf dem Offene-Posten-Eintrag setzen
@@ -828,7 +829,7 @@ public class AusgangsGeschaeftsDokumentService {
             auditService.protokolliereVersand(saved, bearbeiter, ipAdresse);
         }
 
-        return saved;
+        return new GebuchtesDokument(saved, hinweis);
     }
 
     /**
@@ -896,8 +897,10 @@ public class AusgangsGeschaeftsDokumentService {
     /**
      * Ergebnis einer Stornierung: die Stornorechnung und die Hinweise, die der Nutzer
      * über Folgen für andere Rechnungen bekommen soll.
+     *
+     * @param hinweis nur beim Storno einer Gutschrift: was sich an der bezahlten Rechnung ändert, sonst {@code null}
      */
-    public record StornoErgebnis(AusgangsGeschaeftsDokument storno, List<StornoHinweisDto> hinweise) {
+    public record StornoErgebnis(AusgangsGeschaeftsDokument storno, List<StornoHinweisDto> hinweise, String hinweis) {
     }
 
     /**
@@ -990,9 +993,10 @@ public class AusgangsGeschaeftsDokumentService {
         AusgangsGeschaeftsDokument savedStorno = dokumentRepository.save(storno);
         verlaengereAufbewahrungBeiGesperrtemKunden(savedStorno);
 
+        String hinweis = null;
         if (istGutschrift) {
             // Die Rechnung ist wieder um den gutgeschriebenen Betrag offen.
-            gutschriftverrechnung.verrechne(original, true, bearbeiterId, ipAdresse);
+            hinweis = gutschriftverrechnung.verrechne(original, true, bearbeiterId, ipAdresse);
         } else {
             // Offenen-Posten-Eintrag des Originals als bezahlt markieren (storniert)
             markiereOffenenPostenAlsBezahlt(original);
@@ -1058,7 +1062,7 @@ public class AusgangsGeschaeftsDokumentService {
             auditService.protokolliereErstellung(savedStorno, bearbeiter, ipAdresse);
         }
 
-        return new StornoErgebnis(savedStorno, List.copyOf(hinweise));
+        return new StornoErgebnis(savedStorno, List.copyOf(hinweise), hinweis);
     }
 
     // ==================== KUNDEN-GUTSCHRIFT (Issue #223) ====================
@@ -2124,6 +2128,24 @@ public class AusgangsGeschaeftsDokumentService {
     }
 
     /**
+     * Bruttobetrag, wie ihn Editor und PDF zeigen. Bei einer Schlussrechnung im Entwurf ist das der Rest nach den
+     * übrigen Rechnungen; gespeichert kann dort noch ein älterer Betrag stehen.
+     */
+    public BigDecimal angezeigterBrutto(AusgangsGeschaeftsDokument dokument) {
+        return angezeigterBrutto(dokument, angezeigterNetto(dokument));
+    }
+
+    /** Immer aus dem angezeigten Netto, damit beide zusammenpassen. */
+    private static BigDecimal angezeigterBrutto(AusgangsGeschaeftsDokument dokument, BigDecimal netto) {
+        return netto != null ? bruttoAusNetto(netto, dokument) : dokument.getBetragBrutto();
+    }
+
+    private BigDecimal angezeigterNetto(AusgangsGeschaeftsDokument dokument) {
+        BigDecimal schlussrechnungsNetto = abgeleiteterSchlussrechnungsNetto(dokument);
+        return schlussrechnungsNetto != null ? schlussrechnungsNetto : DokumentBetrag.netto(dokument);
+    }
+
+    /**
      * Konvertiert Entity zu Response DTO.
      */
     private AusgangsGeschaeftsDokumentResponseDto toResponseDto(AusgangsGeschaeftsDokument dokument) {
@@ -2136,22 +2158,9 @@ public class AusgangsGeschaeftsDokumentService {
         dto.setHtmlInhalt(dokument.getHtmlInhalt());
         dto.setPositionenJson(dokument.getPositionenJson());
 
-        // Betrag Netto: gespeicherter Wert oder aus positionenJson berechnen
-        BigDecimal netto = dokument.getBetragNetto();
-        if (netto == null && dokument.getPositionenJson() != null) {
-            netto = PositionenNetto.ausJson(dokument.getPositionenJson());
-        }
-
-        BigDecimal schlussrechnungsNetto = abgeleiteterSchlussrechnungsNetto(dokument);
-        if (schlussrechnungsNetto != null) {
-            netto = schlussrechnungsNetto;
-        }
-
+        BigDecimal netto = angezeigterNetto(dokument);
         dto.setBetragNetto(netto);
-
-        // Bruttobetrag: immer aus aktuellem Netto berechnen für Konsistenz
-        BigDecimal brutto = netto != null ? bruttoAusNetto(netto, dokument) : dokument.getBetragBrutto();
-        dto.setBetragBrutto(brutto);
+        dto.setBetragBrutto(angezeigterBrutto(dokument, netto));
 
         uebernimmSteuer(dto, dokument);
         dto.setMwstBetrag(dokument.getMwstBetrag());

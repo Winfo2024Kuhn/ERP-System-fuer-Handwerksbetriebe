@@ -56,4 +56,11 @@ export interface OffeneAusgangsrechnung {
     datum: string | null;
     bruttoBetrag: number | null;
     kundeName: string | null;
+    /** Rest nach Gutschriften. */
+    offenerBetrag?: number | null;
+    skontoProzent?: number | null;
+    /** Letzter Tag mit Skonto, zählt mit. */
+    skontoFrist?: string | null;
+    /** Abzug vom offenen Betrag, unabhängig von der Frist. */
+    skontoBetrag?: number | null;
 }

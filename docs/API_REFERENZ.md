@@ -472,8 +472,8 @@ Angebote, Auftragsbestätigungen, Rechnungen, Mahnungen usw. als Ausgangsdokumen
 | `GET` | `/anfrage/{anfrageId}/geerbte-rechnungsadresse` | Dasselbe für eine Anfrage |
 | `POST` | `/` | Dokument anlegen; holt gleich die Bearbeitungssperre. Die Umsatzsteuer bestimmt der Server (`SteuerartErmittlung`), ein `mwstSatz` im Body wird nicht beachtet (auch nicht bei `PUT`). Optional `leistungsdatum`, `leistungsdatumBis` (gleiches Ende wie Beginn wird zum einzelnen Tag); `400` `{message}`: „Bitte auch den Beginn der Arbeiten eintragen.“ bzw. „Das Ende der Arbeiten liegt vor dem Beginn. Bitte die Daten prüfen.“ Gutschrift ohne Angabe: Wert der Rechnung |
 | `PUT` | `/{id}` | Dokument ändern (nur ungebucht und mit Bearbeitungssperre, sonst `409`). Erzeugt keinen Stand, merkt sich nur den Bearbeiter für den nächsten Stand. Optional `wiederherstellungsZaehler` (Wert aus `GET /{id}`): weicht er ab, wurde das Dokument inzwischen auf einen älteren Stand zurückgesetzt → `409` `{message}`, nichts gespeichert. Antwort und `GET /{id}` liefern `wiederherstellungsZaehler`. `leistungsdatum` und `leistungsdatumBis`: der gesendete Wert gilt immer, `null` oder fehlend löscht; `400` wie bei `POST` Weniger Skonto als dem Kunden zugesagt: `409` `{message}` ohne `skontoAbweichungBestaetigt: true`, ebenso bei `POST` |
-| `POST` | `/{id}/buchen` | Dokument buchen, danach ist es gesperrt. `400` „In diesem Auftrag gibt es schon eine Rechnung mit anderer Umsatzsteuer. Stell die Umsatzsteuer erst um.“, wenn die Rechnung davon abweicht (nicht bei Storno und Gutschrift); es wird nichts gespeichert |
-| `POST` | `/{id}/email-versendet` | Nach dem Mail-Versand buchen und Versanddatum setzen. `400` wie bei `/buchen`; der Editor bucht deshalb schon vor dem Senden |
+| `POST` | `/{id}/buchen` | Dokument buchen, danach ist es gesperrt. `400` „In diesem Auftrag gibt es schon eine Rechnung mit anderer Umsatzsteuer. Stell die Umsatzsteuer erst um.“, wenn die Rechnung davon abweicht (nicht bei Storno und Gutschrift); es wird nichts gespeichert. `hinweis` in der Antwort, wenn eine Gutschrift an der bezahlten Rechnung einen Nachlass entstehen oder wachsen lässt, sonst `null` |
+| `POST` | `/{id}/email-versendet` | Nach dem Mail-Versand buchen und Versanddatum setzen. `400` und `hinweis` wie bei `/buchen`; der Editor bucht deshalb schon vor dem Senden |
 | `DELETE` | `/{id}` | Entwurf mit Begründung (`begruendung`) löschen, Eintrag im Prüfprotokoll (nicht wenn gebucht, versandt, digital angenommen oder storniert) |
 | `GET` | `/{id}/historie` | Änderungsverlauf (Prüfprotokoll) eines Dokuments |
 | `GET` | `/historie/nummer/{dokumentNummer}` | Verlauf über die Dokumentnummer, auch für gelöschte Dokumente |
@@ -506,7 +506,7 @@ Storno von Rechnungen und „Neue Rechnung aus Storno“.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `POST` | `/{id}/storno` | Gebuchte Rechnung stornieren, legt ein Storno-Gegendokument an (nicht für Stornorechnungen und Entwürfe). Antwort: die Felder der Stornorechnung plus `hinweise` (Liste aus `{art, text}`, `art` = `MITSTORNIERT` oder `ENTWURF_PRUEFEN`) zu betroffenen Schlussrechnungen |
+| `POST` | `/{id}/storno` | Gebuchte Rechnung stornieren, legt ein Storno-Gegendokument an (nicht für Stornorechnungen und Entwürfe). Antwort: die Felder der Stornorechnung plus `hinweise` (Liste aus `{art, text}`, `art` = `MITSTORNIERT` oder `ENTWURF_PRUEFEN`) zu betroffenen Schlussrechnungen, dazu `hinweis` wie bei `/buchen` (Storno einer Gutschrift) |
 | `POST` | `/{id}/neu-aus-storno` | Neue Rechnung aus einer stornierten Rechnung, Teil-, Abschlags- oder Schlussrechnung; `{id}` darf auch deren Stornorechnung sein (kein Body): Entwurf gleichen Typs mit denselben Inhalten, neuer Nummer und heutigem Datum, am Vorgänger der stornierten Rechnung; holt gleich die Bearbeitungssperre. Antwort wie `GET /{id}`. `404` unbekannt, `400` `{message}` kein Rechnungstyp, nicht storniert oder Regel des Anlegens (Restbetrag, Vorgang abgeschlossen …), `409` `{message}` schon ersetzt (je Rechnung ein Ersatz) bzw. Kunde gesperrt. Einfache Rechnung ohne Restbetrags-Prüfung (wie im Dialog); Abschlagsrechnung behält ihre Nummer. Details: `RECHNUNGSWESEN.md` 4.5 |
 
 ### AusgangsDokumentStandController
@@ -2453,8 +2453,8 @@ Teilt sich die Basis-URL mit dem `KassenbuchController`.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `POST` | `/buchungen` | Kassenbuchung erfassen (multipart, optional mit Beleg); bei `GELD_AUSGEGEBEN` optional `projektId` oder `kostenstelleId`, bei anderen Arten oder beidem zugleich 400 |
-| `GET` | `/offene-ausgangsrechnungen` | Offene Ausgangsrechnungen (Auswahl beim Buchen) |
+| `POST` | `/buchungen` | Kassenbuchung erfassen (multipart, optional mit Beleg); bei `GELD_AUSGEGEBEN` optional `projektId` oder `kostenstelleId`, bei anderen Arten oder beidem zugleich 400. Mit `ausgangsrechnungId` optional `restErlassen`: Ein Rest ohne Skonto braucht `true`, sonst 400 und nichts wird gebucht |
+| `GET` | `/offene-ausgangsrechnungen` | Offene Ausgangsrechnungen (Auswahl beim Buchen), je Rechnung mit `offenerBetrag`, `skontoProzent`, `skontoTage`, `skontoFrist`, `skontoBetrag` |
 
 ### KasseShortcutController
 

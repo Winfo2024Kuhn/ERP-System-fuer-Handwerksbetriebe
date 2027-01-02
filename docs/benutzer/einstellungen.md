@@ -177,12 +177,12 @@ Unter **Einstellungen → Nummern & Belege → Skonto** (nur Admin) legst du fes
 | Auswahl | Was gilt |
 | --- | --- |
 | „Kein Skonto“ | Im ganzen Betrieb gibt es kein Skonto. Beim Kunden, auf neuen Angeboten und Rechnungen steht dazu nichts. |
-| „Für alle Kunden gleich“ | Jedes neue Angebot und jede neue Rechnung bekommt dasselbe Skonto. Prozent und Tage trägst du hier ein. Beim Kunden steht der Wert, er lässt sich dort aber nicht ändern. |
+| „Für alle Kunden gleich“ | Jedes neue Angebot bekommt dasselbe Skonto, eine Rechnung ohne Angebot auch. Prozent und Tage trägst du hier ein. Beim Kunden steht der Wert, er lässt sich dort aber nicht ändern. |
 | „Je Kunde einstellbar“ | Beim Kunden legst du eigenes Skonto oder kein Skonto fest (siehe [Skonto beim Kunden](kunden.md#skonto-beim-kunden)). Mit „Skonto für alle, die nichts Eigenes haben“ gibst du einen Wert für alle übrigen vor. |
 
 Erlaubt sind mehr als 0 bis 20 % und 1 bis 365 Tage. Links am Thema steht, was gerade gilt, zum Beispiel „Für alle: 2 % in 10 Tagen“.
 
-Der Wert ist nur die Vorgabe für neue Dokumente ab dem Angebot. Auftragsbestätigung und Rechnung übernehmen, was im Angebot steht. Auf dem einzelnen Dokument lässt er sich [ändern oder abschalten](rechnungen.md#skonto-auf-der-rechnung). Bestehende Dokumente bleiben, wie sie sind, auch wenn du Skonto wieder ausschaltest. Ein Entwurf, der schon Skonto hat, behält es, bis du es dort abschaltest. Was im Angebot [zugesagt](rechnungen.md#was-im-angebot-zugesagt-ist) ist, kommt auch danach noch in die Rechnung. Was bei den Kunden eingetragen ist, bleibt gespeichert und gilt wieder, sobald du auf „Je Kunde einstellbar“ stellst.
+Der Wert ist nur die Vorgabe für neue Angebote und für Rechnungen ohne Angebot. Entsteht ein Dokument aus einem anderen, übernimmt es, was dort steht, auch „kein Skonto“. Auf dem einzelnen Dokument lässt er sich [ändern oder abschalten](rechnungen.md#skonto-auf-der-rechnung). Bestehende Dokumente bleiben, wie sie sind, auch wenn du Skonto wieder ausschaltest. Ein Entwurf, der schon Skonto hat, behält es, bis du es dort abschaltest. Was im Angebot [zugesagt](rechnungen.md#was-im-angebot-zugesagt-ist) ist, kommt auch danach noch in die Rechnung. Was bei den Kunden eingetragen ist, bleibt gespeichert und gilt wieder, sobald du auf „Je Kunde einstellbar“ stellst.
 
 ## Telefon (FRITZ!Box) anbinden
 

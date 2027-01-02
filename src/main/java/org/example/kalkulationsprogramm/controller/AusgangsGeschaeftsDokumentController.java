@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.controller;
 
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -17,6 +18,7 @@ import org.example.kalkulationsprogramm.config.FrontendUserPrincipal;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentAuditService;
 import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
 import org.example.kalkulationsprogramm.service.DokumentFreigabeService;
+import org.example.kalkulationsprogramm.service.GebuchtesDokument;
 import org.example.kalkulationsprogramm.service.FreigabeAbloesungService;
 import org.example.kalkulationsprogramm.service.DatensatzLockService;
 import org.example.kalkulationsprogramm.service.dokumentstand.DokumentStandService;
@@ -38,6 +40,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -74,9 +77,9 @@ public class AusgangsGeschaeftsDokumentController {
      * Karten zu hängen.
      */
     @GetMapping("/freigabe-status")
-    public ResponseEntity<java.util.Map<Long, FreigabeStatusKurzDto>> freigabeStatus(@RequestParam("ids") List<Long> ids) {
+    public ResponseEntity<Map<Long, FreigabeStatusKurzDto>> freigabeStatus(@RequestParam("ids") List<Long> ids) {
         var byDokumentId = dokumentFreigabeService.findJuengsteProQuelle(FreigabeQuellTyp.AUSGANGS_DOKUMENT, ids);
-        java.util.Map<Long, FreigabeStatusKurzDto> result = new java.util.HashMap<>();
+        Map<Long, FreigabeStatusKurzDto> result = new HashMap<>();
         byDokumentId.forEach((dokumentId, freigabe) -> result.put(dokumentId, FreigabeStatusKurzDto.builder()
                 .status(freigabe.getStatus().name())
                 .dokumentArt(freigabe.getDokumentArt())
@@ -173,7 +176,7 @@ public class AusgangsGeschaeftsDokumentController {
     public ResponseEntity<?> create(
             @RequestBody AusgangsGeschaeftsDokumentErstellenDto dto,
             Authentication authentication,
-            jakarta.servlet.http.HttpServletRequest request) {
+            HttpServletRequest request) {
         AusgangsGeschaeftsDokument created;
         try {
             // Ersteller kommt aus der Anmeldung, nie aus dem Request (GoBD-Audit).
@@ -199,7 +202,7 @@ public class AusgangsGeschaeftsDokumentController {
             @PathVariable Long id,
             @RequestBody AusgangsGeschaeftsDokumentUpdateDto dto,
             Authentication authentication,
-            jakarta.servlet.http.HttpServletRequest request) {
+            HttpServletRequest request) {
         FrontendUserPrincipal principal = FrontendUserPrincipal.aus(authentication);
         if (principal == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
@@ -237,11 +240,10 @@ public class AusgangsGeschaeftsDokumentController {
     @PostMapping("/{id}/buchen")
     public ResponseEntity<?> buchen(@PathVariable Long id,
                                     Authentication authentication,
-                                    jakarta.servlet.http.HttpServletRequest request) {
+                                    HttpServletRequest request) {
         try {
-            AusgangsGeschaeftsDokument result = service.buchen(
-                    id, FrontendUserPrincipal.idAus(authentication), hilfe.clientIp(request));
-            return ResponseEntity.ok(service.findById(result.getId()));
+            return ResponseEntity.ok(mitHinweis(service.buchen(
+                    id, FrontendUserPrincipal.idAus(authentication), hilfe.clientIp(request))));
         } catch (ObjectOptimisticLockingFailureException e) {
             // Versionskonflikt: NICHT hier abfangen, sondern an den globalen
             // RestExceptionHandler durchreichen -- der macht daraus sauber 409
@@ -262,10 +264,10 @@ public class AusgangsGeschaeftsDokumentController {
     @PostMapping("/{id}/email-versendet")
     public ResponseEntity<?> emailVersendet(@PathVariable Long id,
                                             Authentication authentication,
-                                            jakarta.servlet.http.HttpServletRequest request) {
+                                            HttpServletRequest request) {
         try {
-            service.buchenNachEmailVersand(id, FrontendUserPrincipal.idAus(authentication), hilfe.clientIp(request));
-            return ResponseEntity.ok(service.findById(id));
+            return ResponseEntity.ok(mitHinweis(service.buchenNachEmailVersand(
+                    id, FrontendUserPrincipal.idAus(authentication), hilfe.clientIp(request))));
         } catch (ObjectOptimisticLockingFailureException e) {
             // Versionskonflikt: NICHT hier abfangen, sondern an den globalen
             // RestExceptionHandler durchreichen -- der macht daraus sauber 409
@@ -277,6 +279,14 @@ public class AusgangsGeschaeftsDokumentController {
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
+    }
+
+    private AusgangsGeschaeftsDokumentResponseDto mitHinweis(GebuchtesDokument gebucht) {
+        AusgangsGeschaeftsDokumentResponseDto antwort = service.findById(gebucht.dokument().getId());
+        if (antwort != null) {
+            antwort.setHinweis(gebucht.hinweis());
+        }
+        return antwort;
     }
 
     /**
@@ -302,7 +312,7 @@ public class AusgangsGeschaeftsDokumentController {
     public ResponseEntity<?> delete(@PathVariable Long id,
                                     @RequestParam String begruendung,
                                     Authentication authentication,
-                                    jakarta.servlet.http.HttpServletRequest request) {
+                                    HttpServletRequest request) {
         try {
             AusgangsGeschaeftsDokumentResponseDto dto = service.findById(id);
             if (dto == null) {
@@ -331,7 +341,7 @@ public class AusgangsGeschaeftsDokumentController {
      * mit Bearbeiter, Zeitstempel und Begründung.
      */
     @GetMapping("/{id}/historie")
-    public ResponseEntity<List<java.util.Map<String, Object>>> historie(@PathVariable Long id) {
+    public ResponseEntity<List<Map<String, Object>>> historie(@PathVariable Long id) {
         return ResponseEntity.ok(auditService.getHistorie(id));
     }
 
@@ -341,7 +351,7 @@ public class AusgangsGeschaeftsDokumentController {
      * eine Lücke im Nummernkreis aufdeckt.
      */
     @GetMapping("/historie/nummer/{dokumentNummer}")
-    public ResponseEntity<List<java.util.Map<String, Object>>> historieByNummer(
+    public ResponseEntity<List<Map<String, Object>>> historieByNummer(
             @PathVariable String dokumentNummer) {
         return ResponseEntity.ok(auditService.getHistorieByNummer(dokumentNummer));
     }

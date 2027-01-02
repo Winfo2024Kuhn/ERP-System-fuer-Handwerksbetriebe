@@ -102,4 +102,10 @@ public class AusgangsGeschaeftsDokumentResponseDto {
      * sind. Frontend nutzt das Feld für die PDF-Vorschau.
      */
     private String pdfUrl;
+
+    /**
+     * Was der Nutzer nach dem Buchen oder Stornieren einer Gutschrift wissen muss, z. B. dass die Rechnung jetzt mit
+     * Nachlass bezahlt ist; sonst {@code null}.
+     */
+    private String hinweis;
 }

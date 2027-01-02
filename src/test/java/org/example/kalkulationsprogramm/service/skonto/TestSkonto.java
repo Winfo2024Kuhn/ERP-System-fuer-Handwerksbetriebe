@@ -13,6 +13,7 @@ import org.example.kalkulationsprogramm.domain.Firmeninformation;
 import org.example.kalkulationsprogramm.domain.SkontoModus;
 import org.example.kalkulationsprogramm.repository.DokumentFreigabeRepository;
 import org.example.kalkulationsprogramm.repository.FirmeninformationRepository;
+import org.example.kalkulationsprogramm.repository.KundeRepository;
 
 /** Echte Skonto-Vorgaben über einer nachgebauten Firmeneinstellung. */
 public final class TestSkonto {
@@ -32,7 +33,7 @@ public final class TestSkonto {
         firma.setSkontoTage(tage);
         FirmeninformationRepository firmen = mock(FirmeninformationRepository.class);
         lenient().when(firmen.findFirmeninformation()).thenReturn(Optional.of(firma));
-        return new SkontoVorgaben(firmen, zusagen());
+        return new SkontoVorgaben(firmen, zusagen(), mock(KundeRepository.class));
     }
 
     /** Ohne online angenommene Dokumente. */

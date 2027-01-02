@@ -139,6 +139,12 @@ describe('KundenzahlungDialog', () => {
         });
     });
 
+    it('speichert ein Zahldatum vor dem Rechnungsdatum aus der Kasse unverändert', async () => {
+        const { onSpeichern } = zeige({ bezahlt: true, bezahltAm: '2026-12-30', gezahltBrutto: 1166.2 });
+        await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+        expect(onSpeichern).toHaveBeenCalledWith({ bezahltAm: '2026-12-30', gezahltBrutto: 1166.2, restErlassen: false });
+    });
+
     it('rät kein Datum, wenn es unbekannt ist', async () => {
         const { onSpeichern } = zeige({ bezahlt: true, bezahltAm: null, gezahltBrutto: null });
         await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));

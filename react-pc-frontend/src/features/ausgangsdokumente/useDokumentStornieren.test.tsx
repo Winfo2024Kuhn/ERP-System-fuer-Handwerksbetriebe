@@ -64,6 +64,17 @@ describe('useDokumentStornieren', () => {
         expect(neueRechnungAnlegen).toHaveBeenCalledWith(RECHNUNG);
     });
 
+    it('warnt, wenn das Storno einer Gutschrift an der bezahlten Rechnung einen Nachlass hinterlässt', async () => {
+        const hinweis = 'Die Rechnung RE-2026-014 ist mit 50,00 € Nachlass bezahlt. Prüf sie in den Offenen Posten.';
+        fetchMock.mockResolvedValue(antwort(200, { id: 901, dokumentNummer: 'ST-2026-002', typ: 'STORNO', hinweis }));
+        const { result } = zeigeHook();
+        let lauf: Promise<void> = Promise.resolve();
+        act(() => { lauf = result.current.stornieren(GUTSCHRIFT); });
+        await bestaetigen();
+        await act(() => lauf);
+        expect(screen.getByRole('alert')).toHaveTextContent(hinweis);
+    });
+
     it('bietet bei einer Gutschrift keine neue Rechnung an', async () => {
         fetchMock.mockResolvedValue(antwort(200, { id: 901, dokumentNummer: 'ST-2026-002', typ: 'STORNO' }));
         const { result } = zeigeHook();

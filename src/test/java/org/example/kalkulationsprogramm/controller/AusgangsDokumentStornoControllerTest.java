@@ -69,7 +69,7 @@ class AusgangsDokumentStornoControllerTest {
     }
 
     private static AusgangsGeschaeftsDokumentService.StornoErgebnis ohneHinweise(AusgangsGeschaeftsDokument storno) {
-        return new AusgangsGeschaeftsDokumentService.StornoErgebnis(storno, List.of());
+        return new AusgangsGeschaeftsDokumentService.StornoErgebnis(storno, List.of(), null);
     }
 
     private AusgangsGeschaeftsDokumentResponseDto buildResponseDto(Long id, String nummer) {
@@ -107,7 +107,7 @@ class AusgangsDokumentStornoControllerTest {
             storno.setId(2L);
             given(service.stornierenMitHinweisen(eq(1L), any(), any(), any()))
                     .willReturn(new AusgangsGeschaeftsDokumentService.StornoErgebnis(storno, List.of(
-                            new StornoHinweisDto(StornoHinweisDto.Art.ENTWURF_PRUEFEN, "Schlussrechnung prüfen"))));
+                            new StornoHinweisDto(StornoHinweisDto.Art.ENTWURF_PRUEFEN, "Schlussrechnung prüfen")), null));
             given(service.findById(2L)).willReturn(buildResponseDto(2L, "ST-2026-001"));
 
             mockMvc.perform(post("/api/ausgangs-dokumente/1/storno"))
@@ -116,6 +116,20 @@ class AusgangsDokumentStornoControllerTest {
                     .andExpect(jsonPath("$.storno").doesNotExist())
                     .andExpect(jsonPath("$.hinweise[0].art").value("ENTWURF_PRUEFEN"))
                     .andExpect(jsonPath("$.hinweise[0].text").value("Schlussrechnung prüfen"));
+        }
+
+        @Test
+        @DisplayName("Storno einer Gutschrift nennt den Nachlass an der bezahlten Rechnung")
+        void hinweisZurBezahltenRechnung() throws Exception {
+            AusgangsGeschaeftsDokument storno = new AusgangsGeschaeftsDokument();
+            storno.setId(2L);
+            given(service.stornierenMitHinweisen(eq(1L), any(), any(), any())).willReturn(
+                    new AusgangsGeschaeftsDokumentService.StornoErgebnis(storno, List.of(), "50,00 € Nachlass"));
+            given(service.findById(2L)).willReturn(buildResponseDto(2L, "ST-2026-001"));
+
+            mockMvc.perform(post("/api/ausgangs-dokumente/1/storno"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.hinweis").value("50,00 € Nachlass"));
         }
 
         @Test

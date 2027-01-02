@@ -148,6 +148,7 @@ import { useDokumentVersand } from './versand/useDokumentVersand';
 import { VersandDialoge } from './versand/VersandDialoge';
 import { formatDatum, heuteIso } from '../../lib/datum';
 import { istSkontoRechnung, type SkontoWerte } from '../../lib/skonto';
+import { zeigeServerHinweis } from '../../lib/serverHinweis';
 import { ladeSkontoZusage } from '../../lib/skontoApi';
 import { istZusageKonflikt } from '../../lib/skontoZusage';
 import { istSteuerfrei, mitSteuer } from '../../lib/umsatzsteuer';
@@ -2131,6 +2132,7 @@ const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorProps>(fun
                 throw new Error(await leseServerSatz(bookRes, 'Bitte versuch es noch einmal.'));
             }
             const updated = await bookRes.json();
+            zeigeServerHinweis(toast, updated);
             setDokument(updated); // State sofort aktualisieren → UI sperrt instant
             // Saved-State synchronisieren, damit Auto-Save nicht mehr feuert.
             // Signatur exakt wie in handleSave bilden: CLOSURE-Marker raus und

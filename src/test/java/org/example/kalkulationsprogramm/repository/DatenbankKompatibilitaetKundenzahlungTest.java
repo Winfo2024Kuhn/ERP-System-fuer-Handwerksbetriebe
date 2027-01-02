@@ -68,7 +68,7 @@ class DatenbankKompatibilitaetKundenzahlungTest {
         em.persist(beleg);
         em.flush();
 
-        zahlungen.bucheBar(rechnung, beleg, null);
+        zahlungen.bucheBar(rechnung, beleg, false, null);
         beleg.setBetragBrutto(new BigDecimal("1166.20"));
         assertThat(zahlungen.zieheBarzahlungNach(beleg, false, null)).isTrue();
         em.flush();

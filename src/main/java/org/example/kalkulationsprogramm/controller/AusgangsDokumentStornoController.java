@@ -38,7 +38,8 @@ public class AusgangsDokumentStornoController {
     /**
      * Dokument stornieren: nur gebuchte Rechnungen (keine Stornorechnungen, keine Entwürfe).
      * Erstellt ein Storno-Gegendokument. Die Antwort enthält die Stornorechnung und
-     * Hinweise zu betroffenen Schlussrechnungen (mitstorniert oder als Entwurf zu prüfen).
+     * Hinweise zu betroffenen Schlussrechnungen (mitstorniert oder als Entwurf zu prüfen). Beim Storno
+     * einer Gutschrift steht in {@code hinweis}, wenn die bezahlte Rechnung dadurch einen Nachlass hat.
      */
     @PostMapping("/{id}/storno")
     public ResponseEntity<?> stornieren(@PathVariable Long id,
@@ -48,8 +49,11 @@ public class AusgangsDokumentStornoController {
         try {
             AusgangsGeschaeftsDokumentService.StornoErgebnis ergebnis = service.stornierenMitHinweisen(
                     id, FrontendUserPrincipal.idAus(authentication), hilfe.clientIp(request), grund);
-            return ResponseEntity.ok(new StornoAntwortDto(
-                    service.findById(ergebnis.storno().getId()), ergebnis.hinweise()));
+            AusgangsGeschaeftsDokumentResponseDto antwort = service.findById(ergebnis.storno().getId());
+            if (antwort != null) {
+                antwort.setHinweis(ergebnis.hinweis());
+            }
+            return ResponseEntity.ok(new StornoAntwortDto(antwort, ergebnis.hinweise()));
         } catch (ObjectOptimisticLockingFailureException e) {
             // Versionskonflikt: an den RestExceptionHandler durchreichen (409 mit Handwerker-Meldung).
             throw e;

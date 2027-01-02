@@ -15,6 +15,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Optional;
 
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentAuditAktion;
 import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.BelegKategorie;
@@ -73,7 +74,7 @@ class RechnungszahlungTest {
         beleg.setBetragBrutto(new BigDecimal("1190.00"));
         when(belege.findByIdZumAendern(13L)).thenReturn(Optional.of(beleg));
         lenient().when(posten.findGeschaeftsdokumentByIdForUpdate(7L)).thenReturn(Optional.of(rechnung));
-        zahlungen.bucheBar(rechnung, beleg, null);
+        zahlungen.bucheBar(rechnung, beleg, false, null);
     }
 
     private void aendere(LocalDate datum, String betrag) {
@@ -101,20 +102,53 @@ class RechnungszahlungTest {
                 .isEqualTo(AusgangsGeschaeftsDokumentAuditAktion.ZAHLUNG_GEAENDERT);
         verify(verlauf).protokolliereAenderung(eq(beleg), any(), contains("Kundenrechnung ID 7: Zahlung angepasst"),
                 any());
-
-        // Ein Rest, den kein Skonto deckt, ist wie beim Buchen aus der Kasse Nachlass
-        aendere(null, "1000.00");
-        assertThat(rechnung.getAbzugArt()).isEqualTo(KundenabzugArt.NACHLASS);
-        assertThat(rechnung.getAbzugBrutto()).isEqualByComparingTo("190.00");
     }
 
     @Test
-    void anderesDatumZiehtMitUndNimmtDasSkontoNachDerFrist() {
+    void neuerRestOhneSkontoWirdAbgelehntUndNichtsAendertSich() {
+        wirdAbgelehnt(() -> aendere(null, "1160.00"), "30,00 €");
         aendere(null, "1166.20");
-        aendere(TAG.plusDays(5), null);
+        // Nach der Frist wäre derselbe Rest kein Skonto mehr
+        wirdAbgelehnt(() -> aendere(TAG.plusDays(5), null), "23,80 €");
 
+        assertThat(rechnung.getAbzugArt()).isEqualTo(KundenabzugArt.SKONTO);
+        assertThat(rechnung.getBezahltAm()).isEqualTo(TAG);
+        assertThat(rechnung.getGezahltBrutto()).isEqualByComparingTo("1166.20");
+    }
+
+    @Test
+    void bestaetigterNachlassBleibtBestaetigtSolangeErNichtWaechst() {
+        zahlungen.setze(7L, new KundenzahlungRequest(false, null, null, false), null, null);
+        beleg.setBetragBrutto(new BigDecimal("1000.00"));
+        zahlungen.bucheBar(rechnung, beleg, true, null);
+
+        aendere(TAG.plusDays(5), null);
+        aendere(null, "1100.00");
         assertThat(rechnung.getBezahltAm()).isEqualTo(TAG.plusDays(5));
         assertThat(rechnung.getAbzugArt()).isEqualTo(KundenabzugArt.NACHLASS);
+        assertThat(rechnung.getAbzugBrutto()).isEqualByComparingTo("90.00");
+
+        wirdAbgelehnt(() -> aendere(null, "1099.99"), "90,01 €");
+        assertThat(rechnung.getGezahltBrutto()).isEqualByComparingTo("1100.00");
+    }
+
+    /** Beim Verwerfen ist die Zahlung samt bestätigtem Nachlass weg, der Rest wäre also neu. */
+    @Test
+    void zurueckholenMitRestOhneSkontoWirdAbgelehnt() {
+        bearbeitung.verwerfen(13L, "Doppelt", null);
+        beleg.setBetragBrutto(new BigDecimal("1160.00"));
+
+        wirdAbgelehnt(() -> status(BelegStatus.VALIDIERT), "30,00 €");
+
+        assertThat(rechnung.isBezahlt()).isFalse();
+    }
+
+    private static void wirdAbgelehnt(ThrowingCallable aufruf, String fehlt) {
+        assertThatThrownBy(aufruf).isInstanceOfSatisfying(ResponseStatusException.class, e -> {
+            assertThat(e.getStatusCode().value()).isEqualTo(400);
+            assertThat(e.getReason()).isEqualTo("An der Rechnung RE-1 würden dann " + fehlt + " fehlen. Verwirf die "
+                    + "Buchung und trag sie unter „Geld eingenommen“ neu ein.");
+        });
     }
 
     @Test

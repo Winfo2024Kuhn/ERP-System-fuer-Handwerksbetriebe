@@ -219,13 +219,6 @@ public class AusgangsGeschaeftsDokument {
     @Column(name = "skonto_tage")
     private Integer skontoTage;
 
-    /**
-     * Über das Skonto ist entschieden, auch wenn es aus ist. {@code false} nur bei Dokumenten aus der Zeit vor V495;
-     * ihre Folgedokumente richten sich nach Einstellung und Kunde. Nur intern.
-     */
-    @Column(name = "skonto_festgelegt", nullable = false)
-    private boolean skontoFestgelegt;
-
     /** Jemand hat bestätigt, dass dieses Dokument schlechter sein darf als zugesagt; gilt bis zu den Werten darunter. */
     @Column(name = "skonto_abweichung_bestaetigt", nullable = false)
     private boolean skontoAbweichungBestaetigt;
@@ -357,12 +350,6 @@ public class AusgangsGeschaeftsDokument {
     public void uebernimmSkonto(Skonto skonto) {
         this.skontoProzent = skonto.prozent();
         this.skontoTage = skonto.tage();
-    }
-
-    /** Wie {@link #uebernimmSkonto} und merkt, dass darüber entschieden ist. */
-    public void legeSkontoFest(Skonto skonto) {
-        uebernimmSkonto(skonto);
-        this.skontoFestgelegt = true;
     }
 
     /** Hält fest, dass dieses Skonto trotz besserer Zusage gewollt ist. */

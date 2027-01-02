@@ -1,11 +1,14 @@
 import { rundeAufCent } from '../../../lib/dezimalZahl';
 import { betragMitSkonto } from '../../../lib/skonto';
 import type { OffenerPosten } from '../../../types';
-import { betragEntwurf } from '../bezahlt/gezahltBetrag';
+import { betragEntwurf, pruefeGezahlt } from '../bezahlt/gezahltBetrag';
 import { offenerBetragVon } from './ausgangsrechnung';
 
 /** Der Server lässt beim Skonto einen Cent Rundung durchgehen. */
 const CENT = 0.01;
+
+/** Was zum Rechnen gebraucht wird: aus den Offenen Posten oder aus der Rechnungsliste der Kasse. */
+export type Forderung = Pick<OffenerPosten, 'offenerBetrag' | 'rechnungsbetrag' | 'gutgeschrieben' | 'skontoProzent' | 'skontoFrist' | 'betragMitSkonto'>;
 
 export interface Zahlungserwartung {
     /** Was an diesem Tag auf dem Konto sein muss; `null`, wenn der Rechnungsbetrag fehlt. */
@@ -18,7 +21,7 @@ export interface Zahlungserwartung {
 }
 
 /** Rechnet aus, wie viel der Kunde zahlen muss, wenn das Geld an diesem Tag gekommen ist. */
-export function erwarteZahlung(rechnung: OffenerPosten, bezahltAm: string): Zahlungserwartung {
+export function erwarteZahlung(rechnung: Forderung, bezahltAm: string): Zahlungserwartung {
     const offen = offenerBetragVon(rechnung) ?? null;
     const { skontoProzent: prozent, skontoFrist: frist } = rechnung;
     if (offen === null || prozent == null || !frist) return { betrag: offen, offen, skonto: null, skontoGilt: false };
@@ -46,11 +49,14 @@ export function beurteileZahlung({ offen, skonto, skontoGilt }: Zahlungserwartun
     };
 }
 
-/** Fehler am Datumsfeld oder `null`; dieselben Grenzen wie im Backend. */
-export function pruefeZahltag(bezahltAm: string, rechnungsdatum: string | undefined, heute: string): string | null {
+/**
+ * Fehler am Datumsfeld oder `null`; dieselben Grenzen wie im Backend. `gespeichert`: Die Kasse erlaubt auch Tage
+ * vor dem Rechnungsdatum. So ein Datum darf beim Bearbeiten stehen bleiben.
+ */
+export function pruefeZahltag(bezahltAm: string, rechnungsdatum: string | undefined, heute: string, gespeichert?: string): string | null {
     if (!bezahltAm) return 'Trag ein, wann das Geld gekommen ist.';
     if (bezahltAm > heute) return 'Das Datum liegt in der Zukunft.';
-    if (rechnungsdatum && bezahltAm < rechnungsdatum.slice(0, 10)) return 'Das Datum liegt vor dem Rechnungsdatum.';
+    if (rechnungsdatum && bezahltAm !== gespeichert && bezahltAm < rechnungsdatum.slice(0, 10)) return 'Das Datum liegt vor dem Rechnungsdatum.';
     return null;
 }
 
@@ -59,6 +65,27 @@ export interface ZahlungEntwurf {
     /** Getippter Betrag; `null`: Es gilt der berechnete Betrag und das Feld ist zu. */
     eigenerBetrag: string | null;
     restErlassen: boolean;
+}
+
+export interface Zahlungsstand extends ReturnType<typeof beurteileZahlung> {
+    erwartung: Zahlungserwartung;
+    /** Das Betragsfeld ist offen: anderer Betrag oder kein bekannter Rechnungsbetrag. */
+    feldOffen: boolean;
+    /** Betrag, der gespeichert würde; `null`, solange die Eingabe nicht passt. */
+    gezahlt: number | null;
+    betragFehler: string | null;
+    /** Es fehlt Geld, und der Rest ist noch nicht erlassen. */
+    restOffen: boolean;
+}
+
+/** Alles, was der Dialog zu Datum und Betrag wissen muss. */
+export function werteZahlung(forderung: Forderung, { bezahltAm, eigenerBetrag, restErlassen }: ZahlungEntwurf): Zahlungsstand {
+    const erwartung = erwarteZahlung(forderung, bezahltAm);
+    const feldOffen = eigenerBetrag !== null || erwartung.betrag === null;
+    const geprueft = feldOffen ? pruefeGezahlt(eigenerBetrag ?? '') : { wert: erwartung.betrag ?? 0 };
+    const gezahlt = 'wert' in geprueft ? geprueft.wert : null;
+    const urteil = gezahlt === null ? { fehlt: 0, mehrAlsOffen: false, mehrAlsMitSkonto: 0 } : beurteileZahlung(erwartung, gezahlt);
+    return { erwartung, feldOffen, gezahlt, betragFehler: 'fehler' in geprueft ? geprueft.fehler : null, restOffen: urteil.fehlt > 0 && !restErlassen, ...urteil };
 }
 
 /** Womit der Dialog beginnt: beim Haken mit heute, beim Bearbeiten mit der gespeicherten Zahlung. */

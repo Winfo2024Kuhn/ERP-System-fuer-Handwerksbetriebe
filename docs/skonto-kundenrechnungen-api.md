@@ -76,17 +76,17 @@ Zusätzlich in `ProjektDokumentResponseDto` (`GET /api/projekte/offene-posten` u
 { "bezahlt": true, "bezahltAm": "2027-01-11", "gezahltBrutto": 1166.20, "restErlassen": false }
 ```
 
-- `bezahlt: true` verlangt `bezahltAm` (nicht in der Zukunft, nicht vor dem Rechnungsdatum) und `gezahltBrutto` (> 0, höchstens 2 Nachkommastellen). Auf einer schon bezahlten Rechnung ändert der Aufruf die Zahlung.
+- `bezahlt: true` verlangt `bezahltAm` (nicht in der Zukunft, nicht vor dem Rechnungsdatum; ein schon gespeichertes früheres Datum einer Barzahlung darf unverändert bleiben) und `gezahltBrutto` (> 0, höchstens 2 Nachkommastellen). Auf einer schon bezahlten Rechnung ändert der Aufruf die Zahlung.
 - Ergibt sich `NACHLASS` ohne `restErlassen: true` → 400 „Es fehlen noch 23,80 €. Lass die Rechnung offen oder bestätige, dass du den Rest nicht mehr verlangst.“
 - Mehr als der offene Betrag ist erlaubt (z. B. Mahngebühr), dann kein Abzug.
 - Mahnungen werden immer abgelehnt, auch mit `bezahlt: false`: 400 „Eine Mahnung lässt sich nicht als bezahlt markieren. Markier die Rechnung als bezahlt.“
 - `bezahlt: false` leert alle Zahlungsfelder. Auf einer offenen Rechnung ändert es nichts (200). Stornierte Rechnungen bleiben erledigt (400 „Diese Rechnung wurde storniert und bleibt deshalb erledigt.“), ganz gutgeschriebene ohne Zahlung ebenso (400 „Diese Rechnung ist ganz gutgeschrieben und bleibt deshalb erledigt.“).
 - Antwort: 200 mit dem aktualisierten `ProjektDokumentResponseDto`. 400/404 mit `{message}`.
 - Jede Zahlung, Änderung und Rücknahme wird mit Bearbeiter protokolliert: bei im Programm geschriebenen Rechnungen im Protokoll des Dokuments (`ZAHLUNG_ERFASST`, `ZAHLUNG_GEAENDERT`, `ZAHLUNG_ZURUECK`), sonst in `kundenzahlung_protokoll`. Dieselbe Zahlung noch einmal gespeichert ergibt keinen zweiten Eintrag.
-- Gutschrift nach der Zahlung (oder deren Storno): Die Rechnung bleibt bezahlt, der Abzug wird mit dem neuen offenen Betrag neu gerechnet und protokolliert. Storno der Rechnung nach der Zahlung: Die Zahlung bleibt stehen, zählt aber in keiner Auswertung mehr.
+- Gutschrift nach der Zahlung (oder deren Storno): Die Rechnung bleibt bezahlt, der Abzug wird mit dem neuen offenen Betrag neu gerechnet und protokolliert; wächst der Nachlass, sagt das `hinweis` (siehe „Alte Dokumente und Gutschriften“). Storno der Rechnung nach der Zahlung: Die Zahlung bleibt stehen, zählt aber in keiner Auswertung mehr.
 - Erledigt durch Storno oder volle Gutschrift ist keine Zahlung: kein `bezahltAm`, kein Abzug.
-- Barzahlung über die Kasse setzt `bezahltAm` (Belegdatum) und `gezahltBrutto` (Kassenbetrag) mit denselben Regeln; ein nicht durch Skonto gedeckter Rest wird dort als `NACHLASS` festgehalten, ohne Rückfrage. Das Belegdatum darf vor dem Rechnungsdatum liegen. Das Storno der Barzahlung öffnet die Rechnung wieder. Abgeglichen wird über den Kassenbeleg, den sich die Zahlung merkt (`kassenbelegId`, nur intern): In den Offenen Posten nur das Datum zu ändern behält ihn; ein anderer Betrag oder zurücknehmen und neu erfassen löst ihn. Barzahlungen von vor V495 kennen keinen Beleg und gehen beim Storno immer zurück.
-- Solange der Kassenbeleg nicht festgeschrieben ist, folgt ihm die Zahlung: Ein neuer Tag oder Betrag zieht Zahlung, Abzug und Protokoll mit, bei nur neuem Betrag bleibt ein in den Offenen Posten geändertes Zahldatum. Ohne Datum oder Betrag über 0 € lehnt der Server mit 400 ab. Verwerfen öffnet die Rechnung wieder, ein zurückgeholter Beleg bezahlt sie wieder, wenn sie noch offen ist. Steht dort eine andere Zahlung, bleibt sie unverändert.
+- Barzahlung über die Kasse setzt `bezahltAm` (Belegdatum) und `gezahltBrutto` (Kassenbetrag) mit denselben Regeln (siehe „Barzahlung in der Kasse“). Das Belegdatum darf vor dem Rechnungsdatum liegen. Das Storno der Barzahlung öffnet die Rechnung wieder. Abgeglichen wird über den Kassenbeleg, den sich die Zahlung merkt (`kassenbelegId`, nur intern): In den Offenen Posten nur das Datum zu ändern behält ihn; ein anderer Betrag oder zurücknehmen und neu erfassen löst ihn. Barzahlungen von vor V495 kennen keinen Beleg und gehen beim Storno immer zurück.
+- Solange der Kassenbeleg nicht festgeschrieben ist, folgt ihm die Zahlung: Ein neuer Tag oder Betrag zieht Zahlung, Abzug und Protokoll mit, bei nur neuem Betrag bleibt ein in den Offenen Posten geändertes Zahldatum. Ohne Datum oder Betrag über 0 € und bei einem neuen oder größeren Rest ohne Skonto lehnt der Server mit 400 ab. Verwerfen öffnet die Rechnung wieder, ein zurückgeholter Beleg bezahlt sie wieder, wenn sie noch offen ist. Steht dort eine andere Zahlung, bleibt sie unverändert.
 - `POST /api/buchhaltung/kassenbuch/belege/{id}/storno` liefert neben der Gegenbuchung `hinweis` (String oder `null`): „Die Rechnung RE-… bleibt bezahlt, weil dort eine andere Zahlung steht. Prüf sie in den Offenen Posten.“ Derselbe Satz steht im Verlauf des Belegs, auch beim Verwerfen; dessen Antwort enthält ihn nicht. Alle anderen Antworten lassen `hinweis` leer.
 
 ## Auswertungen
@@ -98,10 +98,10 @@ Zusätzlich in `ProjektDokumentResponseDto` (`GET /api/projekte/offene-posten` u
 
 ## Übernahme vom Vorgänger
 
-- Ein neues Folgedokument übernimmt das Skonto seines Vorgängers (Angebot → Auftragsbestätigung → Rechnung, Teil-, Abschlags-, Schlussrechnung), auch wenn es dort bewusst abgeschaltet ist. Was dem Kunden zugesagt ist, hat Vorrang vor Einstellungen und Kunde. Die Vorgabe zählt nur ohne Vorgänger oder wenn der Vorgänger aus der Zeit vor dieser Funktion stammt (`skontoFestgelegt = false`, nur intern gespeichert). So ein Dokument unverändert zu speichern (`skontoAktiv: false`) legt nichts fest.
-- Ebenso übernimmt der Ersatz nach einem Storno das Skonto der stornierten Rechnung.
+- Ein neues Folgedokument übernimmt das Skonto seines Vorgängers (Angebot → Auftragsbestätigung → Rechnung, Teil-, Abschlags-, Schlussrechnung), auch wenn es dort bewusst abgeschaltet ist. Was dem Kunden zugesagt ist, hat Vorrang vor Einstellungen und Kunde. Die Vorgabe zählt nur ohne Vorgänger; ein Vorgänger von vor dieser Funktion hat keines. Ist der Vorgänger storniert und weiter vorne mehr zugesagt, gilt die Zusage.
+- Ebenso übernimmt der Ersatz nach einem Storno genau das Skonto der stornierten Rechnung, auch „keines“.
 - Das gilt auch bei Modus `AUS`.
-- Digitale Annahme: Der Link friert das Skonto des Angebots ein, die Auftragsbestätigung bekommt genau dieses, auch „keines“. Bei Links von vor dieser Funktion übernimmt sie das Skonto des Angebots. `GET /api/internal/freigabe/{uuid}` liefert den Satz in `skontoHinweis` (sonst `null`).
+- Digitale Annahme: Der Link friert das Skonto des Angebots ein, die Auftragsbestätigung bekommt genau dieses, auch „keines“. Links von vor dieser Funktion nennen keines, also bekommt auch die Auftragsbestätigung keines. `GET /api/internal/freigabe/{uuid}` liefert den Satz in `skontoHinweis` (sonst `null`).
 - Angebote haben keine Frist mit Datum: Die Tage zählen ab dem Rechnungsdatum.
 
 ## Platzhalter in Textbausteinen
@@ -121,6 +121,7 @@ Gruppe „Zahlung“ im Platzhalter-Katalog. Werte ohne Skonto: immer leer.
 - **Kein doppelter Satz:** Der automatische Skontosatz unter der Summe wird auf allen Dokumentarten mit Skonto gedruckt, aber weggelassen, sobald ein Skonto-Platzhalter im Dokumenttext oder in der Briefvorlage steht. Weil der Editor Platzhalter vor dem Senden auflöst, schickt er in `kopfdaten` das Feld `skontoImText` (Boolean, fehlt = `false`) mit; Platzhalter, die erst der Server auflöst, erkennt er selbst; in der Briefvorlage zählt nur Seite 1, weil Folgeseiten fehlen können.
 - Groß/klein und Leerzeichen in den Klammern sind egal (`{{ skonto }}`), überall gleich (`util/Platzhalter`).
 - Gespeichert wird immer der Platzhalter, nie der eingesetzte Wert.
+- Beträge zählen vom Zahlbetrag, der auf der Rechnung steht, bei der Schlussrechnung also vom Rest.
 - Gleiche Werte überall: Editor-Vorschau, PDF, E-Mail-Text (`POST /api/email/template`, aus dem gespeicherten Dokument zu `dokumentId` und `dokumentnummer`), automatisch verschickte Auftragsbestätigung und digitale Freigabe. In Mahnungen sind alle sechs leer.
 
 ## Der automatische Satz ist der Normalfall
@@ -132,7 +133,19 @@ Gruppe „Zahlung“ im Platzhalter-Katalog. Werte ohne Skonto: immer leer.
 
 ## Zugesagtes Skonto einhalten
 
-- Dokument-DTO, nur Antwort: `skontoZusage` = `{dokumentNummer, dokumentArt, prozent, tage}` oder `null`. Quelle ist das nächste nicht stornierte Dokument der Vorgängerkette, dessen Skonto festgelegt wurde, egal ob es gedruckt, übergeben oder verschickt ist (auch ein Entwurf); hat es kein Skonto, ist der Wert `null`. Hat der Kunde dieses Dokument online angenommen, zählt das Skonto, das er dabei gesehen hat, nicht das später geänderte. Das Feld steht nur bei `GET /api/ausgangs-dokumente/{id}` und in Antworten auf Anlegen und Ändern, in Listen ist es `null`.
+- Dokument-DTO, nur Antwort: `skontoZusage` = `{dokumentNummer, dokumentArt, prozent, tage}` oder `null`. Quelle ist das nächste nicht stornierte Dokument der Vorgängerkette (ohne Gutschrift und Storno), egal ob es gedruckt, übergeben oder verschickt ist (auch ein Entwurf); hat es kein Skonto, ist der Wert `null`. Hat der Kunde dieses Dokument online angenommen, zählt das Skonto, das er dabei gesehen hat, nicht das später geänderte. Das Feld steht nur bei `GET /api/ausgangs-dokumente/{id}` und in Antworten auf Anlegen und Ändern, in Listen ist es `null`.
 - Schlechter als zugesagt heißt: Skonto aus, weniger Prozent oder weniger Tage. Besser geht ohne Rückfrage.
 - Schlechter stellen verlangt eine Bestätigung. Der Editor fragt nach. Der Server lehnt beim Speichern ohne `skontoAbweichungBestaetigt: true` mit 409 ab: „Im Angebot AN-2027-001 sind dem Kunden 2 % Skonto bei Zahlung in 10 Tagen zugesagt.“ Die Bestätigung bleibt am Dokument gespeichert und gilt für die bestätigten Werte; eine weitere Verschlechterung fragt neu. Folgedokumente übernehmen sie mit dem Skonto. Jede neue Bestätigung steht im Protokoll des Dokuments (Aktion `GEAENDERT`) mit altem und neuem Wert und der Nummer des Dokuments mit der Zusage. Automatisch erstellte Dokumente übernehmen die Zusage und scheitern nie daran. 409 hat bei `PUT` auch andere Gründe (fehlende Bearbeitungssperre als reiner Text, `wiederherstellungsZaehler`); der Editor erkennt diesen Fall daran, dass seine Eingabe schlechter ist als `skontoZusage`.
 - Solange das Dokument schlechter ist als zugesagt, zeigt der Editor das dauerhaft an, auch nach der Bestätigung.
+
+## Barzahlung in der Kasse
+
+- `GET /api/buchhaltung/kassenbuch/offene-ausgangsrechnungen` liefert je Rechnung zusätzlich `offenerBetrag` (nach Gutschriften), `skontoProzent`, `skontoTage`, `skontoFrist` und `skontoBetrag`, gleich benannt und gerechnet wie in den Offenen Posten. `skontoBetrag` ist der Abzug in Euro, unabhängig von der Frist. Ohne Skonto sind die Skontofelder `null`.
+- Beim Buchen (`POST /api/buchhaltung/kassenbuch/buchungen`) gilt der eingetragene `betragBrutto`. Neues Feld `restErlassen` (Boolean, fehlt = `false`). Es gelten dieselben Regeln wie bei `PUT .../bezahlt`: Skonto nur in der Frist, jeder andere Rest nur mit `restErlassen: true`, sonst 400 mit Betrag. Nichts wird dann gebucht.
+- Ein Betrag über dem offenen Betrag wird wie in den Offenen Posten behandelt.
+- Einen offenen Kassenbeleg so zu ändern oder zurückzuholen, dass ein neuer oder größerer Rest ohne Skonto entsteht, lehnt der Server mit 400 ab: „An der Rechnung RE-… würden dann 30,00 € fehlen. Verwirf die Buchung und trag sie unter „Geld eingenommen“ neu ein.“ Ein schon bestätigter Nachlass bleibt bestätigt, solange er nicht wächst. Verwerfen nimmt die Zahlung samt Bestätigung zurück: Ein zurückgeholter Beleg mit Rest ohne Skonto wird deshalb immer abgelehnt.
+
+## Alte Dokumente und Gutschriften
+
+- Ein Folgedokument übernimmt immer genau das Skonto seines Vorgängers, auch „keines“ und auch bei Vorgängern von vor V495. Die Vorgabe aus Einstellung oder Kunde zählt nur für Dokumente ganz ohne Vorgänger. Der Kunde bekommt so nie ein Skonto, das nicht in seinem Angebot stand, außer jemand schaltet es bewusst ein.
+- Entsteht oder wächst an einer bezahlten Rechnung durch eine Gutschrift oder deren Storno ein Nachlass, steht das in der Antwort von `POST /api/ausgangs-dokumente/{id}/buchen`, `/email-versendet` und `/storno` im Feld `hinweis` (String oder `null`): „Die Rechnung RE-… ist mit 50,00 € Nachlass bezahlt. Prüf sie in den Offenen Posten.“

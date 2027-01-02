@@ -61,6 +61,9 @@ it('prüft den Tag des Geldeingangs wie der Server', () => {
     expect(pruefeZahltag('2027-01-01', '2027-01-02', '2027-01-20')).toBe('Das Datum liegt vor dem Rechnungsdatum.');
     expect(pruefeZahltag('2027-01-02', '2027-01-02', '2027-01-20')).toBeNull();
     expect(pruefeZahltag('2026-01-02', undefined, '2027-01-20')).toBeNull();
+    // Aus der Kasse gespeichert: unverändert darf es bleiben, ein anderes frühes Datum nicht.
+    expect(pruefeZahltag('2026-12-30', '2027-01-02', '2027-01-20', '2026-12-30')).toBeNull();
+    expect(pruefeZahltag('2026-12-31', '2027-01-02', '2027-01-20', '2026-12-30')).toBe('Das Datum liegt vor dem Rechnungsdatum.');
 });
 
 describe('startEntwurf', () => {

@@ -5,6 +5,8 @@ import org.example.kalkulationsprogramm.dto.KassenbuchungDto;
 import org.example.kalkulationsprogramm.repository.*;
 import org.example.kalkulationsprogramm.service.beleg.BarausgabeKosten;
 import org.example.kalkulationsprogramm.service.kundenzahlung.KundenzahlungService;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -206,10 +208,61 @@ class KassenbuchungServiceTest {
         Beleg b = service.buche(req, null, ersteller);
         assertThat(b.getAusgangsrechnungId()).isEqualTo(7L);
         // Belegdatum und Kassenbetrag werden zur Zahlung, das Projekt zeigt sofort "Bezahlt".
-        verify(kundenzahlungen).bucheBar(rechnung, b, ersteller);
+        var reihenfolge = inOrder(kundenzahlungen, pdf);
+        reihenfolge.verify(kundenzahlungen).pruefeBarzahlung(rechnung, req.getBelegDatum(), req.getBetragBrutto(), false);
+        reihenfolge.verify(pdf).erzeugeQuittung(any());
+        reihenfolge.verify(kundenzahlungen).bucheBar(rechnung, b, false, ersteller);
         var daten = ArgumentCaptor.forClass(BelegPdfService.QuittungDaten.class);
         verify(pdf).erzeugeQuittung(daten.capture());
         assertThat(daten.getValue().rechnungsNummer()).isEqualTo("R-MUSTER-7");
+    }
+
+    @Test void bestaetigterRestGehtAnDieZahlungWeiter() throws Exception {
+        var req = request("GELD_EINGENOMMEN"); req.setAusgangsrechnungId(7L); req.setRestErlassen(true);
+        var rechnung = new ProjektGeschaeftsdokument(); rechnung.setGeschaeftsdokumentart("Rechnung");
+        when(dokumente.findGeschaeftsdokumentByIdForUpdate(7L)).thenReturn(Optional.of(rechnung));
+        when(konten.findByNummer("8400")).thenReturn(Optional.of(konto("8400")));
+        when(pdf.erzeugeQuittung(any())).thenReturn(pdfDatei());
+        speichern();
+        Beleg b = service.buche(req, null, ersteller);
+        verify(kundenzahlungen).bucheBar(rechnung, b, true, ersteller);
+    }
+
+    @Test void unbestaetigterRestBuchtNichts() {
+        var req = request("GELD_EINGENOMMEN"); req.setAusgangsrechnungId(7L);
+        var rechnung = new ProjektGeschaeftsdokument(); rechnung.setGeschaeftsdokumentart("Rechnung");
+        when(dokumente.findGeschaeftsdokumentByIdForUpdate(7L)).thenReturn(Optional.of(rechnung));
+        when(konten.findByNummer("8400")).thenReturn(Optional.of(konto("8400")));
+        doThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "Es fehlen noch 30,00 €."))
+                .when(kundenzahlungen).pruefeBarzahlung(rechnung, req.getBelegDatum(), req.getBetragBrutto(), false);
+        assertThatThrownBy(() -> service.buche(req, null, ersteller)).hasMessageContaining("Es fehlen noch 30,00 €.");
+        verifyNoInteractions(belege, pdf, audit);
+    }
+
+    @Test void rechnungsauswahlNenntOffenenBetragUndSkonto() {
+        var mit = new ProjektGeschaeftsdokument();
+        mit.setId(7L); mit.setGeschaeftsdokumentart("Rechnung"); mit.setRechnungsdatum(LocalDate.of(2026, 9, 14));
+        mit.setBruttoBetrag(new BigDecimal("1190.00")); mit.setGutgeschrieben(new BigDecimal("190.00"));
+        mit.setSkontoProzent(new BigDecimal("2.00")); mit.setSkontoTage(10);
+        var ohne = new ProjektGeschaeftsdokument();
+        ohne.setId(8L); ohne.setGeschaeftsdokumentart("Rechnung"); ohne.setBruttoBetrag(BigDecimal.TEN);
+        when(dokumente.findOffeneGeschaeftsdokumente()).thenReturn(List.of(mit, ohne));
+
+        var auswahl = service.offeneAusgangsrechnungen();
+
+        assertThat(auswahl.getFirst().getBruttoBetrag()).isEqualByComparingTo("1190.00");
+        assertThat(auswahl.getFirst().getOffenerBetrag()).isEqualByComparingTo("1000.00");
+        assertThat(auswahl.getFirst().getSkontoProzent()).isEqualByComparingTo("2");
+        assertThat(auswahl.getFirst().getSkontoTage()).isEqualTo(10);
+        assertThat(auswahl.getFirst().getSkontoFrist()).isEqualTo(LocalDate.of(2026, 9, 24));
+        assertThat(auswahl.getFirst().getSkontoBetrag()).isEqualByComparingTo("20.00");
+        assertThat(auswahl.getLast()).satisfies(r -> {
+            assertThat(r.getOffenerBetrag()).isEqualByComparingTo("10");
+            assertThat(r.getSkontoProzent()).isNull();
+            assertThat(r.getSkontoTage()).isNull();
+            assertThat(r.getSkontoFrist()).isNull();
+            assertThat(r.getSkontoBetrag()).isNull();
+        });
     }
 
     @Test void bezahlteRechnungWirdAbgewiesenBevorDateiEntsteht() {

@@ -16,7 +16,6 @@
 --   dokument_freigabe             dieselben Spalten: das Skonto, das der Kunde online gesehen und angenommen hat
 --     skonto_festgelegt           beim Versand eingefroren, auch wenn keines drinsteht; FALSE = Freigabe von vorher
 --   ausgangs_geschaeftsdokument
---     skonto_festgelegt           es ist entschieden, auch wenn keines drinsteht; Folgedokumente uebernehmen es dann
 --     skonto_abweichung_bestaetigt, skonto_bestaetigt_prozent, skonto_bestaetigt_tage
 --                                 jemand hat bestaetigt, dass das Dokument schlechter ist als dem Kunden zugesagt,
 --                                 und zwar bis zu diesen Werten (beide NULL = ganz ohne Skonto)
@@ -31,9 +30,9 @@
 --                                 das Loeschen der Rechnung
 --
 -- BESTAND
--- Skonto ist aus, bis ein Admin es einschaltet. Alte Dokumente bekommen keines und gelten als nicht
--- festgelegt: Was aus ihnen entsteht, richtet sich nach Einstellung und Kunde. Bei schon bezahlten bleiben Datum und
--- Betrag NULL ("Datum unbekannt"): Wann das Geld kam, steht nirgends und wird nicht geraten.
+-- Skonto ist aus, bis ein Admin es einschaltet. Alte Dokumente bekommen keines, und was aus ihnen entsteht,
+-- uebernimmt das: Der Kunde bekommt nie ein Skonto, das nicht in seinem Angebot stand. Bei schon bezahlten bleiben
+-- Datum und Betrag NULL ("Datum unbekannt"): Wann das Geld kam, steht nirgends und wird nicht geraten.
 
 ALTER TABLE firmeninformation ADD COLUMN IF NOT EXISTS skonto_modus VARCHAR(20) NOT NULL DEFAULT 'AUS';
 ALTER TABLE firmeninformation ADD COLUMN IF NOT EXISTS skonto_prozent NUMERIC(5, 2);
@@ -46,7 +45,6 @@ ALTER TABLE kunde ADD COLUMN IF NOT EXISTS skonto_tage INTEGER;
 ALTER TABLE ausgangs_geschaeftsdokument ADD COLUMN IF NOT EXISTS skonto_prozent NUMERIC(5, 2);
 ALTER TABLE ausgangs_geschaeftsdokument ADD COLUMN IF NOT EXISTS skonto_tage INTEGER;
 
-ALTER TABLE ausgangs_geschaeftsdokument ADD COLUMN IF NOT EXISTS skonto_festgelegt BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE ausgangs_geschaeftsdokument
     ADD COLUMN IF NOT EXISTS skonto_abweichung_bestaetigt BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE ausgangs_geschaeftsdokument ADD COLUMN IF NOT EXISTS skonto_bestaetigt_prozent NUMERIC(5, 2);

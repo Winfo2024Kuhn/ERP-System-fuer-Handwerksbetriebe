@@ -55,13 +55,12 @@ class DokumentFreigabeSkontoTest {
     void auftragsbestaetigungTraegtDasSkontoVomVersandAuchNachGeaendertemAngebot() {
         AusgangsGeschaeftsDokument angebot = angebot(ZWEI_PROZENT);
         DokumentFreigabe freigabe = verschicke(angebot);
-        angebot.legeSkontoFest(Skonto.KEINES);
+        angebot.uebernimmSkonto(Skonto.KEINES);
 
         AusgangsGeschaeftsDokument ab = nimmAn(freigabe, Skonto.KEINES);
 
         assertThat(freigabe.skonto()).isEqualTo(ZWEI_PROZENT);
         assertThat(ab.skonto()).isEqualTo(ZWEI_PROZENT);
-        assertThat(ab.isSkontoFestgelegt()).isTrue();
     }
 
     /** Ohne Skonto angenommen heißt ohne, auch wenn am Angebot inzwischen eines steht. */
@@ -69,22 +68,21 @@ class DokumentFreigabeSkontoTest {
     void ohneSkontoAngenommenBekommtDieAuftragsbestaetigungKeines() {
         AusgangsGeschaeftsDokument angebot = angebot(Skonto.KEINES);
         DokumentFreigabe freigabe = verschicke(angebot);
-        angebot.legeSkontoFest(ZWEI_PROZENT);
+        angebot.uebernimmSkonto(ZWEI_PROZENT);
 
         AusgangsGeschaeftsDokument ab = nimmAn(freigabe, ZWEI_PROZENT);
 
         assertThat(ab.skonto()).isEqualTo(Skonto.KEINES);
-        assertThat(ab.isSkontoFestgelegt()).isTrue();
     }
 
-    /** Bei Freigaben von vor V495 ist unbekannt, was der Kunde gesehen hat: Es bleibt bei der Übernahme vom Angebot. */
+    /** Links von vor V495 zeigten kein Skonto, also bekommt der Kunde auch keines, das er nicht gesehen hat. */
     @Test
-    void alteFreigabeLaesstDasVomAngebotUebernommeneStehen() {
+    void alterLinkGibtKeinSkonto() {
         AusgangsGeschaeftsDokument angebot = angebot(Skonto.KEINES);
         DokumentFreigabe freigabe = verschicke(angebot);
         freigabe.setSkontoFestgelegt(false);
 
-        assertThat(nimmAn(freigabe, ZWEI_PROZENT).skonto()).isEqualTo(ZWEI_PROZENT);
+        assertThat(nimmAn(freigabe, ZWEI_PROZENT).skonto()).isEqualTo(Skonto.KEINES);
     }
 
     private AusgangsGeschaeftsDokument angebot(Skonto skonto) {
@@ -95,7 +93,7 @@ class DokumentFreigabeSkontoTest {
         angebot.setPositionenJson("{\"blocks\":[]}");
         angebot.setBetragNetto(new BigDecimal("1000.00"));
         angebot.wendeSteuerartAn(Steuerart.REGEL);
-        angebot.legeSkontoFest(skonto);
+        angebot.uebernimmSkonto(skonto);
         lenient().when(dokumente.findById(123L)).thenReturn(Optional.of(angebot));
         lenient().when(repository.save(any())).thenAnswer(a -> a.getArgument(0));
         lenient().when(dokumente.save(any())).thenAnswer(a -> a.getArgument(0));
@@ -114,7 +112,7 @@ class DokumentFreigabeSkontoTest {
         AusgangsGeschaeftsDokument ab = new AusgangsGeschaeftsDokument();
         ab.setId(124L);
         ab.setTyp(AusgangsGeschaeftsDokumentTyp.AUFTRAGSBESTAETIGUNG);
-        ab.legeSkontoFest(vomAngebot);
+        ab.uebernimmSkonto(vomAngebot);
         when(dokumentService.erstelleZuAngenommenemPreis(any(), any())).thenReturn(ab);
 
         service.akzeptiere(freigabe.getUuid(), "192.0.2.10", "UA", "max@example.com", "Max", "Mustermann",

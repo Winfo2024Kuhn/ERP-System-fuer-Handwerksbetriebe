@@ -11,6 +11,7 @@ import org.example.kalkulationsprogramm.domain.KasseEinstellung;
 import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.domain.ProjektGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Sachkonto;
+import org.example.kalkulationsprogramm.domain.Skonto;
 import org.example.kalkulationsprogramm.dto.KassenbuchungDto;
 import org.example.kalkulationsprogramm.dto.BelegDto;
 import org.example.kalkulationsprogramm.dto.KassenbuchungDto.Art;
@@ -109,6 +110,10 @@ public class KassenbuchungService {
                 : legacy.getSachkontoId() == null ? null
                 : sachkontoRepository.findById(legacy.getSachkontoId()).orElse(null);
         ProjektGeschaeftsdokument rechnung = ladeRechnung(req);
+        boolean restErlassen = Boolean.TRUE.equals(req.getRestErlassen());
+        if (rechnung != null) {
+            kundenzahlungService.pruefeBarzahlung(rechnung, req.getBelegDatum(), req.getBetragBrutto(), restErlassen);
+        }
         BarausgabeKosten.Ziel kosten = req.getProjektId() == null && req.getKostenstelleId() == null ? null
                 : barausgabeKosten.pruefe(req.getProjektId(), req.getKostenstelleId());
 
@@ -181,7 +186,7 @@ public class KassenbuchungService {
             }
             Beleg gespeichert = belegRepository.save(beleg);
             if (rechnung != null) {
-                kundenzahlungService.bucheBar(rechnung, gespeichert, ersteller);
+                kundenzahlungService.bucheBar(rechnung, gespeichert, restErlassen, ersteller);
             }
             auditService.protokolliereErfassung(gespeichert, ersteller, null);
             if (kosten != null) {
@@ -299,11 +304,23 @@ public class KassenbuchungService {
                 .sorted(Comparator.comparing(ProjektGeschaeftsdokument::getRechnungsdatum,
                         Comparator.nullsLast(Comparator.<LocalDate>reverseOrder())))
                 .limit(100)
-                .map(g -> KassenbuchungDto.OffeneRechnung.builder()
-                        .id(g.getId()).dokumentNummer(g.getDokumentid()).datum(g.getRechnungsdatum())
-                        .bruttoBetrag(g.getBruttoBetrag())
-                        .kundeName(g.getProjekt() == null ? null : g.getProjekt().getKunde()).build())
+                .map(KassenbuchungService::offeneRechnung)
                 .toList();
+    }
+
+    private static KassenbuchungDto.OffeneRechnung offeneRechnung(ProjektGeschaeftsdokument rechnung) {
+        BigDecimal offen = rechnung.getOffenerBetrag();
+        var dto = KassenbuchungDto.OffeneRechnung.builder()
+                .id(rechnung.getId()).dokumentNummer(rechnung.getDokumentid()).datum(rechnung.getRechnungsdatum())
+                .bruttoBetrag(rechnung.getBruttoBetrag()).offenerBetrag(offen)
+                .kundeName(rechnung.getProjekt() == null ? null : rechnung.getProjekt().getKunde());
+        Skonto skonto = rechnung.skonto();
+        if (skonto.istVorhanden()) {
+            dto.skontoProzent(skonto.prozent()).skontoTage(skonto.tage())
+                    .skontoFrist(skonto.frist(rechnung.getRechnungsdatum()))
+                    .skontoBetrag(offen == null ? null : skonto.betrag(offen));
+        }
+        return dto.build();
     }
 
     private void validiereDatei(MultipartFile datei) {

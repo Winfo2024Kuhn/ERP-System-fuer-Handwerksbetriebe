@@ -49,7 +49,7 @@ class AutoAuftragsbestaetigungSkontoTest {
         ab.setId(7L);
         ab.setTyp(AusgangsGeschaeftsDokumentTyp.AUFTRAGSBESTAETIGUNG);
         ab.setDokumentNummer("AB-2027-001");
-        ab.legeSkontoFest(skonto);
+        ab.uebernimmSkonto(skonto);
         ab.setPositionenJson("{\"blocks\":[{\"type\":\"SERVICE\",\"title\":\"Geländer\",\"quantity\":1,\"price\":100}]}");
         Textbaustein baustein = new Textbaustein();
         baustein.setId(1L);

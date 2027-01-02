@@ -61,7 +61,7 @@ Das Feld „Skonto“ steht beim Anlegen und unter „Bearbeiten“ neben dem Za
 - **Für alle Kunden gleich:** Der Wert steht mit einem Schloss da und lässt sich hier nicht ändern.
 - **Kein Skonto:** Das Feld fehlt ganz.
 
-In der Kundenansicht steht das geltende Skonto bei den Kontaktdaten, zum Beispiel „2 % in 10 Tagen“. Der Wert kommt in neue Angebote für diesen Kunden und von dort in Auftragsbestätigung und Rechnung. Bestehende Dokumente ändern sich nicht.
+In der Kundenansicht steht das geltende Skonto bei den Kontaktdaten, zum Beispiel „2 % in 10 Tagen“. Der Wert kommt in neue Angebote für diesen Kunden und von dort in Auftragsbestätigung und Rechnung. Eine Rechnung ohne Angebot bekommt ihn direkt. Bestehende Dokumente ändern sich nicht.
 
 ## Kunden löschen
 

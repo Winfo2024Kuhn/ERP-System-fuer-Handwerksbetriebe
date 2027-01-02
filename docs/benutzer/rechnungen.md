@@ -166,7 +166,7 @@ So änderst du das Skonto auf einem einzelnen Dokument:
 - Bei Abschlägen gilt das Skonto für den einzelnen Abschlag, bei der Schlussrechnung nur für den Rest.
 - Ist die Rechnung gebucht, lässt sich das Skonto nicht mehr ändern.
 - Steht beim Öffnen „Skonto ist in den Einstellungen ausgeschaltet.“, hat das Dokument schon Skonto, zum Beispiel aus dem Angebot. Dann lässt es sich nur noch abschalten. Ist es dem Kunden zugesagt, kannst du es danach wieder einschalten, aber nur mit genau den zugesagten Werten.
-- Angebote aus der Zeit vor dieser Funktion haben kein festgelegtes Skonto. Die Rechnung dazu bekommt deshalb das Skonto, das jetzt für den Kunden gilt. Soll es dort nicht gelten, klick auf der Rechnung auf den Wert hinter „Skonto:“ und schalte es aus.
+- Steht im Angebot kein Skonto, hat auch die Rechnung dazu keines. Das gilt auch für alte Angebote aus der Zeit vor dieser Funktion, egal was heute in den Einstellungen oder beim Kunden steht. Soll der Kunde trotzdem Skonto bekommen, schalte es auf der Rechnung ein. Der Wert vom Kunden oder aus den Einstellungen kommt nur in Dokumente, die nicht aus einem anderen entstehen.
 
 ### Was im Angebot zugesagt ist
 

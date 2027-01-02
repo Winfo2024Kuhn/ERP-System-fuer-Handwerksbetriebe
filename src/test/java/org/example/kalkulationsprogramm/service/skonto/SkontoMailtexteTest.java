@@ -13,6 +13,7 @@ import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokumentTyp;
 import org.example.kalkulationsprogramm.domain.Skonto;
 import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
+import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -24,7 +25,8 @@ class SkontoMailtexteTest {
     private static final LocalDate DATUM = LocalDate.of(2027, 1, 2);
 
     private final AusgangsGeschaeftsDokumentRepository dokumente = mock(AusgangsGeschaeftsDokumentRepository.class);
-    private final SkontoMailtexte mailtexte = new SkontoMailtexte(dokumente);
+    private final AusgangsGeschaeftsDokumentService service = mock(AusgangsGeschaeftsDokumentService.class);
+    private final SkontoMailtexte mailtexte = new SkontoMailtexte(dokumente, service);
     private final AusgangsGeschaeftsDokument dokument = new AusgangsGeschaeftsDokument();
 
     @BeforeEach
@@ -35,8 +37,19 @@ class SkontoMailtexteTest {
         dokument.setBetragNetto(new BigDecimal("1000.00"));
         dokument.setBetragBrutto(new BigDecimal("1190.00"));
         dokument.wendeSteuerartAn(Steuerart.REGEL);
-        dokument.legeSkontoFest(new Skonto(new BigDecimal("2"), 10));
+        dokument.uebernimmSkonto(new Skonto(new BigDecimal("2"), 10));
         when(dokumente.findById(5L)).thenReturn(Optional.of(dokument));
+        when(service.angezeigterBrutto(dokument)).thenReturn(new BigDecimal("1190.00"));
+    }
+
+    /** Im Entwurf kann noch der alte Betrag gespeichert sein; die Mail nennt den, den Editor und PDF zeigen. */
+    @Test
+    void schlussrechnungNenntDenRestAusDemPdfNichtDenGespeichertenBetrag() {
+        dokument.setTyp(AusgangsGeschaeftsDokumentTyp.SCHLUSSRECHNUNG);
+        when(service.angezeigterBrutto(dokument)).thenReturn(new BigDecimal("500.00"));
+
+        assertThat(mailtexte.fuer("SCHLUSSRECHNUNG", 5L, "RE-2027-001", null))
+                .containsEntry("SKONTO_BETRAG", "10,00 €").containsEntry("SKONTO_ZAHLBETRAG", "490,00 €");
     }
 
     @Test

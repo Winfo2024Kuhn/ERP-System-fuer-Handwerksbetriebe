@@ -17,6 +17,7 @@ import org.example.kalkulationsprogramm.domain.KundenSkontoRegel;
 import org.example.kalkulationsprogramm.domain.Skonto;
 import org.example.kalkulationsprogramm.domain.SkontoModus;
 import org.example.kalkulationsprogramm.repository.FirmeninformationRepository;
+import org.example.kalkulationsprogramm.repository.KundeRepository;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -92,7 +93,8 @@ class SkontoVorgabenTest {
             FirmeninformationRepository leer = mock(FirmeninformationRepository.class);
             when(leer.findFirmeninformation()).thenReturn(Optional.empty());
 
-            assertThat(new SkontoVorgaben(leer, TestSkonto.zusagen()).fuer(new Kunde()).skonto()).isEqualTo(Skonto.KEINES);
+            assertThat(new SkontoVorgaben(leer, TestSkonto.zusagen(), mock(KundeRepository.class)).fuer(new Kunde())
+                    .skonto()).isEqualTo(Skonto.KEINES);
         }
     }
 
@@ -177,7 +179,7 @@ class SkontoVorgabenTest {
 
         private AusgangsGeschaeftsDokument mit(Skonto skonto) {
             AusgangsGeschaeftsDokument dokument = dokument(AusgangsGeschaeftsDokumentTyp.RECHNUNG);
-            dokument.legeSkontoFest(skonto);
+            dokument.uebernimmSkonto(skonto);
             return dokument;
         }
 

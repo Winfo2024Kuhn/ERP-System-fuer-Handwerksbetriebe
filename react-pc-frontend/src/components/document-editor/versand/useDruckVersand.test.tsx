@@ -52,4 +52,17 @@ describe('useDruckVersand', () => {
         const k = await drucke({ istRechnung: true, sichern: () => Promise.resolve({ ok: false }) });
         expect(k.bucheDokument).not.toHaveBeenCalled();
     });
+
+    it('druckt auch ein Angebot nicht, wenn das Speichern scheitert', async () => {
+        await drucke({ sichern: () => Promise.resolve({ ok: false }) });
+        expect(druckePdf).not.toHaveBeenCalled();
+        expect(halteStandFest).not.toHaveBeenCalled();
+    });
+
+    it('öffnet den Druck eines neuen Dokuments nicht, wenn das Anlegen scheitert', async () => {
+        const k = { dokument: null, istRechnung: false, handleSave: () => Promise.resolve(null), versandDatum: { beginne: vi.fn() } } as unknown as VersandKontext;
+        const { result } = renderHook(() => useDruckVersand(k), { wrapper: ({ children }: { children: ReactNode }) => <ToastProvider>{children}</ToastProvider> });
+        await act(() => result.current.oeffnen());
+        expect(result.current.offen).toBe(false);
+    });
 });

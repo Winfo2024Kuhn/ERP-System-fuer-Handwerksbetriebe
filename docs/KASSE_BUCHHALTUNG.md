@@ -79,7 +79,7 @@ Weitere Regeln aus `KassenbuchungService`:
 
 - Betrag positiv, höchstens zwei Nachkommastellen; MwSt nur 0, 7 oder 19 %. Bank-, Privat- und Ersatzbeleg-Buchungen haben immer 0 % MwSt.
 - „Von wem?“ / „An wen?“ (`gegenpartei`) höchstens 120 Zeichen.
-- Nur bei „Geld eingenommen“ lässt sich eine Kundenrechnung wählen („Zu welcher Rechnung?“); sie wird dann automatisch als bezahlt markiert.
+- Nur bei „Geld eingenommen“ lässt sich eine Kundenrechnung wählen („Zu welcher Rechnung?“); sie wird dann automatisch als bezahlt markiert. Fehlt etwas zum offenen Betrag, zählt es in der Frist als Skonto; jeder andere Rest braucht die Bestätigung, dass er nicht mehr verlangt wird (`restErlassen`), sonst wird nichts gebucht (400). Eine offene Buchung so zu ändern oder zurückzuholen, dass ein neuer oder größerer Rest entsteht, lehnt der Server ab. Details: [skonto-kundenrechnungen-api.md](skonto-kundenrechnungen-api.md), Abschnitt „Barzahlung in der Kasse“.
 - Bei „Geld ausgegeben“ lassen sich ein Projekt (`projektId`) oder eine Kostenstelle (`kostenstelleId`) gleich mitgeben, höchstens eins davon und nur bei dieser Art (sonst 400). Bleibt das Feld leer, steht die Ausgabe unter Bestellungen, „Kosten zuordnen“ ([BESTELLWESEN.md](BESTELLWESEN.md), Abschnitt 7.5).
 - Ein Ersatzbeleg („Kein Beleg vorhanden“) trägt seit V491 Kosten wie jeder andere Bon (`istUmbuchung = false`); Kontierung, MwSt 0 und DATEV-Zeile sind gleich geblieben. Ältere Ersatzbelege bleiben Umbuchungen ohne Kosten.
 - Fehlt ein Standardkonto (z. B. 1200), antwortet das Backend „Konto … fehlt – bitte in den Stammdaten anlegen“.

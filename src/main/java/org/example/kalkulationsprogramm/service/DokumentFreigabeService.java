@@ -1113,9 +1113,10 @@ public class DokumentFreigabeService
         }
 
         // Es gilt das Skonto, das der Kunde gesehen hat, auch keines, auch wenn das Angebot seitdem geändert wurde.
-        if (ab != null && freigabe.isSkontoFestgelegt())
+        // Links von vor V495 zeigten keines.
+        if (ab != null)
         {
-            ab.legeSkontoFest(freigabe.skonto());
+            ab.uebernimmSkonto(freigabe.skonto());
         }
 
         // Auftragsbestätigung ist das verbindliche Folgedokument der Annahme — direkt sperren.

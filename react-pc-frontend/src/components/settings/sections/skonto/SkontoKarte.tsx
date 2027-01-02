@@ -13,7 +13,7 @@ import { brauchtWerte, formularAus, vorgabeAus, type SkontoFormular } from './sk
 
 const MODI: AuswahlKartenOption<SkontoModus>[] = [
     { wert: 'AUS', titel: 'Kein Skonto', text: 'Auf Angeboten und Rechnungen steht kein Skonto.' },
-    { wert: 'FUER_ALLE', titel: 'Für alle Kunden gleich', text: 'Jedes neue Angebot und jede neue Rechnung bekommt dasselbe Skonto. Beim Kunden lässt sich nichts ändern.' },
+    { wert: 'FUER_ALLE', titel: 'Für alle Kunden gleich', text: 'Jedes neue Angebot bekommt dasselbe Skonto, eine Rechnung ohne Angebot auch. Beim Kunden lässt sich nichts ändern.' },
     { wert: 'JE_KUNDE', titel: 'Je Kunde einstellbar', text: 'Beim Kunden legst du eigenes Skonto oder kein Skonto fest. Für alle anderen gilt die Vorgabe hier.' },
 ];
 
@@ -42,8 +42,8 @@ export function SkontoKarte({ stand, onSaved }: Props) {
             info={(
                 <HintergrundInfo
                     titel="Skonto"
-                    hintergrund="Bei „Kein Skonto“ kann im Büro niemand Skonto eintragen, weder beim Kunden noch auf Angebot oder Rechnung. Bei „Für alle Kunden gleich“ steht dieser Wert auf jedem neuen Dokument ab dem Angebot, beim Kunden lässt sich nichts ändern. Bei „Je Kunde einstellbar“ kann jeder Kunde eigene Werte oder kein Skonto haben."
-                    wirkung="Ist Skonto eingeschaltet, kannst du es auf dem einzelnen Angebot oder der Rechnung trotzdem abschalten oder ändern. Bestehende Dokumente bleiben, wie sie sind. Was im Angebot zugesagt ist, gilt auch für die Rechnung dazu."
+                    hintergrund="Bei „Kein Skonto“ kann im Büro niemand Skonto eintragen, weder beim Kunden noch auf Angebot oder Rechnung. Bei „Für alle Kunden gleich“ steht dieser Wert auf jedem neuen Angebot und auf Rechnungen ohne Angebot, beim Kunden lässt sich nichts ändern. Bei „Je Kunde einstellbar“ kann jeder Kunde eigene Werte oder kein Skonto haben."
+                    wirkung="Ist Skonto eingeschaltet, kannst du es auf dem einzelnen Angebot oder der Rechnung trotzdem abschalten oder ändern. Bestehende Dokumente bleiben, wie sie sind. Die Rechnung übernimmt, was im Angebot steht. Steht dort kein Skonto, bekommt sie auch keines."
                 />
             )}
             fuss={(

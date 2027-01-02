@@ -17,7 +17,9 @@ import java.time.format.DateTimeFormatter;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -328,7 +330,7 @@ public class RechnungPdfService {
             PdfTemplate totalPages = cb.createTemplate(50, 16);
             BaseFont[] totalPagesBaseFontHolder = new BaseFont[1];
             float[] totalPagesFontSizeHolder = new float[] { 10f };
-            java.util.Map<String, String> skontoTexte = SkontoSatz.platzhalter(data);
+            Map<String, String> skontoTexte = SkontoSatz.platzhalter(data);
 
             // ===== Custom Form-Blöcke rendern (Overlay über Hintergrund) =====
             // Wenn Custom Blocks vorhanden sind (mehr als nur 'table'), nutzen wir diese für das Layout.
@@ -1725,7 +1727,7 @@ public class RechnungPdfService {
             float width,
             float height,
             String content,
-            java.util.Map<String, Object> styles) {
+            Map<String, Object> styles) {
     }
 
     /**
@@ -1837,13 +1839,13 @@ public class RechnungPdfService {
      * @param skontoTexte  Werte der Skonto-Platzhalter ({@link SkontoTexte})
      * @return Text mit aufgelösten Platzhaltern
      */
-    private String resolvePlaceholders(String text, KopfdatenDto kopf, java.util.Map<String, String> skontoTexte) {
+    private String resolvePlaceholders(String text, KopfdatenDto kopf, Map<String, String> skontoTexte) {
         if (text == null || !text.contains("{{")) return text;
 
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("d.M.yyyy");
 
         // Null-sichere Hilfsfunktion via inline Map
-        java.util.Map<String, String> placeholders = new java.util.LinkedHashMap<>();
+        Map<String, String> placeholders = new java.util.LinkedHashMap<>();
         placeholders.put("DOKUMENTNUMMER",       nullSafe(kopf.rechnungsnummer()));
         placeholders.put("RECHNUNGSNUMMER",      nullSafe(kopf.rechnungsnummer()));
         placeholders.put("KUNDENNUMMER",         nullSafe(kopf.kundennummer()));
@@ -1888,7 +1890,7 @@ public class RechnungPdfService {
      */
     private void renderFormBlocks(PdfContentByte cb, List<FormBlockDto> blocks, int currentPage,
                                   PdfTemplate totalPages, float pageWidthPt, float pageHeightPt,
-                                  KopfdatenDto kopfdaten, java.util.Map<String, String> skontoTexte,
+                                  KopfdatenDto kopfdaten, Map<String, String> skontoTexte,
                                   BaseFont[] totalPagesBaseFontHolder,
                                   float[] totalPagesFontSizeHolder) {
         if (blocks == null) return;
@@ -1956,7 +1958,7 @@ public class RechnungPdfService {
                     : FONT_NORMAL;
         }
         try {
-            java.util.Map<String, Object> s = block.styles();
+            Map<String, Object> s = block.styles();
             float fontSize = s.containsKey("fontSize") ? ((Number) s.get("fontSize")).floatValue() : 10f;
 
             Color color = PdfSchriften.TEXTFARBE;

@@ -1,16 +1,20 @@
 import { useEffect, useId, useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
 import { DatePicker } from '../../../components/ui/datepicker';
 import { HintergrundInfo } from '../../../components/ui/info-button';
-import { formatDatum, heuteIso } from '../../../lib/datum';
-import { formatEur, formatProzent } from '../../../lib/dezimalZahl';
+import { heuteIso } from '../../../lib/datum';
+import { formatEur } from '../../../lib/dezimalZahl';
 import type { OffenerPosten } from '../../../types';
-import { BetragFeld, MehrAlsHinweis } from '../bezahlt/BetragFeld';
-import { betragEntwurf, pruefeGezahlt } from '../bezahlt/gezahltBetrag';
-import { SkontoSchnellwahl } from '../bezahlt/SkontoSchnellwahl';
 import { ZahlungDialogRahmen } from '../bezahlt/ZahlungDialogRahmen';
-import { ABZUG_NAME, beurteileZahlung, erwarteZahlung, mitDatum, pruefeZahltag, startEntwurf, type Zahlungserwartung } from './kundenzahlung';
+import { ABZUG_NAME, mitDatum, pruefeZahltag, startEntwurf, werteZahlung } from './kundenzahlung';
 import type { Kundenzahlung } from './useKundenzahlung';
+import { ZahlungsBetrag, type ZahlungsTexte } from './ZahlungsBetrag';
+
+const TEXTE: ZahlungsTexte = {
+    soll: 'So viel muss auf dem Konto sein',
+    anderer: 'Anderer Betrag eingegangen',
+    feld: 'Eingegangener Betrag',
+    restOffen: 'Sonst lass die Rechnung offen.',
+};
 
 interface Props {
     rechnung: OffenerPosten;
@@ -30,15 +34,12 @@ export function KundenzahlungDialog({ rechnung, speichert, onSpeichern, onSchlie
     const [heute] = useState(heuteIso);
     const [entwurf, setEntwurf] = useState(() => startEntwurf(rechnung, heute));
     const [versucht, setVersucht] = useState(false);
-    const { bezahltAm, eigenerBetrag, restErlassen } = entwurf;
-
-    const erwartung = erwarteZahlung(rechnung, bezahltAm);
-    const feldOffen = eigenerBetrag !== null || erwartung.betrag === null;
-    const geprueft = feldOffen ? pruefeGezahlt(eigenerBetrag ?? '') : { wert: erwartung.betrag ?? 0 };
-    const gezahlt = 'wert' in geprueft ? geprueft.wert : null;
-    const urteil = gezahlt === null ? null : beurteileZahlung(erwartung, gezahlt);
-    const fehlt = urteil?.fehlt ?? 0;
-    const tagFehler = pruefeZahltag(bezahltAm, rechnung.rechnungsdatum, heute);
+    const { bezahltAm, restErlassen } = entwurf;
+    const stand = werteZahlung(rechnung, entwurf);
+    const { gezahlt, fehlt } = stand;
+    const gespeichertAm = rechnung.bezahlt ? rechnung.bezahltAm?.slice(0, 10) : undefined;
+    const rechnungsdatum = rechnung.rechnungsdatum?.slice(0, 10);
+    const tagFehler = pruefeZahltag(bezahltAm, rechnungsdatum, heute, gespeichertAm);
 
     useEffect(() => { document.getElementById(`${id}-datum`)?.focus(); }, [id]);
 
@@ -55,8 +56,8 @@ export function KundenzahlungDialog({ rechnung, speichert, onSpeichern, onSchlie
         <ZahlungDialogRahmen
             titel={rechnung.bezahlt ? 'Zahlung bearbeiten' : 'Ist das Geld da?'}
             beschreibung={`Rechnung ${rechnung.rechnungsnummer || rechnung.id} · ${rechnung.projektKunde || 'Kunde unbekannt'}`}
-            knopfText={rechnung.bezahlt ? 'Speichern' : feldOffen ? 'Als bezahlt markieren' : 'Stimmt, als bezahlt markieren'}
-            gesperrt={fehlt > 0 && !restErlassen}
+            knopfText={rechnung.bezahlt ? 'Speichern' : stand.feldOffen ? 'Als bezahlt markieren' : 'Stimmt, als bezahlt markieren'}
+            gesperrt={stand.restOffen}
             speichert={speichert}
             onSpeichern={() => void speichern()}
             onSchliessen={onSchliessen}
@@ -74,91 +75,24 @@ export function KundenzahlungDialog({ rechnung, speichert, onSpeichern, onSchlie
                     id={`${id}-datum`}
                     aria-label="Bezahlt am"
                     value={bezahltAm}
-                    min={rechnung.rechnungsdatum?.slice(0, 10)}
+                    min={gespeichertAm && rechnungsdatum && gespeichertAm < rechnungsdatum ? gespeichertAm : rechnungsdatum}
                     max={heute}
                     error={versucht ? tagFehler ?? undefined : undefined}
                     onChange={tag => setEntwurf(alt => mitDatum(alt, rechnung, tag))}
                 />
             </div>
-            {erwartung.betrag !== null && <ErwarteterBetrag betrag={erwartung.betrag} grund={begruende(erwartung, rechnung, bezahltAm)} />}
-            {feldOffen ? (
-                <>
-                    <BetragFeld
-                        id={`${id}-betrag`}
-                        beschriftung="Eingegangener Betrag"
-                        entwurf={eigenerBetrag ?? ''}
-                        onChange={setzeBetrag}
-                        fehler={versucht && 'fehler' in geprueft ? geprueft.fehler : null}
-                    />
-                    {erwartung.skonto && erwartung.offen !== null && (
-                        <SkontoSchnellwahl mitSkonto={erwartung.skonto.mitSkonto} brutto={erwartung.offen} wert={gezahlt} onWaehle={betrag => setzeBetrag(betragEntwurf(betrag))} />
-                    )}
-                    {urteil?.mehrAlsOffen && <MehrAlsHinweis was="der offene Betrag" betrag={erwartung.offen ?? 0} />}
-                    {!!urteil?.mehrAlsMitSkonto && (
-                        <p role="status" className="text-sm text-slate-700 tabular-nums">{formatEur(urteil.mehrAlsMitSkonto)} mehr, als mit Skonto nötig war.</p>
-                    )}
-                    {fehlt > 0 && (
-                        <RestHinweis
-                            text={`${erwartung.skonto && !erwartung.skontoGilt && bezahltAm ? `Die Skontofrist ist am ${formatDatum(erwartung.skonto.frist)} abgelaufen. ` : ''}Es fehlen ${formatEur(fehlt)}.`}
-                            erlassen={restErlassen}
-                            onErlassen={wert => setEntwurf(alt => ({ ...alt, restErlassen: wert }))}
-                        />
-                    )}
-                </>
-            ) : (
-                <button
-                    type="button"
-                    onClick={() => setzeBetrag(betragEntwurf(erwartung.betrag ?? 0))}
-                    className="rounded text-sm font-medium text-rose-700 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
-                >
-                    Anderer Betrag eingegangen
-                </button>
-            )}
+            <ZahlungsBetrag
+                id={`${id}-betrag`}
+                forderung={rechnung}
+                {...entwurf}
+                stand={stand}
+                texte={TEXTE}
+                fehler={versucht ? stand.betragFehler : null}
+                onBetrag={setzeBetrag}
+                onErlassen={wert => setEntwurf(alt => ({ ...alt, restErlassen: wert }))}
+            />
             <GespeicherterAbzug rechnung={rechnung} />
         </ZahlungDialogRahmen>
-    );
-}
-
-/** Warum genau dieser Betrag erwartet wird. */
-function begruende({ offen, skonto, skontoGilt }: Zahlungserwartung, rechnung: OffenerPosten, bezahltAm: string): string {
-    const mitGutschrift = (rechnung.gutgeschrieben ?? 0) > 0;
-    if (!skonto) return mitGutschrift ? 'Rest nach Gutschrift' : 'Rechnungsbetrag';
-    if (!skontoGilt) {
-        return bezahltAm
-            ? `Voller Betrag, die Skontofrist ist am ${formatDatum(skonto.frist)} abgelaufen.`
-            : `Voller Betrag. Skonto gibt es bei Zahlung bis ${formatDatum(skonto.frist)}.`;
-    }
-    return `${mitGutschrift ? 'Rest nach Gutschrift' : 'Rechnung'} ${formatEur(offen ?? 0)} − ${formatProzent(skonto.prozent)} Skonto ${formatEur(skonto.betrag)}, Frist bis ${formatDatum(skonto.frist)}`;
-}
-
-function ErwarteterBetrag({ betrag, grund }: { betrag: number; grund: string }) {
-    return (
-        <div aria-live="polite" className="rounded-lg bg-slate-50 px-4 py-3 tabular-nums">
-            <p className="text-sm text-slate-700">So viel muss auf dem Konto sein</p>
-            <p data-testid="erwarteter-betrag" className="text-2xl font-semibold text-slate-900">{formatEur(betrag)}</p>
-            <p className="mt-0.5 text-xs text-slate-600">{grund}</p>
-        </div>
-    );
-}
-
-function RestHinweis({ text, erlassen, onErlassen }: { text: string; erlassen: boolean; onErlassen: (erlassen: boolean) => void }) {
-    return (
-        <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
-            <p role="status" className="flex items-start gap-2">
-                <AlertTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                {text}
-            </p>
-            <label className="flex cursor-pointer items-center gap-2 font-medium">
-                <input
-                    type="checkbox"
-                    checked={erlassen}
-                    onChange={e => onErlassen(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 accent-rose-600 focus:ring-rose-500"
-                />
-                Den Rest verlange ich nicht mehr
-            </label>
-            {!erlassen && <p>Sonst lass die Rechnung offen.</p>}
-        </div>
     );
 }
 

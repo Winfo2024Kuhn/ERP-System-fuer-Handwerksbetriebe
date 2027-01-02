@@ -29,6 +29,17 @@ public record Zahlungsabzug(BigDecimal brutto, BigDecimal netto, BigDecimal steu
         return new Zahlungsabzug(abzug, netto, abzug.subtract(netto), art(posten, offen, bezahltAm, abzug));
     }
 
+    /** Der Abzug, der an der Rechnung schon steht. */
+    static Zahlungsabzug von(ProjektGeschaeftsdokument posten) {
+        return new Zahlungsabzug(posten.getAbzugBrutto(), posten.getAbzugNetto(), posten.getAbzugSteuer(),
+                posten.getAbzugArt());
+    }
+
+    /** Erlassener Rest in Euro; 0 ohne Abzug und bei Skonto. */
+    BigDecimal nachlass() {
+        return art == KundenabzugArt.NACHLASS ? brutto : BigDecimal.ZERO;
+    }
+
     void setzeAn(ProjektGeschaeftsdokument posten) {
         posten.setAbzugBrutto(brutto);
         posten.setAbzugNetto(netto);

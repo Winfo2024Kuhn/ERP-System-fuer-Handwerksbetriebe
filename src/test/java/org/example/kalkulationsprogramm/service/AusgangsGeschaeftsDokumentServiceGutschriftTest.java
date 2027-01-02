@@ -30,6 +30,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -398,6 +399,20 @@ class AusgangsGeschaeftsDokumentServiceGutschriftTest {
 
             assertThat(op.getGutgeschrieben()).isEqualByComparingTo("0");
             assertThat(op.isBezahlt()).isTrue();
+        }
+
+        @Test
+        void gutschrift_nachlassAnBezahlterRechnungKommtAlsHinweisZurueck() {
+            AusgangsGeschaeftsDokument g = gutschrift(5, rechnung(), "-100.00", "-119.00", true);
+            when(dokumentRepository.findById(5L)).thenReturn(Optional.of(g));
+            when(dokumentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+            ProjektGeschaeftsdokument op = offenerPosten("1190.00", "119.00", true);
+            op.setBezahltAm(LocalDate.of(2026, 10, 5));
+            op.setGezahltBrutto(new BigDecimal("1071.00"));
+            when(projektDokumentRepository.findGeschaeftsdokumenteByDokumentid("RE-2026/10/00001")).thenReturn(List.of(op));
+
+            assertThat(service.stornierenMitHinweisen(5L, null, null, null).hinweis()).isEqualTo("Die Rechnung "
+                    + "RE-2026/10/00001 ist mit 119,00 € Nachlass bezahlt. Prüf sie in den Offenen Posten.");
         }
 
         @Test

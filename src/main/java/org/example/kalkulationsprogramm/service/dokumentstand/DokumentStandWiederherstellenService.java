@@ -7,7 +7,6 @@ import org.example.kalkulationsprogramm.domain.AusgangsDokumentStandArt;
 import org.example.kalkulationsprogramm.domain.AusgangsGeschaeftsDokument;
 import org.example.kalkulationsprogramm.domain.FrontendUserProfile;
 import org.example.kalkulationsprogramm.domain.SperrbarerTyp;
-import org.example.kalkulationsprogramm.domain.Skonto;
 import org.example.kalkulationsprogramm.domain.Steuerart;
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsGeschaeftsDokumentResponseDto;
 import org.example.kalkulationsprogramm.dto.AusgangsGeschaeftsDokument.AusgangsGeschaeftsDokumentUpdateDto;
@@ -151,10 +150,7 @@ public class DokumentStandWiederherstellenService {
         dokument.setBetragNetto(stand.getBetragNetto());
         dokument.wendeSteuerAn(stand.getSteuerart(), stand.getMwstSatz());
         dokument.setZahlungszielTage(stand.getZahlungszielTage());
-        Skonto skonto = skontoVorgaben.ausStand(dokument, stand.skonto());
-        if (!skonto.equals(dokument.skonto())) {
-            dokument.legeSkontoFest(skonto);
-        }
+        dokument.uebernimmSkonto(skontoVorgaben.ausStand(dokument, stand.skonto()));
         Leistungszeitraum.von(stand).setzeAn(dokument);
         dokument.setHtmlInhalt(stand.getHtmlInhalt());
         dokument.setPositionenJson(stand.getPositionenJson());

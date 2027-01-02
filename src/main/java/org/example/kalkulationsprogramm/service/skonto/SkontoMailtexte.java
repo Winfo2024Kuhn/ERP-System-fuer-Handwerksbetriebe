@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.util.Map;
 
 import org.example.kalkulationsprogramm.repository.AusgangsGeschaeftsDokumentRepository;
-import org.example.kalkulationsprogramm.service.dokumentbetrag.DokumentBetrag;
+import org.example.kalkulationsprogramm.service.AusgangsGeschaeftsDokumentService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 public class SkontoMailtexte {
 
     private final AusgangsGeschaeftsDokumentRepository dokumente;
+    private final AusgangsGeschaeftsDokumentService dokumentService;
 
     /**
      * @param mailart Dokumentart der Mail; eine Mahnung zu einer Rechnung nennt kein Skonto
@@ -31,7 +32,7 @@ public class SkontoMailtexte {
         }
         return dokumente.findById(dokumentId).filter(d -> nummer.equals(d.getDokumentNummer()))
                 .map(d -> SkontoTexte.platzhalter(d.skonto(), SkontoAnlass.fuer(d.getTyp()),
-                        datum != null ? datum : d.getDatum(), DokumentBetrag.brutto(d)))
+                        datum != null ? datum : d.getDatum(), dokumentService.angezeigterBrutto(d)))
                 .orElseGet(SkontoTexte::leer);
     }
 }
