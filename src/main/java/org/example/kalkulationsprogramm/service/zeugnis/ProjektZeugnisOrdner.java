@@ -13,6 +13,7 @@ import org.example.kalkulationsprogramm.dto.WerkstoffzeugnisDto.OffenerVorschlag
 import org.example.kalkulationsprogramm.dto.WerkstoffzeugnisDto.PositionOhneZeugnis;
 import org.example.kalkulationsprogramm.dto.WerkstoffzeugnisDto.ProjektZeugnis;
 import org.example.kalkulationsprogramm.dto.WerkstoffzeugnisDto.ProjektZeugnisse;
+import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferbelegPositionRepository;
 import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.service.wareneingang.InBloecken;
@@ -35,6 +36,7 @@ public class ProjektZeugnisOrdner {
     private final ProjektZeugnisRechner rechner;
     private final ZeugnisKarten karten;
     private final LieferbelegPositionRepository positionen;
+    private final LieferantGeschaeftsdokumentRepository geschaeftsdokumente;
 
     void pruefeProjekt(Long projektId) {
         if (!projekte.existsById(projektId)) {
@@ -50,7 +52,8 @@ public class ProjektZeugnisOrdner {
         Seite<ProjektZeugnis> zeugnisse = new Seite<>(karten.zu(ausschnitt.eintraege(), sicht), ausschnitt.gesamt(),
                 ausschnitt.seite(), ausschnitt.seitenGroesse());
         return new ProjektZeugnisse(zeugnisse, e.offen().size(),
-                sicht.darf(LieferantDokumentTyp.RECHNUNG) ? e.ohneZeugnis().size() : null, sicht.darfBearbeiten());
+                sicht.darf(LieferantDokumentTyp.RECHNUNG) ? e.ohneZeugnis().size() : null,
+                geschaeftsdokumente.zaehleNeuAufzuteilende(projektId), sicht.darfBearbeiten());
     }
 
     @Transactional(readOnly = true)

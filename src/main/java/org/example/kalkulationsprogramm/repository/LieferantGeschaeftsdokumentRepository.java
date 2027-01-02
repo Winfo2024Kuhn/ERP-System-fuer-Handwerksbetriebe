@@ -1,7 +1,10 @@
 package org.example.kalkulationsprogramm.repository;
 
 import org.example.kalkulationsprogramm.domain.LieferantBankverbindung;
+import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -286,6 +289,26 @@ public interface LieferantGeschaeftsdokumentRepository extends JpaRepository<Lie
 
         /** Höchstens so lange (ms) wartet {@link #sperreZumBereinigen} auf gesperrte Belege. */
         String SPERRE_WARTEN_MS = "5000";
+
+        /**
+         * Belege, deren Aufteilung nach erneutem Auslesen noch jemand nachsehen muss, neueste zuerst; für die Glocke
+         * gleich mit Dokument, Lieferant und Anhang.
+         */
+        @Query(value = "SELECT gd FROM LieferantGeschaeftsdokument gd JOIN FETCH gd.dokument d "
+                        + "JOIN FETCH d.lieferant LEFT JOIN FETCH d.attachment "
+                        + "WHERE gd.aufteilungPruefenSeit IS NOT NULL AND d.ausgeblendet = false AND d.typ IN :typen "
+                        + "ORDER BY gd.aufteilungPruefenSeit DESC, gd.id DESC",
+                        countQuery = "SELECT COUNT(gd) FROM LieferantGeschaeftsdokument gd JOIN gd.dokument d "
+                        + "WHERE gd.aufteilungPruefenSeit IS NOT NULL AND d.ausgeblendet = false AND d.typ IN :typen")
+        Page<LieferantGeschaeftsdokument> findeNeuAufzuteilende(@Param("typen") Collection<LieferantDokumentTyp> typen,
+                        Pageable seite);
+
+        /** Nicht ausgeblendete Rechnungen dieses Projekts, deren Aufteilung noch jemand nachsehen muss. */
+        @Query("SELECT COUNT(DISTINCT gd.id) FROM LieferantDokumentProjektAnteil pa JOIN pa.dokument d "
+                        + "JOIN d.geschaeftsdaten gd WHERE pa.projekt.id = :projektId AND d.ausgeblendet = false "
+                        + "AND d.typ = org.example.kalkulationsprogramm.domain.LieferantDokumentTyp.RECHNUNG "
+                        + "AND gd.aufteilungPruefenSeit IS NOT NULL")
+        long zaehleNeuAufzuteilende(@Param("projektId") Long projektId);
 
         /** Sätze, die als Prozent (7) statt als Anteil (0,07) gespeichert sind (Issue #577). */
         @Query("SELECT DISTINCT gd.mwstSatz FROM LieferantGeschaeftsdokument gd WHERE gd.mwstSatz >= 1")

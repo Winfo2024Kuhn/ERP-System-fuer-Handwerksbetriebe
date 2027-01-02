@@ -107,6 +107,8 @@ Im Ordner „Zertifizierungsunterlagen“ stehen über den hochgeladenen Dateien
 - **„3 Zeugnisse warten auf deine Zuordnung“:** Klick auf „Zuordnen“. Bei jedem Zeugnis steht, was fehlt. „Vorschlag“: Hak die richtige Position an und wähl „Zuordnung speichern“. „Noch keine passende Position gefunden“: Such sie über „Position auswählen“ heraus, oder wähl „Gehört zu keiner Position“. „Auf der Rechnung fehlt noch die passende Position“: Auf dem Lieferschein ist sie schon gefunden und bleibt zugeordnet. Hak über „Position auswählen“ die Position der Rechnung dazu an.
 - **„Kein Zeugnis“:** zeigt die Positionen des Projekts, zu denen es noch kein Zeugnis gibt. Das ist nur eine Übersicht. Ob du ein Zeugnis brauchst, entscheidest du. Die Übersicht sieht nur, wer Rechnungen sehen darf.
 
+Wurde eine Rechnung des Projekts neu ausgelesen und das Programm hat nicht jede Position sicher wiedererkannt, steht über der Liste ein gelber Hinweis. Bis du sie neu aufteilst, können hier Zeugnisse fehlen oder zu viele stehen. Das geht im Reiter „Geschäftsdokumente“ unter „Eingangsrechnungen“ mit „Bearbeiten“, siehe [Rechnung zuordnen](bestellungen.md#rechnung-einem-projekt-oder-einer-kostenstelle-zuordnen).
+
 Ist eine Rechnung nach Prozent oder Betrag aufgeteilt, erscheinen in jedem beteiligten Projekt alle Zeugnisse der Lieferung. Genau wird es, wenn du die Rechnung nach Positionen aufteilst, siehe [Rechnung zuordnen](bestellungen.md#rechnung-einem-projekt-oder-einer-kostenstelle-zuordnen).
 
 ### Frühere Stände von Excel-, HiCAD- und Tenado-Dateien

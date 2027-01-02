@@ -19,6 +19,8 @@ interface Szenario {
     zeugnisse?: ProjektZeugnis[];
     status?: number;
     offeneVorschlaege?: number;
+    /** Fehlt bei älteren Antworten. */
+    neuAufteilen?: number;
     /** `null` = kein Recht auf Rechnungen. */
     ohneZeugnis?: number | null;
     darfBearbeiten?: boolean;
@@ -27,7 +29,7 @@ interface Szenario {
     pdf?: () => Response;
 }
 
-function stubbe({ zeugnisse = [projektZeugnis()], status = 200, offeneVorschlaege = 0, ohneZeugnis = 0, darfBearbeiten = true, pdf, offen = { stand: 'VORSCHLAG', vorschlaege: [positionRef()] } }: Szenario = {}) {
+function stubbe({ zeugnisse = [projektZeugnis()], status = 200, offeneVorschlaege = 0, neuAufteilen, ohneZeugnis = 0, darfBearbeiten = true, pdf, offen = { stand: 'VORSCHLAG', vorschlaege: [positionRef()] } }: Szenario = {}) {
     const liste = [...zeugnisse];
     const mock = vi.fn(async (url: string, init?: RequestInit) => {
         const methode = init?.method ?? 'GET';
@@ -38,7 +40,7 @@ function stubbe({ zeugnisse = [projektZeugnis()], status = 200, offeneVorschlaeg
         }
         if (url === '/api/werkstoffzeugnisse/projekt/5/pdf') return pdf?.() ?? json({ message: 'Zu diesem Projekt gibt es noch keine Zeugnisse.' }, 404);
         if (url.startsWith('/api/werkstoffzeugnisse/projekt/5')) {
-            return status === 200 ? json({ zeugnisse: seite(liste), offeneVorschlaege, positionenOhneZeugnis: ohneZeugnis, darfBearbeiten }) : json({ message: 'Kein Recht.' }, status);
+            return status === 200 ? json({ zeugnisse: seite(liste), offeneVorschlaege, positionenOhneZeugnis: ohneZeugnis, rechnungenNeuAufteilen: neuAufteilen, darfBearbeiten }) : json({ message: 'Kein Recht.' }, status);
         }
         if (url.startsWith('/api/werkstoffzeugnisse/suche')) {
             return json(seite([{ zeugnis: projektZeugnis(), schonImProjekt: true }, { zeugnis: projektZeugnis({ teilId: 9, material: 'Rohr 40x2', charge: '999' }), schonImProjekt: false }]));
@@ -94,6 +96,22 @@ describe('Werkstoffzeugnisse im Projektordner', () => {
         await oeffneOrdner({ anfrageId: 8 });
         expect(screen.queryByRole('region', { name: 'Werkstoffzeugnisse' })).toBeNull();
         expect(mock.mock.calls.some(([url]) => url.includes('werkstoffzeugnisse'))).toBe(false);
+    });
+
+    it.each([
+        [1, /^Eine Rechnung dieses Projekts wurde neu ausgelesen\. Teile sie neu auf, im Reiter „Geschäftsdokumente“ unter „Eingangsrechnungen“ mit „Bearbeiten“\. Bis dahin/],
+        [3, /^3 Rechnungen dieses Projekts wurden neu ausgelesen\. Teile sie neu auf, im Reiter/],
+    ])('sagt, dass %i neu ausgelesene Rechnungen neu aufzuteilen sind und wo', async (neuAufteilen, text) => {
+        stubbe({ neuAufteilen });
+        await oeffneOrdner();
+        expect(await screen.findByText(text)).toBeInTheDocument();
+    });
+
+    it.each([0, undefined])('zeigt ohne offene Aufteilung (%s) keinen Hinweis', async (neuAufteilen) => {
+        stubbe({ neuAufteilen });
+        await oeffneOrdner();
+        await screen.findByRole('table', { name: 'Werkstoffzeugnisse' });
+        expect(screen.queryByText(/neu ausgelesen/)).toBeNull();
     });
 
     it('erklärt den Leerzustand', async () => {

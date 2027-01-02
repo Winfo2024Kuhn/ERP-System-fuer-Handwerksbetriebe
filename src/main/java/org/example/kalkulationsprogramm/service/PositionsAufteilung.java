@@ -107,9 +107,10 @@ public final class PositionsAufteilung {
      * @param betragBrutto        Anteil am Bruttobetrag des Belegs
      * @param betrag              der verbuchte Betrag: brutto für Projekte, netto für Kostenstellen
      * @param nebenkostenMitBezug Nebenkosten/Rabatte netto, die über ihren Bezug bei diesem Ziel landen
+     * @param belegAnteil         Anteil am Beleg, ungerundet; {@code null} ohne Warenwert
      */
     public record ZielBetrag(Ziel ziel, BigDecimal warenwert, BigDecimal anteil, BigDecimal betragNetto,
-            BigDecimal betragBrutto, BigDecimal betrag, BigDecimal nebenkostenMitBezug) {
+            BigDecimal betragBrutto, BigDecimal betrag, BigDecimal nebenkostenMitBezug, BigDecimal belegAnteil) {
     }
 
     /**
@@ -167,7 +168,8 @@ public final class PositionsAufteilung {
 
         if (warenwerte.isEmpty() || warenwert.signum() == 0) {
             List<ZielBetrag> leer = warenwerte.keySet().stream()
-                    .map(z -> new ZielBetrag(z, BigDecimal.ZERO, BigDecimal.ZERO, null, null, null, BigDecimal.ZERO))
+                    .map(z -> new ZielBetrag(z, BigDecimal.ZERO, BigDecimal.ZERO, null, null, null, BigDecimal.ZERO,
+                            null))
                     .toList();
             return new Ergebnis(leer, nichtZugeordnet, warenwert, nebenkosten, BigDecimal.ZERO, abweichung);
         }
@@ -195,7 +197,8 @@ public final class PositionsAufteilung {
             BigDecimal betrag = z.istKostenstelle() ? nettoBetraege.get(i) : bruttoBetraege.get(i);
             ergebnis.add(new ZielBetrag(z, warenBetraege.get(i), warenAnteile.get(i).setScale(4, RoundingMode.HALF_UP),
                     nettoBetraege.get(i), bruttoBetraege.get(i), betrag,
-                    gebunden.getOrDefault(z, BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP)));
+                    gebunden.getOrDefault(z, BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP),
+                    belegAnteile.get(i)));
         }
         return new Ergebnis(ergebnis, nichtZugeordnet, warenwert, nebenkosten, nebenkostenMitBezug, abweichung);
     }

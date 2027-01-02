@@ -1,8 +1,9 @@
 import type { Locator, Page, Route } from '@playwright/test';
 import { test, expect } from './hilfen/test';
-import { stubbeOffeneBelege } from './hilfen/api';
+import { stubbeOffeneArtikelnummern, stubbeOffeneBelege } from './hilfen/api';
 import { stubbeWareneingang } from './hilfen/wareneingang';
 import { designPruefung, keinHorizontalerUeberlauf } from './hilfen/design';
+import { pdfMitSeiten } from './hilfen/pdf';
 
 /**
  * Bestellungen → „Projekten zuordnen“ → Modus „Nach Positionen“: jede
@@ -414,6 +415,76 @@ test.describe('Rechnung nach Positionen auf Projekte aufteilen', () => {
         await expect(dialog.getByRole('combobox', { name: 'Ziel für Position 1', exact: true })).toHaveText('Hallenanbau Mustermann');
         await expect(dialog.getByRole('combobox', { name: 'Ziel für Position 4', exact: true })).toHaveText('Carport Musterfrau');
         await expect(dialog.getByRole('button', { name: 'Speichern' })).toBeEnabled();
+    });
+
+    test('Neu ausgelesene Rechnung: aus der Glocke öffnen, offene Position zuordnen, speichern, Hinweis weg', async ({ page }, testInfo) => {
+        const satz = 'Die Rechnung wurde neu ausgelesen. Eine Position ließ sich nicht sicher wiedererkennen. Ordne sie neu zu und speichere.';
+        const mitschrift: { pfad: string; body: unknown }[] = [];
+        // Beide Positionen gingen an die Halle; Position 2 hat jetzt eine andere Menge und wurde nicht wiedererkannt.
+        const positionen = vielePositionen().slice(0, 2).map(p => (p.id === 1 ? { ...p, projektId: 10, projektName: 'Hallenanbau Mustermann' } : p));
+        const gebucht = [{ projektId: 10, projektName: 'Hallenanbau Mustermann', prozentanteil: null, betrag: 52 }];
+        const uebersichtExtra: Record<string, unknown> = { nachPositionenAufgeteilt: true, neuAufteilenHinweis: satz };
+        await stubApi(page, { positionen, zuordnungen: gebucht, uebersichtExtra }, mitschrift);
+        const beleg = {
+            id: RECHNUNG_ID, typ: 'RECHNUNG', originalDateiname: 'RE-2026-0815.pdf', uploadDatum: '2026-09-20T10:00:00', projektAnteile: gebucht, verknuepfteDokumente: [],
+            geschaeftsdaten: { dokumentNummer: 'RE-2026-0815', dokumentDatum: '2026-09-20', betragNetto: 52, betragBrutto: 61.88, mwstSatz: 0.19 },
+        };
+        await stubbeOffeneArtikelnummern(page);
+        await page.route(url => url.pathname === '/api/lieferanten/7', route => json(route, { id: 7, lieferantenname: 'Musterstahl Handel GmbH', lieferantenTyp: 'Lieferant', rollen: [], emailAnzahl: 0, notizen: [], kundenEmails: [], dokumenteAnzahl: 1 }));
+        await page.route(url => url.pathname === '/api/lieferanten/7/dokumente', route => json(route, [beleg]));
+        await page.route('**/download', route => route.fulfill({ status: 200, contentType: 'application/pdf', body: pdfMitSeiten(['Rechnung']) }));
+        await page.route('**/api/datensatz-locks/**', route => json(route, { status: 'ACQUIRED', holderUserId: 1, holderDisplayName: 'Anna Büro', acquiredAt: '2026-10-05T09:00:00Z', lastHeartbeatAt: '2026-10-05T09:00:00Z' }));
+        await page.route('**/api/notifications/summary**', route => json(route, {
+            totalCount: 1,
+            categories: [{ type: 'RECHNUNGEN_NEU_AUFTEILEN', label: 'Rechnungen neu aufteilen', count: 1, icon: 'Split', link: '/benachrichtigungen?thema=lieferanten' }],
+            recentItems: [{ id: `RECHNUNG_NEU_AUFTEILEN:${RECHNUNG_ID}`, type: 'RECHNUNG_NEU_AUFTEILEN', title: 'RE-2026-0815', subtitle: 'Musterstahl Handel GmbH', timestamp: '2026-10-05T09:00:00', link: `/lieferanten?lieferantId=7&tab=dokumente&dokument=${RECHNUNG_ID}` }],
+        }));
+        await page.route(`**/positionen/${RECHNUNG_ID}/zuordnen`, route => { uebersichtExtra.neuAufteilenHinweis = null; return route.fallback(); });
+
+        await page.goto('/benachrichtigungen');
+        const meldung = page.getByRole('link', { name: /Neu aufteilen/ }).or(page.getByRole('button', { name: /Neu aufteilen/ })).first();
+        await expect(meldung).toBeVisible();
+        await designPruefung(page, testInfo, 'neu-aufteilen-glocke');
+        await meldung.click();
+
+        const bearbeiten = page.getByRole('dialog', { name: 'Dokument bearbeiten' });
+        const neuAufteilen = bearbeiten.getByRole('button', { name: 'Neu aufteilen', exact: true });
+        await expect(neuAufteilen).toBeEnabled();
+        await expect(bearbeiten.getByText('PDF wird geladen …')).toHaveCount(0);
+        // Wer über die Glocke kommt, sieht den Hinweis ohne selbst zu scrollen.
+        await expect(neuAufteilen).toBeInViewport({ ratio: 1 });
+        await designPruefung(page, testInfo, 'neu-aufteilen-dokument', { primaerAktion: neuAufteilen });
+        // Ein korrigierter Betrag ändert die gespeicherte Aufteilung nicht.
+        const betrag = bearbeiten.getByRole('textbox', { name: /^Betrag (brutto|netto)$/i });
+        await betrag.fill('119');
+        await expect(bearbeiten.getByText(/^Unten stehen die gebuchten Beträge/)).toBeVisible();
+        await expect(bearbeiten.getByText('52,00 €', { exact: true })).toBeVisible();
+        await bearbeiten.getByText('Nach Positionen aufgeteilt.').scrollIntoViewIfNeeded();
+        await designPruefung(page, testInfo, 'neu-aufteilen-alte-betraege', { primaerAktion: neuAufteilen });
+        await betrag.fill('61,88');
+        await neuAufteilen.click();
+
+        const fenster = page.getByRole('dialog', { name: 'Rechnung RE-2026-0815' });
+        const offen = fenster.getByRole('combobox', { name: 'Ziel für Position 2', exact: true });
+        await expect(fenster.getByText(satz)).toBeVisible();
+        await expect(fenster.getByRole('combobox', { name: 'Ziel für Position 1', exact: true })).toHaveText('Hallenanbau Mustermann');
+        await expect(offen).toHaveText('Zuordnen zu …');
+        await expect(fenster.getByText('PDF wird geladen …')).toHaveCount(0);
+        await fenster.getByRole('button', { name: 'Mehr zu: Neu aufteilen' }).click();
+        await expect(page.getByRole('dialog', { name: 'Neu aufteilen' })).toContainText('bis du speicherst');
+        await designPruefung(page, testInfo, 'neu-aufteilen-info');
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog', { name: 'Neu aufteilen' })).toHaveCount(0);
+        await designPruefung(page, testInfo, 'neu-aufteilen-fenster', { primaerAktion: offen });
+
+        await offen.click();
+        await page.getByRole('option', { name: 'Hallenanbau Mustermann' }).click();
+        await fenster.getByRole('button', { name: 'Speichern' }).click();
+        await expect(fenster).toHaveCount(0);
+        expect((mitschrift.at(-1)!.body as VorschauAnfrage).positionen).toEqual([{ positionId: 1, projektId: 10 }, { positionId: 2, projektId: 10 }]);
+        await expect(bearbeiten.getByText('Nach Positionen aufgeteilt.')).toBeVisible();
+        await expect(page.getByText(satz)).toHaveCount(0);
+        await designPruefung(page, testInfo, 'neu-aufteilen-gespeichert');
     });
 
     test('Fracht gehört nur zu einer Position: „Gilt für“ ändern, Vorschau und Summen rechnen neu', async ({ page }, testInfo) => {

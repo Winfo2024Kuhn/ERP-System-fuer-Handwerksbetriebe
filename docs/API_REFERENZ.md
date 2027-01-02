@@ -849,12 +849,14 @@ Lieferanten-Rechnungen nach Positionen auf Projekte/Kostenstellen aufteilen.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `GET` | `/{geschaeftsdokumentId}` | Positionen mit ihrem aktuellen Ziel; bei einem Projekt-Ziel neben `projektId`/`projektName` (Bauvorhaben) auch `projektAuftragsnummer` und `projektKunde`, sonst `null` |
-| `POST` | `/{geschaeftsdokumentId}/auslesen` | Positionen per KI (nach)lesen |
+| `GET` | `/{geschaeftsdokumentId}` | Positionen mit ihrem aktuellen Ziel; bei einem Projekt-Ziel neben `projektId`/`projektName` (Bauvorhaben) auch `projektAuftragsnummer` und `projektKunde`, sonst `null`. Dazu `neuAufteilenHinweis` (siehe unten) |
+| `POST` | `/{geschaeftsdokumentId}/auslesen` | Positionen per KI (nach)lesen; Antwort wie `GET` |
 | `POST` | `/{geschaeftsdokumentId}/vorschau` | Aufteilung durchrechnen, ohne zu speichern |
 | `POST` | `/{geschaeftsdokumentId}/zuordnen` | Aufteilung speichern |
 
 Eine Position kann auf mehrere Projekte oder Kostenstellen gehen: dann steht je Ziel eine Teilmenge in `aufteilung`, beim Lesen und beim Speichern. Regeln in [WERKSTOFFZEUGNISSE.md](WERKSTOFFZEUGNISSE.md), Abschnitt „Eine Position für mehrere Projekte“.
+
+`neuAufteilenHinweis` ist ein fertiger Satz, wenn beim erneuten Auslesen etwas von der Aufteilung verloren ging (Position nicht sicher wiedererkannt, keine Positionen mehr, Beträge passen nicht mehr), sonst `null`. Er verschwindet, sobald jemand die Aufteilung speichert oder aufhebt, nicht durch weiteres Auslesen. Regeln in [WERKSTOFFZEUGNISSE.md](WERKSTOFFZEUGNISSE.md), Abschnitt „Erneutes Auslesen einer aufgeteilten Rechnung“.
 
 Bei Gutschriften sind in `GET` und `/vorschau` alle Beträge so gedreht, dass die Gutschrift insgesamt positiv ist; `/zuordnen` nimmt sie genauso entgegen und speichert die Anteile negativ.
 
@@ -876,7 +878,7 @@ Alle Pfade: 401 ohne Anmeldung, 403 ohne das Recht auf Werkstoffzeugnisse, nur P
 | `GET` | `/zeilen/{zeileId}/positionen` | Wählbare Positionen (`suche`, `seite`, `groesse`) |
 | `PUT` | `/zeilen/{zeileId}/zuordnung` | Von Hand zuordnen, `{positionIds}`; leer = gehört zu keiner |
 | `DELETE` | `/zeilen/{zeileId}/zuordnung` | Entscheidung von Hand zurücknehmen |
-| `GET` | `/projekt/{projektId}` | Zeugnisse des Projekts (`seite`, `groesse`) |
+| `GET` | `/projekt/{projektId}` | Zeugnisse des Projekts (`seite`, `groesse`), dazu `rechnungenNeuAufteilen` |
 | `GET` | `/projekt/{projektId}/offen` | Zeugnisse, deren Zuordnung noch jemand bestätigen muss |
 | `GET` | `/projekt/{projektId}/ohne-zeugnis` | Rechnungspositionen des Projekts ohne Zeugnis; `403` ohne das Recht auf Rechnungen |
 | `GET` | `/projekt/{projektId}/pdf` | Alle Zeugnisse des Projekts als eine PDF |
@@ -2225,6 +2227,8 @@ gespeichert ist: neue Mitarbeiter und Abteilungen, unbesetzte Stellen (ohne Name
 Verschwindet mit dem nächsten Speichern, wenn der Editor die Änderung schon geladen hatte (`bekannt`); weggeklickt bleibt sie bis dahin weg.
 
 Kategorie `WERKSTOFFZEUGNISSE_PRUEFEN` („Werkstoffzeugnisse prüfen“, Icon `FileBadge`) sieht nur, wer Werkstoffzeugnisse sehen darf. Einträge vom Typ `WERKSTOFFZEUGNIS_PRUEFEN` öffnen das Dokument beim Lieferanten. Regeln in [WERKSTOFFZEUGNISSE.md](WERKSTOFFZEUGNISSE.md), Abschnitt „Glocke“.
+
+Kategorie `RECHNUNGEN_NEU_AUFTEILEN` („Rechnungen neu aufteilen“, Icon `Split`) sieht, wer Rechnungen oder Gutschriften sehen darf, und nur Belege dieser Art. Einträge vom Typ `RECHNUNG_NEU_AUFTEILEN` öffnen das Dokument beim Lieferanten und verschwinden bei allen, sobald jemand die Aufteilung speichert oder aufhebt. Regeln in [WERKSTOFFZEUGNISSE.md](WERKSTOFFZEUGNISSE.md), Abschnitt „Erneutes Auslesen einer aufgeteilten Rechnung“.
 
 Einträge der Typen `ZEIT_UEBERSCHNEIDUNG` und `ZEIT_AUTO_BEENDET` verlinken direkt auf den Tag im Zeitkalender
 (`ZeitkalenderLink`): `/zeitbuchungen?mitarbeiterId=7&jahr=2026&monat=11&tag=2026-11-18&anlass=ueberschneidung&markiert=12,31`

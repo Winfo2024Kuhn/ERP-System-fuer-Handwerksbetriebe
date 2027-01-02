@@ -252,7 +252,7 @@ Die Geschäftsdaten teilen sich den Primärschlüssel mit dem Dokument (`@MapsId
 
 ### 4.2 Positionen
 
-Ausgelesene Positionen stehen in `LieferantDokumentPosition` (Positionsnummer, Artikelnummer, Bezeichnung, Werkstoff, Charge, Abmessung, Menge, Einheit, Einzelpreis, Gesamtpreis netto und optional Projekt oder Kostenstelle; geht eine Position auf mehrere, steht je Ziel eine Teilmenge in `LieferantDokumentPositionZiel`). Sie werden für die Suche („Nummer, Material, Charge, Kommission …“) und für die Kostenverteilung „nach Positionen“ genutzt. Bei gescannten Lieferscheinen entstehen sie nur, wenn die Wareneingangskontrolle eingeschaltet ist ([WARENEINGANG.md](WARENEINGANG.md)).
+Ausgelesene Positionen stehen in `LieferantDokumentPosition` (Positionsnummer, Artikelnummer, Bezeichnung, Werkstoff, Charge, Abmessung, Menge, Einheit, Einzelpreis, Gesamtpreis netto und optional Projekt oder Kostenstelle; geht eine Position auf mehrere, steht je Ziel eine Teilmenge in `LieferantDokumentPositionZiel`). Sie werden für die Suche („Nummer, Material, Charge, Kommission …“) und für die Kostenverteilung „nach Positionen“ genutzt. Erneutes Auslesen legt sie neu an; eindeutig wiedererkannte behalten ihre Projekte und Teilmengen, sonst meldet das Programm „neu aufteilen“ ([WERKSTOFFZEUGNISSE.md](WERKSTOFFZEUGNISSE.md), Abschnitt „Erneutes Auslesen einer aufgeteilten Rechnung“). Bei gescannten Lieferscheinen entstehen sie nur, wenn die Wareneingangskontrolle eingeschaltet ist ([WARENEINGANG.md](WARENEINGANG.md)).
 
 ---
 

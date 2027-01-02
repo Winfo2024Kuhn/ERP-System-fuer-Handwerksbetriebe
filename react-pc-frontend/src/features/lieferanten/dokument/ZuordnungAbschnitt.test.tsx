@@ -12,10 +12,10 @@ const GARAGE = { projektId: 30, projektName: 'Garage Musterweg', prozentanteil: 
 /** Zugriff auf den Hook-Stand (geaendert, pruefe, speichern) wie der Dialog ihn nutzt. */
 const aktuell: { zuordnung: DokumentZuordnung | null } = { zuordnung: null };
 
-function Rahmen({ netto = 29.51, gutschrift = false, onNachPositionen }: { netto?: number; gutschrift?: boolean; onNachPositionen?: () => void }) {
+function Rahmen({ netto = 29.51, gutschrift = false, gesperrt = false, onNachPositionen }: { netto?: number; gutschrift?: boolean; gesperrt?: boolean; onNachPositionen?: () => void }) {
     const zuordnung = useDokumentZuordnung({ dokumentId: 42, netto, gutschrift, aktiv: true, neuLadenSchluessel: 'a' });
     useEffect(() => { aktuell.zuordnung = zuordnung; });
-    return <ZuordnungAbschnitt zuordnung={zuordnung} gesperrt={false} onNachPositionen={onNachPositionen} />;
+    return <ZuordnungAbschnitt zuordnung={zuordnung} gesperrt={gesperrt} onNachPositionen={onNachPositionen} />;
 }
 
 function stubFetch(zuordnungen: unknown[], positionen: Response | (() => Response) = () => new Response(null, { status: 404 })) {
@@ -155,6 +155,98 @@ describe('ZuordnungAbschnitt', () => {
         expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
         await user.click(screen.getByRole('button', { name: 'Aufteilung bearbeiten' }));
         expect(onNachPositionen).toHaveBeenCalled();
+    });
+
+    it.each([true, false])('fordert nach erneutem Auslesen zum neuen Aufteilen auf (noch nach Positionen: %s)', async (nachPositionenAufgeteilt) => {
+        const user = userEvent.setup();
+        const onNachPositionen = vi.fn();
+        const satz = 'Die Rechnung wurde neu ausgelesen. 2 Positionen ließen sich nicht sicher wiedererkennen. Ordne sie neu zu und speichere.';
+        const positionen = () => new Response(JSON.stringify({ geschaeftsdokumentId: 42, dokumentTyp: 'RECHNUNG', auslesbar: true, nachPositionenAufgeteilt, positionen: [], neuAufteilenHinweis: satz }));
+        stubFetch([{ ...GARAGE, prozentanteil: null, betrag: 20 }], positionen);
+        const { unmount } = renderAbschnitt({ netto: 20, onNachPositionen });
+
+        expect(await screen.findByText(satz)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Mehr zu: Neu aufteilen' })).toBeInTheDocument();
+        // Ein Weg ins Fenster genügt: Der übliche Knopf weicht dem Hinweis.
+        expect(screen.queryByRole('button', { name: /Nach Positionen|Aufteilung bearbeiten/ })).toBeNull();
+        await user.click(screen.getByRole('button', { name: 'Neu aufteilen' }));
+        expect(onNachPositionen).toHaveBeenCalled();
+        unmount();
+
+        renderAbschnitt({ netto: 20, onNachPositionen, gesperrt: true });
+        const knopf = await screen.findByRole('button', { name: 'Neu aufteilen' });
+        expect(knopf).toBeDisabled();
+        expect(knopf).toHaveAttribute('title', 'Erst „Bearbeiten“ klicken.');
+    });
+
+    describe('Netto geändert, zwei Ziele', () => {
+        const GEBUCHTE_BETRAEGE = 'Unten stehen die gebuchten Beträge. Sie ändern sich erst, wenn du neu aufteilst.';
+        const mitHinweis = (neuAufteilenHinweis: string | null, nachPositionenAufgeteilt = false) => () => new Response(JSON.stringify({
+            geschaeftsdokumentId: 42, dokumentTyp: 'RECHNUNG', auslesbar: true, nachPositionenAufgeteilt, positionen: [], neuAufteilenHinweis,
+        }));
+        const FEST = [{ ...GARAGE, prozentanteil: null, betrag: 60 }, { ...FUHRPARK, prozentanteil: null, betrag: 40 }];
+        const PROZENT = [{ ...GARAGE, betrag: 60 }, { ...FUHRPARK, prozentanteil: 40, betrag: 40 }];
+        const mitNetto = (netto: number) => <ToastProvider><Rahmen netto={netto} /></ToastProvider>;
+        const posts = (mock: ReturnType<typeof stubFetch>) => mock.mock.calls.filter(([, init]) => init?.method === 'POST');
+
+        it.each([['Euro', FEST], ['Prozent', PROZENT]])('sendet bei offenem Hinweis nichts und zeigt die gespeicherten Beträge (%s)', async (_art, ziele) => {
+            const fetchMock = stubFetch(ziele, mitHinweis('Neu aufteilen.'));
+            const { rerender } = render(mitNetto(100));
+            expect(await screen.findByText('Neu aufteilen.')).toBeInTheDocument();
+            expect(screen.queryByText(GEBUCHTE_BETRAEGE)).toBeNull();
+
+            rerender(mitNetto(200));
+            expect(aktuell.zuordnung?.geaendert).toBe(false);
+            expect(aktuell.zuordnung?.eintraege.map(e => e.betrag)).toEqual([60, 40]);
+            expect(screen.getByText(GEBUCHTE_BETRAEGE)).toBeInTheDocument();
+            expect(screen.queryByText(/nicht zugeordnet/)).toBeNull();
+            expect(await aktuell.zuordnung?.speichern()).toBe(false);
+            expect(posts(fetchMock)).toHaveLength(0);
+        });
+
+        it('zeigt schon beim Öffnen die gespeicherten Beträge, wenn das ausgelesene Netto abweicht', async () => {
+            stubFetch(FEST, mitHinweis('Neu aufteilen.', true));
+            render(mitNetto(200));
+            expect(await screen.findByText(GEBUCHTE_BETRAEGE)).toBeInTheDocument();
+            expect(screen.getByText('40,00 €')).toBeInTheDocument();
+        });
+
+        it('sendet bei offenem Hinweis, sobald der Nutzer die Zuordnung selbst ändert', async () => {
+            const user = userEvent.setup();
+            const fetchMock = stubFetch(FEST, mitHinweis('Neu aufteilen.'));
+            const { rerender } = render(mitNetto(100));
+            const feld = await screen.findByRole('textbox', { name: /Garage Musterweg in Euro/ });
+            rerender(mitNetto(200));
+            await user.clear(feld);
+            await user.type(feld, '150');
+
+            expect(screen.queryByText(GEBUCHTE_BETRAEGE)).toBeNull();
+            expect(await aktuell.zuordnung?.speichern()).toBe(true);
+            expect(JSON.parse(String(posts(fetchMock)[0][1]?.body)).projektAnteile).toMatchObject([{ projektId: 30, betrag: 150 }, { kostenstelleId: 3, betrag: 50 }]);
+        });
+
+        it('sendet nicht, wenn der Nutzer seine Änderung wieder zurücknimmt', async () => {
+            const user = userEvent.setup();
+            const fetchMock = stubFetch(FEST, mitHinweis('Neu aufteilen.'));
+            const { rerender } = render(mitNetto(100));
+            const notiz = await screen.findByRole('textbox', { name: 'Notiz zu Fuhrpark' });
+            rerender(mitNetto(200));
+            await user.type(notiz, 'x');
+            expect(aktuell.zuordnung?.geaendert).toBe(true);
+            await user.clear(notiz);
+            expect(await aktuell.zuordnung?.speichern()).toBe(false);
+            expect(posts(fetchMock)).toHaveLength(0);
+        });
+
+        it('passt ohne Hinweis wie bisher den Rest an und sendet', async () => {
+            const fetchMock = stubFetch(FEST, mitHinweis(null));
+            const { rerender } = render(mitNetto(100));
+            await screen.findByText('Fuhrpark');
+            rerender(mitNetto(200));
+            expect(screen.queryByText(GEBUCHTE_BETRAEGE)).toBeNull();
+            expect(await aktuell.zuordnung?.speichern()).toBe(true);
+            expect(JSON.parse(String(posts(fetchMock)[0][1]?.body)).projektAnteile).toMatchObject([{ betrag: 60 }, { betrag: 140 }]);
+        });
     });
 
     it('zeigt einen Ladefehler mit „Erneut laden“', async () => {

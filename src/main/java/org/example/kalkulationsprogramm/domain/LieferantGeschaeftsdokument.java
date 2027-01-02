@@ -145,6 +145,13 @@ public class LieferantGeschaeftsdokument {
     @Column(nullable = false)
     private Boolean manuellePruefungErforderlich = false;
 
+    /**
+     * Seit wann jemand die Aufteilung nach Positionen nachsehen muss, weil beim erneuten Auslesen etwas davon verloren
+     * ging (V494); {@code null} = nichts zu tun. Gesetzt von {@code AufteilungsUebernahme}, geleert nur beim Speichern
+     * oder Aufheben der Aufteilung von Hand ({@code LieferantDokumentZuordnungService}).
+     */
+    private LocalDateTime aufteilungPruefenSeit;
+
     // Transient field to transport detected type from AI analysis to creation
     // service
     @Transient

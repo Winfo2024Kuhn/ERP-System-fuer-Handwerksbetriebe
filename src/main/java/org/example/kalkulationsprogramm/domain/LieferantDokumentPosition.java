@@ -172,6 +172,36 @@ public class LieferantDokumentPosition {
         }
     }
 
+    /**
+     * Die Ziele genau so, wie sie gespeichert sind: entweder eines direkt an der Position oder Teilmengen, auch nur
+     * eine, wenn das andere Projekt gelöscht wurde.
+     */
+    public record Zielstand(Projekt projekt, Kostenstelle kostenstelle, List<PositionsZielanteil> teilmengen) {
+    }
+
+    public Zielstand zielstand() {
+        boolean direkt = projekt != null || kostenstelle != null;
+        return new Zielstand(projekt, kostenstelle, direkt ? List.of() : zielanteile());
+    }
+
+    /**
+     * Übernimmt die Ziele der gleichen Position vor dem erneuten Auslesen unverändert. Anders als {@link #setzeZiele}
+     * macht es aus einer übrigen Teilmenge (4 von 10) nicht die ganze Position.
+     */
+    public void uebernimmZiele(Zielstand stand) {
+        projekt = stand.projekt();
+        kostenstelle = stand.kostenstelle();
+        teilziele.clear();
+        stand.teilmengen().forEach(z -> teilziele.add(new LieferantDokumentPositionZiel(this, z)));
+    }
+
+    /** {@code false}, wenn die Teilmengen nicht (mehr) die ganze Menge ergeben, z. B. nach dem Löschen eines Projekts. */
+    public boolean gehenTeilmengenAuf() {
+        List<PositionsZielanteil> teilmengen = zielstand().teilmengen();
+        return teilmengen.isEmpty() || menge != null && teilmengen.stream().map(PositionsZielanteil::menge)
+                .reduce(BigDecimal.ZERO, BigDecimal::add).compareTo(menge.abs()) == 0;
+    }
+
     @PrePersist
     @PreUpdate
     void baueSuchtext() {

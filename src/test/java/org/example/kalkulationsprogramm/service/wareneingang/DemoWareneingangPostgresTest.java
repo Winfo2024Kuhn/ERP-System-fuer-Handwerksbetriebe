@@ -18,7 +18,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import javax.sql.DataSource;
+import org.example.kalkulationsprogramm.service.AufteilungsUebernahme;
 import org.example.kalkulationsprogramm.config.FlywayStartSetupConfig;
+import org.example.kalkulationsprogramm.config.TelefonKonfiguration;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentPosition;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
@@ -65,9 +67,9 @@ import org.springframework.transaction.support.TransactionTemplate;
         "spring.flyway.validate-on-migrate=false" })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({FlywayStartSetupConfig.class, WareneingangEinstellung.class, SystemSettingsService.class,
+@Import({FlywayStartSetupConfig.class, TelefonKonfiguration.class, WareneingangEinstellung.class, SystemSettingsService.class,
         LieferungsPositionen.class, GeltendeBestellung.class, LieferantDokumentPositionNachtrag.class,
-        LieferantDokumentPositionService.class, BelegnetzLader.class, RechnungsRueckstellung.class,
+        LieferantDokumentPositionService.class, AufteilungsUebernahme.class, BelegnetzLader.class, RechnungsRueckstellung.class,
         WareneingangVerlaufBuch.class, WareneingangListe.class, LieferungZeilen.class, NachweisAbfrage.class,
         NachweisBelege.class, MangelReklamation.class, ReklamationErfassung.class, LieferantDateiablage.class,
         WareneingangTestBasis.Konfiguration.class})

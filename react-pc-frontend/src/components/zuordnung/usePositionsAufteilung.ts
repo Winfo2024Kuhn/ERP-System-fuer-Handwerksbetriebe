@@ -23,7 +23,7 @@ export interface PositionsAufteilung extends Omit<PositionsWahl, 'uebernehmen'> 
     verfuegbar: boolean;
     laden: () => Promise<PositionsUebersicht | null>;
 
-    /** Liest die Positionen per KI; `vorbelegung` gibt allen Warenpositionen gleich dieses Ziel. */
+    /** Liest die Positionen per KI; `vorbelegung` gibt offenen Warenpositionen gleich dieses Ziel, außer die Rechnung ist neu aufzuteilen. */
     auslesen: (vorbelegung?: ZielSchluessel) => Promise<PositionsUebersicht | null>;
     auslesenLaeuft: boolean;
     auslesenFehler: string | null;
@@ -55,7 +55,8 @@ export function usePositionsAufteilung(geschaeftsdokumentId: number | null | und
     const uebernehmen = useCallback((daten: PositionsUebersicht, vorbelegung?: ZielSchluessel) => {
         const sauber = { ...daten, positionen: Array.isArray(daten.positionen) ? daten.positionen : [] };
         setUebersicht(sauber);
-        uebernehmeWahl(sauber.positionen, vorbelegung);
+        // Was nach dem erneuten Auslesen unklar blieb, entscheidet der Nutzer.
+        uebernehmeWahl(sauber.positionen, sauber.neuAufteilenHinweis ? undefined : vorbelegung);
         return sauber;
     }, [uebernehmeWahl]);
 

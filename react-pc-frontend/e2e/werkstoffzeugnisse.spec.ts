@@ -69,7 +69,7 @@ test.describe('Werkstoffzeugnisse im Projekt', () => {
             }
             if (pfad === '/suche') return json(route, listenSeite([{ zeugnis: zeugnisse[0], schonImProjekt: true }, { zeugnis: projektZeugnis(90, 'Rohr 40x2'), schonImProjekt: false }], url));
             if (request.method() === 'POST') return route.fulfill({ status: 204, body: '' });
-            return json(route, { zeugnisse: listenSeite(zeugnisse, url), offeneVorschlaege: offen.length, positionenOhneZeugnis: 3, darfBearbeiten: true });
+            return json(route, { zeugnisse: listenSeite(zeugnisse, url), offeneVorschlaege: offen.length, rechnungenNeuAufteilen: 1, positionenOhneZeugnis: 3, darfBearbeiten: true });
         });
         await page.goto(`/projekte?projektId=${PROJEKT_ID}`);
         await page.getByRole('button', { name: /^Dateien \(/ }).click();
@@ -82,6 +82,7 @@ test.describe('Werkstoffzeugnisse im Projekt', () => {
         await expect(page.getByRole('button', { name: /^Zertifizierungsunterlagen/ })).toContainText('(60)');
         await expect(bereich.getByText('50 von 60 angezeigt')).toBeVisible();
         await expect(bereich.getByText('von Hand hinzugefügt, Max Mustermann am 03.11.2026')).toBeVisible();
+        await expect(bereich.getByText(/^Eine Rechnung dieses Projekts wurde neu ausgelesen/)).toBeVisible();
         await bereich.scrollIntoViewIfNeeded();
         await page.getByRole('heading', { name: 'Werkstoffzeugnisse' }).evaluate(el => el.scrollIntoView({ block: 'start' }));
         await designPruefung(page, testInfo, 'projekt-zeugnisse', { primaerAktion: bereich.getByRole('button', { name: 'Zuordnen' }) });

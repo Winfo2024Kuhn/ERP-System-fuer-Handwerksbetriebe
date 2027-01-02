@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useToast } from '../ui/toast';
 import { KEINE_VERBINDUNG, fehlerText } from '../../lib/apiFehler';
-import { zielSchluessel } from './positionen';
+import { zielSchluessel, type ZielSchluessel } from './positionen';
 import { usePositionsAufteilung } from './usePositionsAufteilung';
 import { freierFarbIndex } from './zielFarben';
-import { ladeZuordnung, speichereZuordnung, type Geschaeftsdaten } from './zuordnungApi';
+import { ladeZuordnung, mitZielenDerPositionen, speichereZuordnung, type Geschaeftsdaten } from './zuordnungApi';
 import { aktualisiereAnteil, mitRest, neuesZiel, zielAnzeige, zuordnungsSumme, type ProjektAnteil, type VerteilModus, type ZuordnungsZiel } from './zuordnungAnteile';
 
 export type ZuordnungsModus = VerteilModus | 'positionen';
@@ -28,7 +28,17 @@ export function useZuordnung({ id, istBeleg, onGespeichert }: Optionen) {
     const nachPositionen = modus === 'positionen';
     const verteilModus: VerteilModus = modus === 'absolut' ? 'absolut' : 'prozent';
     // Aufteilung nach Positionen gibt es nur für Lieferanten-Dokumente, nicht für Kassenbelege.
-    const positionen = usePositionsAufteilung(istBeleg ? null : id, nachPositionen);
+    const aufteilung = usePositionsAufteilung(istBeleg ? null : id, nachPositionen);
+    /** Neu ausgelesen: Offene Positionen bekommen nie von selbst ein Ziel, auch nicht das einzige. */
+    const neuAufteilenHinweis = aufteilung.uebersicht?.neuAufteilenHinweis || null;
+
+    /** Projekte, die Positionen beim Auslesen behalten haben, stehen danach auch als Ziel da. */
+    const auslesen = async (vorbelegung?: ZielSchluessel) => {
+        const gelesen = await aufteilung.auslesen(vorbelegung);
+        if (gelesen) setAnteile(prev => mitZielenDerPositionen(prev, gelesen.positionen));
+        return gelesen;
+    };
+    const positionen = { ...aufteilung, auslesen };
 
     // Anderes Dokument: Ladezustand sofort passend setzen, bevor der Effekt neu lädt.
     const ladeSchluessel = `${istBeleg ? 'beleg' : 'dokument'}:${id ?? ''}`;
@@ -58,14 +68,14 @@ export function useZuordnung({ id, istBeleg, onGespeichert }: Optionen) {
 
     const netto = daten?.betragNetto || 0;
 
-    /** Im Positionsmodus bekommt das erste Ziel alle offenen Positionen. */
+    /** Im Positionsmodus bekommt das erste Ziel alle offenen Positionen, außer nach dem erneuten Auslesen. */
     const zielHinzufuegen = (ziel: ZuordnungsZiel) => {
         const neu = neuesZiel(anteile, ziel, verteilModus, netto);
         if (!neu) {
             toast.info(`${zielAnzeige(ziel)} ist schon dabei.`);
             return;
         }
-        if (nachPositionen && anteile.length === 0) positionen.weiseOffeneZu(zielSchluessel(ziel));
+        if (nachPositionen && !neuAufteilenHinweis && anteile.length === 0) positionen.weiseOffeneZu(zielSchluessel(ziel));
         const farbIndex = freierFarbIndex(anteile.map(a => a.farbIndex));
         setAnteile(neu.map((a, i) => (i === neu.length - 1 ? { ...a, farbIndex } : a)));
     };
@@ -79,9 +89,9 @@ export function useZuordnung({ id, istBeleg, onGespeichert }: Optionen) {
         setAnteile(prev => prev.filter((_, i) => i !== index));
     };
 
-    /** Bei genau einem Ziel bekommen im Positionsmodus alle offenen Positionen dieses Ziel. */
+    /** Bei genau einem Ziel bekommen im Positionsmodus alle offenen Positionen dieses Ziel, außer nach dem erneuten Auslesen. */
     const wechsleModus = (neu: ZuordnungsModus) => {
-        if (neu === 'positionen' && anteile.length === 1 && positionen.anzahlOffen === positionen.anzahlWare) {
+        if (neu === 'positionen' && !neuAufteilenHinweis && anteile.length === 1 && positionen.anzahlOffen === positionen.anzahlWare) {
             positionen.weiseOffeneZu(zielSchluessel(anteile[0]));
         }
         setModus(neu);
@@ -130,7 +140,7 @@ export function useZuordnung({ id, istBeleg, onGespeichert }: Optionen) {
     // Der letzte Eintrag steht mit dem Rest da, so wie er gespeichert wird
     const angezeigt = mitRest(anteile, netto);
     return {
-        daten, laedt, speichert, modus, nachPositionen, wechsleModus, positionen,
+        daten, laedt, speichert, modus, nachPositionen, wechsleModus, positionen, neuAufteilenHinweis,
         anteile: angezeigt, summe: zuordnungsSumme(angezeigt, netto),
         jahr: daten?.dokumentDatum ? new Date(daten.dokumentDatum).getFullYear() : new Date().getFullYear(),
         zielHinzufuegen, aendern, entfernen, speichern, gesperrtGrund,

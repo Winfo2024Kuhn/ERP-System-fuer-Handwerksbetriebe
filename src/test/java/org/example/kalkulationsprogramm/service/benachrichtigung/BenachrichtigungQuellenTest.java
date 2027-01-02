@@ -132,6 +132,7 @@ class BenachrichtigungQuellenTest {
                         kontrollen),
                 org.mockito.Mockito.mock(BankverbindungBenachrichtigungen.class),
                 org.mockito.Mockito.mock(ZeugnisBenachrichtigungen.class),
+                org.mockito.Mockito.mock(RechnungsAufteilungBenachrichtigungen.class),
                 new FreigabeBenachrichtigungen(dokumentFreigabeRepository, ausgangsGeschaeftsDokumentRepository,
                         anfrageDokumentRepository, anfrageRepository),
                 zeitenBenachrichtigungen, ehegattengehaltBenachrichtigungen, meinUrlaubBenachrichtigungen, frontendUserProfileService,

@@ -63,7 +63,10 @@ class NachweisBelege {
                 rechnung ? ausblick != null && ausblick.freiNachKlaerung() : null);
     }
 
-    /** Welche Stellen von {@code lieferung} zum Projekt gehören; leer = alle zeigen. */
+    /**
+     * Welche Stellen von {@code lieferung} zum Projekt gehören; leer = alle zeigen. Hat in einer nach Positionen
+     * aufgeteilten Rechnung eine Ware kein Ziel (erneut ausgelesen), könnte auch sie zum Projekt gehören.
+     */
     Optional<List<Integer>> stellenDesProjekts(Long lieferungId, Long projektId,
                                                List<ProjektAusschnitt.Position> lieferung) {
         List<Long> rechnungen = lader.zuLieferungen(List.of(lieferungId)).rechnungenZu(lieferungId);
@@ -72,6 +75,12 @@ class NachweisBelege {
         }
         List<LieferantDokumentPosition> ware = positionen.findeMitZielen(rechnungen).stream()
                 .filter(LieferantDokumentPosition::istWare).toList();
+        Set<Long> nachPositionen = ware.stream().filter(LieferantDokumentPosition::istZugeordnet)
+                .map(p -> p.getGeschaeftsdokument().getId()).collect(Collectors.toSet());
+        if (ware.stream().anyMatch(p -> !p.istZugeordnet()
+                && nachPositionen.contains(p.getGeschaeftsdokument().getId()))) {
+            return Optional.empty();
+        }
         return ProjektAusschnitt.stellen(lieferung, ware.stream().map(NachweisBelege::alsZeile).toList(),
                 ware.stream().filter(p -> p.anteilFuerProjekt(projektId).isPresent())
                         .map(NachweisBelege::alsZeile).toList());

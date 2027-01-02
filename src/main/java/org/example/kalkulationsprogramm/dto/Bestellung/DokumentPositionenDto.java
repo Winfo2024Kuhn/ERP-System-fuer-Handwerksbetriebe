@@ -70,6 +70,8 @@ public final class DokumentPositionenDto {
      * @param abweichung       Belegnetto minus Positionssumme; {@code null} ohne Belegnetto
      * @param abweichungAuffaellig Abweichung über 1 % bzw. 1 € – Hinweis im Dialog
      * @param nachPositionenAufgeteilt die gespeicherte Projektaufteilung stammt aus den Positionen
+     * @param neuAufteilenHinweis fertiger Satz, wenn beim erneuten Auslesen etwas von der Aufteilung verloren ging und
+     *                        noch niemand sie neu gespeichert hat; sonst {@code null}
      */
     public record Uebersicht(
             Long geschaeftsdokumentId,
@@ -81,6 +83,7 @@ public final class DokumentPositionenDto {
             BigDecimal abweichung,
             boolean abweichungAuffaellig,
             boolean nachPositionenAufgeteilt,
+            String neuAufteilenHinweis,
             List<Position> positionen) {
     }
 
