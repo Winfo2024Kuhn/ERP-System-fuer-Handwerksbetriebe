@@ -48,7 +48,7 @@ Kategorie `WERKSTOFFZEUGNISSE_PRUEFEN` („Werkstoffzeugnisse prüfen“, Icon `
 | `timestamp` | Beginn des letzten Laufs, sonst Hochladen |
 | `link` | `/lieferanten?lieferantId={id}&tab=dokumente&dokument={dokumentId}` |
 
-Nur neue, nicht ausgeblendete Dokumente, die niemand von Hand bearbeitet hat. Ein nach 30 Minuten abgebrochener Lauf zählt mit. Der Eintrag verschwindet von selbst, sobald jemand von Hand speichert oder erneutes Auslesen klappt. „Erledigt“ gilt für diesen Fehlschlag; ein neuer hat eine neue `version` und meldet sich wieder. Geladen werden höchstens 100, der Zähler nennt alle.
+Nur neue, nicht ausgeblendete Dokumente, die niemand von Hand bearbeitet hat. Ein nach 30 Minuten abgebrochener Lauf zählt mit. Der Eintrag verschwindet von selbst, sobald jemand von Hand speichert oder erneutes Auslesen klappt. Weggeklickt erinnert er nach 7 Tagen erneut; ein neuer Fehlschlag hat eine neue `version` und meldet sich sofort. Geladen werden höchstens 100, der Zähler nennt alle.
 
 ### Zuordnen
 
@@ -96,7 +96,7 @@ Issue #660. Gilt nur, wenn vorher mindestens eine Position ein Ziel hatte. Gerat
 - Zu sehen ist er in der Glocke, im Zuordnen-Dialog (`neuAufteilenHinweis`) und am Projekt (`rechnungenNeuAufteilen`).
 - Eine Gutschrift übernimmt kein Ziel, solange ihre Ware auch zu einer Rechnungsposition ohne Ziel passt („Bitte prüfen“). Der Liefernachweis eines Projekts zeigt dann die ganze Lieferung.
 
-Glocke: Kategorie `RECHNUNGEN_NEU_AUFTEILEN` („Rechnungen neu aufteilen“, Icon `Split`), nur mit dem Recht auf `RECHNUNG` bzw. `GUTSCHRIFT` und nur Belege der sichtbaren Art, nicht ausgeblendet. Eintrag `RECHNUNG_NEU_AUFTEILEN`, `id` `RECHNUNG_NEU_AUFTEILEN:{dokumentId}-{Zeitpunkt in ms}`: Nach „Erledigt“ meldet sich erst ein neuer Verlust wieder. `title` „{Lieferant} – {Dokumentnummer, sonst Dateiname}“, `subtitle` „Neu ausgelesen. Bitte teile die Positionen neu auf.“, `link` `/lieferanten?lieferantId={id}&tab=dokumente&dokument={dokumentId}`. Neueste zuerst, höchstens 100 geladen, der Zähler nennt alle.
+Glocke: Kategorie `RECHNUNGEN_NEU_AUFTEILEN` („Rechnungen neu aufteilen“, Icon `Split`), nur mit dem Recht auf `RECHNUNG` bzw. `GUTSCHRIFT` und nur Belege der sichtbaren Art, nicht ausgeblendet. Eintrag `RECHNUNG_NEU_AUFTEILEN`, `id` `RECHNUNG_NEU_AUFTEILEN:{dokumentId}-{Zeitpunkt in ms}`: Weggeklickt erinnert der Eintrag nach 7 Tagen erneut, ein neuer Verlust meldet sich sofort. `title` „{Lieferant} – {Dokumentnummer, sonst Dateiname}“, `subtitle` „Neu ausgelesen. Bitte teile die Positionen neu auf.“, `link` `/lieferanten?lieferantId={id}&tab=dokumente&dokument={dokumentId}`. Neueste zuerst, höchstens 100 geladen, der Zähler nennt alle.
 
 ### Rechte
 

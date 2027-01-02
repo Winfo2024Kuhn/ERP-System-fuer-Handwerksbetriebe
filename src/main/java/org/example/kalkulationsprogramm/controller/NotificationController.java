@@ -1,11 +1,11 @@
 package org.example.kalkulationsprogramm.controller;
 
-import java.util.Map;
-
 import org.example.kalkulationsprogramm.dto.Benachrichtigung.BenachrichtigungErledigtRequest;
 import org.example.kalkulationsprogramm.dto.Benachrichtigung.BenachrichtigungKategorienErledigtRequest;
+import org.example.kalkulationsprogramm.dto.Benachrichtigung.BenachrichtigungKategorienErledigtDto;
 import org.example.kalkulationsprogramm.dto.Benachrichtigung.BenachrichtigungZusammenfassungDto;
 import org.example.kalkulationsprogramm.service.benachrichtigung.BenachrichtigungService;
+import org.example.kalkulationsprogramm.service.benachrichtigung.BenachrichtigungZuruecknahme;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -30,6 +30,7 @@ import lombok.RequiredArgsConstructor;
 public class NotificationController {
 
     private final BenachrichtigungService benachrichtigungService;
+    private final BenachrichtigungZuruecknahme zuruecknahme;
 
     /**
      * @param alle {@code true} für die Seite „Benachrichtigungen“ (viele Einträge je Kategorie),
@@ -53,15 +54,28 @@ public class NotificationController {
         return ResponseEntity.noContent().build();
     }
 
-    /** Ganze Spalten erledigen – alle Einträge der Kategorien, nicht nur die angezeigten. */
+    /** Rückgängig: Einträge erscheinen für den angemeldeten Benutzer wieder; Mails sind für ihn wieder ungelesen. */
+    @PostMapping("/erledigt/zuruecknehmen")
+    public ResponseEntity<Void> zuruecknehmen(@Valid @RequestBody BenachrichtigungErledigtRequest request,
+            Authentication authentication) {
+        try {
+            zuruecknahme.zuruecknehmen(request.ids(), authentication);
+        } catch (BenachrichtigungService.NichtAngemeldetException e) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, e.getMessage());
+        }
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Alle Neuigkeiten der Kategorien abhaken, nicht nur die angezeigten. Aufgaben bleiben stehen. */
     @PostMapping("/erledigt/kategorien")
-    public Map<String, Integer> kategorienErledigen(
+    public BenachrichtigungKategorienErledigtDto kategorienErledigen(
             @Valid @RequestBody BenachrichtigungKategorienErledigtRequest request, Authentication authentication) {
         if (!BenachrichtigungService.KATEGORIEN.containsAll(request.kategorien())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Diese Kategorie gibt es nicht.");
         }
         try {
-            return Map.of("erledigt", benachrichtigungService.kategorienErledigen(request.kategorien(), authentication));
+            return benachrichtigungService.kategorienErledigen(request.kategorien(), request.mitarbeiterId(),
+                    authentication);
         } catch (BenachrichtigungService.NichtAngemeldetException e) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, e.getMessage());
         }

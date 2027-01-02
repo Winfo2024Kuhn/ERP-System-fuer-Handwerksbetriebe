@@ -58,7 +58,7 @@ Liegt eine Arbeitszeit ganz in einer Pause oder liegen zwei Einträge auf genau 
 
 ## Meldungen „Zeiten prüfen“ öffnen
 
-Unter **Benachrichtigungen → Zeiten prüfen** stehen „Überschneidung Handy/Büro“ und „Zeiten ohne Feierabend“. „Öffnen“ führt direkt in die Tageserfassung des Mitarbeiters an diesem Tag. Die betroffenen Buchungen sind gelb umrandet und tragen „Aus Meldung“; darüber erklärt ein Hinweis, was passiert ist (mehr über das (i) daneben). Korrigiert wird wie gewohnt. Ist der Tag nicht heute, korrigiert ihn ein Admin (außer der Betrieb hat nachträgliches Ändern erlaubt). Nach „Schließen“ bleibt der Kalender auf Mitarbeiter und Monat stehen; neu laden öffnet den Tag nicht noch einmal. Liegt der Tag in einem abgeschlossenen Monat, kommt erst die Rückfrage zum Monatsabschluss, „Nur ansehen“ zeigt die Markierung schreibgeschützt.
+Auf der Seite [Benachrichtigungen](benachrichtigungen.md) stehen unter „Zu tun“ Überschneidungen von Handy- und Büro-Zeiten und Tage ohne Feierabend (Thema „Zeiten prüfen“). „Zeiten prüfen“ an der Meldung führt direkt in die Tageserfassung des Mitarbeiters an diesem Tag. Die betroffenen Buchungen sind gelb umrandet und tragen „Aus Meldung“; darüber erklärt ein Hinweis, was passiert ist (mehr über das (i) daneben). Korrigiert wird wie gewohnt. Ist der Tag nicht heute, korrigiert ihn ein Admin (außer der Betrieb hat nachträgliches Ändern erlaubt). Nach „Schließen“ bleibt der Kalender auf Mitarbeiter und Monat stehen; neu laden öffnet den Tag nicht noch einmal. Liegt der Tag in einem abgeschlossenen Monat, kommt erst die Rückfrage zum Monatsabschluss, „Nur ansehen“ zeigt die Markierung schreibgeschützt.
 
 ## Buchung löschen
 

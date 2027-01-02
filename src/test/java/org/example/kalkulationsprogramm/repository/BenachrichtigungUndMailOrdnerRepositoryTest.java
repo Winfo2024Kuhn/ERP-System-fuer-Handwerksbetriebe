@@ -52,23 +52,20 @@ class BenachrichtigungUndMailOrdnerRepositoryTest {
         erledigt(max, "ANFRAGE_WEBSEITE:3", jetzt.minusDays(90));
         erledigt(max, "ABWESENHEIT_VORSCHLAG:4", jetzt.minusDays(90));
         erledigt(max, "ORGANIGRAMM:4-M-1", jetzt.minusDays(90));
-        erledigt(max, "WERKSTOFFZEUGNIS_PRUEFEN:4-2", jetzt.minusDays(90));
-        erledigt(max, "RECHNUNG_NEU_AUFTEILEN:4-9", jetzt.minusDays(90));
 
         assertThat(erledigtRepository.findByBenutzerId(max.getId()))
                 .extracting(BenachrichtigungErledigt::getSchluessel)
                 .containsExactlyInAnyOrder("TERMIN:1", "LIEFERSCHEIN:2", "ANFRAGE_WEBSEITE:3", "ABWESENHEIT_VORSCHLAG:4",
-                        "ORGANIGRAMM:4-M-1", "WERKSTOFFZEUGNIS_PRUEFEN:4-2", "RECHNUNG_NEU_AUFTEILEN:4-9");
+                        "ORGANIGRAMM:4-M-1");
         assertThat(erledigtRepository.findByBenutzerIdAndSchluesselIn(max.getId(), List.of("TERMIN:1", "TERMIN:9")))
                 .singleElement().satisfies(e -> assertThat(e.getSchluessel()).isEqualTo("TERMIN:1"));
 
         // Eine erledigte Webseiten-Anfrage und ein weggeklickter Vorschlag bleiben erledigt, auch wenn sie alt sind.
-        assertThat(erledigtRepository.deleteAelterAls(jetzt.minusDays(45), "ANFRAGE_WEBSEITE:%", "ABWESENHEIT_VORSCHLAG:%",
-                "ORGANIGRAMM:%", "WERKSTOFFZEUGNIS_PRUEFEN:%", "RECHNUNG_NEU_AUFTEILEN:%")).isEqualTo(1);
+        assertThat(erledigtRepository.deleteAelterAls(jetzt.minusDays(45), "ANFRAGE_WEBSEITE:%", "ABWESENHEIT_VORSCHLAG:%"))
+                .isEqualTo(2);
         assertThat(erledigtRepository.findByBenutzerId(max.getId()))
                 .extracting(BenachrichtigungErledigt::getSchluessel)
-                .containsExactlyInAnyOrder("TERMIN:1", "ANFRAGE_WEBSEITE:3", "ABWESENHEIT_VORSCHLAG:4",
-                        "ORGANIGRAMM:4-M-1", "WERKSTOFFZEUGNIS_PRUEFEN:4-2", "RECHNUNG_NEU_AUFTEILEN:4-9");
+                .containsExactlyInAnyOrder("TERMIN:1", "ANFRAGE_WEBSEITE:3", "ABWESENHEIT_VORSCHLAG:4");
         assertThat(erledigtRepository.findByBenutzerId(erika.getId())).hasSize(1);
     }
 

@@ -9,6 +9,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.example.kalkulationsprogramm.domain.BenachrichtigungErledigt;
+import org.example.kalkulationsprogramm.dto.Benachrichtigung.Wegklicken;
 import org.example.kalkulationsprogramm.repository.BenachrichtigungErledigtRepository;
 import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -25,9 +26,9 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * Merkt sich pro Benutzer, welche Einträge der Glocke erledigt sind.
  *
- * <p>Ereignisse (neuer Lieferschein, Termin, Bautagebuch …) bleiben nach dem Wegklicken weg.
- * Dauer-Hinweise – Dinge, die offen bleiben, bis jemand sie bearbeitet (überfällige Rechnung,
- * offener Urlaubsantrag …) – erinnern nach {@link #ERINNERN_NACH_TAGEN} Tagen erneut.
+ * <p>Neuigkeiten (neuer Lieferschein, Termin, Bautagebuch …) bleiben nach dem Wegklicken weg. Aufgaben, die offen
+ * bleiben, bis jemand sie bearbeitet (überfällige Rechnung, offener Urlaubsantrag …), erinnern nach
+ * {@link #ERINNERN_NACH_TAGEN} Tagen erneut. Welcher Typ was ist, steht allein in {@link MeldungsEinordnung}.
  *
  * <p>Webseiten-Anfragen verschwinden von selbst, sobald wir dem Kunden geantwortet haben.
  * Wer eine trotzdem wegklickt (z. B. nach einem Anruf), hat sie erledigt – für immer.
@@ -37,7 +38,7 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class BenachrichtigungErledigtService {
 
-    /** Nach so vielen Tagen meldet sich ein weggeklickter Dauer-Hinweis wieder. */
+    /** Nach so vielen Tagen meldet sich eine weggeklickte Aufgabe wieder. */
     static final int ERINNERN_NACH_TAGEN = 7;
 
     /** Länger als jedes Zeitfenster der Glocke (max. 30 Tage) – danach kann ein Eintrag nicht mehr auftauchen. */
@@ -55,26 +56,6 @@ public class BenachrichtigungErledigtService {
      */
     static final String ABWESENHEIT_VORSCHLAG_MUSTER = MeinUrlaubBenachrichtigungen.VORSCHLAG + ":%";
 
-    /** Auch „Organigramm prüfen“ bleibt ohne Zeitfenster stehen, bis das Organigramm wieder gespeichert wird. */
-    static final String ORGANIGRAMM_MUSTER = OrganigrammBenachrichtigungen.TYP + ":%";
-
-    /** Auch ein nicht gelesenes Zeugnis bleibt ohne Zeitfenster stehen; ein neuer Fehlschlag hat einen neuen Schlüssel. */
-    static final String ZEUGNIS_MUSTER = ZeugnisBenachrichtigungen.EINTRAG + ":%";
-
-    /** Ebenso eine neu aufzuteilende Rechnung, bis jemand die Aufteilung speichert. */
-    static final String AUFTEILUNG_MUSTER = RechnungsAufteilungBenachrichtigungen.EINTRAG + ":%";
-
-    /**
-     * Arten, die offen bleiben, bis jemand sie bearbeitet – sie erinnern nach einer Woche erneut.
-     * SICHERUNG/UPDATE: Eine weggeklickte Meldung „seit über einem Tag keine Sicherung“ darf nicht
-     * für immer verschwinden, solange die Sicherung weiter ausfällt.
-     */
-    static final Set<String> DAUER_HINWEISE = Set.of(
-            UrlaubsantraegeBenachrichtigungen.OFFEN, UrlaubsantraegeBenachrichtigungen.RUECKZUG,
-            LangeKrankheitBenachrichtigungen.VIER_WOCHEN, LangeKrankheitBenachrichtigungen.UMSTELLEN,
-            LangeKrankheitBenachrichtigungen.URLAUB, LangeKrankheitBenachrichtigungen.GESPRAECH, "EINGANG_FAELLIG", "AUSGANG_UEBERFAELLIG",
-            "REKLAMATION", "MONATSABSCHLUSS", "SPRACHNACHRICHT", "VERPASSTER_ANRUF", "SICHERUNG", "UPDATE");
-
     private final BenachrichtigungErledigtRepository repository;
     private final FrontendUserProfileRepository benutzerRepository;
     private final PlatformTransactionManager transactionManager;
@@ -87,14 +68,14 @@ public class BenachrichtigungErledigtService {
         }
         LocalDateTime erinnernAb = LocalDateTime.now().minusDays(ERINNERN_NACH_TAGEN);
         return repository.findByBenutzerId(benutzerId).stream()
-                .filter(e -> !istDauerHinweis(e.getSchluessel()) || e.getErledigtAm().isAfter(erinnernAb))
+                .filter(e -> !erinnertWieder(e.getSchluessel()) || e.getErledigtAm().isAfter(erinnernAb))
                 .map(BenachrichtigungErledigt::getSchluessel)
                 .collect(Collectors.toSet());
     }
 
     /**
      * Merkt die Schlüssel als erledigt. Schon gemerkte bekommen den aktuellen Zeitpunkt –
-     * so zählt die Woche für einen erneut weggeklickten Dauer-Hinweis von vorn.
+     * so zählt die Woche für eine erneut weggeklickte Aufgabe von vorn.
      *
      * <p>Klickt der Benutzer doppelt oder in zwei Tabs, legt die andere Anfrage denselben Eintrag
      * womöglich gerade an (Eindeutigkeit je Benutzer und Schlüssel). Dann ein zweiter Versuch in
@@ -112,6 +93,15 @@ public class BenachrichtigungErledigtService {
         } catch (DataIntegrityViolationException gleichzeitigAngelegt) {
             transaktion.executeWithoutResult(status -> speichern(benutzerId, eindeutig));
         }
+    }
+
+    /** Nimmt das Erledigen zurück, nur für diesen Benutzer. Schlüssel ohne Merker stören nicht. */
+    @Transactional
+    public void vergessen(Long benutzerId, Collection<String> schluessel) {
+        if (benutzerId == null || schluessel == null || schluessel.isEmpty()) {
+            return;
+        }
+        repository.loescheFuerBenutzer(benutzerId, schluessel);
     }
 
     private void speichern(Long benutzerId, Set<String> schluessel) {
@@ -139,15 +129,13 @@ public class BenachrichtigungErledigtService {
     @Transactional
     public void aufraeumen() {
         int geloescht = repository.deleteAelterAls(
-                LocalDateTime.now().minusDays(AUFBEWAHREN_TAGE), WEBSEITEN_ANFRAGEN_MUSTER, ABWESENHEIT_VORSCHLAG_MUSTER,
-                ORGANIGRAMM_MUSTER, ZEUGNIS_MUSTER, AUFTEILUNG_MUSTER);
+                LocalDateTime.now().minusDays(AUFBEWAHREN_TAGE), WEBSEITEN_ANFRAGEN_MUSTER, ABWESENHEIT_VORSCHLAG_MUSTER);
         if (geloescht > 0) {
             log.info("Glocke: {} alte erledigte Einträge gelöscht", geloescht);
         }
     }
 
-    static boolean istDauerHinweis(String schluessel) {
-        int trenner = schluessel == null ? -1 : schluessel.indexOf(':');
-        return trenner > 0 && DAUER_HINWEISE.contains(schluessel.substring(0, trenner));
+    private static boolean erinnertWieder(String schluessel) {
+        return MeldungsEinordnung.wegklicken(MeldungsSchluessel.typ(schluessel)) == Wegklicken.SPAETER;
     }
 }

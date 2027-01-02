@@ -39,7 +39,7 @@ public class MeinUrlaubBenachrichtigungen {
 
     static final String TYP = "MEIN_URLAUB";
     static final String VORSCHLAG = "ABWESENHEIT_VORSCHLAG";
-    private static final String ENTSCHEIDUNG = "MEIN_URLAUB_ENTSCHEIDUNG";
+    static final String ENTSCHEIDUNG = "MEIN_URLAUB_ENTSCHEIDUNG";
     private static final String LINK = "/urlaubsantraege?ansicht=meine";
     private static final String LINK_ABWESENHEIT = "/email-einstellungen?reiter=abwesenheit";
     private static final int ENTSCHEIDUNG_TAGE = 30;

@@ -157,13 +157,14 @@ class BenachrichtigungMailSichtbarkeitTest {
     @Test
     @DisplayName("Erika klickt die ganze Spalte weg – nur für sie, der Admin sieht die Mail weiter")
     void spalteErledigenNurFuerSich() {
-        int erledigt = service.kategorienErledigen(List.of("EMAILS"), erika);
+        var ergebnis = service.kategorienErledigen(List.of("EMAILS"), null, erika);
 
-        assertThat(erledigt).isEqualTo(1);
+        assertThat(ergebnis.erledigt()).isEqualTo(1);
+        assertThat(ergebnis.ids()).containsExactly("EMAIL:" + mail.getId());
         assertThat(ungeleseneMails(erika)).isZero();
         assertThat(ungeleseneMails(admin)).isEqualTo(1);
         // Ein zweites Mal ist nichts mehr offen.
-        assertThat(service.kategorienErledigen(List.of("EMAILS"), erika)).isZero();
+        assertThat(service.kategorienErledigen(List.of("EMAILS"), null, erika).ids()).isEmpty();
     }
 
     private long anzahl(String typ, Authentication wer) {
@@ -192,7 +193,7 @@ class BenachrichtigungMailSichtbarkeitTest {
                 .extracting(i -> i.link())
                 .containsExactly("/emails/inbox/" + verdacht.getId() + "?verdacht=true");
 
-        assertThat(service.kategorienErledigen(List.of("EMAILS_SPAM_VERDACHT"), erika)).isEqualTo(1);
+        assertThat(service.kategorienErledigen(List.of("EMAILS_SPAM_VERDACHT"), null, erika).erledigt()).isEqualTo(1);
         assertThat(anzahl("EMAILS_SPAM_VERDACHT", erika)).isZero();
         assertThat(anzahl("EMAILS", erika)).isEqualTo(1);
         assertThat(anzahl("EMAILS_SPAM_VERDACHT", admin)).isEqualTo(1);

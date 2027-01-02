@@ -2210,8 +2210,42 @@ Ansehen (alle `GET`) nur mit Lohnrecht (`LohnZugriff`: Admin, Geschäftsführung
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/summary` | Benachrichtigungen für die Glocke (mit `alle=true` für die ganze Seite) |
-| `POST` | `/erledigt` | Einzelne Einträge erledigen (Mails gelten dann als gelesen) |
-| `POST` | `/erledigt/kategorien` | Ganze Kategorien erledigen |
+| `POST` | `/erledigt` | Einzelne Einträge wegklicken (Mails gelten dann als gelesen) |
+| `POST` | `/erledigt/kategorien` | Alle Neuigkeiten der Kategorien abhaken, Aufgaben bleiben stehen |
+| `POST` | `/erledigt/zuruecknehmen` | Wegklicken rückgängig machen |
+
+**`GET /summary`** (`?mitarbeiterId=&alle=`) antwortet:
+
+```json
+{
+  "totalCount": 3, "zuTunCount": 1, "neuigkeitenCount": 2,
+  "categories": [{ "type": "REKLAMATIONEN", "label": "…", "count": 1, "zuTunCount": 1, "icon": "…", "link": "…" }],
+  "recentItems": [{ "id": "REKLAMATION:5", "type": "REKLAMATION", "title": "…", "subtitle": "…", "timestamp": "…", "link": "…",
+                    "art": "ZU_TUN", "dringend": false, "wegklicken": "SPAETER" }]
+}
+```
+
+`zuTunCount + neuigkeitenCount = totalCount`, ebenso je Kategorie (`count - zuTunCount` = Neuigkeiten). Die Zähler nennen auch, was nicht
+in `recentItems` steht. Kategorien können gemischt sein (`MEIN_URLAUB`, `LANGE_KRANKHEIT`). Der Monatsabschluss zählt einmal je Monat.
+
+| `art` / `wegklicken` | Typen | Nach dem Wegklicken |
+|---|---|---|
+| `ZU_TUN` / `SPAETER` | `SICHERUNG`, `UPDATE`, `URLAUBSANTRAG`, `URLAUBSANTRAG_RUECKZUG`, `LK_VIER_WOCHEN`, `LK_UMSTELLEN`, `LK_URLAUB`, `LK_GESPRAECH`, `EINGANG_FAELLIG`, `AUSGANG_UEBERFAELLIG`, `REKLAMATION`, `MONATSABSCHLUSS`, `SPRACHNACHRICHT`, `EHEGATTENGEHALT_FEHLT`, `BANKVERBINDUNG_NEU`, `WERKSTOFFZEUGNIS_PRUEFEN`, `RECHNUNG_NEU_AUFTEILEN`, `ORGANIGRAMM` | kommt nach 7 Tagen wieder, solange es offen ist; ist es getan, verschwindet der Eintrag von selbst bei allen |
+| `ZU_TUN` / `ERLEDIGT` | `ANFRAGE_WEBSEITE`, `ZEIT_AUTO_BEENDET`, `ZEIT_UEBERSCHNEIDUNG`, `ABWESENHEIT_VORSCHLAG`, `VERPASSTER_ANRUF` (steht ohnehin nur 7 Tage in der Glocke) | bleibt für diesen Benutzer weg |
+| `NEUIGKEIT` / `GELESEN` | `EMAIL`, `MEIN_URLAUB_ENTSCHEIDUNG`, `LK_LOHNFORTZAHLUNG_ENDET`, `BAUTAGEBUCH`, `RECHNUNG`, `TERMIN`, `LIEFERSCHEIN`, `FREIGABE_ANGENOMMEN`, alles Unbekannte | bleibt für diesen Benutzer weg |
+
+`dringend` ist bei `SICHERUNG`, `UPDATE` und `AUSGANG_UEBERFAELLIG` immer gesetzt, bei `EINGANG_FAELLIG` ab dem Tag des Zahlungsziels, sonst nie.
+Einordnung in `MeldungsEinordnung`, Reihenfolge in `MeldungsReihenfolge`.
+
+Reihenfolge von `recentItems`: dringende Aufgaben (älteste zuerst), übrige Aufgaben (jüngste zuerst), Termine (nächster zuerst), übrige
+Neuigkeiten (jüngste zuerst); ohne Zeitpunkt ans Ende des jeweiligen Blocks. Ohne `alle` danach höchstens 60 Einträge und je Kategorie nur ein
+paar, mit `alle=true` bis zu 100 je Kategorie. Muss gekürzt werden, bleiben Aufgaben vor Neuigkeiten.
+
+**Wegklicken und zurücknehmen** gilt immer nur für den angemeldeten Benutzer:
+
+- `POST /erledigt` und `POST /erledigt/zuruecknehmen` nehmen `{ "ids": ["TERMIN:5"] }` (1 bis 200) und antworten 204, bei ungültigen `ids` 400, ohne angemeldeten Benutzer 401.
+- `POST /erledigt/kategorien` nimmt `{ "kategorien": ["TERMINE"], "mitarbeiterId": 5 }`. `mitarbeiterId` ist freiwillig und wirkt wie bei `GET /summary`: Mit demselben Wert wird genau das abgehakt, was die Anzeige kennt, auch bei den Terminen; leer heißt ohne Filter, 0 oder negativ gibt 400. Rechte erweitert er nicht. Der Aufruf antwortet 200 `{ "erledigt": 2, "ids": ["TERMIN:5", "EMAIL:7"] }`: genau das, was dieser Aufruf abgehakt hat. Das können mehr als 200 sein; zum Zurücknehmen dann in Blöcken schicken. Eine Kategorie, die sich gerade nicht laden lässt, wird übersprungen (Warnung im Server-Log); klappt keine, kommt 200 mit `erledigt: 0`.
+- Zurücknehmen löscht den Merker bzw. macht eine sichtbare Mail für diesen Benutzer wieder ungelesen, auch im E-Mail-Center. Dass schon jemand die Mail geöffnet hat, bleibt gespeichert. Unbekannte Einträge, fremde Merker und Mails aus nicht sichtbaren Postfächern bleiben unberührt, ohne Fehlermeldung.
 
 Spam und Newsletter klingeln nie: Es gibt keine Kategorien `EMAILS_SPAM`/`EMAILS_NEWSLETTER` mehr; `POST /erledigt/kategorien` mit einer davon antwortet 400 „Diese Kategorie gibt es nicht.“ Mail-Kategorien sind `EMAILS`, `EMAILS_SPAM_VERDACHT`, `EMAILS_PROJECTS`, `EMAILS_OFFERS`, `EMAILS_SUPPLIERS`. `EMAILS_SPAM_VERDACHT` („Vielleicht Spam“, Icon `ShieldAlert`) zählt ungelesene Posteingangs-Mails mit Verdacht aus den sichtbaren Postfächern; sie zählen dann nicht zusätzlich bei `EMAILS`. Link der Kategorie `/emails/inbox?verdacht=true`, Link der Einträge `/emails/inbox/<id>?verdacht=true`. Erledigen heißt wie bei allen Mail-Kategorien „gelesen“, der Verdacht bleibt.
 
@@ -2234,7 +2268,7 @@ sobald der Schritt erledigt ist; weggeklickt erinnern sie nach 7 Tagen erneut, n
 
 Kategorie `ORGANIGRAMM` („Organigramm prüfen“, Icon `Network`, Link `/organigramm-editor`) sieht nur ein Admin und nur, wenn ein Organigramm
 gespeichert ist: neue Mitarbeiter und Abteilungen, unbesetzte Stellen (ohne Namen) und gelöschte Abteilungen, die beim letzten Speichern noch niemand gesehen hatte.
-Verschwindet mit dem nächsten Speichern, wenn der Editor die Änderung schon geladen hatte (`bekannt`); weggeklickt bleibt sie bis dahin weg.
+Verschwindet mit dem nächsten Speichern, wenn der Editor die Änderung schon geladen hatte (`bekannt`); weggeklickt erinnert sie nach 7 Tagen erneut.
 
 Kategorie `WERKSTOFFZEUGNISSE_PRUEFEN` („Werkstoffzeugnisse prüfen“, Icon `FileBadge`) sieht nur, wer Werkstoffzeugnisse sehen darf. Einträge vom Typ `WERKSTOFFZEUGNIS_PRUEFEN` öffnen das Dokument beim Lieferanten. Regeln in [WERKSTOFFZEUGNISSE.md](WERKSTOFFZEUGNISSE.md), Abschnitt „Glocke“.
 
@@ -3060,7 +3094,7 @@ Alphabetisch, noch nicht alle Controller sind eingetragen. „Endpunkte“ zähl
 | 65 | `MitarbeiterSaldoController` | `/api/zeitverwaltung/mitarbeiter/{mitarbeiterId}/saldo` (ohne Klassen-Mapping) | 1 | 11 |
 | 66 | `MonatsabschlussController` | `/api/zeitverwaltung/monatsabschluesse` | 4 | 11 |
 | 67 | `MonatsabschlussUebersichtController` | `/api/zeitverwaltung/monatsabschluesse` | 4 | 11 |
-| 68 | `NotificationController` | `/api/notifications` | 3 | 13 |
+| 68 | `NotificationController` | `/api/notifications` | 4 | 13 |
 | 69 | `OffenePostenController` | `/api/offene-posten` | 6 | 6 |
 | 70 | `EmailAbwesenheitController` | `/api/email/abwesenheit` | 13 | 9 |
 | 71 | `PostfachController` | `/api/postfaecher` | 7 | 9 |

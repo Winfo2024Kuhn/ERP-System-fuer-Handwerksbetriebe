@@ -43,7 +43,7 @@ const BENUTZER = [
 
 const VORSCHLAG_MELDUNG = {
     id: 'ABWESENHEIT_VORSCHLAG:3', type: 'ABWESENHEIT_VORSCHLAG', title: 'Dein Urlaub ist genehmigt',
-    subtitle: '23.12.2026 bis 10.01.2027. Abwesenheit einstellen?', timestamp: '2026-11-30T09:12:00',
+    subtitle: '23.12.2026 bis 10.01.2027. Abwesenheit einstellen?', timestamp: '2026-11-30T09:12:00', art: 'ZU_TUN', wegklicken: 'ERLEDIGT',
     link: '/email-einstellungen?reiter=abwesenheit&von=2026-12-23&bis=2027-01-10',
 };
 const ENTSCHEIDUNG_MELDUNG = {
@@ -105,7 +105,8 @@ export async function stubbeAbwesenheit(page: Page, optionen: Optionen = {}): Pr
         if (pfad === '/api/notifications/erledigt') { weggeklickt = [...weggeklickt, ...body!.ids as string[]]; return route.fulfill({ status: 204 }); }
         if (pfad === '/api/notifications/summary') {
             const items = optionen.glocke ? [...(eintraege.length ? [] : [VORSCHLAG_MELDUNG]), ENTSCHEIDUNG_MELDUNG].filter((i) => !weggeklickt.includes(i.id)) : [];
-            return json(route, { totalCount: items.length, categories: items.length ? [{ type: 'MEIN_URLAUB', label: 'Meine Anträge', count: items.length, icon: 'Plane', link: '/urlaubsantraege?ansicht=meine' }] : [], recentItems: items });
+            const zuTunCount = items.filter((i) => i === VORSCHLAG_MELDUNG).length;
+            return json(route, { totalCount: items.length, zuTunCount, categories: items.length ? [{ type: 'MEIN_URLAUB', label: 'Meine Anträge', count: items.length, zuTunCount, icon: 'Plane', link: '/urlaubsantraege?ansicht=meine' }] : [], recentItems: items });
         }
 
         const teil = pfad.replace('/api/email/abwesenheit', '');

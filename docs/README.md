@@ -17,6 +17,7 @@ Stand: Oktober 2026. Den vollständigen Bestand samt Lücken führt [DOKUMENTATI
 | [benutzer/datev-lodas-export.md](benutzer/datev-lodas-export.md) | Monatsstunden für DATEV LODAS exportieren |
 | [benutzer/firmendokumente.md](benutzer/firmendokumente.md) | Firmendokumente: Ordner, Ziehen, Liste und Vorschau, mehrere Dateien hochladen |
 | [benutzer/organigramm.md](benutzer/organigramm.md) | Organigramm bauen, verbinden, drucken bis A1, Positionen pflegen |
+| [benutzer/benachrichtigungen.md](benutzer/benachrichtigungen.md) | Glocke und Seite „Benachrichtigungen“: Aufgaben, Neuigkeiten, später erinnern |
 
 ## Geschäftsprozesse
 

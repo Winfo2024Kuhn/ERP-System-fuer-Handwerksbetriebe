@@ -140,7 +140,7 @@ Die Glocke meldet nur diese **noch nicht gesehenen Änderungen**, nur Admins und
 - „{Name der Rolle} ist jetzt unbesetzt“ bzw. „Eine Stelle ist jetzt unbesetzt“ (Karte eines Ausgeschiedenen, der zuletzt noch als aktiv gemerkt ist; den Namen nicht nennen)
 - „Abteilung im Organigramm gibt es nicht mehr: {Name}“
 
-Kategorie `ORGANIGRAMM`, Überschrift „Organigramm prüfen“, Link `/organigramm-editor`. Die Meldung verschwindet mit dem nächsten Speichern, wenn der Editor die Änderung schon geladen hatte, oder wenn man sie wegklickt.
+Kategorie `ORGANIGRAMM`, Überschrift „Organigramm prüfen“, Link `/organigramm-editor`. Die Meldung verschwindet mit dem nächsten Speichern, wenn der Editor die Änderung schon geladen hatte. Weggeklickt erinnert sie nach 7 Tagen erneut.
 
 ## Positionen
 
@@ -192,7 +192,7 @@ Mitarbeiter: Lese-DTO bekommt `positionId` und `positionName` (beide `null` ohne
 
 - `ausgeschieden` zählt Personen, die Glocke meldet Stellen: Wer zwei Karten mit verschiedenen Rollen hat, zählt einmal und ergibt zwei Meldungen.
 - Wer schon auf dem Blatt steht und wieder aktiv wird, gilt nicht als neuer Mitarbeiter.
-- Weggeklickt bleibt eine Meldung bis zum nächsten Speichern weg, ohne Erinnerung nach sieben Tagen. Ist die Änderung dann immer noch nicht gesehen, meldet sie sich erneut. Scheidet jemand nach einer Rückkehr erneut aus, kommt eine neue Meldung (Zeitpunkt aus `mitarbeiter.nicht_aktiv_seit`).
+- Weggeklickt erinnert eine Meldung nach sieben Tagen erneut. Wird vorher gespeichert und ist die Änderung dann immer noch nicht gesehen, meldet sie sich sofort. Scheidet jemand nach einer Rückkehr erneut aus, kommt eine neue Meldung (Zeitpunkt aus `mitarbeiter.nicht_aktiv_seit`).
 - Schlüssel: `ORGANIGRAMM:{version}-` und `M-{id}` (neuer Mitarbeiter), `A-{id}` (neue Abteilung), `W-{id}` (Abteilung weg), `P-{mitarbeiterId}-{zeitpunkt}-{n}` (Stelle unbesetzt).
 
 **Rechte:** `@NurAdminAmPc`, ohne Admin-Rolle 403 „Das Organigramm bearbeiten nur Admins.“ bzw. „Positionen ändern nur Admins.“. Mit dem Handy-Code ist kein Pfad erreichbar (401).

@@ -12,7 +12,7 @@ Oben stehen „Offene Summe“, „Rechnungen“, „Überfällig“ und „Mit 
 
 Fällig ist eine Rechnung am Rechnungsdatum plus Zahlungsziel. Das Zahlungsziel steht in der Rechnung (Summenzeile im Dokument-Editor), sonst gilt das des Kunden.
 
-In **Finanzen & Controlling → Offene Posten** zeigt die Spalte „Tage“, wie viele Tage noch bleiben: Gelb heißt „Heute fällig“, Rot heißt überfällig („Überfällig seit … Tagen“ beim Drüberfahren). Überfällige Rechnungen meldet außerdem die Glocke oben rechts unter „Finanzen“; ein Klick springt direkt zur Zeile.
+In **Finanzen & Controlling → Offene Posten** zeigt die Spalte „Tage“, wie viele Tage noch bleiben: Gelb heißt „Heute fällig“, Rot heißt überfällig („Überfällig seit … Tagen“ beim Drüberfahren). Überfällige Rechnungen meldet außerdem die Glocke oben rechts unter „Zu tun“; ein Klick springt direkt zur Zeile.
 
 ## Kundenrechnung als bezahlt markieren
 

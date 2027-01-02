@@ -46,7 +46,7 @@ Verschieben geht nur über das Feld „Datum“, nicht per Ziehen. Das Ende darf
 
 ## Mitarbeiter einladen und erinnern
 
-Wer unter „Teilnehmer einladen“ angehakt ist, sieht den Termin in seinem Kalender am PC und in der Handy-App. Eine Einladungs-E-Mail verschickt das Programm nicht. Ist die Handy-App mit Benachrichtigungen eingerichtet, erinnert sie Ersteller und Teilnehmer einen Tag und eine Stunde vorher. Am PC zeigt die Glocke oben rechts die Termine von heute und morgen.
+Wer unter „Teilnehmer einladen“ angehakt ist, sieht den Termin in seinem Kalender am PC und in der Handy-App. Eine Einladungs-E-Mail verschickt das Programm nicht. Ist die Handy-App mit Benachrichtigungen eingerichtet, erinnert sie Ersteller und Teilnehmer einen Tag und eine Stunde vorher. Am PC zeigt die Glocke oben rechts unter „Neuigkeiten“ die Termine von heute und morgen.
 
 ## Was steht sonst im Kalender?
 

@@ -41,7 +41,7 @@ public final class ProgrammHilfeSeitenKarte {
             Map.entry("/email-einstellungen", List.of("EmailEinstellungenPage", "AbwesenheitBereich",
                     "PersonAbwesenheitAnsicht", "AbwesenheitFormular", "FirmenurlaubAnsicht")),
             Map.entry("/telefon", List.of("TelefonPage")),
-            Map.entry("/benachrichtigungen", List.of("BenachrichtigungenPage")),
+            Map.entry("/benachrichtigungen", List.of("BenachrichtigungenPage", "features/benachrichtigungen/")),
             Map.entry("/formulare", List.of("FormularwesenEditor")),
             Map.entry("/website", List.of("WebsiteEditor")),
             Map.entry("/offeneposten", List.of("OffenePostenEditor")),

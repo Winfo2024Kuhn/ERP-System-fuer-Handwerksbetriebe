@@ -70,7 +70,7 @@ test('Vorschlag der Glocke führt in drei Klicks zur gespeicherten Abwesenheit',
 
     const klicks = await klickZaehler(page);
     await page.getByRole('button', { name: /Benachrichtigungen/ }).click();
-    const oeffnen = page.getByRole('button', { name: 'Abwesenheit einstellen: Dein Urlaub ist genehmigt' });
+    const oeffnen = page.getByRole('dialog', { name: 'Benachrichtigungen' }).getByRole('link', { name: /Dein Urlaub ist genehmigt/ });
     await expect(oeffnen).toBeVisible();
     await designPruefung(page, info, 'abwesenheit-glocke', { primaerAktion: oeffnen });
     await oeffnen.click();
@@ -84,7 +84,7 @@ test('Vorschlag der Glocke führt in drei Klicks zur gespeicherten Abwesenheit',
     expect(stub.geschrieben).toHaveLength(1);
 
     await page.getByRole('button', { name: /Benachrichtigungen/ }).click();
-    await expect(page.getByText('Dein Urlaub wurde abgelehnt')).toBeVisible();
+    await expect(page.getByRole('link', { name: '1 Antwort auf deine Anträge' })).toBeVisible();
     await expect(oeffnen).toHaveCount(0);
 });
 

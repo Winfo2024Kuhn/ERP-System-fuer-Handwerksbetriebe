@@ -33,9 +33,9 @@ test('Nicht gelesenes Zeugnis: aus der Glocke öffnen, Material eintragen, ände
         if (pfad === '/api/auth/me') return json(route, { id: 1, username: 'anna.buero', displayName: 'Anna Büro', active: true, roles: ['USER'], admin: false, requiresInitialSetup: false });
         if (pfad === '/api/notifications/summary') {
             return json(route, {
-                totalCount: 1,
-                categories: [{ type: 'WERKSTOFFZEUGNISSE_PRUEFEN', label: 'Werkstoffzeugnisse prüfen', count: 1, icon: 'FileBadge', link: '/benachrichtigungen?thema=lieferanten' }],
-                recentItems: [{ id: 'WERKSTOFFZEUGNIS_PRUEFEN:42', type: 'WERKSTOFFZEUGNIS_PRUEFEN', title: 'WZ-2026-9', subtitle: 'Musterstahl GmbH, konnte nicht gelesen werden', timestamp: '2026-12-31T09:00:00', link: '/lieferanten?lieferantId=7&tab=dokumente&dokument=42' }],
+                totalCount: 1, zuTunCount: 1,
+                categories: [{ type: 'WERKSTOFFZEUGNISSE_PRUEFEN', label: 'Werkstoffzeugnisse prüfen', count: 1, zuTunCount: 1, icon: 'FileBadge', link: '/benachrichtigungen?thema=lieferanten' }],
+                recentItems: [{ id: 'WERKSTOFFZEUGNIS_PRUEFEN:42', type: 'WERKSTOFFZEUGNIS_PRUEFEN', title: 'WZ-2026-9', subtitle: 'Musterstahl GmbH, konnte nicht gelesen werden', timestamp: '2026-12-31T09:00:00', art: 'ZU_TUN', wegklicken: 'SPAETER', link: '/lieferanten?lieferantId=7&tab=dokumente&dokument=42' }],
             });
         }
         if (pfad.endsWith('/download') || pfad.endsWith('/pdf')) return route.fulfill({ status: 200, contentType: 'application/pdf', body: PDF });
@@ -66,7 +66,7 @@ test('Nicht gelesenes Zeugnis: aus der Glocke öffnen, Material eintragen, ände
     });
     await stubbeOffeneArtikelnummern(page);
     await page.goto('/benachrichtigungen');
-    await page.getByRole('link', { name: /Zeugnis prüfen/ }).or(page.getByRole('button', { name: /Zeugnis prüfen/ })).first().click();
+    await page.getByRole('link', { name: /^Zeugnis prüfen/ }).click();
 
     const modal = page.getByRole('dialog', { name: 'Dokument bearbeiten' });
     const hinweis = modal.getByRole('note').filter({ hasText: 'Das Zeugnis konnte nicht gelesen werden.' });

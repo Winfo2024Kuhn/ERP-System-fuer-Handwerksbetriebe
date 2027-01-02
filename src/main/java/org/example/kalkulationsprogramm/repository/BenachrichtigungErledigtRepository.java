@@ -19,13 +19,15 @@ public interface BenachrichtigungErledigtRepository extends JpaRepository<Benach
     List<BenachrichtigungErledigt> findByBenutzerIdAndSchluesselIn(@Param("benutzerId") Long benutzerId,
             @Param("schluessel") Collection<String> schluessel);
 
-    /** Löscht alles vor {@code grenze} außer Schlüsseln, die auf eines der fünf LIKE-Muster passen. */
+    /** Nimmt das Erledigen für genau diesen Benutzer zurück; Schlüssel ohne Merker stören nicht. */
+    @Modifying
+    @Query("DELETE FROM BenachrichtigungErledigt e WHERE e.benutzer.id = :benutzerId AND e.schluessel IN :schluessel")
+    void loescheFuerBenutzer(@Param("benutzerId") Long benutzerId, @Param("schluessel") Collection<String> schluessel);
+
+    /** Löscht alles vor {@code grenze} außer Schlüsseln, die auf eines der beiden LIKE-Muster passen. */
     @Modifying
     @Query("DELETE FROM BenachrichtigungErledigt e WHERE e.erledigtAm < :grenze "
-            + "AND e.schluessel NOT LIKE :behalten AND e.schluessel NOT LIKE :auchBehalten "
-            + "AND e.schluessel NOT LIKE :ebenfallsBehalten AND e.schluessel NOT LIKE :zusaetzlichBehalten "
-            + "AND e.schluessel NOT LIKE :ausserdemBehalten")
+            + "AND e.schluessel NOT LIKE :behalten AND e.schluessel NOT LIKE :auchBehalten")
     int deleteAelterAls(@Param("grenze") LocalDateTime grenze, @Param("behalten") String behalten,
-            @Param("auchBehalten") String auchBehalten, @Param("ebenfallsBehalten") String ebenfallsBehalten,
-            @Param("zusaetzlichBehalten") String zusaetzlichBehalten, @Param("ausserdemBehalten") String ausserdemBehalten);
+            @Param("auchBehalten") String auchBehalten);
 }

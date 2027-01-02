@@ -67,7 +67,6 @@ class UrlaubsantraegeBenachrichtigungenTest {
                 new BenachrichtigungEintragDto("URLAUBSANTRAG_RUECKZUG:2:2026-12-01T09:05:07", "URLAUBSANTRAG_RUECKZUG",
                         "Max Mustermann möchte Urlaub zurückziehen", "23.12.2026 bis 10.01.2027", "2026-12-01T09:05:07",
                         "/urlaubsantraege?ansicht=genehmigen&antragId=2"), offen);
-        assertThat(BenachrichtigungErledigtService.istDauerHinweis("URLAUBSANTRAG_RUECKZUG:2:2026-12-01T09:05:07")).isTrue();
 
         given(antraege.findRueckzuege(any())).willReturn(Page.empty());
         assertThat(eintraege()).containsExactly(offen);

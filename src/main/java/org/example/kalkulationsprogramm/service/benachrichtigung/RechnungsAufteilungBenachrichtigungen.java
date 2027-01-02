@@ -53,7 +53,7 @@ public class RechnungsAufteilungBenachrichtigungen {
         return typen;
     }
 
-    /** Mit dem Zeitpunkt: Nach „Erledigt“ meldet sich erst ein neuer Verlust wieder. */
+    /** Mit dem Zeitpunkt: Ein neuer Verlust meldet sich sofort, auch wenn der alte weggeklickt ist. */
     private static String schluessel(LieferantGeschaeftsdokument gd) {
         return EINTRAG + ":" + gd.getId() + "-" + gd.getAufteilungPruefenSeit().toInstant(ZoneOffset.UTC).toEpochMilli();
     }

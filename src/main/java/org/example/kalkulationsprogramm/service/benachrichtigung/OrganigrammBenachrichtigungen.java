@@ -19,8 +19,9 @@ import lombok.RequiredArgsConstructor;
  * Glocke der Admins „Organigramm prüfen“: was sich in den Stammdaten seit dem letzten Speichern des Organigramms getan
  * hat. Die Einträge entstehen bei jedem Abruf neu und verschwinden mit dem nächsten Speichern von selbst.
  *
- * <p>Die Version steht im Schlüssel, damit Weggeklicktes bis zum nächsten Speichern weg bleibt. Bei Ausgeschiedenen
- * steht zusätzlich der Zeitpunkt darin: Kommt jemand zurück und geht wieder, ist das eine neue Meldung.
+ * <p>Die Version steht im Schlüssel: Was nach dem nächsten Speichern auffällt, meldet sich sofort, auch wenn eine
+ * ältere Meldung weggeklickt war (die erinnert sonst nach 7 Tagen wieder). Bei Ausgeschiedenen steht zusätzlich der
+ * Zeitpunkt darin: Kommt jemand zurück und geht wieder, ist das eine neue Meldung.
  */
 @Component
 @RequiredArgsConstructor

@@ -89,6 +89,18 @@ public class EmailGelesenService {
         return fuerBenutzerNeu != null ? fuerBenutzerNeu : erstmalsGeoeffnet;
     }
 
+    /**
+     * Macht die Mails für den angemeldeten Benutzer wieder ungelesen. Das gemeinsame Feld „irgendwer hat sie geöffnet“
+     * bleibt, denn geöffnet wurde sie ja. Ohne Benutzer passiert deshalb nichts.
+     */
+    @Transactional
+    public void alsUngelesenMarkieren(Authentication authentication, Collection<Email> mails) {
+        List<Long> ids = mails.stream().map(Email::getId).toList();
+        if (!ids.isEmpty()) {
+            benutzerId(authentication).ifPresent(id -> repository.loescheFuerBenutzer(id, ids));
+        }
+    }
+
     /** Angemeldeter Benutzer, dessen „gelesen“-Stand gilt; leer = gemeinsames Feld der Mail. */
     public Optional<Long> benutzerIdFuer(Authentication authentication) {
         return benutzerId(authentication);

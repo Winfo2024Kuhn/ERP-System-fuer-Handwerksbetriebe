@@ -33,6 +33,8 @@ class ProgrammHilfeSeitenKarteTest {
                 "Urlaubsantraege", "features/urlaub/");
         assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/zeitbuchungen")).containsExactly(
                 "ZeiterfassungKalender", "features/zeitkalender/");
+        assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/benachrichtigungen")).containsExactly(
+                "BenachrichtigungenPage", "features/benachrichtigungen/");
         assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/email-einstellungen")).containsExactly(
                 "EmailEinstellungenPage", "AbwesenheitBereich", "PersonAbwesenheitAnsicht", "AbwesenheitFormular", "FirmenurlaubAnsicht");
         assertThat(ProgrammHilfeSeitenKarte.dateienZurRoute("/organigramm-editor")).containsExactly("OrganigrammEditor");

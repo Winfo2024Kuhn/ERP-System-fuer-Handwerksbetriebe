@@ -435,14 +435,14 @@ test.describe('Rechnung nach Positionen auf Projekte aufteilen', () => {
         await page.route('**/download', route => route.fulfill({ status: 200, contentType: 'application/pdf', body: pdfMitSeiten(['Rechnung']) }));
         await page.route('**/api/datensatz-locks/**', route => json(route, { status: 'ACQUIRED', holderUserId: 1, holderDisplayName: 'Anna Büro', acquiredAt: '2026-10-05T09:00:00Z', lastHeartbeatAt: '2026-10-05T09:00:00Z' }));
         await page.route('**/api/notifications/summary**', route => json(route, {
-            totalCount: 1,
-            categories: [{ type: 'RECHNUNGEN_NEU_AUFTEILEN', label: 'Rechnungen neu aufteilen', count: 1, icon: 'Split', link: '/benachrichtigungen?thema=lieferanten' }],
-            recentItems: [{ id: `RECHNUNG_NEU_AUFTEILEN:${RECHNUNG_ID}`, type: 'RECHNUNG_NEU_AUFTEILEN', title: 'RE-2026-0815', subtitle: 'Musterstahl Handel GmbH', timestamp: '2026-10-05T09:00:00', link: `/lieferanten?lieferantId=7&tab=dokumente&dokument=${RECHNUNG_ID}` }],
+            totalCount: 1, zuTunCount: 1,
+            categories: [{ type: 'RECHNUNGEN_NEU_AUFTEILEN', label: 'Rechnungen neu aufteilen', count: 1, zuTunCount: 1, icon: 'Split', link: '/benachrichtigungen?thema=lieferanten' }],
+            recentItems: [{ id: `RECHNUNG_NEU_AUFTEILEN:${RECHNUNG_ID}`, type: 'RECHNUNG_NEU_AUFTEILEN', title: 'RE-2026-0815', subtitle: 'Musterstahl Handel GmbH', timestamp: '2026-10-05T09:00:00', art: 'ZU_TUN', wegklicken: 'SPAETER', link: `/lieferanten?lieferantId=7&tab=dokumente&dokument=${RECHNUNG_ID}` }],
         }));
         await page.route(`**/positionen/${RECHNUNG_ID}/zuordnen`, route => { uebersichtExtra.neuAufteilenHinweis = null; return route.fallback(); });
 
         await page.goto('/benachrichtigungen');
-        const meldung = page.getByRole('link', { name: /Neu aufteilen/ }).or(page.getByRole('button', { name: /Neu aufteilen/ })).first();
+        const meldung = page.getByRole('link', { name: /^Neu aufteilen/ });
         await expect(meldung).toBeVisible();
         await designPruefung(page, testInfo, 'neu-aufteilen-glocke');
         await meldung.click();

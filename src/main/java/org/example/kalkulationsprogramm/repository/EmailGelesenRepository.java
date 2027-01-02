@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.Set;
 
 import org.example.kalkulationsprogramm.domain.EmailDirection;
@@ -16,6 +17,11 @@ public interface EmailGelesenRepository extends JpaRepository<EmailGelesen, Long
     /** IDs aller Mails, die der Benutzer gelesen hat. */
     @Query("SELECT g.email.id FROM EmailGelesen g WHERE g.benutzer.id = :benutzerId")
     Set<Long> findEmailIdsByBenutzerId(@Param("benutzerId") Long benutzerId);
+
+    /** Macht die Mails für genau diesen Benutzer wieder ungelesen. */
+    @Modifying
+    @Query("DELETE FROM EmailGelesen g WHERE g.benutzer.id = :benutzerId AND g.email.id IN :emailIds")
+    void loescheFuerBenutzer(@Param("benutzerId") Long benutzerId, @Param("emailIds") Collection<Long> emailIds);
 
     /**
      * Neuer Benutzer: alle schon vorhandenen Mails der Richtung {@code richtung} gelten für ihn

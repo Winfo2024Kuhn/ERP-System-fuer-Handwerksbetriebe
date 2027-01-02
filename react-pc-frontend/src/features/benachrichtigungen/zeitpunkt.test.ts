@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { formatZeitpunkt } from './zeitpunkt';
+import { aufgabe, eintrag } from './testdaten';
+import { formatZeitpunkt, zeitangabe } from './zeitpunkt';
 
 const JETZT = new Date(2026, 9, 11, 9, 30, 0); // 11.10.2026 09:30 Ortszeit
 
@@ -19,6 +20,11 @@ describe('formatZeitpunkt', () => {
         expect(formatZeitpunkt('2026-10-11', JETZT)).toBe('heute');
         expect(formatZeitpunkt('2026-10-10', JETZT)).toBe('gestern');
         expect(formatZeitpunkt('2026-08-01', JETZT)).toBe('01.08.2026');
+    });
+
+    it('genau Mitternacht ist ein Tag ohne Uhrzeit, so schickt der Server z. B. Monate', () => {
+        expect(formatZeitpunkt('2026-08-01T00:00:00', JETZT)).toBe('01.08.2026');
+        expect(formatZeitpunkt('2026-10-11T00:00', JETZT)).toBe('heute');
     });
 
     it('rechnet nicht in UTC um (kurz nach Mitternacht bleibt der Tag)', () => {
@@ -44,5 +50,19 @@ describe('formatZeitpunkt', () => {
         const zwei = (n: number) => String(n).padStart(2, '0');
         const heute = `${jetzt.getFullYear()}-${zwei(jetzt.getMonth() + 1)}-${zwei(jetzt.getDate())}`;
         expect(formatZeitpunkt(heute)).toBe('heute');
+    });
+});
+
+describe('zeitangabe neben dem Titel', () => {
+    it('steht bei Meldungen, deren Zeitpunkt sonst nirgends steht', () => {
+        expect(zeitangabe(aufgabe('SICHERUNG:1', { timestamp: '2026-10-11T02:00:17' }), JETZT)).toBe('heute, 02:00');
+        expect(zeitangabe(eintrag('EMAIL:1', { timestamp: '2026-10-10T14:12:00' }), JETZT)).toBe('gestern, 14:12');
+    });
+
+    it.each([
+        'VERPASSTER_ANRUF', 'SPRACHNACHRICHT', 'TERMIN', // steht schon im Untertitel
+        'EINGANG_FAELLIG', 'AUSGANG_UEBERFAELLIG', 'MONATSABSCHLUSS', 'URLAUBSANTRAG', // anderes Datum als das der Meldung
+    ])('fehlt bei %s', type => {
+        expect(zeitangabe(aufgabe(`${type}:1`, { timestamp: '2026-10-10T14:12:00' }), JETZT)).toBe('');
     });
 });

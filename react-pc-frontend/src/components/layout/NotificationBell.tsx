@@ -1,110 +1,114 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Bell } from 'lucide-react';
+import { GlockenFenster } from '../../features/benachrichtigungen/GlockenFenster';
+import { BENACHRICHTIGUNGEN_PFAD, entferneAlteMerker } from '../../features/benachrichtigungen/meldungen';
+import { useBenachrichtigungen } from '../../features/benachrichtigungen/useBenachrichtigungen';
+import { glockenText } from '../../features/benachrichtigungen/zusammenfassen';
 import { cn } from '../../lib/utils';
-import { BENACHRICHTIGUNGEN_PFAD, entferneAlteMerker, summaryUrl, type NotificationSummary } from './notification-helpers';
 
 /**
- * Die Glocke oben rechts: zeigt nur noch, wie viele Meldungen offen sind, und
- * führt per Klick auf die Seite „Benachrichtigungen“. Dort stehen alle
- * Meldungen nach Themen sortiert – das frühere breite Aufklapp-Fenster mit
- * vielen Spalten gibt es nicht mehr.
- *
- * Die Zahl kommt alle 60 Sekunden frisch vom Server, sofort beim Zurückkehren
- * in den Browser-Tab und immer dann, wenn eine andere Stelle das Ereignis
- * `notifications:refresh` auslöst (z. B. die Seite nach „Erledigt“ oder das
- * E-Mail-Center nach „gelesen“). Steigt die Zahl, wackelt die Glocke kurz.
+ * Die Glocke oben rechts. Die rote Zahl zählt nur Aufgaben; gibt es nur
+ * Neuigkeiten, steht dort ein kleiner Punkt. Ein Klick öffnet das Fenster mit
+ * den ersten Meldungen, alles Weitere steht auf der Seite „Benachrichtigungen“.
+ * Kommt eine Aufgabe dazu, wackelt die Glocke kurz.
  */
 export function NotificationBell() {
-    const [total, setTotal] = useState(0);
-    const [shake, setShake] = useState(false);
-    // Ref statt State, damit der Abruf-Callback stabil bleibt.
-    const prevCountRef = useRef(0);
-    const abortRef = useRef<AbortController | null>(null);
-    const navigate = useNavigate();
-    const { pathname } = useLocation();
-    const aktiv = pathname === BENACHRICHTIGUNGEN_PFAD;
+    const { data, status, laden, neuVersuchen } = useBenachrichtigungen(false);
+    const { key: ort, pathname } = useLocation();
+    const [offen, setOffen] = useState(false);
+    // Jeder Seitenwechsel schließt das Fenster, und mit Browser-Zurück geht es nicht wieder auf.
+    const [letzterOrt, setLetzterOrt] = useState(ort);
+    if (letzterOrt !== ort) {
+        setLetzterOrt(ort);
+        setOffen(false);
+    }
+    const fensterId = useId();
+    const rahmen = useRef<HTMLDivElement>(null);
+    const knopf = useRef<HTMLButtonElement>(null);
 
-    const fetchNotifications = useCallback(async () => {
-        // Laufenden Abruf abbrechen, sonst überholt ein alter Stand den neuen.
-        abortRef.current?.abort();
-        abortRef.current = new AbortController();
-        const signal = abortRef.current.signal;
+    const zuTun = data?.zuTunCount ?? 0;
+    const neuigkeiten = data?.neuigkeitenCount ?? 0;
 
-        try {
-            const res = await fetch(summaryUrl(false), { signal });
-            if (!res.ok || signal.aborted) return;
-            const summary: NotificationSummary = await res.json();
-            if (signal.aborted) return;
-            const neu = Number.isFinite(summary?.totalCount) ? summary.totalCount : 0;
-
-            // Wackeln, wenn die Zahl steigt – nicht beim allerersten Laden.
-            if (neu > prevCountRef.current && prevCountRef.current > 0) {
-                setShake(true);
-                setTimeout(() => setShake(false), 600);
-            }
-            prevCountRef.current = neu;
-            setTotal(neu);
-        } catch (err) {
-            if ((err as Error).name === 'AbortError') return;
-            /* Die Glocke ist nur ein Hinweis – Netzfehler still übergehen, beim nächsten Abruf klappt es. */
-        }
-    }, []);
+    // Wackeln, wenn die Zahl der Aufgaben steigt, aber nicht beim ersten Laden.
+    const [vorher, setVorher] = useState<number | null>(null);
+    const [wackelt, setWackelt] = useState(false);
+    if (data && vorher !== zuTun) {
+        setVorher(zuTun);
+        if (vorher !== null && zuTun > vorher) setWackelt(true);
+    }
 
     useEffect(() => {
         // Altlast: früher merkte sich der Browser selbst, was weggeklickt war.
         entferneAlteMerker();
     }, []);
 
-    useEffect(() => {
-        // fetchNotifications setzt den State erst nach dem await (Abruf vom
-        // Server) – der Lint hält den Erstabruf beim Mount fälschlich für ein
-        // synchrones setState im Effect.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        fetchNotifications();
-        const interval = setInterval(fetchNotifications, 60_000);
-        const handleVisibility = () => {
-            if (document.visibilityState === 'visible') fetchNotifications();
-        };
-        const handleRefresh = () => fetchNotifications();
-        document.addEventListener('visibilitychange', handleVisibility);
-        window.addEventListener('notifications:refresh', handleRefresh);
-        return () => {
-            abortRef.current?.abort();
-            clearInterval(interval);
-            document.removeEventListener('visibilitychange', handleVisibility);
-            window.removeEventListener('notifications:refresh', handleRefresh);
-        };
-    }, [fetchNotifications]);
+    const schliessen = useCallback((fokusZurueck: boolean) => {
+        setOffen(false);
+        if (fokusZurueck) knopf.current?.focus();
+    }, []);
 
-    const beschriftung = total > 0 ? `Benachrichtigungen (${total} neu)` : 'Benachrichtigungen';
+    const umschalten = () => {
+        if (offen) {
+            schliessen(true);
+            return;
+        }
+        setOffen(true);
+        void laden();
+    };
+
+    const beschriftung = glockenText({ zuTunCount: zuTun, neuigkeitenCount: neuigkeiten });
+    const hervorgehoben = offen || pathname === BENACHRICHTIGUNGEN_PFAD;
 
     return (
-        <>
+        <div
+            ref={rahmen}
+            className="relative"
+            onBlur={event => {
+                // Mit Tab hinaus: Das Fenster verdeckt nichts, was gerade den Fokus hat.
+                if (offen && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) schliessen(false);
+            }}
+        >
             <button
+                ref={knopf}
                 type="button"
-                onClick={() => navigate(BENACHRICHTIGUNGEN_PFAD)}
+                onClick={umschalten}
+                onAnimationEnd={() => setWackelt(false)}
                 className={cn(
-                    'relative flex items-center justify-center w-10 h-10 rounded-xl transition-all',
-                    'hover:bg-rose-50 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500',
-                    aktiv && 'bg-rose-50 ring-1 ring-rose-200',
-                    shake && 'animate-bell-shake',
+                    'relative flex h-10 w-10 items-center justify-center rounded-xl transition-colors',
+                    'hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500',
+                    hervorgehoben && 'bg-rose-50 ring-1 ring-rose-200',
+                    wackelt && 'animate-bell-shake',
                 )}
                 title={beschriftung}
                 aria-label={beschriftung}
-                aria-current={aktiv ? 'page' : undefined}
+                aria-haspopup="dialog"
+                aria-expanded={offen}
+                aria-controls={offen ? fensterId : undefined}
             >
-                <Bell aria-hidden="true" className={cn('w-5 h-5 transition-colors', total > 0 || aktiv ? 'text-rose-600' : 'text-slate-400')} />
-
-                {total > 0 && (
+                <Bell aria-hidden="true" className={cn('h-5 w-5', zuTun > 0 || hervorgehoben ? 'text-rose-600' : 'text-slate-500')} />
+                {zuTun > 0 ? (
                     <span
                         aria-hidden="true"
-                        className="absolute -top-0.5 -right-0.5 flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold text-white bg-rose-600 rounded-full ring-2 ring-white animate-in zoom-in-50 duration-200"
+                        className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white ring-2 ring-white"
                     >
-                        {total > 99 ? '99+' : total}
+                        {zuTun > 99 ? '99+' : zuTun}
                     </span>
+                ) : neuigkeiten > 0 && (
+                    <span aria-hidden="true" data-testid="glocke-punkt" className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-rose-600 ring-2 ring-white" />
                 )}
             </button>
+
+            {offen && (
+                <GlockenFenster
+                    id={fensterId}
+                    data={data}
+                    status={status}
+                    rahmen={rahmen}
+                    onSchliessen={schliessen}
+                    onNeuLaden={() => { void neuVersuchen(); }}
+                />
+            )}
 
             {/* Wackeln nur, wenn das Betriebssystem Bewegung nicht abgeschaltet hat. */}
             <style>{`
@@ -122,6 +126,6 @@ export function NotificationBell() {
                     }
                 }
             `}</style>
-        </>
+        </div>
     );
 }
