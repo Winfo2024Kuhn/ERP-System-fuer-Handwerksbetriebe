@@ -16,7 +16,8 @@
 #   4. Neue Version starten - sie fuehrt offene Flyway-Migrationen selbst aus.
 #   5. /actuator/health abfragen, bis 200 kommt oder die Wartezeit um ist.
 #   6. Fehlgeschlagen -> neue Version stoppen, Datenbank aus der Sicherung
-#      zurueckholen, alte Version starten, Handy-Nachricht schicken.
+#      zurueckholen, alte Version starten, Handy-Nachricht schicken
+#      (rollback.sh, ebenso die Wiederaufnahme nach einem Abbruch).
 #
 # Eine Version, die schon einmal gescheitert ist, wird nicht jede Nacht neu
 # versucht, sondern erst wieder, wenn eine neuere kommt (oder mit --erzwingen).
@@ -108,10 +109,12 @@ fi
 
 einstellungen_lesen
 
-# Wurde nur nachtupdate.sh kopiert, hoerten die Updates sonst still auf. Steht
-# noch ein unterbrochener Lauf oder NOTFALL offen, laeuft das ERP evtl. nicht.
-if [[ ! -f "$SKRIPT_DIR/image-holen.sh" ]]; then
-    unvollstaendig="Der ERP-Ordner ist unvollständig: Die Datei image-holen.sh fehlt. Bitte den ganzen Ordner neu kopieren (README, Abschnitt Alltag)."
+# Fehlt ein Teil dieses Skripts (nicht der ganze Ordner kopiert), hoerten die
+# Updates sonst still auf. Steht noch ein unterbrochener Lauf oder NOTFALL offen,
+# laeuft das ERP evtl. nicht.
+for teil in image-holen.sh rollback.sh; do
+    [[ ! -f "$SKRIPT_DIR/$teil" ]] || continue
+    unvollstaendig="Der ERP-Ordner ist unvollständig: Die Datei $teil fehlt. Bitte den ganzen Ordner neu kopieren (README, Abschnitt Alltag)."
     if [[ -f "$LAUF_DATEI" || -f "$NOTFALL_DATEI" ]]; then
         melden NOTFALL "NOTFALL ERP - $KUNDE_NAME" \
             "$unvollstaendig Ein früheres Update ist noch nicht abgeschlossen - bitte prüfen, ob das ERP läuft. Nach dem Kopieren den Updater neu starten: docker compose restart updater"
@@ -120,10 +123,13 @@ if [[ ! -f "$SKRIPT_DIR/image-holen.sh" ]]; then
             "$unvollstaendig Es wurde nichts verändert, das ERP läuft weiter."
     fi
     exit 3
-fi
+done
 # Neue Version laden (auch aus einem privaten Image), Versionen benennen
 # shellcheck source=image-holen.sh
 source "$SKRIPT_DIR/image-holen.sh"
+# Rollback, Reaktion auf Fehler und Signale, Wiederaufnahme nach Neustart
+# shellcheck source=rollback.sh
+source "$SKRIPT_DIR/rollback.sh"
 
 ERP_IMAGE="$(env_wert ERP_IMAGE)"
 APP_PORT="$(env_wert APP_PORT 8080)"
@@ -155,18 +161,6 @@ ALT_ID=""
 NEU_ID=""
 ALT_VERSION="?"
 NEU_VERSION="?"
-
-# Die aussagekraeftigsten Fehlerzeilen aus dem App-Log, ohne Kundendaten:
-# geschwaerzt werden Werte in Anfuehrungszeichen (z.B. "Duplicate entry '...'"),
-# Objekt-Inhalte in {...} (toString von Entities), E-Mail- und IP-Adressen.
-# Das volle Log bleibt auf dem Server. Nur mit WEBHOOK_MIT_FEHLERAUSZUG=ja.
-fehler_auszug() {
-    grep -E "ERROR|Exception|Caused by|APPLICATION FAILED|Migration.*failed" "$1" 2>/dev/null \
-        | grep -vE '^[[:space:]]+at ' \
-        | sed -E "s/'[^']*'/'…'/g; s/\"[^\"]*\"/\"…\"/g; s/\{[^}]*\}/{…}/g; s/[[:alnum:]._%+-]+@[[:alnum:].-]+/…@…/g; s/[0-9]{1,3}(\.[0-9]{1,3}){3}/…/g" \
-        | cut -c1-300 \
-        | head -n 8 || true
-}
 
 # -----------------------------------------------------------------------------
 # Bausteine
@@ -233,25 +227,6 @@ app_anhalten() {
     "${COMPOSE[@]}" rm -s -f app
 }
 
-# merken <Phase>: Zustand fuer eine Wiederaufnahme nach Abbruch festhalten
-merken() {
-    PHASE="$1"
-    printf 'PHASE=%s\nALT_ID=%s\nNEU_ID=%s\nSICHERUNG=%s\n' "$PHASE" "$ALT_ID" "$NEU_ID" "$SICHERUNG" > "$LAUF_DATEI"
-}
-
-lauf_wert() {
-    sed -n "s/^$1=//p" "$LAUF_DATEI"
-}
-
-# Merker -> Notfall: ab jetzt keine automatische Wiederaufnahme mehr
-notfall_festhalten() {
-    if [[ -f "$LAUF_DATEI" ]]; then
-        mv -f "$LAUF_DATEI" "$NOTFALL_DATEI"
-    else
-        printf 'PHASE=%s\nZEIT=%s\n' "$PHASE" "$ZEITSTEMPEL" > "$NOTFALL_DATEI"
-    fi
-}
-
 # laufende_image_id: Image-ID, mit der der App-Container gerade laeuft
 laufende_image_id() {
     local container
@@ -270,14 +245,6 @@ haengende_verbindungen_trennen() {
         >/dev/null || true
 }
 
-# Ist die Datei eine PostgreSQL-Sicherung? Alte MySQL-Sicherungen lassen sich
-# nicht einspielen.
-sicherung_passt() {
-    local kopf
-    kopf="$(gzip -cd "$1" 2>/dev/null | head -c 4096 | tr -d '\0' || true)"
-    [[ "$kopf" == *"PostgreSQL database dump"* ]]
-}
-
 # Komplette Sicherung der Datenbank bei gestoppter App.
 # sicherung_erstellen [Praefix]
 sicherung_erstellen() {
@@ -285,49 +252,6 @@ sicherung_erstellen() {
     haengende_verbindungen_trennen
     datenbank_sichern "$ziel" || return 1
     SICHERUNG="$ziel"
-}
-
-# Setzt die Datenbank komplett auf den Stand der Sicherung zurueck.
-# Leeren + neu anlegen ist noetig: eine halb gelaufene Migration hinterlaesst
-# neue Tabellen/Spalten und einen Fehleintrag in flyway_schema_history.
-datenbank_zuruecksetzen() {
-    # Erst pruefen, ob die Sicherung lesbar ist - sonst wuerde das DROP eine
-    # leere Datenbank hinterlassen.
-    if [[ ! -s "$1" ]] || ! gzip -t "$1" 2>/dev/null; then
-        log "Sicherung fehlt oder ist beschaedigt: $1 - Datenbank bleibt unangetastet."
-        return 1
-    fi
-    if ! sicherung_passt "$1"; then
-        log "Sicherung $1 ist keine PostgreSQL-Sicherung - Datenbank bleibt unangetastet."
-        return 1
-    fi
-    # Die App darf nicht mehr laufen: Sie wuerde sonst in die zurueckgespielte
-    # Datenbank weiterschreiben bzw. das Leeren blockieren.
-    if [[ -n "$(app_container)" ]]; then
-        app_anhalten || true
-        if [[ -n "$(app_container)" ]]; then
-            log "App laesst sich nicht anhalten - Datenbank bleibt unangetastet."
-            return 1
-        fi
-    fi
-    # PostgreSQL kapselt auch DDL in Transaktionen: Leeren und Einspielen
-    # in EINER Transaktion - scheitert etwas, bleibt alles wie es war.
-    # - Andere Verbindungen (z. B. ein vergessenes psql) werden getrennt,
-    #   und keine Sperre darf ewig warten - sonst haengt das Nachtupdate
-    #   mit ausgeschaltetem ERP, ohne je eine Nachricht zu schicken.
-    # - Eingespielt wird als App-Rolle (SET ROLE): Tabellen muessen ihr
-    #   gehoeren, sonst scheitern ihre spaeteren Migrationen.
-    { printf '%s\n' \
-        "SET lock_timeout = '120s';" \
-        "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid();" \
-        'SET ROLE :"rolle";' \
-        'DROP SCHEMA public CASCADE;' \
-        'CREATE SCHEMA public;'
-      gzip -cd "$1"; } \
-        | "${COMPOSE[@]}" exec -T postgres sh -c \
-            'exec psql --single-transaction -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v rolle="$ERP_DB_USER"' \
-            >/dev/null || return 1
-    return 0
 }
 
 aufraeumen() {
@@ -345,211 +269,10 @@ aufraeumen() {
     docker image prune -f >/dev/null 2>&1 || true
 }
 
-# -----------------------------------------------------------------------------
-# Rollback
-# -----------------------------------------------------------------------------
-
-# zurueckrollen <Grund> [Version sperren: ja|nein]
-# Gesperrt (= naechste Nacht nicht erneut versucht) wird eine Version nur, wenn
-# sie selbst nicht hochkam - nicht nach einem Abbruch von aussen.
-zurueckrollen() {
-    local grund="$1" sperren="${2:-ja}"
-    trap - ERR
-    set +e
-    merken rollback
-    log "=== ROLLBACK: $grund ==="
-
-    local app_log="$LOG_DIR/gescheitert-$ZEITSTEMPEL-app.log"
-    "${COMPOSE[@]}" logs --no-color --no-log-prefix --tail 1000 app > "$app_log" 2>&1
-    local auszug
-    auszug="$(fehler_auszug "$app_log")"
-
-    app_anhalten
-    if [[ "$sperren" == "ja" ]]; then
-        docker tag "$NEU_ID" "$GESCHEITERT_TAG" 2>/dev/null
-        printf '%s\n' "$NEU_ID" > "$GESCHEITERT_DATEI"
-    fi
-
-    local text
-    text="Version $ALT_VERSION -> $NEU_VERSION
-Grund: $grund
-
-Volles Log auf dem Server: logs/$(basename "$app_log")"
-    # Fehlerzeilen nur aufs Handy, nie ins ERP (melden, 4. Wert)
-    local handy_auszug=""
-    if [[ "$WEBHOOK_MIT_FEHLERAUSZUG" == "ja" ]]; then
-        handy_auszug="Fehler:
-${auszug:-(keine Fehlerzeile im Log gefunden)}"
-    fi
-
-    log "Setze Datenbank auf die Sicherung zurueck: $SICHERUNG"
-    if datenbank_zuruecksetzen "$SICHERUNG"; then
-        # Ab hier ist die Datenbank zurueck - eine Wiederaufnahme darf sie nicht
-        # noch einmal ueberschreiben, nur noch die alte Version starten
-        merken rollback-db-fertig
-        if docker tag "$ALT_ID" "$ERP_IMAGE" && app_starten && warte_auf_gesund "$WARTEZEIT"; then
-            rm -f "$LAUF_DATEI"
-            log "Rollback erfolgreich - alte Version $ALT_VERSION laeuft wieder."
-            melden FEHLER "ERP-Update fehlgeschlagen - $KUNDE_NAME" \
-                "Die alte Version läuft wieder, die Daten sind auf dem Stand vor dem Update. Im Betrieb merkt niemand etwas.
-$text" "$handy_auszug"
-            exit 1
-        fi
-    fi
-
-    log "NOTFALL: Rollback fehlgeschlagen!"
-    notfall_festhalten
-    melden NOTFALL "NOTFALL ERP - $KUNDE_NAME" \
-        "Update UND Zurückspielen sind fehlgeschlagen - das ERP läuft vermutlich NICHT.
-Sicherung: sicherungen/$(basename "$SICHERUNG")
-Alte Version: $VORHER_TAG ($ALT_VERSION)
-$NOTFALL_HINWEIS
-$text" "$handy_auszug"
-    exit 2
-}
-
-# Unerwarteter Skriptfehler (ERR) oder Abbruch von aussen (Shutdown, kill):
-# je nach Schritt die alte Version wieder hochbringen. Wichtig, weil
-# "compose stop" den Container als manuell gestoppt markiert - ohne diesen
-# Trap bliebe das ERP nach einem Reboot mitten im Update einfach aus.
-# shellcheck disable=SC2329  # wird ueber die Traps aufgerufen
-bei_fehler() {
-    local was="$1"
-    trap - ERR INT TERM HUP
-    set +e
-    # Bei Shutdown/Strg+C stirbt der tee-Prozess der Ausgabeumleitung mit.
-    # Die erste Ausgabe in die tote Pipe wuerde den Handler sonst abbrechen -
-    # also ab hier direkt in die Logdatei schreiben.
-    exec >>"$LOG_DATEI" 2>&1
-    local log_name
-    log_name="logs/$(basename "$LOG_DATEI")"
-    log "Abbruch: $was (Schritt: $PHASE)."
-    case "$PHASE" in
-        gewechselt)
-            zurueckrollen "$was nach dem Versionswechsel" nein
-            ;;
-        gestoppt|import-vorbereitung)
-            docker tag "$ALT_ID" "$ERP_IMAGE"
-            app_starten && rm -f "$LAUF_DATEI"
-            melden FEHLER "ERP-Update abgebrochen - $KUNDE_NAME" \
-                "$was vor dem Versionswechsel. Alte Version wurde wieder gestartet. Log: $log_name"
-            exit 1
-            ;;
-        import)
-            log "Import abgebrochen - setze den vorherigen Stand zurueck."
-            datenbank_zuruecksetzen "$SICHERUNG" && app_starten && rm -f "$LAUF_DATEI"
-            melden FEHLER "ERP: Datenbank-Import abgebrochen - $KUNDE_NAME" \
-                "$was. Vorheriger Stand wurde zurückgespielt. Log: $log_name"
-            exit 1
-            ;;
-        rollback|rollback-db-fertig)
-            melden NOTFALL "NOTFALL ERP - $KUNDE_NAME" \
-                "$was MITTEN beim Zurückspielen - das ERP läuft vermutlich NICHT. Beim nächsten Start des Updaters wird das Zurückspielen automatisch zu Ende gebracht. Sicherung: sicherungen/$(basename "$SICHERUNG"). Log: $log_name"
-            exit 2
-            ;;
-        fertig)
-            log "Update war schon eingespielt, nur das Aufraeumen ist abgebrochen."
-            exit 0
-            ;;
-        *)
-            melden FEHLER "ERP-Update abgebrochen - $KUNDE_NAME" \
-                "$was, es wurde nichts verändert. Log: $log_name"
-            exit 3
-            ;;
-    esac
-}
+# Ab hier faengt bei_fehler (rollback.sh) Skriptfehler und Abbrueche auf
 trap '' PIPE
-trap 'bei_fehler "Skriptfehler in Zeile $LINENO"' ERR
+trap 'bei_fehler "Skriptfehler in ${BASH_SOURCE[0]##*/} Zeile $LINENO"' ERR
 trap 'bei_fehler "Abbruch von außen (Signal)"' INT TERM HUP
-
-# -----------------------------------------------------------------------------
-# Wiederaufnahme nach Abbruch (Stromausfall, Neustart, Container gestoppt)
-# -----------------------------------------------------------------------------
-
-unterbrochenes_update_beenden() {
-    PHASE="$(lauf_wert PHASE)"
-    ALT_ID="$(lauf_wert ALT_ID)"
-    NEU_ID="$(lauf_wert NEU_ID)"
-    SICHERUNG="$(lauf_wert SICHERUNG)"
-    ALT_VERSION="$(image_version "$ALT_ID")"
-    NEU_VERSION="$(image_version "$NEU_ID")"
-    log "=== Unterbrochenes Update gefunden (Schritt: $PHASE) - wird zu Ende gebracht ==="
-    "${COMPOSE[@]}" up -d --no-recreate --wait postgres || true
-    case "$PHASE" in
-        gestoppt|import-vorbereitung)
-            # Datenbank noch unveraendert - einfach die alte Version wieder starten
-            docker tag "$ALT_ID" "$ERP_IMAGE"
-            if app_starten && warte_auf_gesund "$WARTEZEIT"; then
-                rm -f "$LAUF_DATEI"
-                melden FEHLER "ERP-Update unterbrochen - $KUNDE_NAME" \
-                    "Das Update $ALT_VERSION -> $NEU_VERSION wurde vor dem Versionswechsel unterbrochen (Neustart?). Die alte Version läuft, nächste Nacht neuer Versuch."
-                exit 1
-            fi
-            zurueckrollen "Alte Version startet nach Unterbrechung nicht" nein
-            ;;
-        gewechselt)
-            # Die neue Version lief schon an - ist sie gesund, war das Update erfolgreich
-            docker tag "$NEU_ID" "$ERP_IMAGE"
-            if [[ -z "$(app_container)" ]]; then
-                app_starten || true
-            fi
-            if warte_auf_gesund "$WARTEZEIT"; then
-                rm -f "$LAUF_DATEI" "$GESCHEITERT_DATEI"
-                log "Update nach Unterbrechung abgeschlossen: $ALT_VERSION -> $NEU_VERSION"
-                ki_hilfe_melden "$NEU_ID"
-                melden OK "ERP-Update erfolgreich - $KUNDE_NAME" "Version $ALT_VERSION -> $NEU_VERSION (nach Unterbrechung abgeschlossen)$KI_HILFE_TEXT"
-                exit 0
-            fi
-            zurueckrollen "Neue Version nach Unterbrechung nicht gesund"
-            ;;
-        rollback|import)
-            # Schutz: In diesen Schritten hat das Skript den App-Container selbst
-            # entfernt. Laeuft trotzdem eine gesunde App, hat jemand eingegriffen
-            # (z.B. morgens "docker compose up") - dann wird vielleicht schon
-            # wieder gearbeitet, und die alte Sicherung darf NICHT zurueck.
-            if [[ -n "$(app_container)" ]] && warte_auf_gesund 30 nein; then
-                notfall_festhalten
-                melden NOTFALL "NOTFALL ERP - $KUNDE_NAME" \
-                    "Ein unterbrochenes Zurückspielen bzw. ein unterbrochener Import wurde gefunden, das ERP läuft aber schon wieder (jemand hat es gestartet). Die Datenbank wurde NICHT angefasst - bitte prüfen, ob der Stand stimmt. Sicherung: sicherungen/$(basename "$SICHERUNG"). $NOTFALL_HINWEIS"
-                exit 2
-            fi
-            app_anhalten || true
-            if datenbank_zuruecksetzen "$SICHERUNG" && docker tag "$ALT_ID" "$ERP_IMAGE" \
-                && app_starten && warte_auf_gesund "$WARTEZEIT"; then
-                rm -f "$LAUF_DATEI"
-                melden FEHLER "ERP: unterbrochener Vorgang beendet - $KUNDE_NAME" \
-                    "Ein Zurückspielen bzw. ein Datenbank-Import wurde durch einen Neustart unterbrochen und ist jetzt abgeschlossen. Version $ALT_VERSION läuft, Datenbank auf dem gesicherten Stand."
-                exit 1
-            fi
-            notfall_festhalten
-            melden NOTFALL "NOTFALL ERP - $KUNDE_NAME" \
-                "Unterbrochener Vorgang konnte nach dem Neustart nicht beendet werden - das ERP läuft vermutlich NICHT. Sicherung: sicherungen/$(basename "$SICHERUNG"). $NOTFALL_HINWEIS"
-            exit 2
-            ;;
-        rollback-db-fertig)
-            # Datenbank ist schon zurueck - nur noch die alte Version starten
-            docker tag "$ALT_ID" "$ERP_IMAGE"
-            if [[ -z "$(app_container)" ]]; then
-                app_starten || true
-            fi
-            if warte_auf_gesund "$WARTEZEIT"; then
-                rm -f "$LAUF_DATEI"
-                melden FEHLER "ERP: unterbrochenes Zurückspielen beendet - $KUNDE_NAME" \
-                    "Version $ALT_VERSION läuft, Datenbank auf Stand vor dem Update."
-                exit 1
-            fi
-            notfall_festhalten
-            melden NOTFALL "NOTFALL ERP - $KUNDE_NAME" \
-                "Alte Version $ALT_VERSION startet nach dem Zurückspielen nicht - das ERP läuft vermutlich NICHT. $NOTFALL_HINWEIS"
-            exit 2
-            ;;
-        *)
-            log "Unbekannter Schritt '$PHASE' in $LAUF_DATEI - bitte pruefen."
-            notfall_festhalten
-            exit 3
-            ;;
-    esac
-}
 
 # -----------------------------------------------------------------------------
 # Hauptablauf

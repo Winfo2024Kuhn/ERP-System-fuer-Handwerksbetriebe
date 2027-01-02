@@ -400,7 +400,8 @@ jobs:
                    scripts/claude-haupt-checkout-pruefen.sh scripts/claude-haupt-checkout-pruefen.test.sh \
                    deployment/docker-server/dateifreigabe-aktualisieren.sh deployment/docker-server/dateifreigabe-aktualisieren.test.sh \
                    deployment/docker-server/nachtupdate.sh deployment/docker-server/image-holen.sh \
-                   deployment/docker-server/image-holen.test.sh \
+                   deployment/docker-server/image-holen.test.sh deployment/docker-server/nachtupdate.testhilfe.sh \
+                   deployment/docker-server/rollback.sh deployment/docker-server/rollback.test.sh \
                    deployment/docker-server/updater/start.sh deployment/docker-server/updater/zeitplan.sh \
                    deployment/docker-server/updater/zeitplan.test.sh; do
             if bash -n "$f"; then echo "OK $f"; else echo "::error file=$f::Syntaxfehler"; fehler=1; fi
@@ -420,6 +421,11 @@ jobs:
       # (gefaelschtes docker, keine echte Registry)
       - name: Laden neuer Versionen testen
         run: bash deployment/docker-server/image-holen.test.sh
+
+      # Nachtupdate beim Kunden: Rollback, Neustart mittendrin, NOTFALL, Import
+      # (gefaelschtes docker, keine echte Datenbank)
+      - name: Rollback und Wiederaufnahme testen
+        run: bash deployment/docker-server/rollback.test.sh
 
       - name: Zeitplaene des Updaters testen
         run: bash deployment/docker-server/updater/zeitplan.test.sh

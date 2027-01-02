@@ -130,8 +130,9 @@ Anmeldung. Ein `docker login` auf dem Rechner selbst reicht nicht, der Updater s
 
 **Vorher:**
 
-- Der Ordner braucht die aktuellen Skripte (mit `image-holen.sh`). Auf einer bestehenden
-  Installation also zuerst die [Dateien in diesem Ordner](#alltag) neu kopieren.
+- Der Ordner braucht die aktuellen Skripte (mit `image-holen.sh` und `rollback.sh`). Auf
+  einer bestehenden Installation also zuerst die [Dateien in diesem Ordner](#alltag) neu
+  kopieren.
 - Der Betrieb hat ein **eigenes, kostenloses GitHub-Konto**, das nur zu diesem Image mit
   „Read“ eingeladen ist. Nie ein Token aus dem Konto des Betreuers nehmen: Es öffnet alle
   Images.
@@ -717,8 +718,9 @@ dann mit Rollback.
 | `Einrichten.cmd`, `einrichten-windows.ps1` | Einrichtung auf einem Windows-PC |
 | `docker-waechter.ps1` | Windows: startet Docker Desktop neu, wenn das ERP hängt (geplante Aufgabe alle 5 Minuten) |
 | `einrichten.sh` | Einrichtung auf einem Linux-Server, optional mit `--import` |
-| `nachtupdate.sh` | Nachtupdate, Rollback, Wiederaufnahme nach Neustart, Import |
+| `nachtupdate.sh` | Nachtupdate und Import: der Ablauf; bindet `image-holen.sh` und `rollback.sh` ein |
 | `image-holen.sh` | Teil des Nachtupdates: neue Version laden (auch aus einem privaten Image), Versionen benennen; Test: `image-holen.test.sh` |
+| `rollback.sh` | Teil des Nachtupdates: Datenbank zurückspielen, Rollback, NOTFALL, Wiederaufnahme nach Neustart; Test: `rollback.test.sh` (gemeinsame Grundlage beider Tests: `nachtupdate.testhilfe.sh`) |
 | `sicherung.sh` | Tägliche Sicherung auf diesen Rechner, externe Festplatte und Cloud-Ordner |
 | `gemeinsam.sh` | Gemeinsame Bausteine der Updater-Skripte: `.env` lesen, Datenbank sichern, Handy-Nachricht, Ergebnis fürs ERP |
 | `updater/` | Image des Updater-Containers und sein Startskript (Zeitplan per crond; Prüfung der Zeitpläne und crontab in `zeitplan.sh`, Test `zeitplan.test.sh`); `update-jetzt.sh` ist der Ablauf hinter dem Knopf „Jetzt aktualisieren“ |
