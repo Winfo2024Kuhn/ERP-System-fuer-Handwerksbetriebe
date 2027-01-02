@@ -24,6 +24,7 @@ import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfung
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.domain.BankverbindungQuelle;
 import org.example.kalkulationsprogramm.domain.GelesenesBankkonto;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.AnalyseKette;
 import org.example.kalkulationsprogramm.service.ki.KiDienst;
 import org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungAbgleich;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,13 +59,13 @@ class DokumentAnalyseERechnungTest {
     @TempDir
     Path ablage;
 
-    private DokumentAnalyseService service;
+    private AnalyseKette kette;
     private Path lieferantenOrdner;
 
     @BeforeEach
     void setUp() throws Exception {
         JsonMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
-        service = new DokumentAnalyseService(mapper, dokumentRepository,
+        kette = AnalyseKette.baue(mapper, dokumentRepository,
                 zugferdExtractorService, geschaeftsdokumentRepository, kiDienst, eventPublisher,
                 new LieferantDokumentAbgleich(mapper,
                         mock(GespeichertePositionen.class)), sperreRepository, positionService,
@@ -105,7 +106,7 @@ class DokumentAnalyseERechnungTest {
         Files.copy(Path.of("src/test/resources/erechnung/xrechnung-cii.xml"),
                 lieferantenOrdner.resolve("0b6f-uuid_e-rechnung.xml"));
 
-        LieferantGeschaeftsdokument daten = service.analysiereDokument(dokument);
+        LieferantGeschaeftsdokument daten = kette.service().analysiereDokument(dokument);
 
         assertThat(daten).isNotNull();
         assertThat(daten.getDatenquelle()).isEqualTo("XML");
@@ -125,7 +126,7 @@ class DokumentAnalyseERechnungTest {
         Files.copy(Path.of("src/test/resources/erechnung/xrechnung-cii.xml"),
                 lieferantenOrdner.resolve("0b6f-uuid_e-rechnung.xml"));
 
-        LieferantGeschaeftsdokument daten = service.analysiereDokument(dokument);
+        LieferantGeschaeftsdokument daten = kette.service().analysiereDokument(dokument);
 
         verify(bankverbindungAbgleich).gleicheAb(eq(daten), any(LieferantDokument.class),
                 eq(new GelesenesBankkonto("DE02120300000000202051", null, "Musterlieferant GmbH",
@@ -139,7 +140,7 @@ class DokumentAnalyseERechnungTest {
         Files.copy(Path.of("src/test/resources/erechnung/xrechnung-ubl.xml"),
                 lieferantenOrdner.resolve("0b6f-uuid_e-rechnung.xml"));
 
-        LieferantGeschaeftsdokument daten = service.analysiereDokument(dokument);
+        LieferantGeschaeftsdokument daten = kette.service().analysiereDokument(dokument);
 
         assertThat(daten).isNotNull();
         assertThat(daten.getDokumentNummer()).isEqualTo("RE-2026-0915");
@@ -153,7 +154,7 @@ class DokumentAnalyseERechnungTest {
     void ohneXmlKeineAnalyseDerLesefassung() throws Exception {
         LieferantDokument dokument = belegMitLesefassung();
 
-        assertThat(service.analysiereDokument(dokument)).isNull();
+        assertThat(kette.service().analysiereDokument(dokument)).isNull();
 
         verifyNoInteractions(zugferdExtractorService, kiDienst, geschaeftsdokumentRepository);
         verify(positionService).meldeAuslesenGescheitert(dokument.getId());
@@ -162,7 +163,7 @@ class DokumentAnalyseERechnungTest {
     private LieferantGeschaeftsdokument liesMitXml(String xml) throws Exception {
         LieferantDokument dokument = belegMitLesefassung();
         Files.writeString(lieferantenOrdner.resolve("0b6f-uuid_e-rechnung.xml"), xml);
-        return service.analysiereDokument(dokument);
+        return kette.service().analysiereDokument(dokument);
     }
 
     private static String muster(String datei) throws Exception {
@@ -233,7 +234,7 @@ class DokumentAnalyseERechnungTest {
                 "<ram:Description>Zahlbar innerhalb von 14 Tagen ohne Abzug.</ram:Description>",
                 "<ram:Description>#SKONTO#TAGE=7#PROZENT=2.00#</ram:Description>"));
 
-        var vorschau = service.analyzeFile(xml, "vorschau.xml");
+        var vorschau = kette.vorschau().analyzeFile(xml, "vorschau.xml");
 
         assertThat(vorschau.getAnalyseQuelle()).isEqualTo("XML");
         assertThat(vorschau.getDokumentNummer()).isEqualTo("RE-2026-0814");
@@ -271,7 +272,7 @@ class DokumentAnalyseERechnungTest {
         Path xml = lieferantenOrdner.resolve("vorschau.xml");
         Files.writeString(xml, muster("xrechnung-cii.xml"));
 
-        var vorschau = service.analyzeFile(xml, "vorschau.xml");
+        var vorschau = kette.vorschau().analyzeFile(xml, "vorschau.xml");
 
         assertThat(vorschau.getDokumentDatum()).isEqualTo(java.time.LocalDate.of(2026, 12, 1));
         assertThat(vorschau.getZahlungsziel()).isEqualTo(java.time.LocalDate.of(2026, 12, 15));

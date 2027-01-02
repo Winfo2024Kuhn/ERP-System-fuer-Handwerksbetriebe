@@ -42,6 +42,7 @@ import org.example.kalkulationsprogramm.service.DokumentAnalyseService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentDateiService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.BelegVerknuepfung;
 import org.example.kalkulationsprogramm.testsupport.SitzungsRechteImTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -92,6 +93,8 @@ class LieferantDokumentEinzelzugriffSecurityTest {
     private BelegZugriff belegService;
     @MockitoBean
     private DokumentAnalyseService analyseService;
+    @MockitoBean
+    private BelegVerknuepfung verknuepfung;
     @MockitoBean
     private LieferantDokumentRepository dokumentRepository;
     @MockitoBean

@@ -47,7 +47,7 @@ class ScanWareneingangTest extends ScanAblaufTestBasis {
     void einschalten() {
         einstellung.speichere(true);
         muster = lieferant("Muster GmbH");
-        doReturn(1).when(analyseSpy).positionenNachlesen(anyLong());
+        doReturn(1).when(nachleseSpy).positionenNachlesen(anyLong());
     }
 
     /** Die Datenbank teilen sich mehrere Testklassen, der Schalter darf dort nicht an bleiben. */
@@ -66,7 +66,7 @@ class ScanWareneingangTest extends ScanAblaufTestBasis {
         assertThat(abfrage.scan(max, scan).lieferungId()).isEqualTo(dokument);
         assertThat(abfrage.liste(max, 0, 25).eintraege()).extracting(ScanDto.Scan::lieferungId).containsExactly(dokument);
         assertThat(positionen()).isEqualTo(1);
-        verify(analyseSpy, never()).positionenNachlesen(anyLong());
+        verify(nachleseSpy, never()).positionenNachlesen(anyLong());
     }
 
     /** Papier und E-Mail sind eine Lieferung. */
@@ -113,7 +113,7 @@ class ScanWareneingangTest extends ScanAblaufTestBasis {
         assertThat(positionen()).isZero();
         Long ohne = scanne("LS-2", null);
         assertThat(ohne).isNotEqualTo(scan);
-        verify(analyseSpy, never()).positionenNachlesen(anyLong());
+        verify(nachleseSpy, never()).positionenNachlesen(anyLong());
     }
 
     @Test
@@ -131,12 +131,12 @@ class ScanWareneingangTest extends ScanAblaufTestBasis {
     @Test
     void ohnePositionenInDerAntwortLiestDieKiImHintergrundNach() throws Exception {
         Long scan = scanne("{\"artikelPositionen\":[]}");
-        verify(analyseSpy).positionenNachlesen(dokumentZu(scan));
+        verify(nachleseSpy).positionenNachlesen(dokumentZu(scan));
     }
 
     @Test
     void gescheitertesNachlesenStoertDenScanNicht() throws Exception {
-        doThrow(new IllegalStateException("KI nicht erreichbar")).when(analyseSpy).positionenNachlesen(anyLong());
+        doThrow(new IllegalStateException("KI nicht erreichbar")).when(nachleseSpy).positionenNachlesen(anyLong());
         assertThat(abfrage.scan(max, scanne(null)).lieferungId()).isNotNull();
     }
 
@@ -146,7 +146,7 @@ class ScanWareneingangTest extends ScanAblaufTestBasis {
         Long alt = lieferscheinBeleg(LocalDateTime.now().minusDays(100));
         tx.executeWithoutResult(s -> kette.nachAuslesung(em.find(Beleg.class, alt), null));
         assertThat(dokumentRepository.findByBelegId(alt)).isPresent();
-        verify(analyseSpy, never()).positionenNachlesen(anyLong());
+        verify(nachleseSpy, never()).positionenNachlesen(anyLong());
     }
 
     // ===================== Kontrollierte Lieferung bleibt =====================
@@ -245,7 +245,7 @@ class ScanWareneingangTest extends ScanAblaufTestBasis {
     private Long scanne(String nummer, String kiAntwort) throws Exception {
         doReturn(LieferantDokumentDto.AnalyzeResponse.builder().dokumentTyp(LieferantDokumentTyp.LIEFERSCHEIN)
                 .dokumentNummer(nummer).dokumentDatum(TAG).lieferantName("Muster GmbH").aiRawJson(kiAntwort).build())
-                .when(analyseSpy).analyzeFile(any(), anyString());
+                .when(vorschauSpy).analyzeFile(any(), anyString());
         Long id = upload.hochladen(max, foto(nummer), null, null).id();
         hintergrund();
         return id;

@@ -106,7 +106,7 @@ class ScanAufteilungIntegrationTest extends ScanAblaufTestBasis {
     }
 
     private void kiLiestPositionen(String json) {
-        doReturn(json).when(analyseSpy).rufKiMitPrompt(any(), anyString(), anyString());
+        doReturn(json).when(kiAufrufSpy).rufKiMitPrompt(any(), anyString(), anyString());
     }
 
     private Long lieferantVon(Long id) {

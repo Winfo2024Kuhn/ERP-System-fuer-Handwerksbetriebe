@@ -20,6 +20,7 @@ import org.example.kalkulationsprogramm.dto.BankkontoDto;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.DokumentVorschau;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
 import org.example.kalkulationsprogramm.service.fassung.FassungsVergleich;
 import org.example.kalkulationsprogramm.service.fassung.NummernPruefung;
@@ -46,7 +47,7 @@ public class LieferantDokumentImportService {
 
     private static final Logger log = LoggerFactory.getLogger(LieferantDokumentImportService.class);
 
-    private final DokumentAnalyseService dokumentAnalyseService;
+    private final DokumentVorschau dokumentVorschau;
     private final ERechnungBelegDateien belegDateien;
     private final LieferantDokumentRepository lieferantDokumentRepository;
     private final LieferantGeschaeftsdokumentRepository geschaeftsdokumentRepository;
@@ -72,7 +73,7 @@ public class LieferantDokumentImportService {
                 .resolve(UUID.randomUUID() + "_" + originalFilename);
         datei.transferTo(tempPath);
         try {
-            var ergebnisse = dokumentAnalyseService.analyzeFileForMultipleInvoices(tempPath, originalFilename);
+            var ergebnisse = dokumentVorschau.analyzeFileForMultipleInvoices(tempPath, originalFilename);
             if (ergebnisse.isEmpty()) {
                 ergebnisse.add(LieferantDokumentDto.MultiInvoiceAnalyzeResponse.builder()
                         .pageRange("alle")

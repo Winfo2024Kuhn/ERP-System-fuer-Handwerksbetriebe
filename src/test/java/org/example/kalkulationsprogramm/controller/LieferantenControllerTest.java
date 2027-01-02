@@ -115,7 +115,7 @@ class LieferantenControllerTest {
   @MockitoBean
   private LieferantGeschaeftsdokumentRepository lieferantGeschaeftsdokumentRepository;
   @MockitoBean
-  private org.example.kalkulationsprogramm.service.DokumentAnalyseService dokumentAnalyseService;
+  private org.example.kalkulationsprogramm.service.dokumentanalyse.DokumentVorschau dokumentVorschau;
   @MockitoBean
   private org.springframework.context.ApplicationEventPublisher applicationEventPublisher;
   @MockitoBean

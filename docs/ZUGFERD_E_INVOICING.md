@@ -151,7 +151,7 @@ Schickt ein Lieferant nur die XML (XRechnung als CII oder UBL), erzeugt `ERechnu
   - Zahlung (Fälligkeit, Zahlungsart, Empfänger, IBAN, BIC, Verwendungszweck, Bedingungen) links neben den Summen (Netto, Steuer je Satz, Gesamtbetrag; bei Anzahlung zusätzlich Brutto, „Bereits gezahlt“, „Zu zahlen“); zuletzt die Hinweise des Lieferanten
   - 25 mm Heftrand links zum Lochen; Fußzeile im druckbaren Bereich: links der Vermerk, rechts „Rechnung <Nr.> · Seite x von y“
 - Lesbar statt roh (`ERechnungTexte`): Einheiten-Codes werden Kürzel (`H87` → Stk, `HUR` → Std), Themen-Kürzel vor Bemerkungen (`#ZZZ#`, `#AAI#`) fallen weg, `#SKONTO#TAGE=7#PROZENT=2.00#` wird „2 % Skonto bei Zahlung innerhalb von 7 Tagen“, die IBAN steht in Viererblöcken, Beträge und Daten in deutscher Schreibweise. Leere Angaben nehmen keinen Platz weg. Gerechnet oder ergänzt wird nichts – es steht nur da, was in der XML steht.
-- **Skonto** (`ERechnungSkonto`): erkannt aus der `#SKONTO#`-Zeile der Zahlungsbedingungen (UBL und CII) und aus der strukturierten CII-Angabe `ApplicableTradePaymentDiscountTerms`. Für die Geschäftsdaten (`DokumentAnalyseService` beim Speichern und in der Import-Vorschau, `ZugferdExtractorService` für ZUGFeRD-PDFs) liest `ERechnungZahlungsbedingungen` Rechnungsdatum, Fälligkeit, Netto-Tage und Skonto; dabei zählt zusätzlich Freitext wie „8 Tage 2 % Skonto, 30 Tage netto“ (`ZahlungsbedingungText`). 0 Tage oder 0 Prozent gilt nicht als Skonto – die Zeile steht nicht auf dem Blatt, die Felder bleiben leer. Mehrere Stufen: übernommen wird die mit der kürzesten Frist; auf der Lesefassung stehen alle.
+- **Skonto** (`ERechnungSkonto`): erkannt aus der `#SKONTO#`-Zeile der Zahlungsbedingungen (UBL und CII) und aus der strukturierten CII-Angabe `ApplicableTradePaymentDiscountTerms`. Für die Geschäftsdaten (`ERechnungDatenLeser` beim Speichern und in der Import-Vorschau, `ZugferdExtractorService` für ZUGFeRD-PDFs) liest `ERechnungZahlungsbedingungen` Rechnungsdatum, Fälligkeit, Netto-Tage und Skonto; dabei zählt zusätzlich Freitext wie „8 Tage 2 % Skonto, 30 Tage netto“ (`ZahlungsbedingungText`). 0 Tage oder 0 Prozent gilt nicht als Skonto – die Zeile steht nicht auf dem Blatt, die Felder bleiben leer. Mehrere Stufen: übernommen wird die mit der kürzesten Frist; auf der Lesefassung stehen alle.
 - **Obergrenze:** Die Lesefassung zeigt höchstens 2.000 Positionen; darunter steht „… weitere Positionen stehen nur in der XML-Datei“. Summen, Zahlung und Hinweise stehen trotzdem da. So blockiert eine 10-MB-XML den Mail-Lauf nicht.
 - **Alte Dokumentnummern (Altbestand):** Früher wurde bei CII-XML die Profilkennung (`urn:…`) als Dokumentnummer gespeichert. Der Nachlauf `POST /api/emails/admin/backfill-xml-to-pdf` liest bei diesen Belegen die Rechnungsnummer aus der Original-XML und ersetzt nur die Nummer, auch bei bezahlten und genehmigten Rechnungen: Die Profilkennung war nie eine Rechnungsnummer. Auch die Suche nach der passenden PDF in derselben Mail nimmt bei solchen Belegen die Nummer aus der XML. Beträge, Freigabe und Zahlstatus bleiben. Fehlt die XML-Datei, ist sie unlesbar oder nennt sie keine brauchbare Nummer, bleibt der Beleg unverändert.
 - Nicht auf der Lesefassung: rein technische Angaben (Profil-/Prozesskennung, elektronische Adressen `EndpointID`, Code-Listen-Kennungen) und eingebettete Anlagen (`AdditionalDocumentReference`). Zeichen, die die eingebetteten Schriften (Open Sans) nicht kennen, fehlen im PDF; in der XML stehen sie weiter.
@@ -204,7 +204,7 @@ Die Positionen fließen in die Preisübernahme für den Artikelstamm – aber nu
 
 ## 3. Auslese-Kette bei Eingangsrechnungen
 
-### 3.1 Priorisierte Extraktionsmethoden (`DokumentAnalyseService`)
+### 3.1 Priorisierte Extraktionsmethoden (`DokumentAnalyseService`, Vorschau: `DokumentVorschau`)
 
 ```
 [1] PDF mit eingebettetem ZUGFeRD-XML?
@@ -402,6 +402,7 @@ Rechnungen an Privatkunden (B2C) sind nicht betroffen. Fristen und Ausnahmen (z.
 | `RabattRechner` | Rabattbetrag und Rabatt-Text („Rabatt 2,5 %“) für PDF und E-Rechnung |
 | `ZugferdExtractorService` | ZUGFeRD-Daten aus eingehenden PDFs extrahieren |
 | `DokumentAnalyseService` | Auslese-Kette ZUGFeRD → XML → KI für Lieferanten-Dokumente |
+| `service/dokumentanalyse/ERechnungDatenLeser` | Geschäftsdaten aus ZUGFeRD-PDF oder XML, für den Beleg und für die Import-Vorschau |
 | `ERechnungLesefassung` | XML-E-Rechnung → lesbares PDF mit Vermerk auf jeder Seite |
 | `AnhangPaarung` | Welche PDF einer Mail gehört zur XML (Dateiname, PDF-Text, genau ein Paar) |
 | `ERechnungBelegDateien` | Anzeige-Datei, Original-XML und Lesefassung am Beleg setzen; Lesefassung durch späteres PDF ersetzen; Dateien eines Doppels übernehmen |

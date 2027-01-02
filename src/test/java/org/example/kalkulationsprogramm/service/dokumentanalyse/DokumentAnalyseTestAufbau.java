@@ -1,4 +1,4 @@
-package org.example.kalkulationsprogramm.service;
+package org.example.kalkulationsprogramm.service.dokumentanalyse;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
@@ -15,6 +15,12 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
 
+import org.example.kalkulationsprogramm.service.GespeichertePositionen;
+import org.example.kalkulationsprogramm.service.LieferantDokumentAbgleich;
+import org.example.kalkulationsprogramm.service.LieferantDokumentDateiService;
+import org.example.kalkulationsprogramm.service.LieferantDokumentPositionLeser;
+import org.example.kalkulationsprogramm.service.LieferantDokumentPositionService;
+import org.example.kalkulationsprogramm.service.ZugferdExtractorService;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
@@ -49,8 +55,8 @@ import tools.jackson.databind.json.JsonMapper;
  * Baut das Auslesen der Lieferantenbelege an EINER Stelle auf: echte Ablage in einem Testordner, echter
  * JSON-Leser, echter Dokumentenabgleich; Datenbank, KI und ZUGFeRD-Leser sind Mocks.
  *
- * <p>Die Tests rufen nur die Methoden hier auf, nie den Service selbst. Wird er aufgeteilt, ändert sich
- * deshalb nur diese Klasse. Die KI antwortet der Reihe nach aus {@link #kiAntwortet}; ein Aufruf
+ * <p>Die Tests rufen nur die Methoden hier auf, nie die Klassen selbst. Wandert eine Methode in eine andere
+ * Klasse, ändert sich deshalb nur diese hier. Die KI antwortet der Reihe nach aus {@link #kiAntwortet}; ein Aufruf
  * zu viel bricht den Test mit einem {@link AssertionError} ab.
  */
 final class DokumentAnalyseTestAufbau {
@@ -86,14 +92,14 @@ final class DokumentAnalyseTestAufbau {
 
     private final Deque<Object> kiAntworten = new ArrayDeque<>();
     private final Path ablage;
-    private final DokumentAnalyseService service;
+    private final AnalyseKette kette;
     private boolean transaktionLaeuft;
     private boolean mindestabstandEchtWarten;
 
     DokumentAnalyseTestAufbau(Path ablage) {
         this.ablage = ablage;
         JsonMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
-        service = new DokumentAnalyseService(mapper, dokumente, zugferd, geschaeftsdaten, kiDienst, ereignisse,
+        kette = AnalyseKette.baue(mapper, dokumente, zugferd, geschaeftsdaten, kiDienst, ereignisse,
                 new LieferantDokumentAbgleich(mapper, mock(GespeichertePositionen.class)), sperren, positionen,
                 new LieferantDokumentPositionLeser(mapper), new TransactionTemplate(new MerkendeTransaktionen()),
                 new LieferantDokumentDateiService(ablage.toString(), ablage.toString(),
@@ -130,65 +136,60 @@ final class DokumentAnalyseTestAufbau {
     // ── Aufrufe ──────────────────────────────────────────────────────────
 
     LieferantGeschaeftsdokument analysiere(LieferantDokument dokument) {
-        return service.analysiereDokument(dokument);
+        return kette.service().analysiereDokument(dokument);
     }
 
     LieferantGeschaeftsdokument analysiere(LieferantDokument dokument, Path datei) {
-        return service.analysiereDokument(dokument, datei);
+        return kette.service().analysiereDokument(dokument, datei);
     }
 
     int verknuepfeAlle() {
-        return service.relinkAlleDokumente();
+        return kette.verknuepfung().relinkAlleDokumente();
     }
 
     int verknuepfeAlleOhneTextsuche() {
-        return service.relinkAlleDokumenteOhneTextsuche();
+        return kette.verknuepfung().relinkAlleDokumenteOhneTextsuche();
     }
 
     int verknuepfeLieferant(Long lieferantId) {
-        return service.relinkDokumenteByLieferant(lieferantId);
+        return kette.verknuepfung().relinkDokumenteByLieferant(lieferantId);
     }
 
     void verknuepfe(LieferantDokument dokument) {
-        service.performRelink(dokument);
+        kette.verknuepfung().performRelink(dokument);
     }
 
     LieferantGeschaeftsdokument reanalysiere(Long dokumentId) {
-        return service.reanalysiereDokumentById(dokumentId);
+        return kette.service().reanalysiereDokumentById(dokumentId);
     }
 
     /** Auslesen ohne Speichern, so wie es der E-Mail-Eingang nutzt. */
     LieferantGeschaeftsdokument liesOhneSpeichern(Path datei, String name) {
-        return service.analyzeAndReturnData(datei, name);
+        return kette.service().analyzeAndReturnData(datei, name);
     }
 
     AnalyzeResponse vorschau(Path datei, String name) {
-        return service.analyzeFile(datei, name);
-    }
-
-    AnalyzeResponse vorschauGruendlich(Path datei, String name) {
-        return service.analyzeFile(datei, name, true);
+        return kette.vorschau().analyzeFile(datei, name);
     }
 
     List<MultiInvoiceAnalyzeResponse> vorschauMehrere(Path datei, String name) {
-        return service.analyzeFileForMultipleInvoices(datei, name);
+        return kette.vorschau().analyzeFileForMultipleInvoices(datei, name);
     }
 
     String rufKiMitPrompt(byte[] datei, String mimeType, String prompt) {
-        return service.rufKiMitPrompt(datei, mimeType, prompt);
+        return kette.kiAufruf().rufKiMitPrompt(datei, mimeType, prompt);
     }
 
     String rufKiMitPromptGruendlich(byte[] datei, String mimeType, String prompt) {
-        return service.rufKiMitPrompt(datei, mimeType, prompt, true);
+        return kette.kiAufruf().rufKiMitPrompt(datei, mimeType, prompt, true);
     }
 
     int liesPositionenNach(Long dokumentId) {
-        return service.positionenNachlesen(dokumentId);
+        return kette.nachlese().positionenNachlesen(dokumentId);
     }
 
-    /** Die Pfadprüfung ist privat und ihre Ausnahme kommt nirgends heraus – deshalb hier per Reflection. */
     Path pruefePfad(Path datei, boolean tempErlaubt) {
-        return ReflectionTestUtils.invokeMethod(service, "validiereAnalyseDateiPfad", datei, tempErlaubt);
+        return kette.dateiZugriff().validiereAnalyseDateiPfad(datei, tempErlaubt);
     }
 
     // ── KI ───────────────────────────────────────────────────────────────
@@ -232,7 +233,7 @@ final class DokumentAnalyseTestAufbau {
     }
 
     private static void setzeMindestabstandZurueck() {
-        ReflectionTestUtils.setField(DokumentAnalyseService.class, "lastApiCallTime", 0L);
+        ReflectionTestUtils.setField(DokumentKiAufruf.class, "lastApiCallTime", 0L);
     }
 
     boolean transaktionLaeuft() {

@@ -39,11 +39,11 @@ public class LieferantDokumentPositionLeser {
     static final int MAX_SEITEN = 60;
 
     /**
-     * Gemeinsame Prompt-Regel (auch in {@code DokumentAnalyseService}): gedruckte
+     * Gemeinsame Prompt-Regel (auch in {@code DokumentAnalysePrompts}): gedruckte
      * Positionsnummer und – bei Nebenkosten/Rabatten – die Ware, zu der die Zeile gehört
      * (Issue #242). {@link LieferantDokumentPositionService} löst die Nummern auf.
      */
-    static final String REGEL_BELEGNUMMER_UND_BEZUG = """
+    public static final String REGEL_BELEGNUMMER_UND_BEZUG = """
             - belegPositionNr: Positionsnummer genau wie auf dem Beleg gedruckt ("1", "10", "3.1"),
               ohne Nummer null.
             - gehoertZuPositionen (nur bei NEBENKOSTEN und RABATT, sonst []): die belegPositionNr
@@ -132,7 +132,7 @@ public class LieferantDokumentPositionLeser {
         return leseSeitenweise(dokument, mimeType, aufruf);
     }
 
-    List<AusgelesenePosition> leseSeitenweise(byte[] pdf, String mimeType, KiAufruf aufruf) {
+    public List<AusgelesenePosition> leseSeitenweise(byte[] pdf, String mimeType, KiAufruf aufruf) {
         try (PDDocument quelle = Loader.loadPDF(pdf)) {
             int seiten = quelle.getNumberOfPages();
             if (seiten <= 1 || seiten > MAX_SEITEN) {

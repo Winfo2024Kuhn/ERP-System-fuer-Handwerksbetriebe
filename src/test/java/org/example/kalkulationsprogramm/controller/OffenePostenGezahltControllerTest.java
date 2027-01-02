@@ -55,7 +55,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 @WebMvcTest(OffenePostenController.class)
 @Import({ SecurityConfig.class, OffenePostenBausteine.class, OffenePostenGezahltControllerTest.Beans.class })
 @MockitoBean(types = { LieferantBankverbindungRepository.class,
-        org.example.kalkulationsprogramm.service.DokumentAnalyseService.class,
+        org.example.kalkulationsprogramm.service.dokumentanalyse.DokumentVorschau.class,
         org.example.kalkulationsprogramm.repository.ProjektRepository.class,
         org.example.kalkulationsprogramm.repository.ProjektDokumentRepository.class,
         org.example.kalkulationsprogramm.service.DateiSpeicherService.class,

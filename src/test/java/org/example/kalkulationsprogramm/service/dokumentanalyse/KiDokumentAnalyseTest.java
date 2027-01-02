@@ -1,7 +1,7 @@
-package org.example.kalkulationsprogramm.service;
+package org.example.kalkulationsprogramm.service.dokumentanalyse;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.example.kalkulationsprogramm.service.DokumentAnalyseTestAufbau.abgeschnitten;
+import static org.example.kalkulationsprogramm.service.dokumentanalyse.DokumentAnalyseTestAufbau.abgeschnitten;
 import static org.example.kalkulationsprogramm.service.ki.KiModellStufe.GRUENDLICH;
 import static org.example.kalkulationsprogramm.service.ki.KiModellStufe.STANDARD;
 import static org.mockito.ArgumentMatchers.any;

@@ -9,7 +9,7 @@ import org.example.kalkulationsprogramm.domain.PreisQuelle;
 /**
  * Entscheidet, ob aus einem Dokumenttyp ueberhaupt ein Einkaufspreis werden darf, und haelt
  * dessen Herkunft im Verlauf fest. Eine Regel fuer alle Wege: Upload-Analyse
- * ({@code DokumentAnalyseService}), Mail-Weg ({@link PreisUebernahmeNachBelegSpeichern}),
+ * ({@link PreisUebernahmeAnmeldung}), Mail-Weg ({@link PreisUebernahmeNachBelegSpeichern}),
  * Nachlauf und Zuordnung neuer Artikelnummern ({@link BelegPreisUebernahme}). Rein, ohne Spring.
  *
  * <p>Nur Belege, die einen ausgehandelten Einkaufspreis nennen, kommen durch:

@@ -30,6 +30,7 @@ import org.example.kalkulationsprogramm.dto.BankkontoDto;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.DokumentVorschau;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungBelegDateien;
 import org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern;
 import org.junit.jupiter.api.Test;
@@ -45,7 +46,7 @@ import org.springframework.web.server.ResponseStatusException;
 class LieferantDokumentImportServiceTest {
 
     @Mock
-    DokumentAnalyseService analyse;
+    DokumentVorschau vorschau;
     @Mock
     ERechnungBelegDateien belegDateien;
     @Mock
@@ -71,7 +72,7 @@ class LieferantDokumentImportServiceTest {
     @Test
     void analyseOhneErgebnisLiefertStandardwerteUndRaeumtAuf() throws Exception {
         var tempPfad = ArgumentCaptor.forClass(Path.class);
-        when(analyse.analyzeFileForMultipleInvoices(tempPfad.capture(), eq("Rechnung_Muster.pdf")))
+        when(vorschau.analyzeFileForMultipleInvoices(tempPfad.capture(), eq("Rechnung_Muster.pdf")))
                 .thenReturn(new ArrayList<>());
 
         var ergebnis = service.analysiere(pdf);
@@ -89,7 +90,7 @@ class LieferantDokumentImportServiceTest {
     void analyseMitPunktPunktImNamenWirdAbgelehnt() {
         var datei = new MockMultipartFile("datei", "Rechnung..pdf", "application/pdf", new byte[] { 1 });
         assertThatThrownBy(() -> service.analysiere(datei)).isInstanceOf(ResponseStatusException.class);
-        verifyNoInteractions(analyse);
+        verifyNoInteractions(vorschau);
     }
 
     /** Datum, Beträge und Liefertermin der Eingabe entscheiden, ob es eine neue Fassung ist. */

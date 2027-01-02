@@ -25,10 +25,10 @@ import org.example.kalkulationsprogramm.config.FrontendUserDetailsService;
 import org.example.kalkulationsprogramm.config.SecurityConfig;
 import org.example.kalkulationsprogramm.dto.Bestellung.DokumentPositionenDto;
 import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
-import org.example.kalkulationsprogramm.service.DokumentAnalyseService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZuordnungService;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.PositionenNachlese;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -63,7 +63,7 @@ class LieferantDokumentPositionControllerTest {
     @Autowired private MockMvc mockMvc;
 
     @MockitoBean private LieferantDokumentZuordnungService zuordnungService;
-    @MockitoBean private DokumentAnalyseService analyseService;
+    @MockitoBean private PositionenNachlese positionenNachlese;
     @MockitoBean private BelegZugriff belegService;
     @MockitoBean private LieferantDokumentZugriffService zugriffService;
     @MockitoBean private FrontendUserDetailsService frontendUserDetailsService;
@@ -71,7 +71,7 @@ class LieferantDokumentPositionControllerTest {
     /** @MockBean wird in @Nested-Klassen nicht zurückgesetzt – daher hier von Hand. */
     @AfterEach
     void mocksZuruecksetzen() {
-        org.mockito.Mockito.reset(zuordnungService, analyseService, belegService, zugriffService);
+        org.mockito.Mockito.reset(zuordnungService, positionenNachlese, belegService, zugriffService);
     }
 
     /** Standard: angemeldet, alle Dokumenttypen sichtbar. Die Rechte-Fälle stehen in {@code Dokumentrechte}. */
@@ -104,7 +104,7 @@ class LieferantDokumentPositionControllerTest {
             mockMvc.perform(get(BASIS + "10")).andExpect(status().isUnauthorized());
             mockMvc.perform(post(BASIS + "10/zuordnen").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                     .content(GUELTIG)).andExpect(status().isUnauthorized());
-            verifyNoInteractions(zuordnungService, analyseService);
+            verifyNoInteractions(zuordnungService, positionenNachlese);
         }
 
         @Test
@@ -114,7 +114,7 @@ class LieferantDokumentPositionControllerTest {
             mockMvc.perform(post(BASIS + "10/zuordnen").contentType(MediaType.APPLICATION_JSON).content(GUELTIG))
                     .andExpect(status().isForbidden());
             mockMvc.perform(post(BASIS + "10/auslesen")).andExpect(status().isForbidden());
-            verifyNoInteractions(zuordnungService, analyseService);
+            verifyNoInteractions(zuordnungService, positionenNachlese);
         }
     }
 
@@ -173,7 +173,7 @@ class LieferantDokumentPositionControllerTest {
             mockMvc.perform(post(BASIS + "10/zuordnen").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                     .content(GUELTIG)).andExpect(status().isNotFound());
 
-            verifyNoInteractions(zuordnungService, analyseService);
+            verifyNoInteractions(zuordnungService, positionenNachlese);
         }
 
         @Test
@@ -188,7 +188,7 @@ class LieferantDokumentPositionControllerTest {
             mockMvc.perform(post(BASIS + "10/zuordnen").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                     .content(GUELTIG)).andExpect(status().isUnauthorized());
 
-            verifyNoInteractions(zuordnungService, analyseService);
+            verifyNoInteractions(zuordnungService, positionenNachlese);
         }
     }
 
@@ -198,7 +198,7 @@ class LieferantDokumentPositionControllerTest {
 
         @Test
         void liestNachUndLiefertUebersicht() throws Exception {
-            given(analyseService.positionenNachlesen(10L)).willReturn(1);
+            given(positionenNachlese.positionenNachlesen(10L)).willReturn(1);
             given(zuordnungService.positionsUebersicht(10L)).willReturn(uebersicht());
 
             mockMvc.perform(post(BASIS + "10/auslesen").with(csrf()))
@@ -208,7 +208,7 @@ class LieferantDokumentPositionControllerTest {
 
         @Test
         void typOhnePositionen() throws Exception {
-            given(analyseService.positionenNachlesen(10L))
+            given(positionenNachlese.positionenNachlesen(10L))
                     .willThrow(new IllegalArgumentException("Für diesen Dokumenttyp werden keine Positionen ausgelesen"));
 
             mockMvc.perform(post(BASIS + "10/auslesen").with(csrf()))
@@ -218,7 +218,7 @@ class LieferantDokumentPositionControllerTest {
 
         @Test
         void kiScheitert() throws Exception {
-            given(analyseService.positionenNachlesen(10L))
+            given(positionenNachlese.positionenNachlesen(10L))
                     .willThrow(new org.example.kalkulationsprogramm.service.PositionenNichtLesbarException("Die KI konnte die Positionen nicht vollständig lesen"));
 
             mockMvc.perform(post(BASIS + "10/auslesen").with(csrf()))
@@ -227,7 +227,7 @@ class LieferantDokumentPositionControllerTest {
 
         @Test
         void dokumentFehlt() throws Exception {
-            given(analyseService.positionenNachlesen(10L)).willThrow(new NoSuchElementException("Dokument nicht gefunden"));
+            given(positionenNachlese.positionenNachlesen(10L)).willThrow(new NoSuchElementException("Dokument nicht gefunden"));
 
             mockMvc.perform(post(BASIS + "10/auslesen").with(csrf())).andExpect(status().isNotFound());
         }

@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.example.kalkulationsprogramm.domain.BelegPosition;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.DokumentKiAufruf;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -22,7 +23,7 @@ class BelegPositionenLeserTest {
 
     @TempDir Path ordner;
 
-    private final DokumentAnalyseService ki = mock(DokumentAnalyseService.class);
+    private final DokumentKiAufruf ki = mock(DokumentKiAufruf.class);
     private final BelegPositionenLeser leser =
             new BelegPositionenLeser(ki, JsonMapper.builderWithJackson2Defaults().build());
     private Path datei;

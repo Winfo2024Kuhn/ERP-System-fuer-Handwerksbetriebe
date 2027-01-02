@@ -2,7 +2,7 @@ package org.example.kalkulationsprogramm.service.wareneingang;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.example.kalkulationsprogramm.service.DokumentAnalyseService;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.PositionenNachlese;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
@@ -16,13 +16,13 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class LieferscheinNachlesen {
 
-    private final DokumentAnalyseService analyse;
+    private final PositionenNachlese nachlese;
     private final LaufendesNachlesen laufend;
 
     @Async
     public void lies(Long dokumentId) {
         try {
-            analyse.positionenNachlesen(dokumentId);
+            nachlese.positionenNachlesen(dokumentId);
         } catch (RuntimeException e) {
             // Nur ID und Fehlerart: Meldungen können Inhalte des Papiers enthalten.
             log.warn("Positionen von Lieferschein {} nicht gelesen: {}", dokumentId, e.getClass().getSimpleName());

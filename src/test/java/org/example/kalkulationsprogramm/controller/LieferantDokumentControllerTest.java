@@ -20,6 +20,7 @@ import org.example.kalkulationsprogramm.service.DokumentAnalyseService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentDateiService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.BelegVerknuepfung;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -83,6 +84,9 @@ class LieferantDokumentControllerTest {
 
     @MockitoBean
     private DokumentAnalyseService analyseService;
+
+    @MockitoBean
+    private BelegVerknuepfung verknuepfung;
 
     @MockitoBean
     private EmailRepository emailRepository;
@@ -185,7 +189,7 @@ class LieferantDokumentControllerTest {
                     .andExpect(jsonPath("$.id").value(1));
 
             // Geänderte Nummern sofort für die Dokumentenkette nutzen
-            verify(analyseService).performRelink(dokument);
+            verify(verknuepfung).performRelink(dokument);
         }
 
         private LieferantDokument rechnungMitNummer(String nummer) {
@@ -260,7 +264,7 @@ class LieferantDokumentControllerTest {
                             .content("{\"geschaeftsdaten\": {\"dokumentNummer\": \"RE-001\", \"bezahlt\": true}}"))
                     .andExpect(status().isOk());
 
-            verify(analyseService, never()).performRelink(any());
+            verify(verknuepfung, never()).performRelink(any());
         }
 
         @Test
@@ -506,7 +510,7 @@ class LieferantDokumentControllerTest {
         @DisplayName("Fehler beim Neu-Verknüpfen: Korrektur bleibt gespeichert")
         void relinkFehlerVerwirftKorrekturNicht() throws Exception {
             LieferantDokument dokument = rechnungMitNummer("RE-001");
-            doThrow(new IllegalStateException("kaputt")).when(analyseService).performRelink(any());
+            doThrow(new IllegalStateException("kaputt")).when(verknuepfung).performRelink(any());
 
             mockMvc.perform(put("/api/lieferant-dokumente/1")
                             .principal(testAuth())
@@ -514,7 +518,7 @@ class LieferantDokumentControllerTest {
                             .content("{\"geschaeftsdaten\": {\"referenzNummer\": \"90445744/01\"}}"))
                     .andExpect(status().isOk());
 
-            verify(analyseService).performRelink(dokument);
+            verify(verknuepfung).performRelink(dokument);
         }
 
         @Test
@@ -707,7 +711,7 @@ class LieferantDokumentControllerTest {
         @Test
         @DisplayName("Relink gibt Ergebnis zurück")
         void relinkAll() throws Exception {
-            given(analyseService.relinkAlleDokumente()).willReturn(3);
+            given(verknuepfung.relinkAlleDokumente()).willReturn(3);
 
             mockMvc.perform(post("/api/lieferant-dokumente/relink-all"))
                     .andExpect(status().isOk())

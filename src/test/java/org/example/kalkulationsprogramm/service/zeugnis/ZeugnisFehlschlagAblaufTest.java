@@ -66,7 +66,7 @@ public class ZeugnisFehlschlagAblaufTest extends ZeugnisTestBasis {
         Long id = zeugnis(3, flachstahl(), rundstahl());
 
         Zeugnis z = zeige(id);
-        verify(analyse, never()).rufKiMitPrompt(any(), anyString(), anyString());
+        verify(kiAufruf, never()).rufKiMitPrompt(any(), anyString(), anyString());
         assertThat(z.stand()).isEqualTo(ZeugnisStand.NICHT_GELESEN);
         assertThat(z.aufteilbar()).isTrue();
         assertThat(meldung(id).satz()).isEqualTo(VON_HAND_AUFTEILEN);
@@ -249,7 +249,7 @@ public class ZeugnisFehlschlagAblaufTest extends ZeugnisTestBasis {
                 assertThat(x.getLaufSeit()).isNotNull();
             });
             return ZWEI;
-        }).when(analyse).rufKiMitPrompt(any(), anyString(), anyString());
+        }).when(kiAufruf).rufKiMitPrompt(any(), anyString(), anyString());
         assertThat(zeige(zeugnis(3, flachstahl(), rundstahl())).stand()).isEqualTo(ZeugnisStand.AUFGETEILT);
     }
 

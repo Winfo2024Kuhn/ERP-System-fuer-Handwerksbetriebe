@@ -30,6 +30,7 @@ import org.example.kalkulationsprogramm.service.LieferantDokumentDateiService;
 import org.example.kalkulationsprogramm.service.LieferantGeschaeftsdatenUebernahme;
 import org.example.kalkulationsprogramm.service.LieferantDokumentService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.BelegVerknuepfung;
 import org.example.kalkulationsprogramm.service.offeneposten.FreigegebeneRechnungSperre;
 import org.example.kalkulationsprogramm.service.wareneingang.WareneingangSchutz;
 import jakarta.persistence.EntityNotFoundException;
@@ -64,6 +65,7 @@ public class LieferantDokumentController {
     private final LieferantDokumentService dokumentService;
     private final LieferantDokumentZugriffService zugriffService;
     private final DokumentAnalyseService analyseService;
+    private final BelegVerknuepfung verknuepfung;
     private final EmailRepository emailRepository;
     private final EmailAttachmentProcessingService emailAttachmentProcessingService;
     private final DatensatzLockService dokumentLockService;
@@ -156,7 +158,7 @@ public class LieferantDokumentController {
         // Neue Verknüpfungen schreibt die Transaktion beim Abschluss mit.
         if (!kettenMerkmaleVorher.equals(kettenMerkmale(dokument))) {
             try {
-                analyseService.performRelink(dokument);
+                verknuepfung.performRelink(dokument);
             } catch (RuntimeException e) {
                 // Die Korrektur des Nutzers bleibt gespeichert; "Neu verknüpfen" holt es nach.
                 log.warn("[Relink] Dokument {} nach Bearbeitung nicht neu verknüpft: {}",
@@ -318,7 +320,7 @@ public class LieferantDokumentController {
         log.info("Starte Backfill der Dokumentenketten für alle Lieferanten...");
         
         try {
-            int verknuepft = analyseService.relinkAlleDokumente();
+            int verknuepft = verknuepfung.relinkAlleDokumente();
             
             return ResponseEntity.ok(Map.of(
                     "message", "Fehlende Verknüpfungen ergänzt",
@@ -341,7 +343,7 @@ public class LieferantDokumentController {
         log.info("Starte Neuverknüpfung für Lieferant {}...", lieferantId);
         
         try {
-            int verknuepft = analyseService.relinkDokumenteByLieferant(lieferantId);
+            int verknuepft = verknuepfung.relinkDokumenteByLieferant(lieferantId);
             
             return ResponseEntity.ok(Map.of(
                     "lieferantId", lieferantId,
@@ -584,14 +586,12 @@ public class LieferantDokumentController {
             ContentDisposition disposition = (inlineSicher
                     ? ContentDisposition.inline()
                     : ContentDisposition.attachment())
-                    .filename(filename, StandardCharsets.UTF_8)
-                    .build();
+                    .filename(filename, StandardCharsets.UTF_8).build();
 
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
                     .header(HttpHeaders.CONTENT_TYPE, contentType)
-                    .header("X-Content-Type-Options", "nosniff")
-                    .body(bytes);
+                    .header("X-Content-Type-Options", "nosniff").body(bytes);
         } catch (IOException e) {
             log.error("Fehler beim Lesen der Datei für Dokument {}: {}", dokumentId, e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();

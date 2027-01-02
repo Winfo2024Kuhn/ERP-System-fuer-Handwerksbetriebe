@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * Der Inhalt einer E-Rechnung, so wie die Lesefassung ihn zeigt – unabhängig davon, ob die XML
  * als CII oder als UBL kam. Nur zum Anzeigen: Geschäftsdaten für die Buchhaltung liest weiterhin
- * {@code DokumentAnalyseService}. Fehlende Angaben sind {@code null} bzw. leere Listen.
+ * {@code ERechnungDatenLeser}. Fehlende Angaben sind {@code null} bzw. leere Listen.
  */
 record ERechnungInhalt(
         String art,

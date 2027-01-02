@@ -1,7 +1,7 @@
-package org.example.kalkulationsprogramm.service;
+package org.example.kalkulationsprogramm.service.dokumentanalyse;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.example.kalkulationsprogramm.service.DokumentAnalyseTestAufbau.mitDaten;
+import static org.example.kalkulationsprogramm.service.dokumentanalyse.DokumentAnalyseTestAufbau.mitDaten;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -21,7 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Nachträgliches Verknüpfen aller Belege: wer danach noch im PDF-Text suchen lässt. Welche Belege
- * zusammengehören, prüfen {@code DokumentAnalyseServiceTest} und {@code LieferantDokumentAbgleichTest}.
+ * zusammengehören, prüfen {@code BelegVerknuepfungRelinkTest} und {@code LieferantDokumentAbgleichTest}.
  */
 class BelegVerknuepfungTest {
 

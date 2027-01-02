@@ -1,6 +1,6 @@
 package org.example.kalkulationsprogramm.config;
 
-import org.example.kalkulationsprogramm.service.DokumentAnalyseService;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.BelegVerknuepfung;
 import org.example.kalkulationsprogramm.service.SystemSettingsService;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -36,13 +36,13 @@ public class LieferantDokumentAbgleichBackfillRunner {
     public static final int ABGLEICH_VERSION = 2;
     static final String EINSTELLUNG = "lieferant.abgleich.version";
 
-    private final DokumentAnalyseService analyseService;
+    private final BelegVerknuepfung verknuepfung;
     private final SystemSettingsService einstellungen;
     private final TaskExecutor taskExecutor;
 
-    public LieferantDokumentAbgleichBackfillRunner(DokumentAnalyseService analyseService,
+    public LieferantDokumentAbgleichBackfillRunner(BelegVerknuepfung verknuepfung,
             SystemSettingsService einstellungen, @Qualifier("taskExecutor") TaskExecutor taskExecutor) {
-        this.analyseService = analyseService;
+        this.verknuepfung = verknuepfung;
         this.einstellungen = einstellungen;
         this.taskExecutor = taskExecutor;
     }
@@ -65,7 +65,7 @@ public class LieferantDokumentAbgleichBackfillRunner {
             }
             log.info("[AbgleichBackfill] Verknüpfe Lieferanten-Dokumente neu (Abgleich-Version {} -> {})...",
                     erledigt, ABGLEICH_VERSION);
-            int neu = analyseService.relinkAlleDokumenteOhneTextsuche();
+            int neu = verknuepfung.relinkAlleDokumenteOhneTextsuche();
             einstellungen.save(EINSTELLUNG, String.valueOf(ABGLEICH_VERSION),
                     "Stand des automatischen Neu-Verknüpfens der Lieferanten-Dokumente");
             log.info("[AbgleichBackfill] Fertig: {} neue Verknüpfungen.", neu);

@@ -1,4 +1,4 @@
-package org.example.kalkulationsprogramm.service;
+package org.example.kalkulationsprogramm.service.dokumentanalyse;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.example.kalkulationsprogramm.service.ki.KiModellStufe.GRUENDLICH;
@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 
+import org.example.kalkulationsprogramm.service.LieferantDokumentPositionLeser;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.service.ki.KiAnbieterFehler;
 import org.example.kalkulationsprogramm.service.ki.KiFunktion;

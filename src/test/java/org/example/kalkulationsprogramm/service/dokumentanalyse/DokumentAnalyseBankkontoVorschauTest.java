@@ -1,4 +1,4 @@
-package org.example.kalkulationsprogramm.service;
+package org.example.kalkulationsprogramm.service.dokumentanalyse;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -12,25 +12,21 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
+import org.example.kalkulationsprogramm.service.LieferantDokumentDateiService;
+import org.example.kalkulationsprogramm.service.ZugferdExtractorService;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.example.kalkulationsprogramm.dto.BankkontoDto;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto.MultiInvoiceAnalyzeResponse;
 import org.example.kalkulationsprogramm.dto.Zugferd.ZugferdDaten;
 import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
-import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
-import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfungSperreRepository;
-import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.service.erechnung.ERechnungBankverbindung;
 import org.example.kalkulationsprogramm.service.ki.KiDienst;
-import org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungAbgleich;
+import org.example.kalkulationsprogramm.service.preisuebernahme.PreisUebernahmeAnmeldung;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -44,23 +40,20 @@ class DokumentAnalyseBankkontoVorschauTest {
     Path ordner;
 
     private final ZugferdExtractorService zugferd = mock(ZugferdExtractorService.class);
-    private DokumentAnalyseService service;
+    private DokumentKiAufruf kiAufruf;
+    private DokumentVorschau vorschau;
 
     @BeforeEach
     void setUp() {
         JsonMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
-        service = spy(new DokumentAnalyseService(mapper, mock(LieferantDokumentRepository.class), zugferd,
-                mock(LieferantGeschaeftsdokumentRepository.class), mock(KiDienst.class),
-                mock(ApplicationEventPublisher.class), new LieferantDokumentAbgleich(mapper,
-                        mock(GespeichertePositionen.class)),
-                mock(LieferantDokumentVerknuepfungSperreRepository.class),
-                mock(LieferantDokumentPositionService.class), new LieferantDokumentPositionLeser(mapper),
-                new TransactionTemplate(mock(PlatformTransactionManager.class)),
-                new LieferantDokumentDateiService(ordner.toString(), ordner.toString(),
+        kiAufruf = spy(new DokumentKiAufruf(mock(KiDienst.class)));
+        vorschau = new DokumentVorschau(
+                new AnalyseDateiZugriff(new LieferantDokumentDateiService(ordner.toString(), ordner.toString(),
                         ordner.resolve("attachments").toString(),
                         ordner.resolve("attachments").resolve("lieferanten").toString(),
-                        mock(EmailAttachmentRepository.class)),
-                mock(BankverbindungAbgleich.class)));
+                        mock(EmailAttachmentRepository.class))),
+                new ERechnungDatenLeser(zugferd, mock(PreisUebernahmeAnmeldung.class)), kiAufruf,
+                new KiVorschauLeser(mapper), mapper);
         lenient().when(zugferd.extract(any(), any())).thenReturn(new ZugferdDaten());
     }
 
@@ -76,7 +69,7 @@ class DokumentAnalyseBankkontoVorschauTest {
     }
 
     private void kiAntwortet(String json) {
-        doReturn(json).when(service).rufKiMitPrompt(any(byte[].class), any(), any());
+        doReturn(json).when(kiAufruf).rufKiMitPrompt(any(byte[].class), any(), any());
     }
 
     private void zugferdMitKonto() {
@@ -96,7 +89,7 @@ class DokumentAnalyseBankkontoVorschauTest {
         zugferdMitKonto();
         kiAntwortet(null);
 
-        assertThat(konten(service.analyzeFileForMultipleInvoices(pdf(1), "rechnung.pdf")))
+        assertThat(konten(vorschau.analyzeFileForMultipleInvoices(pdf(1), "rechnung.pdf")))
                 .containsExactly(new BankkontoDto(IBAN, "BYLADEM1001", "Musterlieferant GmbH", "ZUGFERD"));
     }
 
@@ -105,7 +98,7 @@ class DokumentAnalyseBankkontoVorschauTest {
     void xrechnung() throws Exception {
         Path xml = Files.copy(Path.of("src/test/resources/erechnung/xrechnung-cii.xml"), ordner.resolve("rechnung.xml"));
 
-        assertThat(konten(service.analyzeFileForMultipleInvoices(xml, "rechnung.xml")))
+        assertThat(konten(vorschau.analyzeFileForMultipleInvoices(xml, "rechnung.xml")))
                 .containsExactly(new BankkontoDto(IBAN, null, "Musterlieferant GmbH", "XRECHNUNG"));
     }
 
@@ -117,7 +110,7 @@ class DokumentAnalyseBankkontoVorschauTest {
                  {"seiten":"2","dokumentNummer":"B","iban":"%s"},
                  {"seiten":"3","dokumentNummer":"C","iban":null}]""".formatted(IBAN, IBAN_ZWEI));
 
-        assertThat(konten(service.analyzeFileForMultipleInvoices(pdf(3), "rechnung.pdf"))).containsExactly(
+        assertThat(konten(vorschau.analyzeFileForMultipleInvoices(pdf(3), "rechnung.pdf"))).containsExactly(
                 new BankkontoDto(IBAN, null, "Max Mustermann", "KI"), new BankkontoDto(IBAN_ZWEI, null, null, "KI"), null);
     }
 
@@ -127,7 +120,7 @@ class DokumentAnalyseBankkontoVorschauTest {
         zugferdMitKonto();
         kiAntwortet("[{\"seiten\":\"1\",\"dokumentNummer\":\"RE-2026-0001\",\"iban\":\"DE02 1203 verlesen\"}]");
 
-        assertThat(konten(service.analyzeFileForMultipleInvoices(pdf(1), "rechnung.pdf")))
+        assertThat(konten(vorschau.analyzeFileForMultipleInvoices(pdf(1), "rechnung.pdf")))
                 .containsExactly(new BankkontoDto(IBAN, "BYLADEM1001", "Musterlieferant GmbH", "ZUGFERD"));
     }
 }

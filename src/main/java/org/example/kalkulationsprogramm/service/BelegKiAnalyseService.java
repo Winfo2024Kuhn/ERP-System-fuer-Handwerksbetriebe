@@ -13,6 +13,7 @@ import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.service.beleg.BelegKette;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.DokumentVorschau;
 import org.example.kalkulationsprogramm.service.scan.LieferantVorschlaege;
 import org.example.kalkulationsprogramm.service.scan.ScanAnnahme;
 import org.example.kalkulationsprogramm.service.scan.ScanAnnahme.Entscheidung;
@@ -30,7 +31,7 @@ import java.math.RoundingMode;
 import java.nio.file.Path;
 
 /**
- * Asynchrone Belegextraktion via DokumentAnalyseService.
+ * Asynchrone Belegextraktion via {@link DokumentVorschau}.
  *
  * Wird von BelegUpload nach erfolgreichem Upload aufgerufen. Befüllt
  * Geschäftsdaten + KI-Vorschlag-Felder am Beleg. Der Mitarbeiter am Handy
@@ -52,7 +53,7 @@ public class BelegKiAnalyseService {
 
     private final BelegRepository belegRepository;
     private final LieferantenRepository lieferantenRepository;
-    private final DokumentAnalyseService dokumentAnalyseService;
+    private final DokumentVorschau dokumentVorschau;
     private final BelegKette belegKette;
     private final BelegKiKostenkontoService kostenkontoService;
     private final BelegSplitService belegSplitService;
@@ -108,7 +109,7 @@ public class BelegKiAnalyseService {
 
         try {
             Path datei = Path.of(uploadPath, "belege", beleg.getGespeicherterDateiname());
-            var ergebnis = dokumentAnalyseService.analyzeFile(datei, beleg.getOriginalDateiname());
+            var ergebnis = dokumentVorschau.analyzeFile(datei, beleg.getOriginalDateiname());
             if (ergebnis == null) {
                 schliesseOhneLesungAb(beleg, "KI-Analyse lieferte kein Ergebnis");
                 return;

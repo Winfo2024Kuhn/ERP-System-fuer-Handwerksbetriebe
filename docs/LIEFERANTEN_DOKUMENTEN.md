@@ -122,7 +122,7 @@ Der alte Wert `EINGANGSRECHNUNG` wird beim Lesen auf `RECHNUNG` abgebildet (`Lie
 
 ### 3.1 Reihenfolge
 
-`DokumentAnalyseService` liest jedes Dokument in dieser Reihenfolge – beim E-Mail-Import (`analyzeAndReturnData`), beim Import am PC (`analyzeFile`) und bei einer Neuanalyse (`analysiereDokument`):
+Jedes Dokument wird in dieser Reihenfolge gelesen – beim E-Mail-Import (`DokumentAnalyseService.analyzeAndReturnData`), beim Import am PC (`DokumentVorschau.analyzeFileForMultipleInvoices`, eine einzelne Datei `analyzeFile`) und bei einer Neuanalyse (`DokumentAnalyseService.analysiereDokument`). Die einzelnen Schritte liegen in `service/dokumentanalyse/`:
 
 ```
 Datei
@@ -505,7 +505,11 @@ Die Endpunkte der Bestellübersicht (`/api/bestellungen-uebersicht/...`) stehen 
 
 | Service | Verantwortung |
 |---|---|
-| `DokumentAnalyseService` | Auslesen: ZUGFeRD → XML → KI |
+| `DokumentAnalyseService` | Ablauf des Auslesens: ZUGFeRD → XML → KI, dann speichern |
+| `service/dokumentanalyse/DokumentVorschau` | Auslesen ohne Speichern für den Import am PC, den Belegscanner und Belege in den offenen Posten, auch mehrere Rechnungen je PDF |
+| `service/dokumentanalyse/PositionenNachlese` | Nur die Positionen eines schon gelesenen Belegs nachlesen |
+| `service/dokumentanalyse/BelegVerknuepfung` | Belege eines Lieferanten automatisch verknüpfen, auch nachträglich für alle |
+| `service/dokumentanalyse/BelegPartnerAbgleich` | Zwei Dateien zum selben Beleg (PDF und XML): wer übernimmt was vom anderen |
 | `ZugferdExtractorService` | ZUGFeRD-Daten aus PDFs |
 | `EmailAttachmentProcessingService` | E-Mail-Anhänge zu Lieferanten-Dokumenten machen |
 | `service/erechnung/*` | E-Rechnung im Eingang: Lesefassung, Paarung XML ↔ PDF, Dateien am Beleg, Nachlauf (Abschnitt 1.1a) |

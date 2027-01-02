@@ -1,10 +1,14 @@
-package org.example.kalkulationsprogramm.service;
+package org.example.kalkulationsprogramm.service.dokumentanalyse;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
 
+import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
+import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -55,5 +59,41 @@ class PflichtfelderPruefungTest {
 
         assertThat(daten.getManuellePruefungErforderlich()).isEqualTo(zurPruefung);
         assertThat(analyse.kiAufrufe).hasSize(1);
+    }
+
+    /**
+     * Händler-Werkszeugnisse (z. B. ein Begleitschreiben vor den Hersteller-Zeugnissen)
+     * tragen oft keine eigene Nummer, aber die Lieferschein-Nr. – das reicht.
+     */
+    @Nested
+    class WerkstoffzeugnisValidierung {
+
+        private boolean validiere(LieferantGeschaeftsdokument gd, LieferantDokumentTyp typ) {
+            return PflichtfelderPruefung.validiereGeschaeftsdaten(gd, typ);
+        }
+
+        @Test
+        void zeugnisOhneEigeneNummerMitLieferscheinNummerIstVollstaendig() throws Exception {
+            LieferantGeschaeftsdokument gd = new LieferantGeschaeftsdokument();
+            gd.setReferenzNummer("90000001/01");
+
+            assertThat(validiere(gd, LieferantDokumentTyp.WERKSTOFFZEUGNIS)).isTrue();
+        }
+
+        @Test
+        void zeugnisOhneJedeNummerIstUnvollstaendig() throws Exception {
+            LieferantGeschaeftsdokument gd = new LieferantGeschaeftsdokument();
+            gd.setReferenzNummer(" ");
+
+            assertThat(validiere(gd, LieferantDokumentTyp.WERKSTOFFZEUGNIS)).isFalse();
+        }
+
+        @Test
+        void lieferscheinBrauchtWeiterSeineEigeneNummer() throws Exception {
+            LieferantGeschaeftsdokument gd = new LieferantGeschaeftsdokument();
+            gd.setReferenzNummer("AB-4711");
+
+            assertThat(validiere(gd, LieferantDokumentTyp.LIEFERSCHEIN)).isFalse();
+        }
     }
 }

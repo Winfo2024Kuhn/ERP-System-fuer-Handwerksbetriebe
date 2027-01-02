@@ -2,6 +2,7 @@ package org.example.kalkulationsprogramm.service;
 
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.BelegVerknuepfung;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.stereotype.Service;
@@ -33,15 +34,17 @@ import lombok.extern.slf4j.Slf4j;
 public class BelegZuordnungService {
 
     private final DokumentAnalyseService analyseService;
+    private final BelegVerknuepfung verknuepfung;
     private final LieferantDokumentRepository lieferantDokumentRepository;
     private final TransactionTemplate neueTransaktion;
     private final TaskExecutor taskExecutor;
 
-    public BelegZuordnungService(DokumentAnalyseService analyseService,
+    public BelegZuordnungService(DokumentAnalyseService analyseService, BelegVerknuepfung verknuepfung,
             LieferantDokumentRepository lieferantDokumentRepository,
             PlatformTransactionManager transactionManager,
             @Qualifier("taskExecutor") TaskExecutor taskExecutor) {
         this.analyseService = analyseService;
+        this.verknuepfung = verknuepfung;
         this.lieferantDokumentRepository = lieferantDokumentRepository;
         this.neueTransaktion = new TransactionTemplate(transactionManager);
         this.neueTransaktion.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -66,7 +69,7 @@ public class BelegZuordnungService {
         nachCommit(() -> {
             try {
                 neueTransaktion.executeWithoutResult(status -> lieferantDokumentRepository.findById(dokumentId)
-                        .ifPresent(analyseService::performRelink));
+                        .ifPresent(verknuepfung::performRelink));
             } catch (RuntimeException e) {
                 // Nur ID und Fehlertyp (DSGVO). Wird nicht von allein nachgeholt, siehe Klasse.
                 log.warn("[Zuordnung] Dokument {} konnte nicht eingeordnet werden: {}",

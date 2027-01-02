@@ -16,6 +16,7 @@ import org.example.kalkulationsprogramm.service.DatensatzLockService;
 import org.example.kalkulationsprogramm.service.EmailAttachmentProcessingService;
 import org.example.kalkulationsprogramm.service.DokumentAnalyseService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentService;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.BelegVerknuepfung;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -50,6 +51,8 @@ class LieferantDokumentBackfillSecurityTest {
     @MockitoBean
     private DokumentAnalyseService analyseService;
     @MockitoBean
+    private BelegVerknuepfung verknuepfung;
+    @MockitoBean
     private LieferantDokumentRepository dokumentRepository;
     @MockitoBean
     private LieferantGeschaeftsdokumentRepository geschaeftsdokumentRepository;
@@ -81,7 +84,7 @@ class LieferantDokumentBackfillSecurityTest {
         mockMvc.perform(post(pfad).with(csrf()))
                 .andExpect(status().isForbidden());
 
-        verifyNoInteractions(analyseService);
+        verifyNoInteractions(verknuepfung);
     }
 
     @ParameterizedTest
@@ -91,14 +94,14 @@ class LieferantDokumentBackfillSecurityTest {
         mockMvc.perform(post(pfad).with(csrf()))
                 .andExpect(status().isUnauthorized());
 
-        verifyNoInteractions(analyseService);
+        verifyNoInteractions(verknuepfung);
     }
 
     @org.junit.jupiter.api.Test
     @WithMockUser(roles = "ADMIN")
     @DisplayName("Admin darf den Backfill für alle Lieferanten starten")
     void adminDarfAlle() throws Exception {
-        given(analyseService.relinkAlleDokumente()).willReturn(4);
+        given(verknuepfung.relinkAlleDokumente()).willReturn(4);
 
         mockMvc.perform(post("/api/lieferant-dokumente/relink-all").with(csrf()))
                 .andExpect(status().isOk())
@@ -109,7 +112,7 @@ class LieferantDokumentBackfillSecurityTest {
     @WithMockUser(roles = "ADMIN")
     @DisplayName("Admin darf den Backfill für einen Lieferanten starten")
     void adminDarfEinenLieferanten() throws Exception {
-        given(analyseService.relinkDokumenteByLieferant(7L)).willReturn(2);
+        given(verknuepfung.relinkDokumenteByLieferant(7L)).willReturn(2);
 
         mockMvc.perform(post("/api/lieferant-dokumente/lieferant/7/relink").with(csrf()))
                 .andExpect(status().isOk())
@@ -128,6 +131,6 @@ class LieferantDokumentBackfillSecurityTest {
         mockMvc.perform(post(pfad).with(csrf()))
                 .andExpect(status().isForbidden());
 
-        verifyNoInteractions(analyseService);
+        verifyNoInteractions(verknuepfung);
     }
 }

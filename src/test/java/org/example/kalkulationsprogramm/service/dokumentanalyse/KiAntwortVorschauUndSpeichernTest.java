@@ -1,7 +1,6 @@
-package org.example.kalkulationsprogramm.service;
+package org.example.kalkulationsprogramm.service.dokumentanalyse;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.example.kalkulationsprogramm.service.ki.KiModellStufe.GRUENDLICH;
 import static org.example.kalkulationsprogramm.service.ki.KiModellStufe.STANDARD;
 
 import java.nio.file.Path;
@@ -275,17 +274,6 @@ class KiAntwortVorschauUndSpeichernTest {
         assertThat(vorschau("{'dokumentTyp':'RECHNUNG'}").getDokumentNummer()).isNull();
 
         assertThat(analyse.kiAufrufe).hasSize(1);
-    }
-
-    @Test
-    @DisplayName("Vorschau auf Wunsch mit der Stufe Gründlich")
-    void vorschauGruendlich() throws Exception {
-        analyse.kiAntwortet("{\"dokumentTyp\":\"RECHNUNG\"}");
-
-        analyse.vorschauGruendlich(analyse.pdf("beleg.pdf", 1), "beleg.pdf");
-
-        assertThat(analyse.kiStufen()).containsExactly(GRUENDLICH);
-        assertThat(analyse.kiAufrufe.getFirst().text()).isEqualTo("Analysiere dieses Dokument.");
     }
 
     @Test

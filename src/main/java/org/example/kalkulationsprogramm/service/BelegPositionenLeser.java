@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.example.kalkulationsprogramm.domain.BelegPosition;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.DokumentKiAufruf;
 import org.example.kalkulationsprogramm.util.MwstSatz;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -53,7 +54,7 @@ public class BelegPositionenLeser {
 
     private static final int MAX_BESCHREIBUNG = 500;
 
-    private final DokumentAnalyseService dokumentAnalyseService;
+    private final DokumentKiAufruf kiAufruf;
     private final ObjectMapper objectMapper;
 
     /**
@@ -64,7 +65,7 @@ public class BelegPositionenLeser {
      * @throws RuntimeException Fehler der KI oder unlesbare Antwort
      */
     public Optional<List<BelegPosition>> lies(Path datei, String mimeType) throws IOException {
-        String json = dokumentAnalyseService.rufKiMitPrompt(Files.readAllBytes(datei),
+        String json = kiAufruf.rufKiMitPrompt(Files.readAllBytes(datei),
                 mimeType != null ? mimeType : "application/pdf", PROMPT);
         if (json == null || json.isBlank()) {
             return Optional.empty();

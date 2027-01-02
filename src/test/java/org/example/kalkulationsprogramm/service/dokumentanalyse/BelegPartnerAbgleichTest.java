@@ -1,7 +1,7 @@
-package org.example.kalkulationsprogramm.service;
+package org.example.kalkulationsprogramm.service.dokumentanalyse;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.example.kalkulationsprogramm.service.DokumentAnalyseTestAufbau.mitDaten;
+import static org.example.kalkulationsprogramm.service.dokumentanalyse.DokumentAnalyseTestAufbau.mitDaten;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -28,7 +28,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Derselbe Beleg liegt zweimal vor (PDF und XML): Was ein Beleg beim Auslesen vom anderen übernimmt.
- * Freigegebene Partner, aufgeteilte Positionen und die Bankverbindung prüft {@code DokumentAnalyseServiceTest}.
+ * Freigegebene Partner, aufgeteilte Positionen und die Bankverbindung prüft {@code BelegPartnerGleicheNummerTest}.
  */
 class BelegPartnerAbgleichTest {
 
