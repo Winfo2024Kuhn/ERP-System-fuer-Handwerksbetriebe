@@ -183,11 +183,43 @@ if [[ $RC -eq 1 && "$(anzahl 'psql --single-transaction')" -eq 1 ]] && alt_laeuf
     ok "TERM nach dem Wechsel: zurueckgerollt, Version nicht gesperrt"
 else falsch "TERM nach dem Wechsel"; melde; fi
 
-# 15. Unerwarteter Skriptfehler: Die Meldung nennt Datei und Zeile, auch wenn er in
+# 15. TERM waehrend des Ladens: Das Tag zeigt danach schon auf die neue Version.
+#     Ohne Zuruecksetzen wechselte das naechste "docker compose up" ungesichert.
+aufbauen term-laden "$CORE_IMAGE"
+FAKE_TERM_BEI=laden ausfuehren
+if [[ $RC -eq 3 && "$(anzahl ' rm -s ')" -eq 0 && "$(anzahl ' up ')" -eq 0 ]] && alt_laeuft \
+    && status "es wurde nichts verändert" && ! merker && ! notfall; then
+    ok "TERM waehrend des Ladens: Tag wieder auf der laufenden Version"
+else falsch "TERM waehrend des Ladens"; melde; fi
+
+# 16. Hart beendet waehrend des Ladens (Rechner aus, Updater gestoppt): kein Merker,
+#     aber das Tag steht schon auf der neuen Version - der naechste Start stellt es zurueck
+aufbauen neustart-laden "$CORE_IMAGE"
+tag_setzen "$CORE_IMAGE" sha256:neu
+ausfuehren --nach-neustart
+if [[ $RC -eq 0 && "$(anzahl ' rm -s ')" -eq 0 && "$(anzahl ' up ')" -eq 0 && "$(anzahl ' pull ')" -eq 0 ]] \
+    && alt_laeuft && enthaelt "Tag zurueck auf die laufende Version"; then
+    ok "Neustart nach hartem Ende beim Laden: Tag wieder auf der laufenden Version"
+else falsch "Neustart nach hartem Ende beim Laden"; melde; fi
+# Normalfall bei jedem Start: nichts anfassen, kein Log. Ebenso ohne Container
+# (erste Einrichtung) und wenn es das Tag noch nicht gibt (ERP_IMAGE umgestellt).
+for fall in normal ohne-container ohne-tag; do
+    bild="$CORE_IMAGE"; [[ "$fall" != ohne-tag ]] || bild="$KUNDEN_IMAGE"
+    aufbauen "neustart-$fall" "$bild"
+    vorher="$(tag "$bild")"
+    [[ "$fall" != ohne-container ]] || rm -f "$FALL/zustand/laufend"
+    ausfuehren --nach-neustart
+    if [[ $RC -eq 0 && "$(anzahl '^docker tag')" -eq 0 && "$(tag "$bild")" == "$vorher" && -z "$AUSGABE" ]] \
+        && ! ls "$FALL/erp/logs/"nachtupdate-*.log >/dev/null 2>&1; then
+        ok "Neustart, $fall: nichts veraendert, kein Log"
+    else falsch "Neustart, $fall"; melde; fi
+done
+
+# 17. Unerwarteter Skriptfehler: Die Meldung nennt Datei und Zeile, auch wenn er in
 #     einer eingebundenen Datei passiert
 aufbauen skriptfehler "$CORE_IMAGE"
 FAKE_TAG_FEHLER=ja ausfuehren
-if [[ $RC -eq 3 && "$(anzahl ' rm -s ')" -eq 0 && "$(laeuft)" == sha256:alt ]] \
+if [[ $RC -eq 3 && "$(anzahl ' rm -s ')" -eq 0 ]] && alt_laeuft \
     && [[ "$STATUS" =~ Skriptfehler\ in\ nachtupdate\.sh\ Zeile\ [0-9]+,\ es\ wurde\ nichts ]]; then
     ok "Skriptfehler in nachtupdate.sh: Datei und Zeile genannt"
 else falsch "Skriptfehler in nachtupdate.sh"; melde; fi

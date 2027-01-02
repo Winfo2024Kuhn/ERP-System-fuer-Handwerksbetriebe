@@ -25,8 +25,9 @@
 #   FAKE_EINSPIELEN     fehler | erst-fehler: Zurueckspielen der Datenbank
 #                       scheitert immer bzw. nur beim ersten Mal
 #   FAKE_TAG_FEHLER=ja  der erste "docker tag" scheitert (unerwarteter Fehler)
-#   FAKE_TERM_BEI       sichern | wechseln: TERM an nachtupdate.sh, waehrend die
-#                       Datenbank gesichert bzw. die neue Version gestartet wird
+#   FAKE_TERM_BEI       laden | sichern | wechseln: TERM an nachtupdate.sh, waehrend
+#                       das Image geladen, die Datenbank gesichert bzw. die neue
+#                       Version gestartet wird
 
 # SC2034: Die Variablen hier benutzen die Tests.
 # shellcheck disable=SC2034
@@ -93,6 +94,7 @@ case "$1" in
         case "${FAKE_REGISTRY:-oeffentlich} $zugang" in
             "oeffentlich keiner"|"oeffentlich richtig"|"privat richtig")
                 echo "${FAKE_NEU_ID:-sha256:neu}" > "$(tag_datei "${!#}")"
+                abbrechen_bei laden
                 echo "${!#}" ;;
             offline*)
                 echo 'Error response from daemon: Get "https://ghcr.io/v2/": dial tcp: lookup ghcr.io: no such host' >&2

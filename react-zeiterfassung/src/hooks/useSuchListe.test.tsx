@@ -60,7 +60,8 @@ describe('useSuchListe', () => {
 
         act(() => result.current.setSuche('Mu'))
         await waitFor(() => expect(laden).toHaveBeenCalledWith('Mu'), { timeout: 1500 })
-        expect(result.current.laedt).toBe(true)
+        // `laden` läuft schon, bevor React den Ladezustand neu gezeichnet hat.
+        await waitFor(() => expect(result.current.laedt).toBe(true))
         act(() => result.current.setSuche('M'))
         await waitFor(() => expect(result.current.laedt).toBe(false))
         expect(result.current.eintraege).toEqual([{ id: 1 }])
