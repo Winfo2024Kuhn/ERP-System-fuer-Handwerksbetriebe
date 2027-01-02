@@ -29,6 +29,7 @@ import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.BelegRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.service.beleg.BelegKette;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.DokumentVorschau;
 import org.example.kalkulationsprogramm.service.scan.LieferantVorschlaege;
 import org.example.kalkulationsprogramm.service.scan.ScanAnnahme;
 import org.example.kalkulationsprogramm.service.scan.ScanRechte;
@@ -47,7 +48,7 @@ class BelegKiAnalyseScanTest {
 
     private final BelegRepository belege = mock(BelegRepository.class);
     private final LieferantenRepository lieferanten = mock(LieferantenRepository.class);
-    private final DokumentAnalyseService ki = mock(DokumentAnalyseService.class);
+    private final DokumentVorschau ki = mock(DokumentVorschau.class);
     private final BelegKette kette = mock(BelegKette.class);
     private final BelegKiKostenkontoService kontierung = mock(BelegKiKostenkontoService.class);
     private final BelegAuditService protokoll = mock(BelegAuditService.class);

@@ -119,7 +119,7 @@ abstract class ScanAblaufTestBasis extends BelegKettenTestBasis {
         doReturn(LieferantDokumentDto.AnalyzeResponse.builder().dokumentTyp(typ).dokumentNummer("LS-1")
                 .dokumentDatum(LocalDate.of(2026, 9, 1)).betragNetto(new BigDecimal("100.00"))
                 .betragBrutto(new BigDecimal("119.00")).lieferantName(lieferant).build())
-                .when(analyseSpy).analyzeFile(any(), anyString());
+                .when(vorschauSpy).analyzeFile(any(), anyString());
     }
 
     protected static void hintergrund() {

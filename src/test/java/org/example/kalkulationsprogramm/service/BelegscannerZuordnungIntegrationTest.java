@@ -25,7 +25,7 @@ class BelegscannerZuordnungIntegrationTest extends BelegKettenTestBasis {
     void mitLieferantEntstehtLieferantenDokumentAmLieferschein() {
         Long[] ids = lieferantMitLieferschein();
         Long belegId = beleg(ids[0]);
-        doReturn(kiRechnung()).when(analyseSpy).analyzeFile(any(), anyString());
+        doReturn(kiRechnung()).when(vorschauSpy).analyzeFile(any(), anyString());
 
         belegKiAnalyseService.analysiereBelegAsync(belegId);
         assertThat(dokumentRepository.findByBelegId(belegId)).isEmpty();
@@ -44,8 +44,8 @@ class BelegscannerZuordnungIntegrationTest extends BelegKettenTestBasis {
     void fehlerBeimEinordnenVerwirftDieKiAuslesungNicht() {
         Long[] ids = lieferantMitLieferschein();
         Long belegId = beleg(ids[0]);
-        doReturn(kiRechnung()).when(analyseSpy).analyzeFile(any(), anyString());
-        doThrow(new IllegalStateException("Abgleich kaputt")).when(analyseSpy).performRelink(any());
+        doReturn(kiRechnung()).when(vorschauSpy).analyzeFile(any(), anyString());
+        doThrow(new IllegalStateException("Abgleich kaputt")).when(verknuepfungSpy).performRelink(any());
 
         belegKiAnalyseService.analysiereBelegAsync(belegId);
         assertThat(dokumentRepository.findByBelegId(belegId)).isEmpty();
@@ -102,7 +102,7 @@ class BelegscannerZuordnungIntegrationTest extends BelegKettenTestBasis {
         Long ohneLieferant = beleg(null);
         var ki = kiRechnung();
         ki.setMwstSatz(new BigDecimal("0.19"));
-        doReturn(ki).when(analyseSpy).analyzeFile(any(), anyString());
+        doReturn(ki).when(vorschauSpy).analyzeFile(any(), anyString());
         belegKiAnalyseService.analysiereBelegAsync(ohneLieferant);
 
         BelegDto.UpdateRequest satz = new BelegDto.UpdateRequest();
@@ -128,7 +128,7 @@ class BelegscannerZuordnungIntegrationTest extends BelegKettenTestBasis {
         Long belegId = beleg(null);
         var ki = kiRechnung();
         ki.setBereitsGezahlt(true); // die KI liegt falsch, die Auswahl im Prüf-Fenster zählt
-        doReturn(ki).when(analyseSpy).analyzeFile(any(), anyString());
+        doReturn(ki).when(vorschauSpy).analyzeFile(any(), anyString());
         belegKiAnalyseService.analysiereBelegAsync(belegId);
 
         BelegDto.UpdateRequest req = new BelegDto.UpdateRequest();

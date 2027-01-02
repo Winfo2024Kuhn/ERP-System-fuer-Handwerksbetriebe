@@ -13,6 +13,7 @@ import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.BelegVerknuepfung;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,6 +27,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 class BelegZuordnungServiceTest {
 
     @Mock private DokumentAnalyseService analyseService;
+    @Mock private BelegVerknuepfung verknuepfung;
     @Mock private LieferantDokumentRepository dokumentRepository;
 
     private BelegZuordnungService service;
@@ -34,7 +36,8 @@ class BelegZuordnungServiceTest {
     @BeforeEach
     void setUp() {
         // Ohne laufende Transaktion führt der Service "nach dem Commit" sofort aus.
-        service = new BelegZuordnungService(analyseService, dokumentRepository, mock(PlatformTransactionManager.class), Runnable::run);
+        service = new BelegZuordnungService(analyseService, verknuepfung, dokumentRepository,
+                mock(PlatformTransactionManager.class), Runnable::run);
         lieferant = new Lieferanten();
         lieferant.setId(4L);
         lieferant.setLieferantenname("Muster GmbH");
@@ -57,9 +60,9 @@ class BelegZuordnungServiceTest {
         service.ordneEin(ohneLieferant);
         service.ordneEin(vollstaendig);
 
-        verify(analyseService).performRelink(vollstaendig);
-        verify(analyseService, never()).performRelink(ohneDaten);
-        verify(analyseService, never()).performRelink(ohneLieferant);
+        verify(verknuepfung).performRelink(vollstaendig);
+        verify(verknuepfung, never()).performRelink(ohneDaten);
+        verify(verknuepfung, never()).performRelink(ohneLieferant);
     }
 
     @Test
@@ -69,11 +72,11 @@ class BelegZuordnungServiceTest {
         dokument.setLieferant(lieferant);
         dokument.setGeschaeftsdaten(new LieferantGeschaeftsdokument());
         when(dokumentRepository.findById(3L)).thenReturn(Optional.of(dokument));
-        doThrow(new IllegalStateException("kaputt")).when(analyseService).performRelink(dokument);
+        doThrow(new IllegalStateException("kaputt")).when(verknuepfung).performRelink(dokument);
 
         service.ordneEin(dokument);
 
-        verify(analyseService).performRelink(dokument);
+        verify(verknuepfung).performRelink(dokument);
     }
 
     @Test
@@ -87,11 +90,11 @@ class BelegZuordnungServiceTest {
         try {
             service.ordneEin(dokument);
             // Während der Transaktion des Aufrufers passiert nichts – sie kann nicht rollback-only werden
-            verify(analyseService, never()).performRelink(any());
+            verify(verknuepfung, never()).performRelink(any());
 
             org.springframework.transaction.support.TransactionSynchronizationManager.getSynchronizations()
                     .forEach(org.springframework.transaction.support.TransactionSynchronization::afterCommit);
-            verify(analyseService).performRelink(dokument);
+            verify(verknuepfung).performRelink(dokument);
         } finally {
             org.springframework.transaction.support.TransactionSynchronizationManager.clearSynchronization();
         }

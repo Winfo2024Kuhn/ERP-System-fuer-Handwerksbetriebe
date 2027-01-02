@@ -53,7 +53,7 @@ public class ZeugnisAufteilungAblaufTest extends ZeugnisTestBasis {
         liesNeuAus(id, flachstahl(), rundstahl());
 
         Zeugnis z = zeige(id);
-        verify(analyse, never()).rufKiMitPrompt(any(), anyString(), anyString());
+        verify(kiAufruf, never()).rufKiMitPrompt(any(), anyString(), anyString());
         assertThat(z.stand()).isEqualTo(ZeugnisStand.GANZ);
         assertThat(z.aufteilbar()).isFalse();
         assertThat(z.nichtAufteilbarGrund()).isNull();
@@ -68,7 +68,7 @@ public class ZeugnisAufteilungAblaufTest extends ZeugnisTestBasis {
         Zeugnis gross = zeige(zeugnis(61, flachstahl()));
         assertThat(gross.stand()).isEqualTo(ZeugnisStand.GANZ);
         assertThat(gross.aufteilbar()).isFalse();
-        verify(analyse, never()).rufKiMitPrompt(any(), anyString(), anyString());
+        verify(kiAufruf, never()).rufKiMitPrompt(any(), anyString(), anyString());
     }
 
     @Test
@@ -86,7 +86,7 @@ public class ZeugnisAufteilungAblaufTest extends ZeugnisTestBasis {
     @Test
     void fehlerDerKiLaesstDasDokumentGanz() {
         kiAntwortet(ZWEI);
-        doAnswer(a -> { throw new IllegalStateException("aus"); }).when(analyse)
+        doAnswer(a -> { throw new IllegalStateException("aus"); }).when(kiAufruf)
                 .rufKiMitPrompt(any(), anyString(), anyString());
         assertThat(zeige(zeugnis(3, flachstahl())).stand()).isEqualTo(ZeugnisStand.NICHT_GELESEN);
     }
@@ -126,7 +126,7 @@ public class ZeugnisAufteilungAblaufTest extends ZeugnisTestBasis {
 
         assertThat(zeige(id).teile()).hasSize(2);
         assertThat(zeilenIds(id)).isEqualTo(zeilen);
-        verify(analyse, times(2)).rufKiMitPrompt(any(), anyString(), anyString());
+        verify(kiAufruf, times(2)).rufKiMitPrompt(any(), anyString(), anyString());
 
         kiAntwortet(null);
         liesNeuAus(id, flachstahl(), rundstahl());
@@ -146,7 +146,7 @@ public class ZeugnisAufteilungAblaufTest extends ZeugnisTestBasis {
         liesNeuAus(id, edelstahl());
 
         assertThat(zeige(id)).usingRecursiveComparison().isEqualTo(vonHand);
-        verify(analyse, never()).rufKiMitPrompt(any(), anyString(), anyString());
+        verify(kiAufruf, never()).rufKiMitPrompt(any(), anyString(), anyString());
     }
 
     @Test
@@ -161,7 +161,7 @@ public class ZeugnisAufteilungAblaufTest extends ZeugnisTestBasis {
             assertThat(z.aufteilbar()).isFalse();
             erwarte(HttpStatus.CONFLICT, "gerade gelesen", () -> teileVonHand(id[0], "1", "2-3"));
             return ZWEI;
-        }).when(analyse).rufKiMitPrompt(any(), anyString(), anyString());
+        }).when(kiAufruf).rufKiMitPrompt(any(), anyString(), anyString());
         liesNeuAus(id[0], flachstahl(), rundstahl());
         assertThat(zeige(id[0]).teile()).hasSize(2);
 
@@ -169,7 +169,7 @@ public class ZeugnisAufteilungAblaufTest extends ZeugnisTestBasis {
         Zeugnis vorher = zeige(id[0]);
         lesen.lies(id[0], alteVersion);
         assertThat(zeige(id[0])).usingRecursiveComparison().isEqualTo(vorher);
-        verify(analyse, times(1)).rufKiMitPrompt(any(), anyString(), anyString());
+        verify(kiAufruf, times(1)).rufKiMitPrompt(any(), anyString(), anyString());
     }
 
     @Test
@@ -200,7 +200,7 @@ public class ZeugnisAufteilungAblaufTest extends ZeugnisTestBasis {
                 liesNeuAus(id, flachstahl(), rundstahl());
             }
             return ZWEI;
-        }).when(analyse).rufKiMitPrompt(any(), anyString(), anyString());
+        }).when(kiAufruf).rufKiMitPrompt(any(), anyString(), anyString());
         liesNeuAus(id, flachstahl(), rundstahl());
 
         assertThat(aufrufe[0]).isEqualTo(2);
@@ -314,18 +314,18 @@ public class ZeugnisAufteilungAblaufTest extends ZeugnisTestBasis {
         Long id = dokument(LieferantDokumentTyp.SONSTIG, "X-1");
         legeAb(id, ".pdf", TestPdfs.mitSeiten(3));
         aendere(id, d -> d.setTyp(LieferantDokumentTyp.WERKSTOFFZEUGNIS));
-        verify(analyse, times(1)).rufKiMitPrompt(any(), anyString(), anyString());
+        verify(kiAufruf, times(1)).rufKiMitPrompt(any(), anyString(), anyString());
         assertThat(zeige(id).teile()).extracting(Teil::seiten).containsExactly("1", "2-3");
 
         aendere(id, d -> d.setOriginalDateiname("neu.pdf"));
-        verify(analyse, times(1)).rufKiMitPrompt(any(), anyString(), anyString());
+        verify(kiAufruf, times(1)).rufKiMitPrompt(any(), anyString(), anyString());
 
         Long alt = dokument(LieferantDokumentTyp.SONSTIG, "X-2");
         legeAb(alt, ".pdf", TestPdfs.mitSeiten(3));
         istAlt(alt);
         aendere(alt, d -> d.setTyp(LieferantDokumentTyp.WERKSTOFFZEUGNIS));
         assertThat(zeige(alt).stand()).isEqualTo(ZeugnisStand.GANZ);
-        verify(analyse, times(1)).rufKiMitPrompt(any(), anyString(), anyString());
+        verify(kiAufruf, times(1)).rufKiMitPrompt(any(), anyString(), anyString());
     }
 
     @Test

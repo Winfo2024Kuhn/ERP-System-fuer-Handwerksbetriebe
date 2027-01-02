@@ -52,7 +52,7 @@ public final class DokumentBetragsvorzeichen {
      * Gutschrift: Beträge als Minderung. Ein beim automatischen Bezahlt-Setzen schon eingetragener
      * gezahlter Betrag fällt weg – bei Gutschriften wird keiner erfasst (Issue #545).
      */
-    static void normalisiereGutschrift(LieferantGeschaeftsdokument daten, LieferantDokumentTyp typ) {
+    public static void normalisiereGutschrift(LieferantGeschaeftsdokument daten, LieferantDokumentTyp typ) {
         if (daten != null && typ == LieferantDokumentTyp.GUTSCHRIFT) {
             daten.setBetragNetto(alsMinderung(daten.getBetragNetto()));
             daten.setBetragBrutto(alsMinderung(daten.getBetragBrutto()));

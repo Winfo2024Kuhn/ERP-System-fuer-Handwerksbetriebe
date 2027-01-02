@@ -6,6 +6,7 @@ import org.example.kalkulationsprogramm.domain.EmailAttachment;
 import org.example.kalkulationsprogramm.domain.SteuerberaterKontakt;
 import org.example.kalkulationsprogramm.repository.EmailRepository;
 import org.example.kalkulationsprogramm.repository.LohnabrechnungRepository;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.DokumentKiAufruf;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,7 +63,7 @@ public class SteuerberaterEmailProcessingService {
     private final SteuerberaterBwaAblage bwaAblage;
     private final EmailRepository emailRepository;
     private final LohnabrechnungRepository lohnabrechnungRepository;
-    private final DokumentAnalyseService dokumentAnalyseService;
+    private final DokumentKiAufruf kiAufruf;
     private final ObjectMapper objectMapper;
     private final String mailAttachmentDir;
 
@@ -71,7 +72,7 @@ public class SteuerberaterEmailProcessingService {
             SteuerberaterBwaAblage bwaAblage,
             EmailRepository emailRepository,
             LohnabrechnungRepository lohnabrechnungRepository,
-            DokumentAnalyseService dokumentAnalyseService,
+            DokumentKiAufruf kiAufruf,
             ObjectMapper objectMapper,
             @Value("${file.mail-attachment-dir}") String mailAttachmentDir) {
         this.absenderErkennung = absenderErkennung;
@@ -79,7 +80,7 @@ public class SteuerberaterEmailProcessingService {
         this.bwaAblage = bwaAblage;
         this.emailRepository = emailRepository;
         this.lohnabrechnungRepository = lohnabrechnungRepository;
-        this.dokumentAnalyseService = dokumentAnalyseService;
+        this.kiAufruf = kiAufruf;
         this.objectMapper = objectMapper;
         this.mailAttachmentDir = mailAttachmentDir;
     }
@@ -202,7 +203,7 @@ public class SteuerberaterEmailProcessingService {
             }
 
             byte[] fileBytes = Files.readAllBytes(pdfPath);
-            String aiResponse = dokumentAnalyseService.rufKiMitPrompt(
+            String aiResponse = kiAufruf.rufKiMitPrompt(
                     fileBytes, "application/pdf", KLASSIFIZIERUNGS_PROMPT, true);
 
             JsonNode root = parseAiJson(aiResponse);

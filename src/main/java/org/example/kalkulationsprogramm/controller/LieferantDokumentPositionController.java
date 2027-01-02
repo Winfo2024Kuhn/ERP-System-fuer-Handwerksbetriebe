@@ -6,7 +6,7 @@ import java.util.NoSuchElementException;
 import org.example.kalkulationsprogramm.domain.FrontendUserProfile;
 import org.example.kalkulationsprogramm.dto.Bestellung.DokumentPositionenDto;
 import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
-import org.example.kalkulationsprogramm.service.DokumentAnalyseService;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.PositionenNachlese;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZuordnungService;
 import org.example.kalkulationsprogramm.service.PositionenNichtLesbarException;
@@ -40,7 +40,7 @@ import lombok.RequiredArgsConstructor;
 public class LieferantDokumentPositionController {
 
     private final LieferantDokumentZuordnungService zuordnungService;
-    private final DokumentAnalyseService analyseService;
+    private final PositionenNachlese positionenNachlese;
     private final BelegZugriff belegZugriff;
     private final LieferantDokumentZugriffService zugriffService;
 
@@ -71,7 +71,7 @@ public class LieferantDokumentPositionController {
             return abgelehnt;
         }
         try {
-            analyseService.positionenNachlesen(geschaeftsdokumentId);
+            positionenNachlese.positionenNachlesen(geschaeftsdokumentId);
             return ResponseEntity.ok(zuordnungService.positionsUebersicht(geschaeftsdokumentId));
         } catch (NoSuchElementException e) {
             return nichtGefunden(e);

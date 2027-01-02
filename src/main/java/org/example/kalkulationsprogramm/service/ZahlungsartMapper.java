@@ -7,7 +7,7 @@ import java.util.Set;
 
 /**
  * Bildet einen KI-erkannten Zahlungsart-Code (siehe
- * {@code DokumentAnalyseService.normalizeZahlungsart}) auf die
+ * {@code KiAntwortFelder.normalizeZahlungsart}) auf die
  * Stammdaten-Bezeichnung aus der {@code zahlungsart}-Tabelle (V308, V491) ab, und
  * davon weiter auf die buchhalterische {@link BelegKategorie}.
  *
@@ -66,7 +66,7 @@ public final class ZahlungsartMapper {
     );
 
     /**
-     * KI-Code (DokumentAnalyseService) -&gt; Stammdaten-Bezeichnung aus
+     * KI-Code (KiAntwortFelder) -&gt; Stammdaten-Bezeichnung aus
      * {@code zahlungsart}. Liefert null, wenn kein eindeutiges Ziel existiert
      * (SONSTIGE, leer, unbekannt). Akzeptiert zusaetzlich die Klartext-
      * Bezeichnungen selbst ("Bar", "Überweisung", ...) und gibt sie

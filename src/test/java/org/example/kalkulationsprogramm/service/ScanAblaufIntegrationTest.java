@@ -94,7 +94,7 @@ class ScanAblaufIntegrationTest extends ScanAblaufTestBasis {
     @Test
     void mitgeschickteAngabenGeltenAuchOhneKi() throws Exception {
         Long lieferant = lieferant("Stahlhandel Muster");
-        doReturn(null).when(analyseSpy).analyzeFile(any(), anyString());
+        doReturn(null).when(vorschauSpy).analyzeFile(any(), anyString());
 
         Long id = upload.hochladen(max, foto("a"), lieferant, "LIEFERSCHEIN").id();
         hintergrund();
@@ -111,7 +111,7 @@ class ScanAblaufIntegrationTest extends ScanAblaufTestBasis {
     @Test
     void ohneKiUndMitMehrerenArtenBleibtDieArtOffen() throws Exception {
         darfScannen(false, LieferantDokumentTyp.LIEFERSCHEIN, LieferantDokumentTyp.RECHNUNG);
-        doReturn(null).when(analyseSpy).analyzeFile(any(), anyString());
+        doReturn(null).when(vorschauSpy).analyzeFile(any(), anyString());
         Long id = upload.hochladen(max, foto("a"), null, null).id();
         hintergrund();
         assertThat(abfrage.scan(max, id).stand()).isEqualTo(ScanStand.ART_OFFEN);
@@ -305,7 +305,7 @@ class ScanAblaufIntegrationTest extends ScanAblaufTestBasis {
     void nurTeile_liestPositionenImHintergrundNach() throws Exception {
         darfScannen(true, LieferantDokumentTyp.BELEG);
         Long id = gelesen(LieferantDokumentTyp.BELEG, null);
-        doReturn("{\"positionen\":[{\"beschreibung\":\"Schrauben\",\"betragBrutto\":5}]}").when(analyseSpy)
+        doReturn("{\"positionen\":[{\"beschreibung\":\"Schrauben\",\"betragBrutto\":5}]}").when(kiAufrufSpy)
                 .rufKiMitPrompt(any(), anyString(), anyString());
 
         ScanDto.Scan scan = scanBearbeitung.aendern(max, id, wahl(id, "BELEG", null, "TEILWEISE"));
@@ -330,7 +330,7 @@ class ScanAblaufIntegrationTest extends ScanAblaufTestBasis {
         org.mockito.Mockito.doAnswer(aufruf -> {
             aendere(id, b -> b.setStatus(BelegStatus.VALIDIERT));
             return "{\"positionen\":[{\"betragBrutto\":5}]}";
-        }).when(analyseSpy).rufKiMitPrompt(any(), anyString(), anyString());
+        }).when(kiAufrufSpy).rufKiMitPrompt(any(), anyString(), anyString());
         scanBearbeitung.aendern(max, id, wahl(id, "BELEG", null, "TEILWEISE"));
         hintergrund();
 
@@ -347,7 +347,7 @@ class ScanAblaufIntegrationTest extends ScanAblaufTestBasis {
         aendere(id, b -> b.setStatus(BelegStatus.VALIDIERT));
         hintergrund();
 
-        verify(analyseSpy, never()).rufKiMitPrompt(any(), anyString(), anyString());
+        verify(kiAufrufSpy, never()).rufKiMitPrompt(any(), anyString(), anyString());
         assertThat(abfrage.scan(max, id).stand()).isEqualTo(ScanStand.GEPRUEFT);
     }
 

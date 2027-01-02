@@ -45,9 +45,9 @@ import org.example.kalkulationsprogramm.dto.WerkstoffzeugnisDto.Zeugnis;
 import org.example.kalkulationsprogramm.repository.ZeugnisAufteilungRepository;
 import org.example.kalkulationsprogramm.service.AufteilungsUebernahme;
 import org.example.kalkulationsprogramm.service.BildVorschauService;
-import org.example.kalkulationsprogramm.service.DokumentAnalyseService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentDateiService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentPositionService;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.DokumentKiAufruf;
 import org.example.kalkulationsprogramm.service.ki.KiDienst;
 import org.example.kalkulationsprogramm.service.pdf.TestPdfs;
 import org.example.kalkulationsprogramm.service.wareneingang.BelegeZuZeugnissen;
@@ -132,7 +132,7 @@ abstract class ZeugnisTestBasis {
     @Autowired ProjektZeugnisOrdner projektZeugnisse;
     @Autowired LagerZeugnisse lager;
     @MockitoBean KiDienst ki;
-    @MockitoBean DokumentAnalyseService analyse;
+    @MockitoBean DokumentKiAufruf kiAufruf;
     @MockitoBean LieferantDokumentDateiService dateien;
 
     private final List<Long> projekte = new ArrayList<>();
@@ -365,7 +365,7 @@ abstract class ZeugnisTestBasis {
     /** Die KI ist an und antwortet damit; {@code null} = Aufruf fehlgeschlagen. */
     void kiAntwortet(String json) {
         lenient().when(ki.verfuegbar(any())).thenReturn(true);
-        lenient().when(analyse.rufKiMitPrompt(any(), anyString(), anyString())).thenReturn(json);
+        lenient().when(kiAufruf.rufKiMitPrompt(any(), anyString(), anyString())).thenReturn(json);
     }
 
     static String kiTeil(String seiten, String name, String zeilen) {

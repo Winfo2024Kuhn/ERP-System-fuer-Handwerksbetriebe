@@ -22,6 +22,7 @@ import org.example.kalkulationsprogramm.service.beleg.ScanDokumentSperren;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.DokumentVorschau;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -58,7 +59,7 @@ import static org.mockito.Mockito.verify;
  *  - Doppel-Anlegen verhindern (Re-Analyse, Duplikat-Rechnungsnummer)
  *
  * Statt das Gemini-API zu mocken, testen wir den uebergeordneten Flow:
- * dokumentAnalyseService.analyzeFile(...) wird gestubbt und liefert ein AnalyzeResponse.
+ * dokumentVorschau.analyzeFile(...) wird gestubbt und liefert ein AnalyzeResponse.
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -68,7 +69,7 @@ class BelegKiAnalyseServiceTest {
     @Mock private LieferantenRepository lieferantenRepository;
     @Mock private LieferantDokumentRepository lieferantDokumentRepository;
     @Mock private LieferantGeschaeftsdokumentRepository lieferantGeschaeftsdokumentRepository;
-    @Mock private DokumentAnalyseService dokumentAnalyseService;
+    @Mock private DokumentVorschau dokumentVorschau;
     @Mock private BelegKiKostenkontoService kostenkontoService;
     // Auch das automatische Auslesen aendert Werte am Beleg und wird deshalb
     // protokolliert. Hier gemockt; der Protokoll-Pfad selbst haengt in
@@ -122,7 +123,7 @@ class BelegKiAnalyseServiceTest {
         Beleg beleg = geprueft(beleg(7L, lief));
 
         given(belegRepository.findById(7L)).willReturn(Optional.of(beleg));
-        given(dokumentAnalyseService.analyzeFile(any(), anyString()))
+        given(dokumentVorschau.analyzeFile(any(), anyString()))
                 .willReturn(analyzeResponseRechnung("RE-2026-001"));
         given(lieferantDokumentRepository.findByBelegId(7L)).willReturn(Optional.empty());
         // save() echo
@@ -137,9 +138,9 @@ class BelegKiAnalyseServiceTest {
         service.analysiereBelegAsync(7L);
 
         // Erst den Beleg sperren, dann nachsehen, ob es schon ein Dokument gibt (Nachlauf, Prüf-Fenster).
-        var reihenfolge = org.mockito.Mockito.inOrder(dokumentAnalyseService, belegRepository,
+        var reihenfolge = org.mockito.Mockito.inOrder(dokumentVorschau, belegRepository,
                 lieferantDokumentRepository);
-        reihenfolge.verify(dokumentAnalyseService).analyzeFile(any(), anyString());
+        reihenfolge.verify(dokumentVorschau).analyzeFile(any(), anyString());
         reihenfolge.verify(belegRepository).findByIdZumAendern(7L);
         reihenfolge.verify(lieferantDokumentRepository).findByBelegId(7L);
 
@@ -173,7 +174,7 @@ class BelegKiAnalyseServiceTest {
         Beleg beleg = geprueft(beleg(7L, lief));
 
         given(belegRepository.findById(7L)).willReturn(Optional.of(beleg));
-        given(dokumentAnalyseService.analyzeFile(any(), anyString()))
+        given(dokumentVorschau.analyzeFile(any(), anyString()))
                 .willReturn(analyzeResponseTyp(LieferantDokumentTyp.SONSTIG, null));
         given(lieferantDokumentRepository.save(any(LieferantDokument.class))).willAnswer(inv -> inv.getArgument(0));
 
@@ -193,7 +194,7 @@ class BelegKiAnalyseServiceTest {
     void ungeprueft_nochKeinDokument(LieferantDokumentTyp art) {
         Beleg beleg = beleg(7L, lieferant(42L, "Musterbetrieb GmbH"));
         given(belegRepository.findById(7L)).willReturn(Optional.of(beleg));
-        given(dokumentAnalyseService.analyzeFile(any(), anyString())).willReturn(analyzeResponseTyp(art, "RE-1"));
+        given(dokumentVorschau.analyzeFile(any(), anyString())).willReturn(analyzeResponseTyp(art, "RE-1"));
 
         service.analysiereBelegAsync(7L);
 
@@ -207,7 +208,7 @@ class BelegKiAnalyseServiceTest {
         Beleg beleg = beleg(7L, null);
 
         given(belegRepository.findById(7L)).willReturn(Optional.of(beleg));
-        given(dokumentAnalyseService.analyzeFile(any(), anyString()))
+        given(dokumentVorschau.analyzeFile(any(), anyString()))
                 .willReturn(analyzeResponseRechnung("RE-X"));
         given(lieferantenRepository.findByLieferantennameIgnoreCase(anyString()))
                 .willReturn(Optional.empty());
@@ -226,7 +227,7 @@ class BelegKiAnalyseServiceTest {
         Beleg beleg = beleg(7L, lief);
 
         given(belegRepository.findById(7L)).willReturn(Optional.of(beleg));
-        given(dokumentAnalyseService.analyzeFile(any(), anyString()))
+        given(dokumentVorschau.analyzeFile(any(), anyString()))
                 .willReturn(analyzeResponseRechnung("RE-1"));
         given(lieferantDokumentRepository.findByBelegId(7L))
                 .willReturn(Optional.of(new LieferantDokument()));
@@ -244,7 +245,7 @@ class BelegKiAnalyseServiceTest {
         Beleg beleg = beleg(7L, lief);
 
         given(belegRepository.findById(7L)).willReturn(Optional.of(beleg));
-        given(dokumentAnalyseService.analyzeFile(any(), anyString()))
+        given(dokumentVorschau.analyzeFile(any(), anyString()))
                 .willReturn(analyzeResponseRechnung("RE-DUPL"));
         given(lieferantDokumentRepository.findByBelegId(7L)).willReturn(Optional.empty());
         LieferantGeschaeftsdokument ausDerMail = new LieferantGeschaeftsdokument();
@@ -271,7 +272,7 @@ class BelegKiAnalyseServiceTest {
         Beleg beleg = beleg(7L, null);
 
         given(belegRepository.findById(7L)).willReturn(Optional.of(beleg));
-        given(dokumentAnalyseService.analyzeFile(any(), anyString()))
+        given(dokumentVorschau.analyzeFile(any(), anyString()))
                 .willReturn(LieferantDokumentDto.AnalyzeResponse.builder()
                         .dokumentTyp(LieferantDokumentTyp.SONSTIG)
                         .lieferantName("Q1 Energie AG")
@@ -292,7 +293,7 @@ class BelegKiAnalyseServiceTest {
         Beleg beleg = beleg(7L, null);
 
         given(belegRepository.findById(7L)).willReturn(Optional.of(beleg));
-        given(dokumentAnalyseService.analyzeFile(any(), anyString()))
+        given(dokumentVorschau.analyzeFile(any(), anyString()))
                 .willReturn(LieferantDokumentDto.AnalyzeResponse.builder()
                         .dokumentTyp(LieferantDokumentTyp.SONSTIG)
                         .lieferantName("aral tankstelle")
@@ -338,7 +339,7 @@ class BelegKiAnalyseServiceTest {
         beleg.setBelegKategorie(BelegKategorie.BANK);
 
         given(belegRepository.findById(7L)).willReturn(Optional.of(beleg));
-        given(dokumentAnalyseService.analyzeFile(any(), anyString()))
+        given(dokumentVorschau.analyzeFile(any(), anyString()))
                 .willReturn(LieferantDokumentDto.AnalyzeResponse.builder()
                         .dokumentTyp(LieferantDokumentTyp.SONSTIG)
                         .zahlungsart("KREDITKARTE")
@@ -356,7 +357,7 @@ class BelegKiAnalyseServiceTest {
         assertThat(beleg.getBelegKategorie()).isEqualTo(BelegKategorie.UNZUGEORDNET);
 
         given(belegRepository.findById(7L)).willReturn(Optional.of(beleg));
-        given(dokumentAnalyseService.analyzeFile(any(), anyString()))
+        given(dokumentVorschau.analyzeFile(any(), anyString()))
                 .willReturn(LieferantDokumentDto.AnalyzeResponse.builder()
                         .dokumentTyp(LieferantDokumentTyp.SONSTIG)
                         .zahlungsart("KREDITKARTE")
@@ -527,7 +528,7 @@ class BelegKiAnalyseServiceTest {
 
     private void analysiere(Beleg beleg, LieferantDokumentDto.AnalyzeResponse ergebnis) {
         given(belegRepository.findById(beleg.getId())).willReturn(Optional.of(beleg));
-        given(dokumentAnalyseService.analyzeFile(any(), anyString())).willReturn(ergebnis);
+        given(dokumentVorschau.analyzeFile(any(), anyString())).willReturn(ergebnis);
         service.analysiereBelegAsync(beleg.getId());
         assertThat(beleg.getKiAnalyseStatus()).isEqualTo(BelegKiAnalyseStatus.DONE);
     }

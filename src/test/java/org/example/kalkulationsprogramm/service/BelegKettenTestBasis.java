@@ -31,6 +31,11 @@ import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfungSperreRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.AnalyseBausteine;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.BelegVerknuepfung;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.DokumentKiAufruf;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.DokumentVorschau;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.PositionenNachlese;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -79,7 +84,7 @@ import tools.jackson.databind.ObjectMapper;
         org.example.kalkulationsprogramm.service.beleg.BelegAbfrage.class,
         org.example.kalkulationsprogramm.service.beleg.BelegZugriff.class,
         org.example.kalkulationsprogramm.mapper.BelegMapper.class, BelegKiAnalyseService.class, BelegZuordnungService.class,
-        DokumentAnalyseService.class, LieferantDokumentAbgleich.class, GespeichertePositionen.class,
+        AnalyseBausteine.class, LieferantDokumentAbgleich.class, GespeichertePositionen.class,
         org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungAbgleich.class,
         org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern.class, SystemSettingsService.class,
         LieferantDokumentPositionService.class, AufteilungsUebernahme.class, LieferantDokumentPositionLeser.class,
@@ -131,7 +136,10 @@ abstract class BelegKettenTestBasis {
     @Autowired protected org.example.kalkulationsprogramm.repository.KostenstelleRepository kostenstellenRepository;
 
     // Externes (KI über Spy) und Nachbardienste ohne Bezug zur Zuordnung
-    @MockitoSpyBean protected DokumentAnalyseService analyseSpy;
+    @MockitoSpyBean protected DokumentVorschau vorschauSpy;
+    @MockitoSpyBean protected DokumentKiAufruf kiAufrufSpy;
+    @MockitoSpyBean protected PositionenNachlese nachleseSpy;
+    @MockitoSpyBean protected BelegVerknuepfung verknuepfungSpy;
     @MockitoBean protected ZugferdExtractorService zugferdExtractorService;
     @MockitoBean protected org.example.kalkulationsprogramm.service.ki.KiDienst kiDienst;
     @MockitoBean protected BelegKiKostenkontoService kostenkontoService;

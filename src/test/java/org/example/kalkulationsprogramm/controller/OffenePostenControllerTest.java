@@ -59,7 +59,7 @@ class OffenePostenControllerTest {
     private org.example.kalkulationsprogramm.service.FrontendUserProfileService frontendUserProfileService;
 
     @MockitoBean
-    private org.example.kalkulationsprogramm.service.DokumentAnalyseService dokumentAnalyseService;
+    private org.example.kalkulationsprogramm.service.dokumentanalyse.DokumentVorschau dokumentVorschau;
 
     @MockitoBean
     private org.example.kalkulationsprogramm.repository.ProjektRepository projektRepository;

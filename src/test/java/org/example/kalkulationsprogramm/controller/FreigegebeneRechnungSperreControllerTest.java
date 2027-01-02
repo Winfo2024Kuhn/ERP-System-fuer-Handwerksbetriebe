@@ -33,6 +33,7 @@ import org.example.kalkulationsprogramm.service.DatensatzLockService;
 import org.example.kalkulationsprogramm.service.DokumentAnalyseService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.BelegVerknuepfung;
 import org.example.kalkulationsprogramm.service.offeneposten.FreigegebeneRechnungSperre;
 import org.example.kalkulationsprogramm.service.offeneposten.RechnungsGenehmigungRecht;
 import org.junit.jupiter.api.BeforeEach;
@@ -67,6 +68,7 @@ class FreigegebeneRechnungSperreControllerTest {
     private final LieferantGeschaeftsdokumentRepository gdRepository =
             mock(LieferantGeschaeftsdokumentRepository.class);
     private final DokumentAnalyseService analyse = mock(DokumentAnalyseService.class);
+    private final BelegVerknuepfung verknuepfung = mock(BelegVerknuepfung.class);
     private final RechnungsGenehmigungRecht recht = mock(RechnungsGenehmigungRecht.class);
     private MockMvc mockMvc;
     private LieferantDokument rechnung;
@@ -82,7 +84,7 @@ class FreigegebeneRechnungSperreControllerTest {
         var dokumente = mock(LieferantDokumentService.class);
         when(dokumente.getDokumentById(1L)).thenReturn(new LieferantDokumentDto.Response());
         mockMvc = MockMvcBuilders.standaloneSetup(new LieferantDokumentController(dokumentRepository, gdRepository,
-                dokumente, zugriff, analyse, null, null, locks, null, new FreigegebeneRechnungSperre(recht),
+                dokumente, zugriff, analyse, verknuepfung, null, null, locks, null, new FreigegebeneRechnungSperre(recht),
                 mock(org.example.kalkulationsprogramm.service.wareneingang.WareneingangSchutz.class)))
                 .setControllerAdvice(new RestExceptionHandler(null))
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(
@@ -131,7 +133,7 @@ class FreigegebeneRechnungSperreControllerTest {
                 .andExpect(jsonPath("$.message").value(FreigegebeneRechnungSperre.GESPERRT));
         verify(gdRepository, never()).save(any());
         verify(dokumentRepository, never()).save(any());
-        verifyNoInteractions(analyse);
+        verifyNoInteractions(analyse, verknuepfung);
     }
 
     @Test

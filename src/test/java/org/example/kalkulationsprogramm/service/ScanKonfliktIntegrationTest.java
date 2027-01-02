@@ -40,7 +40,7 @@ class ScanKonfliktIntegrationTest extends ScanAblaufTestBasis {
         assertThat(gespeicherterBeleg(id)).returns("BUERO-7", Beleg::getBelegNummer).returns("Eilig", Beleg::getNotiz)
                 .returns(null, Beleg::getBetragNetto)
                 .satisfies(b -> assertThat(b.getBetragBrutto()).isEqualByComparingTo("50.00"));
-        verify(analyseSpy, times(1)).analyzeFile(any(), anyString());
+        verify(vorschauSpy, times(1)).analyzeFile(any(), anyString());
 
         assertThat(scanBearbeitung.aendern(max, id, wahl(id, "LIEFERSCHEIN", lieferant, "VOLLSTAENDIG")).stand())
                 .isEqualTo(ScanStand.FERTIG);
@@ -98,7 +98,7 @@ class ScanKonfliktIntegrationTest extends ScanAblaufTestBasis {
             return LieferantDokumentDto.AnalyzeResponse.builder().dokumentTyp(LieferantDokumentTyp.RECHNUNG)
                     .dokumentNummer("KI-1").betragNetto(new BigDecimal("100.00")).betragBrutto(new BigDecimal("119.00"))
                     .lieferantName("Holzhandel Muster").build();
-        }).when(analyseSpy).analyzeFile(any(), anyString());
+        }).when(vorschauSpy).analyzeFile(any(), anyString());
         id[0] = upload.hochladen(max, foto("konflikt"), null, null).id();
         hintergrund();
         return id[0];

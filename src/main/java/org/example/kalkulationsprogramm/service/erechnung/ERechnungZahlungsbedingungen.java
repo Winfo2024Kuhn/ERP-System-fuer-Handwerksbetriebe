@@ -11,7 +11,7 @@ import org.w3c.dom.Element;
 
 /**
  * Rechnungsdatum, Fälligkeit, Netto-Tage und Skonto einer E-Rechnung – die einzige Stelle, die
- * diese Werte für die Geschäftsdaten aus der XML liest: für reine XML ({@code DokumentAnalyseService},
+ * diese Werte für die Geschäftsdaten aus der XML liest: für reine XML ({@code ERechnungDatenLeser},
  * auch in der Import-Vorschau) und für die eingebettete XML eines ZUGFeRD-PDFs
  * ({@code ZugferdExtractorService}). Rein, ohne Spring; beide Schreibweisen (CII und UBL).
  *

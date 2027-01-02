@@ -27,7 +27,7 @@ import org.example.kalkulationsprogramm.service.offeneposten.EingangsrechnungAnz
 import org.example.kalkulationsprogramm.service.offeneposten.EingangsrechnungBezahlung;
 import org.example.kalkulationsprogramm.service.offeneposten.RechnungsGenehmigungRecht;
 import org.example.kalkulationsprogramm.service.DateiSpeicherService;
-import org.example.kalkulationsprogramm.service.DokumentAnalyseService;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.DokumentVorschau;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
 import org.example.kalkulationsprogramm.service.projektpreis.ProjektpreisService;
 import org.example.kalkulationsprogramm.util.Rechnungsnummern;
@@ -74,7 +74,7 @@ public class OffenePostenController {
     private final RechnungsGenehmigungRecht recht;
     private final EingangsrechnungAnzeige anzeige;
     private final EingangsrechnungBezahlung bezahlung;
-    private final DokumentAnalyseService dokumentAnalyseService;
+    private final DokumentVorschau dokumentVorschau;
     private final ProjektRepository projektRepository;
     private final ProjektDokumentRepository projektDokumentRepository;
     private final DateiSpeicherService dateiSpeicherService;
@@ -228,7 +228,7 @@ public class OffenePostenController {
 
             try {
                 LieferantDokumentDto.AnalyzeResponse result =
-                        dokumentAnalyseService.analyzeFile(tempFile, originalFilename);
+                        dokumentVorschau.analyzeFile(tempFile, originalFilename);
                 if (result == null) {
                     return ResponseEntity.ok(Map.of("error", "Analyse fehlgeschlagen - bitte manuell ausfüllen"));
                 }

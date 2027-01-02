@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.service;
 
 import tools.jackson.databind.ObjectMapper;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.DokumentKiAufruf;
 import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungDateiablage;
 import org.example.kalkulationsprogramm.service.lohn.LohnabrechnungFassungen;
 import org.example.kalkulationsprogramm.service.bwa.BwaDateiZugriff;
@@ -58,7 +59,7 @@ class SteuerberaterEmailProcessingServiceTest {
     @Mock
     private EmailRepository emailRepository;
     @Mock
-    private DokumentAnalyseService dokumentAnalyseService;
+    private DokumentKiAufruf kiAufruf;
     @Mock
     private LohnabrechnungFassungRepository fassungRepository;
     private final ObjectMapper objectMapper = JsonMapper.builderWithJackson2Defaults().build();
@@ -88,7 +89,7 @@ class SteuerberaterEmailProcessingServiceTest {
                 mitarbeiterRepository, lohnabrechnungRepository, dateiablage, fassungen);
         SteuerberaterBwaAblage bwaAblage = new SteuerberaterBwaAblage(bwaUploadRepository, bwaDateien, bwaLeseService);
         service = new SteuerberaterEmailProcessingService(absenderErkennung, lohnabrechnungAblage, bwaAblage,
-                emailRepository, lohnabrechnungRepository, dokumentAnalyseService, objectMapper,
+                emailRepository, lohnabrechnungRepository, kiAufruf, objectMapper,
                 mailAttachmentDir.toString());
 
         steuerberater = new SteuerberaterKontakt();
@@ -150,7 +151,7 @@ class SteuerberaterEmailProcessingServiceTest {
                 .thenReturn(false);
         when(lohnabrechnungRepository.findByMitarbeiterIdAndJahrAndMonat(anyLong(), any(), any()))
                 .thenReturn(Optional.empty());
-        when(dokumentAnalyseService.rufKiMitPrompt(any(), anyString(), anyString(), anyBoolean()))
+        when(kiAufruf.rufKiMitPrompt(any(), anyString(), anyString(), anyBoolean()))
                 .thenReturn("""
                         {
                           "dokumentTyp": "LOHNABRECHNUNG",
@@ -200,7 +201,7 @@ class SteuerberaterEmailProcessingServiceTest {
                 .thenReturn(false);
         when(lohnabrechnungRepository.findByMitarbeiterIdAndJahrAndMonat(anyLong(), any(), any()))
                 .thenReturn(Optional.empty());
-        when(dokumentAnalyseService.rufKiMitPrompt(any(), anyString(), anyString(), anyBoolean()))
+        when(kiAufruf.rufKiMitPrompt(any(), anyString(), anyString(), anyBoolean()))
                 .thenReturn("""
                         {
                           "dokumentTyp": "LOHNABRECHNUNG",
@@ -255,7 +256,7 @@ class SteuerberaterEmailProcessingServiceTest {
         when(lohnabrechnungRepository.findByMitarbeiterIdAndJahrAndMonat(1L, 2026, 5))
                 .thenReturn(Optional.of(bestehend));
 
-        when(dokumentAnalyseService.rufKiMitPrompt(any(), anyString(), anyString(), anyBoolean()))
+        when(kiAufruf.rufKiMitPrompt(any(), anyString(), anyString(), anyBoolean()))
                 .thenReturn("""
                         {
                           "dokumentTyp": "LOHNABRECHNUNG",
@@ -298,7 +299,7 @@ class SteuerberaterEmailProcessingServiceTest {
 
         service.processSteuerberaterEmail(email);
 
-        verify(dokumentAnalyseService, never()).rufKiMitPrompt(any(), anyString(), anyString(), anyBoolean());
+        verify(kiAufruf, never()).rufKiMitPrompt(any(), anyString(), anyString(), anyBoolean());
         verify(lohnabrechnungRepository, never()).save(any());
     }
 
@@ -314,7 +315,7 @@ class SteuerberaterEmailProcessingServiceTest {
                 .thenReturn(false);
         when(lohnabrechnungRepository.findByMitarbeiterIdAndJahrAndMonat(anyLong(), any(), any()))
                 .thenReturn(Optional.empty());
-        when(dokumentAnalyseService.rufKiMitPrompt(any(), anyString(), anyString(), anyBoolean()))
+        when(kiAufruf.rufKiMitPrompt(any(), anyString(), anyString(), anyBoolean()))
                 .thenReturn("""
                         {
                           "dokumentTyp": "LOHNABRECHNUNG",
@@ -341,7 +342,7 @@ class SteuerberaterEmailProcessingServiceTest {
         mockSteuerberaterErkannt();
         when(lohnabrechnungRepository.existsBySourceEmailIdAndOriginalDateiname(anyLong(), anyString()))
                 .thenReturn(false);
-        when(dokumentAnalyseService.rufKiMitPrompt(any(), anyString(), anyString(), anyBoolean()))
+        when(kiAufruf.rufKiMitPrompt(any(), anyString(), anyString(), anyBoolean()))
                 .thenReturn("{\"dokumentTyp\": \"SONSTIGES\", \"abrechnungen\": []}");
 
         service.processSteuerberaterEmail(email);
@@ -362,7 +363,7 @@ class SteuerberaterEmailProcessingServiceTest {
         assertThat(verarbeitet).isFalse();
         assertThat(email.getSteuerberater()).isNull();
         verify(emailRepository, never()).save(any());
-        verifyNoInteractions(dokumentAnalyseService);
+        verifyNoInteractions(kiAufruf);
     }
 
     /**
@@ -392,7 +393,7 @@ class SteuerberaterEmailProcessingServiceTest {
 
         assertThat(service.processSteuerberaterEmail(email)).isTrue();
 
-        verifyNoInteractions(dokumentAnalyseService);
+        verifyNoInteractions(kiAufruf);
         verify(lohnabrechnungRepository, never()).existsBySourceEmailIdAndOriginalDateiname(anyLong(), anyString());
     }
 
@@ -409,7 +410,7 @@ class SteuerberaterEmailProcessingServiceTest {
                 .thenReturn(false);
         when(lohnabrechnungRepository.findByMitarbeiterIdAndJahrAndMonat(1L, 2026, 4))
                 .thenReturn(Optional.empty());
-        when(dokumentAnalyseService.rufKiMitPrompt(any(), anyString(), anyString(), anyBoolean()))
+        when(kiAufruf.rufKiMitPrompt(any(), anyString(), anyString(), anyBoolean()))
                 .thenReturn("kein JSON");
 
         service.processSteuerberaterEmail(email);
@@ -437,7 +438,7 @@ class SteuerberaterEmailProcessingServiceTest {
 
         assertThat(service.processSteuerberaterEmail(email)).isTrue();
 
-        verifyNoInteractions(dokumentAnalyseService);
+        verifyNoInteractions(kiAufruf);
     }
 
     /**

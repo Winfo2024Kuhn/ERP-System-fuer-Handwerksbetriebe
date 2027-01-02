@@ -16,8 +16,8 @@ import java.time.ZoneOffset;
 import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
-import org.example.kalkulationsprogramm.service.DokumentAnalyseService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentPositionNachtrag;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.PositionenNachlese;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.task.TaskRejectedException;
@@ -29,7 +29,7 @@ class LaufendesNachlesenTest {
 
     private final Clock uhr = mock(Clock.class);
     private final LaufendesNachlesen laufend = new LaufendesNachlesen(uhr);
-    private final DokumentAnalyseService analyse = mock(DokumentAnalyseService.class);
+    private final PositionenNachlese nachlese = mock(PositionenNachlese.class);
 
     @BeforeEach
     void uhrStellen() {
@@ -60,21 +60,21 @@ class LaufendesNachlesenTest {
 
     @Test
     void waehrendDesLesensTrueDanachFalseAuchNachEinemFehler() {
-        LieferscheinNachlesen nachlesen = new LieferscheinNachlesen(analyse, laufend);
+        LieferscheinNachlesen nachlesen = new LieferscheinNachlesen(nachlese, laufend);
         doAnswer(a -> {
             assertThat(laufend.laeuft(1L)).isTrue();
             return 1;
-        }).when(analyse).positionenNachlesen(1L);
+        }).when(nachlese).positionenNachlesen(1L);
         laufend.beginne(1L);
         nachlesen.lies(1L);
         assertThat(laufend.laeuft(1L)).isFalse();
 
-        doThrow(new IllegalStateException("KI nicht erreichbar")).when(analyse).positionenNachlesen(2L);
+        doThrow(new IllegalStateException("KI nicht erreichbar")).when(nachlese).positionenNachlesen(2L);
         laufend.beginne(2L);
         nachlesen.lies(2L);
         assertThat(laufend.laeuft(2L)).isFalse();
 
-        doThrow(new NoClassDefFoundError("x")).when(analyse).positionenNachlesen(3L);
+        doThrow(new NoClassDefFoundError("x")).when(nachlese).positionenNachlesen(3L);
         laufend.beginne(3L);
         assertThatCode(() -> nachlesen.lies(3L)).isInstanceOf(NoClassDefFoundError.class);
         assertThat(laufend.laeuft(3L)).isFalse();

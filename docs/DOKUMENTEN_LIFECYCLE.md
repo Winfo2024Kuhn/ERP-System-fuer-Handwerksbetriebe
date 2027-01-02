@@ -465,5 +465,5 @@ Unabhängig davon:
 | `RechnungPdfService` | PDF-Generierung mit OpenPDF |
 | `ZugferdErstellService` | ZUGFeRD-PDF erstellen (nur Rechnungen, Gutschrift und Storno, nie aus einem Entwurf) |
 | `ZugferdExtractorService` | ZUGFeRD-Daten aus PDFs extrahieren |
-| `DokumentAnalyseService` | Analyse von Lieferanten-Dokumenten (ZUGFeRD → XML → KI) |
+| `DokumentAnalyseService` | Analyse von Lieferanten-Dokumenten (ZUGFeRD → XML → KI); die Schritte liegen in `service/dokumentanalyse/` |
 | `AutoMahnVersandService` | Automatische Zahlungserinnerungen und Mahnungen, ohne E-Mail-Adresse zum Drucken (`service/mahnwesen/`) |

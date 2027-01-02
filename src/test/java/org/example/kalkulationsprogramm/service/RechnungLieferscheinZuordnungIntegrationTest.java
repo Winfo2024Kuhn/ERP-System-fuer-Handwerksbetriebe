@@ -28,6 +28,9 @@ import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRe
 import org.example.kalkulationsprogramm.repository.LieferantenRepository;
 import org.example.kalkulationsprogramm.service.bestelluebersicht.PositionenZaehler;
 import org.example.kalkulationsprogramm.service.bestelluebersicht.VergangeneBestellungenService;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.AnalyseBausteine;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.BelegVerknuepfung;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.DokumentVorschau;
 import org.example.kalkulationsprogramm.util.SeitenAnfrage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,7 +56,7 @@ import jakarta.persistence.EntityManager;
  * gemockt. Alle Nummern sind erfunden, der Lieferant ist ein Dummy.
  */
 @DataJpaTest
-@Import({ DokumentAnalyseService.class, LieferantDokumentAbgleich.class, GespeichertePositionen.class,
+@Import({ AnalyseBausteine.class, LieferantDokumentAbgleich.class, GespeichertePositionen.class,
         org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungAbgleich.class,
         org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungNachBelegSpeichern.class, RechnungsVorschlagService.class, KettenVorschlagService.class,
         BelegZuordnungService.class, BelegKiAnalyseService.class, SystemSettingsService.class,
@@ -107,7 +110,7 @@ class RechnungLieferscheinZuordnungIntegrationTest {
         }
     }
 
-    @Autowired private DokumentAnalyseService analyseService;
+    @Autowired private BelegVerknuepfung verknuepfung;
     @Autowired private RechnungsVorschlagService vorschlagService;
     @Autowired private BelegKiAnalyseService belegKiAnalyseService;
     @Autowired private BestellungsUebersichtService uebersichtService;
@@ -122,7 +125,8 @@ class RechnungLieferscheinZuordnungIntegrationTest {
     @Autowired private EntityManager entityManager;
 
     // Externes: KI-Aufruf (über Spy) und Dienste ohne Bezug zur Zuordnung
-    @MockitoSpyBean private DokumentAnalyseService analyseSpy;
+    @MockitoSpyBean private DokumentVorschau vorschauSpy;
+    @MockitoSpyBean private BelegVerknuepfung verknuepfungSpy;
     @MockitoBean private ZugferdExtractorService zugferdExtractorService;
     @MockitoBean private org.example.kalkulationsprogramm.service.ki.KiDienst kiDienst;
     @MockitoBean private BelegKiKostenkontoService kostenkontoService;
@@ -193,7 +197,7 @@ class RechnungLieferscheinZuordnungIntegrationTest {
         daten(rechnung).setReferenzNummer("2299000001");
         speichern();
 
-        analyseService.relinkAlleDokumente();
+        verknuepfung.relinkAlleDokumente();
         speichern();
 
         assertThat(vorgaengerIds(rechnung))
@@ -212,7 +216,7 @@ class RechnungLieferscheinZuordnungIntegrationTest {
         daten(teil2).setReferenzNummer("98700001");
         speichern();
 
-        analyseService.relinkAlleDokumente();
+        verknuepfung.relinkAlleDokumente();
         speichern();
 
         assertThat(vorgaengerIds(teil1)).containsExactlyInAnyOrder(ab.getId(), ls.getId());
@@ -229,7 +233,7 @@ class RechnungLieferscheinZuordnungIntegrationTest {
         daten(rechnung).setReferenzNummer("Kd-Nr. 9900123");
         speichern();
 
-        assertThat(analyseService.relinkAlleDokumente()).isZero();
+        assertThat(verknuepfung.relinkAlleDokumente()).isZero();
         speichern();
 
         assertThat(vorgaengerIds(rechnung)).isEmpty();
@@ -252,7 +256,7 @@ class RechnungLieferscheinZuordnungIntegrationTest {
         daten(rechnungB).setBestellnummer("55500022");
         speichern();
 
-        analyseService.relinkAlleDokumente();
+        verknuepfung.relinkAlleDokumente();
         speichern();
 
         assertThat(vorgaengerIds(rechnungA)).containsExactly(lsA.getId());
@@ -267,7 +271,7 @@ class RechnungLieferscheinZuordnungIntegrationTest {
         rechnung.setAusgeblendet(true);
         speichern();
 
-        analyseService.relinkAlleDokumente();
+        verknuepfung.relinkAlleDokumente();
         speichern();
 
         assertThat(vorgaengerIds(rechnung)).containsExactly(ls.getId());
@@ -279,7 +283,7 @@ class RechnungLieferscheinZuordnungIntegrationTest {
         LieferantDokument rechnung = dokument(LieferantDokumentTyp.RECHNUNG, "RE-80003", LocalDate.of(2026, 7, 28));
         daten(rechnung).setReferenzNummer("AU-990018");
         speichern();
-        var runner = new LieferantDokumentAbgleichBackfillRunner(analyseService, systemSettingsService, Runnable::run);
+        var runner = new LieferantDokumentAbgleichBackfillRunner(verknuepfung, systemSettingsService, Runnable::run);
 
         assertThat(runner.verknuepfeFallsNoetig()).isTrue();
         speichern();
@@ -289,7 +293,7 @@ class RechnungLieferscheinZuordnungIntegrationTest {
 
         // Zweiter Start: Marke steht in der Datenbank -> nichts mehr zu tun
         assertThat(runner.verknuepfeFallsNoetig()).isFalse();
-        org.mockito.Mockito.verify(analyseSpy, org.mockito.Mockito.times(1)).relinkAlleDokumenteOhneTextsuche();
+        org.mockito.Mockito.verify(verknuepfungSpy, org.mockito.Mockito.times(1)).relinkAlleDokumenteOhneTextsuche();
     }
 
     // ---------------------------------------------------------------- Uebersicht
@@ -366,7 +370,7 @@ class RechnungLieferscheinZuordnungIntegrationTest {
         LieferantDokument gutschrift = dokument(LieferantDokumentTyp.GUTSCHRIFT, "GS-220003", LocalDate.of(2026, 5, 25));
         daten(gutschrift).setReferenzNummer("RE-220002");
         speichern();
-        analyseService.relinkAlleDokumente();
+        verknuepfung.relinkAlleDokumente();
         speichern();
         assertThat(vorgaengerIds(rechnung)).containsExactly(ls.getId());
         assertThat(vorgaengerIds(gutschrift)).containsExactly(rechnung.getId());
@@ -380,7 +384,7 @@ class RechnungLieferscheinZuordnungIntegrationTest {
         assertThat(sperreRepository.findAll()).hasSize(2);
 
         // Neu-Verknüpfen (z. B. nach dem nächsten Start) holt das Paar NICHT zurück
-        analyseService.relinkAlleDokumente();
+        verknuepfung.relinkAlleDokumente();
         speichern();
         assertThat(vorgaengerIds(rechnung)).isEmpty();
         assertThat(vorgaengerIds(gutschrift)).isEmpty();
@@ -423,7 +427,7 @@ class RechnungLieferscheinZuordnungIntegrationTest {
         dokument(LieferantDokumentTyp.LIEFERSCHEIN, "LS-31000555", LocalDate.of(2026, 6, 2));
         Beleg beleg = beleg(null);
         // Die KI nennt einen Namen, den es in den Stammdaten nicht gibt
-        doReturn(kiRechnung("Unbekannte Erika Musterfrau KG")).when(analyseSpy).analyzeFile(any(), anyString());
+        doReturn(kiRechnung("Unbekannte Erika Musterfrau KG")).when(vorschauSpy).analyzeFile(any(), anyString());
         speichern();
 
         belegKiAnalyseService.analysiereBelegAsync(beleg.getId());
@@ -438,14 +442,14 @@ class RechnungLieferscheinZuordnungIntegrationTest {
         Beleg rechnung = beleg(lieferant);
         rechnung.setStatus(org.example.kalkulationsprogramm.domain.BelegStatus.VALIDIERT);
         belegRepository.saveAndFlush(rechnung);
-        doReturn(kiRechnung("Muster GmbH")).when(analyseSpy).analyzeFile(any(), anyString());
+        doReturn(kiRechnung("Muster GmbH")).when(vorschauSpy).analyzeFile(any(), anyString());
         belegKiAnalyseService.analysiereBelegAsync(rechnung.getId());
         Beleg angebot = beleg(lieferant);
         LieferantDokumentDto.AnalyzeResponse kiAngebot = kiRechnung("Muster GmbH");
         kiAngebot.setDokumentTyp(LieferantDokumentTyp.ANGEBOT);
         kiAngebot.setDokumentNummer("AN-44000888");
         kiAngebot.setReferenzNummer(null);
-        doReturn(kiAngebot).when(analyseSpy).analyzeFile(any(), anyString());
+        doReturn(kiAngebot).when(vorschauSpy).analyzeFile(any(), anyString());
         belegKiAnalyseService.analysiereBelegAsync(angebot.getId());
         speichern();
 

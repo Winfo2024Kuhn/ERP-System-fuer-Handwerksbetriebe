@@ -22,7 +22,7 @@ import org.example.kalkulationsprogramm.domain.ZeugnisZeile;
 import org.example.kalkulationsprogramm.repository.ZeugnisAufteilungRepository;
 import org.example.kalkulationsprogramm.repository.ZeugnisTeilRepository;
 import org.example.kalkulationsprogramm.repository.ZeugnisZeileRepository;
-import org.example.kalkulationsprogramm.service.DokumentAnalyseService;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.DokumentKiAufruf;
 import org.example.kalkulationsprogramm.service.zeugnis.ZeugnisKiAntwort.Gelesen;
 import org.example.kalkulationsprogramm.service.zeugnis.ZeugnisUmbau.Soll;
 import org.springframework.stereotype.Component;
@@ -50,13 +50,13 @@ class ZeugnisLesen {
     private final ZeugnisDateien dateien;
     private final ZeugnisUmbau umbau;
     private final KiDienst ki;
-    private final DokumentAnalyseService analyse;
+    private final DokumentKiAufruf kiAufruf;
     private final ObjectMapper mapper;
     private final Clock uhr;
     private final TransactionTemplate transaktion;
 
     ZeugnisLesen(ZeugnisAufteilungRepository aufteilungen, ZeugnisTeilRepository teile, ZeugnisZeileRepository zeilen,
-            ZeugnisDateien dateien, ZeugnisUmbau umbau, KiDienst ki, DokumentAnalyseService analyse,
+            ZeugnisDateien dateien, ZeugnisUmbau umbau, KiDienst ki, DokumentKiAufruf kiAufruf,
             ObjectMapper mapper, Clock uhr, PlatformTransactionManager transaktionen) {
         this.aufteilungen = aufteilungen;
         this.teile = teile;
@@ -64,7 +64,7 @@ class ZeugnisLesen {
         this.dateien = dateien;
         this.umbau = umbau;
         this.ki = ki;
-        this.analyse = analyse;
+        this.kiAufruf = kiAufruf;
         this.mapper = mapper;
         this.uhr = uhr;
         this.transaktion = new TransactionTemplate(transaktionen);
@@ -117,7 +117,7 @@ class ZeugnisLesen {
             if (!ki.verfuegbar(KiFunktion.DOKUMENT_ANALYSE) || Files.size(auftrag.pdf()) > MAX_BYTES) {
                 return Optional.empty();
             }
-            String json = analyse.rufKiMitPrompt(Files.readAllBytes(auftrag.pdf()), "application/pdf",
+            String json = kiAufruf.rufKiMitPrompt(Files.readAllBytes(auftrag.pdf()), "application/pdf",
                     ZeugnisKiAntwort.frage(auftrag.zeilen(), seiten));
             return ZeugnisKiAntwort.lies(mapper, json, seiten, auftrag.zeilen().size());
         } catch (IOException | RuntimeException e) {

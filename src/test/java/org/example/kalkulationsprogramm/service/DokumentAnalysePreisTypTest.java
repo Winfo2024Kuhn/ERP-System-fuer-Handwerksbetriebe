@@ -19,6 +19,7 @@ import org.example.kalkulationsprogramm.repository.EmailAttachmentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfungSperreRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.AnalyseKette;
 import org.example.kalkulationsprogramm.service.ki.KiDienst;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -54,13 +55,13 @@ class DokumentAnalysePreisTypTest {
     @TempDir
     Path ablage;
 
-    private DokumentAnalyseService service;
+    private AnalyseKette kette;
     private Path pdf;
 
     @BeforeEach
     void setUp() throws Exception {
         JsonMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
-        service = new DokumentAnalyseService(objectMapper, dokumentRepository, zugferdExtractorService,
+        kette = AnalyseKette.baue(objectMapper, dokumentRepository, zugferdExtractorService,
                 geschaeftsdokumentRepository, kiDienst, eventPublisher, new LieferantDokumentAbgleich(mapper,
                         mock(GespeichertePositionen.class)),
                 sperreRepository, positionService, new LieferantDokumentPositionLeser(mapper),
@@ -88,7 +89,7 @@ class DokumentAnalysePreisTypTest {
     void ausgewiesenerTypWirdDurchgereicht() throws Exception {
         when(zugferdExtractorService.extract(anyString(), anyString())).thenReturn(zugferd("380"));
 
-        LieferantGeschaeftsdokument ergebnis = service.analyzeAndReturnData(pdf, "rechnung.pdf");
+        LieferantGeschaeftsdokument ergebnis = kette.service().analyzeAndReturnData(pdf, "rechnung.pdf");
 
         assertThat(ergebnis.getPreisTyp()).isEqualTo(LieferantDokumentTyp.RECHNUNG);
         verify(eventPublisher, never()).publishEvent(org.mockito.ArgumentMatchers.any());
@@ -99,7 +100,7 @@ class DokumentAnalysePreisTypTest {
     void ohneTypeCodeKeinPreisTyp() throws Exception {
         when(zugferdExtractorService.extract(anyString(), anyString())).thenReturn(zugferd(null));
 
-        LieferantGeschaeftsdokument ergebnis = service.analyzeAndReturnData(pdf, "rechnung.pdf");
+        LieferantGeschaeftsdokument ergebnis = kette.service().analyzeAndReturnData(pdf, "rechnung.pdf");
 
         assertThat(ergebnis.getDetectedTyp()).isEqualTo(LieferantDokumentTyp.RECHNUNG);
         assertThat(ergebnis.getPreisTyp()).isNull();

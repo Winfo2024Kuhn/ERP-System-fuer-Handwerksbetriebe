@@ -127,7 +127,7 @@ class RechnungTextbezugIntegrationTest extends BelegKettenTestBasis {
         Long ab = ab(lieferantId, "AU-2026-1234");
         Long rechnung = rechnung(TEXT);
 
-        tx.executeWithoutResult(s -> analyseSpy.performRelink(dokumentRepository.findById(rechnung).orElseThrow()));
+        tx.executeWithoutResult(s -> verknuepfungSpy.performRelink(dokumentRepository.findById(rechnung).orElseThrow()));
 
         assertThat(vorgaenger(rechnung)).containsExactly(ab);
     }
@@ -138,9 +138,9 @@ class RechnungTextbezugIntegrationTest extends BelegKettenTestBasis {
         Long rechnung = rechnung(TEXT);
         Long andererLieferant = lieferant("Beispiel KG");
 
-        tx.executeWithoutResult(s -> analyseSpy.relinkDokumenteByLieferant(andererLieferant));
+        tx.executeWithoutResult(s -> verknuepfungSpy.relinkDokumenteByLieferant(andererLieferant));
         assertThat(vorgaenger(rechnung)).isEmpty();
-        tx.executeWithoutResult(s -> analyseSpy.relinkDokumenteByLieferant(lieferantId));
+        tx.executeWithoutResult(s -> verknuepfungSpy.relinkDokumenteByLieferant(lieferantId));
 
         assertThat(vorgaenger(rechnung)).containsExactly(ab);
     }
@@ -150,9 +150,9 @@ class RechnungTextbezugIntegrationTest extends BelegKettenTestBasis {
         Long ab = ab(lieferantId, "AU-2026-1234");
         Long rechnung = rechnung(TEXT);
 
-        tx.executeWithoutResult(s -> analyseSpy.relinkAlleDokumenteOhneTextsuche());
+        tx.executeWithoutResult(s -> verknuepfungSpy.relinkAlleDokumenteOhneTextsuche());
         assertThat(vorgaenger(rechnung)).isEmpty();
-        tx.executeWithoutResult(s -> analyseSpy.relinkAlleDokumente());
+        tx.executeWithoutResult(s -> verknuepfungSpy.relinkAlleDokumente());
 
         assertThat(vorgaenger(rechnung)).containsExactly(ab);
     }
@@ -163,7 +163,7 @@ class RechnungTextbezugIntegrationTest extends BelegKettenTestBasis {
         Long rechnung = rechnung(TEXT);
 
         tx.executeWithoutResult(s -> {
-            analyseSpy.performRelink(dokumentRepository.findById(rechnung).orElseThrow());
+            verknuepfungSpy.performRelink(dokumentRepository.findById(rechnung).orElseThrow());
             s.setRollbackOnly();
         });
 
