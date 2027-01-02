@@ -5,7 +5,6 @@ import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
-import org.example.kalkulationsprogramm.dto.Bestellung.DokumentRef;
 import org.example.kalkulationsprogramm.dto.Bestellung.Verbindung;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentProjektAnteilRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
@@ -13,7 +12,6 @@ import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRe
 import org.example.kalkulationsprogramm.repository.LieferantDokumentVerknuepfungSperreRepository;
 import org.example.kalkulationsprogramm.service.BestellungsUebersichtService;
 import org.example.kalkulationsprogramm.service.KettenVorschlagService;
-import org.example.kalkulationsprogramm.service.LieferantDokumentService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentAbgleich;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
 import org.example.kalkulationsprogramm.service.RechnungsVorschlagService;
@@ -55,8 +53,6 @@ class BestellungsUebersichtControllerEinordnungTest {
     @Mock
     private LieferantDokumentVerknuepfungSperreRepository sperreRepository;
     @Mock
-    private LieferantDokumentService lieferantDokumentService;
-    @Mock
     private LieferantDokumentZugriffService zugriffService;
 
     private BestellungsUebersichtController controller;
@@ -73,10 +69,9 @@ class BestellungsUebersichtControllerEinordnungTest {
                         mock(GespeichertePositionen.class)), dokumentRepository, sperreRepository);
         controller = new BestellungsUebersichtController(
                 dokumentRepository, geschaeftsdokumentRepository, projektAnteilRepository,
-                null, null, null,
+                null, null,
                 vorschlagService,
                 kettenVorschlagService,
-                lieferantDokumentService,
                 new BestellungsUebersichtService(dokumentRepository,
                         projektAnteilRepository, vorschlagService, kettenVorschlagService,
                         mock(PositionenZaehler.class),
@@ -492,54 +487,6 @@ class BestellungsUebersichtControllerEinordnungTest {
                 .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(controller.abhaengen(new BestellungsUebersichtController.AbhaengenRequest(null), null)
                 .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-    }
-
-    @Test
-    void rechnungHochladenGibtDieNeueRechnungZurueck() throws Exception {
-        var datei = new org.springframework.mock.web.MockMultipartFile(
-                "datei", "rechnung.pdf", "application/pdf", new byte[] { 1, 2, 3 });
-        LieferantDokument neu = dokument(9L, LieferantDokumentTyp.RECHNUNG);
-        neu.setOriginalDateiname("rechnung.pdf");
-        neu.setGespeicherterDateiname("x_rechnung.pdf");
-        when(lieferantDokumentService.rechnungZuBestellungHochladen(1L, datei, null)).thenReturn(neu);
-
-        var antwort = controller.rechnungHochladen(datei, 1L, null);
-
-        assertThat(antwort.getStatusCode()).isEqualTo(HttpStatus.OK);
-        var ref = (DokumentRef) antwort.getBody();
-        assertThat(ref.id).isEqualTo(9L);
-        assertThat(ref.typ).isEqualTo(LieferantDokumentTyp.RECHNUNG);
-        assertThat(ref.pdfUrl).isEqualTo("/api/lieferanten/1/dokumente/9/download");
-    }
-
-    @Test
-    void rechnungHochladenFehlerfaelle() throws Exception {
-        var datei = new org.springframework.mock.web.MockMultipartFile(
-                "datei", "../../etc/passwd.exe", "application/octet-stream", new byte[] { 1 });
-        when(lieferantDokumentService.rechnungZuBestellungHochladen(1L, datei, null))
-                .thenThrow(new org.example.kalkulationsprogramm.service.BelegAbgelehntException("Nur PDF, JPG oder PNG erlaubt."));
-        when(lieferantDokumentService.rechnungZuBestellungHochladen(3L, datei, null))
-                .thenThrow(new IllegalArgumentException("interne Meldung mit Details"));
-        when(lieferantDokumentService.rechnungZuBestellungHochladen(Long.MAX_VALUE, datei, null))
-                .thenThrow(new java.util.NoSuchElementException());
-        when(lieferantDokumentService.rechnungZuBestellungHochladen(2L, datei, null))
-                .thenThrow(new java.io.IOException("Platte voll"));
-
-        var abgelehnt = controller.rechnungHochladen(datei, 1L, null);
-        assertThat(abgelehnt.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(abgelehnt.getBody()).isEqualTo(java.util.Map.of("message", "Nur PDF, JPG oder PNG erlaubt."));
-        // Fremde Meldungen gehen nie nach außen
-        var intern = controller.rechnungHochladen(datei, 3L, null);
-        assertThat(intern.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(intern.getBody().toString()).doesNotContain("interne").contains("konnte nicht angelegt werden");
-        assertThat(controller.rechnungHochladen(datei, Long.MAX_VALUE, null).getStatusCode())
-                .isEqualTo(HttpStatus.NOT_FOUND);
-        var fehler = controller.rechnungHochladen(datei, 2L, null);
-        assertThat(fehler.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
-        // Keine technische Meldung nach außen
-        assertThat(fehler.getBody().toString()).doesNotContain("Platte");
-        assertThat(controller.rechnungHochladen(datei, 0L, null).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(controller.rechnungHochladen(datei, -5L, null).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
     @Test

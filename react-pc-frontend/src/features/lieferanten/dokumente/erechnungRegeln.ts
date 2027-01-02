@@ -6,7 +6,7 @@ export interface ERechnungAngaben {
     lesefassung?: boolean | null;
 }
 
-/** Lesefassung (nur XML), E-Rechnung mit PDF des Lieferanten oder die Vorschau im Import-Dialog. */
+/** Lesefassung (nur XML), E-Rechnung mit PDF des Lieferanten oder die Vorschau beim Hochladen. */
 export type ERechnungArt = 'lesefassung' | 'mitPdf' | 'vorschau';
 
 export interface ERechnungInfoText {
@@ -45,7 +45,7 @@ const MIT_PDF_INFO: ERechnungInfoText = {
     wirkung: 'Angezeigt wird das PDF des Lieferanten. Kamen beide Dateien zusammen, stammen Rechnungsnummer, Beträge und Positionen aus der XML-Datei und mussten nicht geschätzt werden. Kam die XML-Datei erst später, bleiben die schon erfassten Rechnungsdaten unverändert. Die XML-Datei bleibt gespeichert und lässt sich hier herunterladen.',
 };
 
-/** Info-Text an der Vorschau einer XML im Import-Dialog. */
+/** Info-Text an der Vorschau einer XML beim Hochladen. */
 export const VORSCHAU_INFO: ERechnungInfoText = {
     titel: 'Vorschau einer E-Rechnung',
     hintergrund: 'Die gewählte Datei ist eine E-Rechnung ohne PDF. Das Programm erzeugt daraus eine Lesefassung, damit die Rechnung vor dem Speichern geprüft werden kann.',

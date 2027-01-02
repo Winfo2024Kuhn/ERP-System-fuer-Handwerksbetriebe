@@ -14,7 +14,7 @@ import { ladeKassenstand } from '../kasse/kasseApi';
 import { AnhaengeInfo, BelegAnhaenge } from './BelegAnhaenge';
 import { belegDateiUrl, type StornoAntwort } from './belegeApi';
 import { belegName } from './belegName';
-import { BelegVorschau } from './BelegVorschau';
+import { DateiVorschau } from '../../components/dokumentPruefen/DateiVorschau';
 import { StornoDialog, VerwerfenDialog } from './GrundDialoge';
 import { zuordnungText } from './kostenziel';
 import { laeuftUeberKasse } from './pruefen/kassenWirkung';
@@ -102,7 +102,7 @@ export function BelegPanel({ beleg, onClose, onBearbeiten, onGeaendert }: Props)
                             <h3 className="text-sm font-semibold text-slate-900">Beleg</h3>
                             {istPdf && <Button variant="ghost" size="sm" className="max-lg:min-h-11" onClick={() => druckePdfAusUrl(belegDateiUrl(beleg.id)).catch((err: unknown) => toast.error(fehlerText(err, 'Der Beleg konnte nicht gedruckt werden.')))}><Printer className="h-4 w-4" aria-hidden="true" />Drucken</Button>}
                         </div>
-                        <BelegVorschau url={belegDateiUrl(beleg.id)} mimeType={beleg.mimeType} dateiname={beleg.originalDateiname} className="h-80 w-full" />
+                        <DateiVorschau url={belegDateiUrl(beleg.id)} mimeType={beleg.mimeType} dateiname={beleg.originalDateiname} className="h-80 w-full" />
                     </section>
                 )}
                 <section aria-label="Dateien dazu" className="space-y-2">

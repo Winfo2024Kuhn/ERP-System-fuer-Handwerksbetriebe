@@ -5,6 +5,7 @@ import org.example.kalkulationsprogramm.config.MobilePrincipal;
 import org.example.kalkulationsprogramm.domain.Beleg;
 import org.example.kalkulationsprogramm.domain.BelegAufteilungsModus;
 import org.example.kalkulationsprogramm.domain.BelegKategorie;
+import org.example.kalkulationsprogramm.domain.BelegKiAnalyseStatus;
 import org.example.kalkulationsprogramm.domain.BelegStatus;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
@@ -74,6 +75,9 @@ public class BelegBearbeitung {
      * Verlaufseintrag. Eine geprüfte Rechnung vom Lieferanten steht danach in der Bestellkette; was dort passiert
      * ist, sagt {@code uebernahme} in der Antwort, wo der Beleg jetzt steht, {@code platz}.
      *
+     * <p>Liest die KI den Beleg noch, ist das Lesen damit beendet: Sonst überschriebe sie gleich, was hier
+     * gespeichert wurde.
+     *
      * @return der geänderte Beleg oder {@code null}, wenn es ihn nicht gibt
      * @throws IllegalArgumentException    Bargeld mit Datum in der Zukunft, ungültiger Zahlungsstatus, unbekannte Art, unbekannter Lieferant, Konto oder
      *                                     Zahlstand passen nicht zur Zahlungsart, Projekt oder Kostenstelle passen
@@ -89,21 +93,21 @@ public class BelegBearbeitung {
 
     /**
      * Wie {@link #aendern} für „Dokumente scannen“ in der Handy-App: Dort gibt es auch Kassenbon und Werkstoffzeugnis.
-     * Welche Art der Mitarbeiter wählen darf, hat {@code service/scan} vorher geprüft.
+     * Welche Art der Mitarbeiter wählen darf, hat {@code service/scan} vorher geprüft; dort endet auch das Lesen.
      */
     @Transactional
     public BelegDto.Response aendernAmHandy(Long id, BelegDto.UpdateRequest req, Mitarbeiter erfasser) {
         return aendere(id, req, erfasser, true);
     }
 
-    private BelegDto.Response aendere(Long id, BelegDto.UpdateRequest req, Mitarbeiter validierer, boolean jedeArt) {
+    private BelegDto.Response aendere(Long id, BelegDto.UpdateRequest req, Mitarbeiter validierer, boolean amHandy) {
         Beleg beleg = belegRepository.findByIdZumAendern(id).orElse(null);
         if (beleg == null) {
             return null;
         }
         Zahlungswahl zahlungswahl = Zahlungswahl.aus(req);
         Lieferanten lieferant = lieferantNachher(beleg, req);
-        LieferantDokumentTyp art = artNachher(beleg, req, jedeArt);
+        LieferantDokumentTyp art = artNachher(beleg, req, amHandy);
         BarausgabeKosten.Ziel kostenZiel = req.getKostenZuordnung() == null ? null
                 : kosten.pruefe(req.getKostenZuordnung().projektId(), req.getKostenZuordnung().kostenstelleId());
         // Erst die Sperren prüfen, bevor irgendein Feld angefasst ist.
@@ -122,6 +126,9 @@ public class BelegBearbeitung {
         ErzeugteQuittung.Stand quittungVorher = ErzeugteQuittung.Stand.von(beleg);
         BelegAenderungen aenderungen = new BelegAenderungen();
 
+        if (!amHandy) {
+            beendeErstesLesen(beleg);
+        }
         uebernehmeArtUndStatus(beleg, req, validierer, aenderungen);
         uebernehmeBetraege(beleg, req, aenderungen);
         if (req.getNotiz() != null) {
@@ -235,11 +242,25 @@ public class BelegBearbeitung {
         KettenStand vorher = KettenStand.von(beleg);
         Rechnungszahlung.Stand zahlungVorher = Rechnungszahlung.Stand.von(beleg);
         beleg.setStatus(BelegStatus.VERWORFEN);
+        beendeErstesLesen(beleg);
         belegRepository.save(beleg);
         kette.gleicheAb(beleg, vorher, null, new BelegAenderungen());
         String zahlung = rechnungszahlung.gleicheAb(beleg, zahlungVorher, bearbeiter);
         auditService.protokolliereVerwerfen(beleg, bearbeiter, (begruendung + " " + zahlung).trim(), null);
         return true;
+    }
+
+    /**
+     * Ab jetzt zählt, was der Mensch gespeichert hat; die KI fängt nicht mehr an oder verwirft ihr Ergebnis. Liest sie
+     * nur die Posten eines geteilten Bons nach ({@code kiGestartetAm}), darf sie das zu Ende bringen: Dabei ändert
+     * sie keine Angaben.
+     */
+    private static void beendeErstesLesen(Beleg beleg) {
+        if (beleg.getKiGestartetAm() == null && beleg.getKiAnalyseStatus() != null
+                && beleg.getKiAnalyseStatus().istOffen()) {
+            beleg.setKiAnalyseStatus(BelegKiAnalyseStatus.DONE);
+            beleg.setKiFehlerText(null);
+        }
     }
 
     private void uebernehmeArtUndStatus(Beleg beleg, BelegDto.UpdateRequest req, Mitarbeiter validierer,

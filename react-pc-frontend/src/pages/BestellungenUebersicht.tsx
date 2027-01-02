@@ -16,6 +16,7 @@ import type { DokumentenKette, FassungsVorschlag } from '../features/bestellunge
 import type { VorschlagsTyp } from '../features/bestellungen/kettenVorschlag';
 import { KettenZuordnung } from '../features/bestellungen/KettenZuordnung';
 import { OffeneListe } from '../features/bestellungen/OffeneListe';
+import { RechnungHochladenFenster } from '../features/bestellungen/rechnungHochladen/RechnungHochladenFenster';
 import { SuchTreffer } from '../features/bestellungen/SuchTreffer';
 import { merkeNaechsteKarte } from '../features/bestellungen/naechsteKarte';
 import { useBestellungsAktionen, type SammelText } from '../features/bestellungen/useBestellungsAktionen';
@@ -51,6 +52,8 @@ export default function BestellungenUebersicht() {
     const [lieferFilter, setLieferFilter] = useState<LieferungsFilter>(ALLE_LIEFERUNGEN);
     const [vorschau, setVorschau] = useState<{ url: string; title: string } | null>(null);
     const [dokumentSuche, setDokumentSuche] = useState<{ kette: DokumentenKette; startTyp: VorschlagsTyp | null } | null>(null);
+    /** Bestelldokument, zu dem eine Rechnung hochgeladen wird. Liegt hier: Die Karte verschwindet beim Neuladen, das Fenster nicht. */
+    const [hochladenZu, setHochladenZu] = useState<number | null>(null);
     const [zuordnung, setZuordnung] = useState<{ kette: DokumentenKette; startId?: number } | null>(null);
     const [neueVersion, setNeueVersion] = useState<DokumentenKette | null>(null);
     const [vergleich, setVergleich] = useState<{ kette: DokumentenKette; frage: FassungsVorschlag } | null>(null);
@@ -132,7 +135,7 @@ export default function BestellungenUebersicht() {
             fassungRueckgaengig: (kette, ...rest) => beantworte(kette, () => aendern.fassungRueckgaengig(kette, ...rest)),
             gutschriftZuordnen: (kette, ...rest) => beantworte(kette, () => aendern.gutschriftZuordnen(kette, ...rest)),
             gutschriftAblehnen: (kette, ...rest) => beantworte(kette, () => aendern.gutschriftAblehnen(kette, ...rest)),
-            hochgeladen: neuLaden,
+            rechnungHochladen: setHochladenZu,
         },
     };
     const sammelAblegen = async (ketten: DokumentenKette[], text: SammelText) => {
@@ -207,6 +210,7 @@ export default function BestellungenUebersicht() {
                 <DokumentSuchenDialog kette={dokumentSuche.kette} startTyp={dokumentSuche.startTyp} onClose={() => setDokumentSuche(null)}
                     onVerknuepft={() => { setDokumentSuche(null); neuLaden(); }} />
             )}
+            {hochladenZu !== null && <RechnungHochladenFenster bestellDokumentId={hochladenZu} onClose={gespeichert => { setHochladenZu(null); if (gespeichert) neuLaden(); }} />}
             {neueVersion && (
                 <NeueVersionDialog kette={neueVersion} onClose={() => setNeueVersion(null)}
                     speichern={(neu, alt) => aendern.fassungEntscheiden(neueVersion, neu, alt, 'NEUE_VERSION')} />

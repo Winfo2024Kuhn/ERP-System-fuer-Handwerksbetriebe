@@ -154,7 +154,8 @@ public class BelegKette {
 
     /**
      * Lieferant und Art gehen immer mit, sonst liefen Beleg und Dokument auseinander. Die übrigen Werte bleiben
-     * stehen, wenn die Rechnung gesperrt ist ({@link #werteGesperrt}).
+     * stehen, wenn die Rechnung gesperrt ist ({@link #werteGesperrt}). Ein geprüfter Beleg oder eine Korrektur macht
+     * auch das Dokument zu einem von Hand geprüften.
      */
     private BelegUebernahme korrigiere(Beleg beleg, LieferantDokument dokument, KettenStand vorher, KettenStand jetzt,
                                        Zahlungswahl wahl, BelegAenderungen aenderungen) {
@@ -181,6 +182,7 @@ public class BelegKette {
             doppelZahlung.uebertrage(beleg, null, vorhandenes, eigene, aenderungen);
             return BelegUebernahme.SCHON_VORHANDEN;
         }
+        boolean werteNeu = !gesperrt && ScanDokumentAbgleich.werteWeichenAb(dokument, vorher, jetzt);
         ScanDokumentAbgleich.uebertrageLieferantUndArt(dokument, vorher, jetzt);
         // Erst nach dem Wechsel der Art: Das andere Vorzeichen einer Gutschrift ist keine Abweichung.
         boolean nichtUebernommen = gesperrt && ScanDokumentAbgleich.werteWeichenAb(dokument, vorher, jetzt);
@@ -190,6 +192,9 @@ public class BelegKette {
             BigDecimal alterBrutto = daten == null ? null : daten.getBetragBrutto();
             ScanDokumentAbgleich.uebertrageWerte(dokument, vorher, jetzt);
             sperren.pruefeVerteilteKosten(dokument, alterNetto, alterBrutto);
+        }
+        if (dokument.getGeschaeftsdaten() != null && (jetzt.geprueft() || lieferantNeu || artNeu || werteNeu)) {
+            dokument.getGeschaeftsdaten().alsVonHandGeprueftMarkieren();
         }
         if (artNeu) {
             // Am Lieferschein zählen Kosten am Beleg, an jeder anderen Art am Dokument.

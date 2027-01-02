@@ -14,6 +14,7 @@ import jakarta.persistence.MapsId;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -151,6 +152,14 @@ public class LieferantGeschaeftsdokument {
      */
     private LocalDateTime aufteilungPruefenSeit;
 
+    /**
+     * Wann ein Mensch diese Angaben zuletzt geprüft und gespeichert hat (V496); {@code null} = nur automatisch gelesen.
+     * Solange gesetzt, ändert kein Auslesen (KI, ZUGFeRD, XML) die Kopfdaten, auch leer gelassene nicht. Gesetzt nur
+     * über {@link #alsVonHandGeprueftMarkieren()}.
+     */
+    @Setter(AccessLevel.NONE)
+    private LocalDateTime vonHandGeprueftAm;
+
     // Transient field to transport detected type from AI analysis to creation
     // service
     @Transient
@@ -214,10 +223,17 @@ public class LieferantGeschaeftsdokument {
 
     /**
      * Jemand hat die Geschäftsdaten von Hand gespeichert: Sie gelten als geprüft, die
-     * Markierung „Automatisch gelesene Werte unsicher“ (Offene Posten) entfällt.
+     * Markierung „Automatisch gelesene Werte unsicher“ (Offene Posten) entfällt, und kein
+     * späteres Auslesen ändert sie mehr ({@link #istVonHandGeprueft()}).
      */
     public void alsVonHandGeprueftMarkieren() {
         this.manuellePruefungErforderlich = false;
+        this.vonHandGeprueftAm = LocalDateTime.now();
+    }
+
+    /** Ein Mensch hat die Angaben geprüft und gespeichert; Auslesen darf nur noch Positionen ergänzen. */
+    public boolean istVonHandGeprueft() {
+        return vonHandGeprueftAm != null;
     }
 
     /**

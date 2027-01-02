@@ -7,11 +7,12 @@ import java.util.List;
 import org.example.kalkulationsprogramm.domain.AusgelesenePosition;
 import org.example.kalkulationsprogramm.domain.GelesenesBankkonto;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
-import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
 import org.example.kalkulationsprogramm.repository.LieferantGeschaeftsdokumentRepository;
 import org.example.kalkulationsprogramm.service.dokumentanalyse.AnalyseDateiZugriff;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.AngabenSperre;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.BelegArt;
 import org.example.kalkulationsprogramm.service.dokumentanalyse.BelegPartnerAbgleich;
 import org.example.kalkulationsprogramm.service.dokumentanalyse.BelegVerknuepfung;
 import org.example.kalkulationsprogramm.service.dokumentanalyse.ERechnungDatenLeser;
@@ -53,6 +54,7 @@ public class DokumentAnalyseService {
     private final PreisUebernahmeAnmeldung preisAnmeldung;
     private final BelegPartnerAbgleich partnerAbgleich;
     private final BelegVerknuepfung verknuepfung;
+    private final AngabenSperre angabenSperre;
 
     /**
      * Analysiert ein Dokument und erstellt automatisch LieferantGeschaeftsdokument.
@@ -117,7 +119,6 @@ public class DokumentAnalyseService {
                 log.info("Keine ZUGFeRD/XML-Daten gefunden, verwende KI-Analyse für Dokument {}",
                         freshDokument.getId());
                 geschaeftsdaten = kiAnalyse.analysierePerKi(freshDokument, dateiPfad);
-                preisAnmeldung.meldeAusKiErgebnis(freshDokument, geschaeftsdaten);
             }
 
             if (geschaeftsdaten == null) {
@@ -132,9 +133,22 @@ public class DokumentAnalyseService {
             // die eigenen per orphanRemoval löschen.
             LieferantGeschaeftsdokument partner =
                     partnerAbgleich.findePartnerMitGleicherNummer(freshDokument, geschaeftsdaten);
+
+            // Bis hier wurde nur gelesen. Das kann Minuten dauern: Erst mit dem gesperrten, neuesten Stand
+            // entscheiden, ob inzwischen jemand die Angaben von Hand gespeichert hat.
+            angabenSperre.sperreUndLadeNeu(freshDokument, partner);
+            // Hat ein Mensch die Angaben geprüft, bleiben sie stehen; ergänzt werden nur noch Positionen.
+            boolean geprueft = freshDokument.getGeschaeftsdaten() != null
+                    && freshDokument.getGeschaeftsdaten().istVonHandGeprueft();
+            if (geprueft) {
+                partner = null;
+            }
+            preisAnmeldung.meldeAusKiErgebnis(freshDokument, geschaeftsdaten);
             List<AusgelesenePosition> partnerPositionen = null;
-            // Eine freigegebene Rechnung ändert keine andere Datei (auch kein Upload mit gleicher Nummer).
+            // Eine freigegebene oder von Hand geprüfte Rechnung ändert keine andere Datei (auch kein Upload mit
+            // gleicher Nummer).
             boolean verbesserePartner = partner != null && geschaeftsdaten.stammtAusERechnung()
+                    && !partner.istVonHandGeprueft()
                     && !FreigegebeneRechnungSperre.istFreigegeben(partner.getDokument());
             if (partner != null) {
                 log.info("Dokumentnummer {} gibt es schon (ID={}). Gleiche die Daten ab.",
@@ -155,19 +169,21 @@ public class DokumentAnalyseService {
                 }
             }
 
-            // Nur ein KI-Ergebnis kennt sein Dokument noch nicht (der ZUGFeRD/XML-Zweig
-            // setzt es); @MapsId braucht es für die ID.
+            // Das Ergebnis kennt sein Dokument noch nicht; @MapsId braucht es für die ID.
             GelesenesBankkonto gelesenesKonto = geschaeftsdaten.getGelesenesBankkonto();
-            if (geschaeftsdaten.getDokument() == null) {
-                geschaeftsdaten = BelegPartnerAbgleich.bindeAnDokument(freshDokument, geschaeftsdaten);
-                // Wurde das KI-Ergebnis verworfen, bleiben die bestehenden Positionen.
-                ausgelesenePositionen = geschaeftsdaten.getAusgelesenePositionen();
-            }
+            geschaeftsdaten = BelegPartnerAbgleich.bindeAnDokument(freshDokument, geschaeftsdaten);
+            // Wurde das KI-Ergebnis verworfen, bleiben die bestehenden Positionen.
+            ausgelesenePositionen = geschaeftsdaten.getAusgelesenePositionen();
 
-            legeTypFest(freshDokument, geschaeftsdaten);
-            DokumentBetragsvorzeichen.normalisiereGutschrift(geschaeftsdaten, freshDokument.getTyp());
-            // IBAN der Rechnung mit den Bankverbindungen des Lieferanten abgleichen (neu → unbestätigt).
-            bankverbindungAbgleich.gleicheAb(geschaeftsdaten, freshDokument, gelesenesKonto);
+            if (!geprueft) {
+                BelegArt.legeFest(freshDokument, geschaeftsdaten);
+                DokumentBetragsvorzeichen.normalisiereGutschrift(geschaeftsdaten, freshDokument.getTyp());
+            }
+            // IBAN der Rechnung mit den Bankverbindungen des Lieferanten abgleichen (neu → unbestätigt). Ein
+            // geprüfter Beleg behält sein Konto; ohne Konto ist das gelesene besser als keins.
+            if (!geprueft || geschaeftsdaten.getBankverbindung() == null) {
+                bankverbindungAbgleich.gleicheAb(geschaeftsdaten, freshDokument, gelesenesKonto);
+            }
             // PDF+XML-Paar: der KI-Partner zeigt auf das Konto aus der verlässlicheren E-Rechnung.
             if (verbesserePartner && geschaeftsdaten.getBankverbindung() != null) {
                 partner.setBankverbindung(geschaeftsdaten.getBankverbindung());
@@ -178,7 +194,7 @@ public class DokumentAnalyseService {
 
             // WICHTIG: Bei @MapsId funktioniert Cascade NICHT von Parent zu Child!
             // Das Child (geschaeftsdaten) muss ZUERST explizit gespeichert werden.
-            // geschaeftsdaten.dokument ist gesetzt (ZUGFeRD/XML-Zweig oder bindeAnDokument).
+            // geschaeftsdaten.dokument ist gesetzt (bindeAnDokument).
             LieferantGeschaeftsdokument savedGeschaeftsdaten = lieferantGeschaeftsdokumentRepository
                     .saveAndFlush(geschaeftsdaten);
             log.debug("LieferantGeschaeftsdokument gespeichert mit ID: {}", savedGeschaeftsdaten.getId());
@@ -228,37 +244,6 @@ public class DokumentAnalyseService {
             return eRechnungLeser.versucheXmlExtraktion(
                     dateiZugriff.leseXmlDateiSicher(dateiPfad, tempDateienErlaubt), dokument);
         }
-        return null;
-    }
-
-    private static void legeTypFest(LieferantDokument dokument, LieferantGeschaeftsdokument geschaeftsdaten) {
-        // Erkannter Belegtyp hat Vorrang vor der bloßen Nummernheuristik.
-        // Einen bereits festgelegten fachlichen Typ bei Reanalyse beibehalten.
-        if (dokument.getTyp() == null || dokument.getTyp() == LieferantDokumentTyp.SONSTIG) {
-            LieferantDokumentTyp erkannterTyp = geschaeftsdaten.getDetectedTyp();
-            if (erkannterTyp == null) {
-                erkannterTyp = erkenneTypAusNummer(geschaeftsdaten.getDokumentNummer());
-            }
-            if (erkannterTyp != null) {
-                dokument.setTyp(erkannterTyp);
-            }
-        }
-    }
-
-    private static LieferantDokumentTyp erkenneTypAusNummer(String nummer) {
-        if (nummer == null)
-            return null;
-        String upper = nummer.toUpperCase();
-
-        if (upper.startsWith("RE") || upper.contains("RECHNUNG"))
-            return LieferantDokumentTyp.RECHNUNG;
-        if (upper.startsWith("AB") || upper.contains("AUFTRAGS"))
-            return LieferantDokumentTyp.AUFTRAGSBESTAETIGUNG;
-        if (upper.startsWith("LS") || upper.contains("LIEFER"))
-            return LieferantDokumentTyp.LIEFERSCHEIN;
-        if (upper.startsWith("AN") || upper.contains("ANGEBOT"))
-            return LieferantDokumentTyp.ANGEBOT;
-
         return null;
     }
 

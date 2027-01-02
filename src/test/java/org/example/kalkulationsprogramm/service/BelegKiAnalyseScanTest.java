@@ -36,6 +36,8 @@ import org.example.kalkulationsprogramm.service.scan.ScanRechte;
 import org.example.kalkulationsprogramm.service.scan.ScanZugriff;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -45,6 +47,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** Auslesen eines Handy-Scans: Rechte vor Kontierung und Ablage, und was ohne KI passiert (Issue #627). */
 class BelegKiAnalyseScanTest {
+
+    private static final String NICHT_AUSGELESEN =
+            "Der Beleg ließ sich nicht automatisch auslesen. Bitte trage die Angaben von Hand ein.";
 
     private final BelegRepository belege = mock(BelegRepository.class);
     private final LieferantenRepository lieferanten = mock(LieferantenRepository.class);
@@ -129,6 +134,7 @@ class BelegKiAnalyseScanTest {
         service.analysiereBelegAsync(40L);
 
         assertThat(beleg.getKiAnalyseStatus()).isEqualTo(BelegKiAnalyseStatus.FAILED);
+        assertThat(beleg.getKiFehlerText()).isEqualTo(NICHT_AUSGELESEN);
         assertThat(beleg.getDokumentTyp()).isEqualTo(LieferantDokumentTyp.LIEFERSCHEIN);
         assertThat(beleg.getStatus()).isEqualTo(BelegStatus.NEU);
         assertThat(beleg.getLieferant()).isNull();
@@ -142,7 +148,8 @@ class BelegKiAnalyseScanTest {
 
         service.analysiereBelegAsync(40L);
 
-        assertThat(beleg.getKiFehlerText()).isEqualTo("Zeitüberschreitung");
+        // Die technische Meldung ist nichts für die Oberfläche.
+        assertThat(beleg.getKiFehlerText()).isEqualTo(NICHT_AUSGELESEN);
         verify(kette).nachAuslesung(same(beleg), isNull());
     }
 
@@ -157,6 +164,23 @@ class BelegKiAnalyseScanTest {
         assertThat(beleg.getDokumentTyp()).isNull();
         verifyNoInteractions(kette);
         verify(protokoll, never()).protokolliereAenderung(any(), any(), any(), any());
+    }
+
+    /** Schon geprüft, verworfen oder zu Ende gelesen: Ein verspäteter Start überschreibt nichts. */
+    @ParameterizedTest
+    @CsvSource({"VALIDIERT, PENDING, DONE", "VERWORFEN, PENDING, DONE", "NEU, DONE, DONE", "NEU, FAILED, FAILED"})
+    void liestNurOffeneUngepruefteBelege(BelegStatus status, BelegKiAnalyseStatus vorher, BelegKiAnalyseStatus danach) {
+        kiLiest(LieferantDokumentTyp.LIEFERSCHEIN);
+        beleg.setStatus(status);
+        beleg.setKiAnalyseStatus(vorher);
+        beleg.setBetragBrutto(new BigDecimal("191.00"));
+
+        service.analysiereBelegAsync(40L);
+
+        verifyNoInteractions(ki, kette, protokoll);
+        assertThat(beleg.getKiAnalyseStatus()).isEqualTo(danach);
+        assertThat(beleg.getStatus()).isEqualTo(status);
+        assertThat(beleg.getBetragBrutto()).isEqualByComparingTo("191.00");
     }
 
     /** Ein Mensch hat während des Lesens gespeichert: frisch laden, nur das Lesen beenden, die KI nicht noch einmal. */

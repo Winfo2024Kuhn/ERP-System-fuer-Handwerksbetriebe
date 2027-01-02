@@ -30,11 +30,13 @@ import org.example.kalkulationsprogramm.service.LieferantDokumentDateiService;
 import org.example.kalkulationsprogramm.service.LieferantGeschaeftsdatenUebernahme;
 import org.example.kalkulationsprogramm.service.LieferantDokumentService;
 import org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService;
+import org.example.kalkulationsprogramm.service.dokumentanalyse.AngabenSperre;
 import org.example.kalkulationsprogramm.service.dokumentanalyse.BelegVerknuepfung;
 import org.example.kalkulationsprogramm.service.offeneposten.FreigegebeneRechnungSperre;
 import org.example.kalkulationsprogramm.service.wareneingang.WareneingangSchutz;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -50,6 +52,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -72,6 +75,7 @@ public class LieferantDokumentController {
     private final LieferantDokumentDateiService dokumentDateiService;
     private final FreigegebeneRechnungSperre freigabeSperre;
     private final WareneingangSchutz wareneingang;
+    private final AngabenSperre angabenSperre;
 
     private FrontendUserPrincipal principal(Authentication authentication) {
         if (authentication == null || authentication.getPrincipal() == null) {
@@ -87,7 +91,8 @@ public class LieferantDokumentController {
      * Aktualisiert ein Lieferanten-Dokument und dessen Geschäftsdaten.
      * Speichern setzt voraus, dass der Caller das Soft-Lock haelt — sonst
      * 409 Conflict, damit nicht zwei Bueromitarbeiter parallel an derselben
-     * Eingangsrechnung arbeiten. Rechnungsdaten einer freigegebenen Rechnung: siehe
+     * Eingangsrechnung arbeiten. Schreibt gerade das Auslesen am Dokument, wartet
+     * das Speichern kurz darauf; dauert es zu lange, ebenfalls 409. Rechnungsdaten einer freigegebenen Rechnung: siehe
      * {@link FreigegebeneRechnungSperre} (403).
      */
     @PutMapping("/{dokumentId}")
@@ -114,6 +119,17 @@ public class LieferantDokumentController {
             return ResponseEntity.notFound().build();
         }
 
+        // Schreibt gerade das Auslesen an diesem Beleg, erst dessen Ergebnis abwarten: Die Eingabe von Hand gilt.
+        try {
+            angabenSperre.sperreUndLadeNeu(dokument);
+        } catch (PessimisticLockingFailureException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Das Dokument wird gerade ausgelesen. Bitte versuch es gleich noch einmal.", e);
+        }
+        // Das Auslesen kann die Art gerade geändert haben.
+        if (!sichtbar.contains(dokument.getTyp())) {
+            return ResponseEntity.notFound().build();
+        }
         LieferantDokumentTyp typVorher = dokument.getTyp();
         List<Object> kettenMerkmaleVorher = kettenMerkmale(dokument);
         var standVorher = freigabeSperre.merke(dokument);

@@ -45,7 +45,7 @@ class NummernDoppelBereinigungTest extends DoppelteBelegeTestBasis {
 
     /** Was jemand am Beleg von Hand gemacht haben kann. */
     enum Pflege {
-        BEZAHLT, FREIGEGEBEN, LAGERBESTELLUNG, PROJEKT, SCAN, REKLAMATION
+        BEZAHLT, FREIGEGEBEN, LAGERBESTELLUNG, GEPRUEFT, PROJEKT, SCAN, REKLAMATION
     }
 
     @ParameterizedTest
@@ -336,6 +336,7 @@ class NummernDoppelBereinigungTest extends DoppelteBelegeTestBasis {
                 case BEZAHLT -> geladen.getGeschaeftsdaten().setBezahlt(true);
                 case FREIGEGEBEN -> geladen.getGeschaeftsdaten().setGenehmigt(true);
                 case LAGERBESTELLUNG -> geladen.getGeschaeftsdaten().setLagerbestellung(true);
+                case GEPRUEFT -> geladen.getGeschaeftsdaten().alsVonHandGeprueftMarkieren();
                 case SCAN -> {
                     var scan = new Beleg();
                     scan.setUploadDatum(LocalDateTime.of(2026, 12, 1, 8, 0));
@@ -356,6 +357,7 @@ class NummernDoppelBereinigungTest extends DoppelteBelegeTestBasis {
             case BEZAHLT -> beleg.getGeschaeftsdaten().getBezahlt();
             case FREIGEGEBEN -> beleg.getGeschaeftsdaten().getGenehmigt();
             case LAGERBESTELLUNG -> beleg.getGeschaeftsdaten().getLagerbestellung();
+            case GEPRUEFT -> beleg.getGeschaeftsdaten().istVonHandGeprueft();
             case PROJEKT -> beleg.getProjektAnteile().size() == 1;
             case SCAN -> beleg.getBeleg() != null;
             case REKLAMATION -> reklamationRepository.existsByLieferscheinId(beleg.getId());

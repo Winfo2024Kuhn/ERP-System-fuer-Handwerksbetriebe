@@ -4,9 +4,9 @@ import { Button } from '../../../components/ui/button';
 import { Dialog, DialogTitle } from '../../../components/ui/dialog';
 import { formatEur } from '../../../lib/dezimalZahl';
 import { cn } from '../../../lib/utils';
-import { HANDY_VOLLBILD } from './fensterMasse';
+import { HANDY_VOLLBILD } from '../../../components/ui/fensterMasse';
 import { useVerwerfenFrage } from '../../../hooks/useVerwerfenFrage';
-import { WechselSperre } from './WechselSperre';
+import { WechselSperre } from '../../../components/WechselSperre';
 
 interface Props {
     titel: string;

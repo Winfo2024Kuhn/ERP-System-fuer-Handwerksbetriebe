@@ -8,7 +8,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -16,6 +15,7 @@ import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
 import org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument;
 import org.example.kalkulationsprogramm.domain.Lieferanten;
+import org.example.kalkulationsprogramm.domain.Mitarbeiter;
 import org.example.kalkulationsprogramm.dto.BankkontoDto;
 import org.example.kalkulationsprogramm.dto.LieferantDokumentDto;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
@@ -60,35 +60,40 @@ public class LieferantDokumentImportService {
     /**
      * Analysiert die Datei in einer temporären Kopie (wird danach gelöscht). Bei Sammel-PDFs
      * (z. B. Amazon) kommt je erkannter Rechnung ein Eintrag; erkennt die Analyse nichts,
-     * ein Eintrag mit Standardwerten.
+     * ein leerer Eintrag ({@code analyseQuelle = "KEINE"}), den der Benutzer von Hand ausfüllt.
+     * {@code analyzeResponse} ist nie {@code null}, und Nicht-Erkanntes bleibt leer.
+     *
+     * @throws org.example.kalkulationsprogramm.exception.UngueltigeEingabeException bei leerer oder falscher Datei
      */
     public List<LieferantDokumentDto.MultiInvoiceAnalyzeResponse> analysiere(MultipartFile datei)
             throws IOException {
-        String originalFilename = Path.of(Objects.requireNonNull(datei.getOriginalFilename())).getFileName().toString()
-                .replaceAll("[\\\\/:*?\"<>|]", "_");
-        if (originalFilename.contains("..") || originalFilename.contains("/") || originalFilename.contains("\\")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ungültiger Dateiname");
-        }
+        String name = DokumentDateiPruefung.pruefe(datei);
+        // Der Name vom Gerät kommt nie in den Pfad, nur die geprüfte Endung.
         Path tempPath = Path.of(System.getProperty("java.io.tmpdir"))
-                .resolve(UUID.randomUUID() + "_" + originalFilename);
+                .resolve(UUID.randomUUID() + DokumentDateiPruefung.endung(name));
         datei.transferTo(tempPath);
         try {
-            var ergebnisse = dokumentVorschau.analyzeFileForMultipleInvoices(tempPath, originalFilename);
+            var ergebnisse = dokumentVorschau.analyzeFileForMultipleInvoices(tempPath, name);
             if (ergebnisse.isEmpty()) {
                 ergebnisse.add(LieferantDokumentDto.MultiInvoiceAnalyzeResponse.builder()
                         .pageRange("alle")
-                        .analyzeResponse(LieferantDokumentDto.AnalyzeResponse.builder()
-                                .dokumentTyp(LieferantDokumentTyp.RECHNUNG)
-                                .dokumentDatum(LocalDate.now())
-                                .aiConfidence(0.0)
-                                .analyseQuelle("KEINE")
-                                .build())
+                        .analyzeResponse(nichtsErkannt())
                         .build());
             }
+            ergebnisse.stream().filter(e -> e.getAnalyzeResponse() == null)
+                    .forEach(e -> e.setAnalyzeResponse(nichtsErkannt()));
             return ergebnisse;
         } finally {
             Files.deleteIfExists(tempPath);
         }
+    }
+
+    private static LieferantDokumentDto.AnalyzeResponse nichtsErkannt() {
+        return LieferantDokumentDto.AnalyzeResponse.builder()
+                .dokumentTyp(LieferantDokumentTyp.RECHNUNG)
+                .aiConfidence(0.0)
+                .analyseQuelle("KEINE")
+                .build();
     }
 
     /**
@@ -126,14 +131,17 @@ public class LieferantDokumentImportService {
     /**
      * Speichert Datei, Dokument und die vom Benutzer geprüften Geschäftsdaten, sucht die passende
      * Bestellung und setzt die Standard-Kostenstelle des Lieferanten. Das gelesene Bankkonto wird nach dem
-     * Speichern abgeglichen ({@link BankverbindungNachBelegSpeichern}).
+     * Speichern abgeglichen ({@link BankverbindungNachBelegSpeichern}). Die Angaben gelten danach als von Hand
+     * geprüft, kein späteres Auslesen überschreibt sie. Bezahlt ist das Dokument nur mit {@code bereitsGezahlt = true}.
      *
+     * @param request        schon geprüft ({@link ImportAngabenPruefung})
+     * @param hochgeladenVon wer hochlädt, darf fehlen
      * @throws ResponseStatusException 500, wenn etwas scheitert – die Transaktion rollt zurück,
      *                                 die abgelegten Dateien räumt {@link ERechnungBelegDateien} weg
      */
     @Transactional
     public LieferantDokument importiere(Lieferanten lieferant, LieferantDokumentTyp typ, MultipartFile datei,
-            LieferantDokumentDto.ImportRequest request) {
+            LieferantDokumentDto.ImportRequest request, Mitarbeiter hochgeladenVon) {
         try {
             // Bei einer XML-E-Rechnung zusätzlich die Lesefassung als Anzeige
             var gespeichert = belegDateien.speichereUpload(lieferant.getId(), datei);
@@ -143,6 +151,7 @@ public class LieferantDokumentImportService {
             dokument.setTyp(typ);
             gespeichert.uebertrageAuf(dokument);
             dokument.setUploadDatum(LocalDateTime.now());
+            dokument.setUploadedBy(hochgeladenVon);
             dokument = lieferantDokumentRepository.save(dokument);
 
             // Mit @MapsId muss zuerst das Child gespeichert werden
@@ -208,6 +217,9 @@ public class LieferantDokumentImportService {
             daten.setDatenquelle(eRechnungsQuelle);
             daten.setVerifiziert(true);
         }
+        // Auf dem Papier steht eine Gutschrift meist mit Plus; hier zählt sie immer als Minderung.
+        DokumentBetragsvorzeichen.normalisiereGutschrift(daten, dokument.getTyp());
+        daten.alsVonHandGeprueftMarkieren();
         return daten;
     }
 }

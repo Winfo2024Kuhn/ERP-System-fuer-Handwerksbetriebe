@@ -69,6 +69,9 @@ public class ScanDokumentAnlage {
             daten.markiereAutomatischBezahltWenn(zahlstand.istSchonBezahlt(beleg, ki), LocalDate.now());
         }
         daten.setAnalysiertAm(LocalDateTime.now());
+        if (stand.geprueft()) {
+            daten.alsVonHandGeprueftMarkieren();
+        }
         geschaeftsdaten.save(daten);
         lieferscheinPositionen.nachAnlage(beleg, dokument);
         vorauskasse.applyIfApplicable(dokument);

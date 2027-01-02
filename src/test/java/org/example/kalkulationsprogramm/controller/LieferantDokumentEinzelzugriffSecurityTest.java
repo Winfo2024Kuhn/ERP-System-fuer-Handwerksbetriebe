@@ -115,6 +115,8 @@ class LieferantDokumentEinzelzugriffSecurityTest {
     @MockitoBean
     private org.example.kalkulationsprogramm.service.wareneingang.WareneingangSchutz wareneingang;
     @MockitoBean
+    private org.example.kalkulationsprogramm.service.dokumentanalyse.AngabenSperre angabenSperre;
+    @MockitoBean
     private FrontendUserDetailsService frontendUserDetailsService;
 
     // ---------------------------------------------------------------- Helfer

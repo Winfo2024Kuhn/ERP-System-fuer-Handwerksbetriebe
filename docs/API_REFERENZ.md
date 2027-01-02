@@ -715,8 +715,8 @@ Manueller Dokument-Importer, nur am PC (die Handy-App scannt über `/api/scans`)
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
-| `POST` | `/{id}/dokumente/analyze` | Dokument auslesen, ohne zu speichern (Import Schritt 1). `bankkonto` (`iban`, `bic`, `kontoinhaber`, `quelle`) ist das Konto auf der Rechnung oder `null` |
-| `POST` | `/{id}/dokumente/import` | Dokument mit geprüften Daten speichern (Import Schritt 2). `bankkonto` aus Schritt 1 mitschicken: neue IBANs kommen direkt nach dem Speichern unbestätigt zum Lieferanten, ungültige oder fehlende werden übergangen; ein Fehler dabei verhindert den Import nicht. `.xml`: XML bleibt Original, Anzeige ist die Lesefassung; `datenquelle = "XML"` und `verifiziert = true` nur, wenn die Datei als E-Rechnung lesbar war. PDF zu einer Nummer, deren Beleg nur eine Lesefassung zeigt: das PDF ersetzt die Lesefassung (200 mit dem vorhandenen Beleg statt 409). XML zu einer Nummer, deren Beleg noch keine Original-XML hat: die XML wird dort vermerkt, PDF und Geschäftsdaten bleiben (200 mit dem vorhandenen Beleg). Alle anderen Fälle bei vorhandener Nummer: 409. Dieselbe Nummer auf einem Dokument anderer Art stört nicht, ebenso ein Scan über einen anderen Betrag. Scheitert das Speichern, antwortet der Weg mit 500 und rollt vollständig zurück (kein Beleg, keine Datei) |
+| `POST` | `/{id}/dokumente/analyze` | Dokument auslesen, ohne zu speichern (Import Schritt 1). Erlaubt sind PDF, XML, JPG und PNG (Endung und Inhalt), sonst 400 `{message}`. `analyzeResponse` ist nie `null`; ließ sich nichts lesen (auch ohne KI), steht dort `analyseQuelle: "KEINE"`, `dokumentTyp: "RECHNUNG"`, `aiConfidence: 0`. Nicht Erkanntes ist `null`, auch `dokumentDatum` und `bereitsGezahlt`. `bankkonto` (`iban`, `bic`, `kontoinhaber`, `quelle`) ist das Konto auf der Rechnung oder `null` |
+| `POST` | `/{id}/dokumente/import` | Dokument mit geprüften Daten speichern (Import Schritt 2). Dieselben Dateiarten wie beim Auslesen. Danach gilt es als von Hand geprüft: Kein späteres Auslesen ändert die Angaben. Bezahlt ist es nur mit `bereitsGezahlt: true`. Gutschriften werden mit Minus gespeichert. 400 `{message}` bei Nummern oder Zahlungsart über 50 Zeichen und bei Beträgen, Prozenten oder Tagen außerhalb des Erlaubten. `bankkonto` aus Schritt 1 mitschicken: neue IBANs kommen direkt nach dem Speichern unbestätigt zum Lieferanten, ungültige oder fehlende werden übergangen; ein Fehler dabei verhindert den Import nicht. `.xml`: XML bleibt Original, Anzeige ist die Lesefassung; `datenquelle = "XML"` und `verifiziert = true` nur, wenn die Datei als E-Rechnung lesbar war. PDF zu einer Nummer, deren Beleg nur eine Lesefassung zeigt: das PDF ersetzt die Lesefassung (200 mit dem vorhandenen Beleg statt 409). XML zu einer Nummer, deren Beleg noch keine Original-XML hat: die XML wird dort vermerkt, PDF und Geschäftsdaten bleiben (200 mit dem vorhandenen Beleg). Alle anderen Fälle bei vorhandener Nummer: 409. Dieselbe Nummer auf einem Dokument anderer Art stört nicht, ebenso ein Scan über einen anderen Betrag. Scheitert das Speichern, antwortet der Weg mit 500 und rollt vollständig zurück (kein Beleg, keine Datei) |
 
 Die E-Rechnungs-Endpunkte `POST /{id}/dokumente/lesefassung` und `GET /{lieferantId}/dokumente/{dokumentId}/original-xml` liegen im `LieferantERechnungController`:
 
@@ -826,9 +826,9 @@ Löschen (jedes DELETE) nur für Admins.
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `PUT` | `/{dokumentId}` | Dokument und Geschäftsdaten ändern (nur mit Bearbeitungssperre, sonst `409`; Rechnungsdaten einer freigegebenen Rechnung nur mit `darfRechnungenGenehmigen`, sonst `403`, siehe `docs/LIEFERANTEN_DOKUMENTEN.md` 6.3). Felder mit `null` bleiben unverändert. Mit `geschaeftsdaten.zahlungsangabenVollstaendig: true` werden `zahlungsziel`, `nettoTage`, `skontoTage`, `skontoProzent`, `zahlungsart`, `bezahltAm`, `tatsaechlichGezahlt`, `mitSkonto` und `mwstSatz` 1:1 übernommen – `null` bzw. leerer Text löscht sie (z. B. kein einheitlicher MwSt-Satz). `bezahlt: false` setzt auch `bereitsGezahlt` zurück; `bezahlt: true` ohne Datum → Bezahlt am = heute. |
-| `POST` | `/lieferant/{lieferantId}/reanalyze` | Alle Dokumente eines Lieferanten neu per KI lesen; `uebersprungen` zählt freigegebene Rechnungen, wenn das Recht „genehmigen“ fehlt *(nur Admin)* |
+| `POST` | `/lieferant/{lieferantId}/reanalyze` | Alle Dokumente eines Lieferanten neu per KI lesen. **Von Hand geprüfte Dokumente** (`von_hand_geprueft_am`) behalten alle Angaben, auch absichtlich leere; neu gelesen werden nur ihre Positionen; `uebersprungen` zählt freigegebene Rechnungen, wenn das Recht „genehmigen“ fehlt *(nur Admin)* |
 | `GET` | `/{dokumentId}` | Einzelnes Dokument mit Geschäftsdaten und Verknüpfungen |
-| `POST` | `/{dokumentId}/reanalyze` | Ein Dokument neu per KI lesen (freigegebene Rechnung ohne `darfRechnungenGenehmigen` → 403) |
+| `POST` | `/{dokumentId}/reanalyze` | Ein Dokument neu per KI lesen (freigegebene Rechnung ohne `darfRechnungenGenehmigen` → 403). Ein von Hand geprüftes Dokument behält alle Angaben, neu gelesen werden nur die Positionen |
 | `POST` | `/relink-all` | Fehlende Belegketten-Verknüpfungen aller Lieferanten ergänzen *(nur Admin)* |
 | `POST` | `/lieferant/{lieferantId}/relink` | Dasselbe für einen Lieferanten *(nur Admin)* |
 | `POST` | `/process-assigned-emails` | Anhänge aller Lieferanten-Mails zu Dokumenten machen (KI) *(nur Admin)* |
@@ -859,7 +859,7 @@ Lieferanten-Rechnungen nach Positionen auf Projekte/Kostenstellen aufteilen.
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | `GET` | `/{geschaeftsdokumentId}` | Positionen mit ihrem aktuellen Ziel; bei einem Projekt-Ziel neben `projektId`/`projektName` (Bauvorhaben) auch `projektAuftragsnummer` und `projektKunde`, sonst `null`. Dazu `neuAufteilenHinweis` (siehe unten) |
-| `POST` | `/{geschaeftsdokumentId}/auslesen` | Positionen per KI (nach)lesen; Antwort wie `GET` |
+| `POST` | `/{geschaeftsdokumentId}/auslesen` | Positionen per KI (nach)lesen; Antwort wie `GET`. 422 `{error}`, wenn Datei oder KI nicht lesbar sind, schon ein Lauf läuft oder jemand das Dokument gerade speichert |
 | `POST` | `/{geschaeftsdokumentId}/vorschau` | Aufteilung durchrechnen, ohne zu speichern |
 | `POST` | `/{geschaeftsdokumentId}/zuordnen` | Aufteilung speichern |
 
@@ -950,7 +950,8 @@ Belegketten (Bestellung, AB, Lieferschein, Rechnung), Kostenstellen und Projektz
 | `GET` | `/ketten-vorschlaege` | Passende Dokumente für eine Kette vorschlagen, beste zuerst |
 | `POST` | `/ketten-verknuepfen` | Beliebiges Dokument an die Kette hängen |
 | `POST` | `/abhaengen` | „Gehört nicht dazu“: alle Verknüpfungen eines Dokuments lösen |
-| `POST` | `/rechnung-hochladen` | Papierrechnung zu einer Bestellung hochladen (wird im Hintergrund gelesen) |
+| `GET` | `/rechnung-vorgabe?bestellDokumentId=` | Vorgaben fürs Fenster „Rechnung hochladen“ (`BestellRechnungController`): `lieferantId`, `lieferantName`, `bestellDokumentNummer`, `bestellDokumentTyp` (`AUFTRAGSBESTAETIGUNG`/`LIEFERSCHEIN`), `bestellnummer` (unsere). 401, 404 bei nicht sichtbarer Bestellung, 403 ohne Recht auf Rechnungen, 400 `{message}` bei anderer Dokumentart oder ohne Lieferant |
+| `POST` | `/rechnung-hochladen` | Rechnung mit geprüften Angaben zu einer Bestellung speichern (multipart `datei`, `bestellDokumentId`, `metadata` wie beim Import am Lieferanten; `BestellRechnungController`). Immer Art `RECHNUNG`, `dokumentNummer` ist Pflicht, PDF/JPG/PNG/XML bis 25 MB. Gilt danach als von Hand geprüft. Nach dem Speichern liest der Hintergrund die neue Rechnung aus (ZUGFeRD, XML oder KI) und ergänzt nur: Positionen, Artikelpreise (bei KI mit Datum und Nummer aus den geprüften Angaben, bei ZUGFeRD/XML aus der Datei) und weitere passende Lieferscheine. Angaben und Art bleiben, auch ohne KI oder bei einem Fehler. Antwort: das Dokument, ohne auf das Auslesen zu warten. 409 `{message}`, wenn es die Nummer beim Lieferanten schon gibt; gehört die Datei zu diesem Beleg (PDF und XML derselben Rechnung), wird er ergänzt und angehängt (200), aber nicht neu ausgelesen. Sonst Fehler wie bei `/rechnung-vorgabe` |
 | `POST` | `/ausblenden` | Kette ablegen: alle genannten sichtbaren Dokumente bekommen `ausgeblendet = true` (höchstens 500 IDs) |
 | `POST` | `/einblenden` | Abgelegte Kette zurückholen (`ausgeblendet = false`); sie wird danach neu eingeordnet |
 | `GET` | `/geschaeftsdaten/{dokId}` | Geschäftsdaten eines Dokuments für das Zuordnungs-Fenster, mit `dokumentTyp`, bei einem Scan mit `vorschlagKostenstelle`, sonst `null`; Beträge wie gespeichert, bei Gutschriften negativ (ändern: `PUT /api/lieferant-dokumente/{dokumentId}`) |
@@ -2984,11 +2985,12 @@ Alphabetisch, noch nicht alle Controller sind eingetragen. „Endpunkte“ zähl
 | 16b | `BelegBuchhaltungController` | `/api/buchhaltung` | 5 | 14 |
 | 16a | `BelegListeController` | `/api/buchhaltung` | 2 | 14 |
 | 17 | `BestellungController` | `/api/bestellungen` | 4 | 7 |
-| 18 | `BestellungsUebersichtController` | `/api/bestellungen-uebersicht` | 16 | 7 |
+| 18 | `BestellungsUebersichtController` | `/api/bestellungen-uebersicht` | 15 | 7 |
 | 18a | `BelegkostenController` | `/api/bestellungen-uebersicht` | 4 | 7 |
 | 18b | `VergangeneBestellungenController` | `/api/bestellungen-uebersicht` | 1 | 7 |
 | 18c | `FassungController` | `/api/bestellungen-uebersicht` | 3 | 7 |
 | 18d | `GutschriftController` | `/api/bestellungen-uebersicht` | 2 | 7 |
+| 18e | `BestellRechnungController` | `/api/bestellungen-uebersicht` | 2 | 7 |
 | 19 | `BwaController` | `/api/bwa` | 12 | 13 |
 | 20 | `DateiController` | `/api/dokumente`, `/api/images` (ohne Klassen-Mapping) | 4 | 19 |
 | 21 | `DatensatzLockController` | `/api/datensatz-locks` | 3 | 1 |

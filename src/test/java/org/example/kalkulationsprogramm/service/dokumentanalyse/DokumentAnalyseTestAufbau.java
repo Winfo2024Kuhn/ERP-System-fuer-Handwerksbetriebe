@@ -1,6 +1,7 @@
 package org.example.kalkulationsprogramm.service.dokumentanalyse;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 
@@ -43,6 +44,7 @@ import org.example.kalkulationsprogramm.service.ki.KiFunktion;
 import org.example.kalkulationsprogramm.service.ki.KiModellStufe;
 import org.example.kalkulationsprogramm.service.lieferantbankverbindung.BankverbindungAbgleich;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -182,6 +184,11 @@ final class DokumentAnalyseTestAufbau {
 
     String rufKiMitPromptGruendlich(byte[] datei, String mimeType, String prompt) {
         return kette.kiAufruf().rufKiMitPrompt(datei, mimeType, prompt, true);
+    }
+
+    /** Wie nach fünf Sekunden Warten, weil gerade jemand anders den Beleg speichert. */
+    void belegBleibtGesperrt() {
+        doThrow(new CannotAcquireLockException("belegt")).when(kette.sperre()).sperreUndLadeNeu(any());
     }
 
     int liesPositionenNach(Long dokumentId) {

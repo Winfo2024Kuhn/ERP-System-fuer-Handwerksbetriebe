@@ -19,6 +19,7 @@ import org.example.kalkulationsprogramm.service.LieferantDokumentPositionService
 import org.example.kalkulationsprogramm.service.PositionenNichtLesbarException;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
@@ -37,6 +38,7 @@ public class PositionenNachlese {
     private final AnalyseDateiZugriff dateiZugriff;
     private final DokumentKiAufruf kiAufruf;
     private final ObjectMapper objectMapper;
+    private final AngabenSperre angabenSperre;
 
     /** Dokumente, deren Positionen gerade nachgelesen werden – je Dokument nur ein Lauf. */
     private final Set<Long> positionenInArbeit = ConcurrentHashMap.newKeySet();
@@ -55,7 +57,8 @@ public class PositionenNachlese {
      * @throws NoSuchElementException wenn das Dokument fehlt
      * @throws IllegalArgumentException wenn das Dokument keine Positionen haben kann
      * @throws PositionenNichtLesbarException wenn Datei oder KI-Antwort nicht verfügbar
-     *                                  sind oder schon ein Lauf für das Dokument läuft
+     *                                  sind, schon ein Lauf für das Dokument läuft oder
+     *                                  jemand es zu lange gerade speichert
      */
     public int positionenNachlesen(Long dokumentId) {
         if (!positionenInArbeit.add(dokumentId)) {
@@ -98,6 +101,12 @@ public class PositionenNachlese {
     private int speichereNachgelesenePositionen(Long dokumentId, List<AusgelesenePosition> positionen) {
         LieferantDokument dokument = dokumentRepository.findById(dokumentId)
                 .orElseThrow(() -> new NoSuchElementException("Dokument nicht gefunden"));
+        try {
+            angabenSperre.sperreUndLadeNeu(dokument); // sonst überschriebe der Lauf, was gerade jemand von Hand speichert
+        } catch (PessimisticLockingFailureException e) {
+            throw new PositionenNichtLesbarException(
+                    "Das Dokument wird gerade gespeichert. Bitte versuch es gleich noch einmal.");
+        }
         pruefeNachlesbar(dokument); // könnte sich während des KI-Laufs geändert haben
         LieferantGeschaeftsdokument gd = dokument.getGeschaeftsdaten();
         String mitPositionen = LieferantDokumentPositionService.mitPositionen(gd.getAiRawJson(), positionen,

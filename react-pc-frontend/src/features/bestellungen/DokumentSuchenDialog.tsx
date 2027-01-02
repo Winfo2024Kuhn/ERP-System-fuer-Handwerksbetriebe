@@ -10,7 +10,7 @@ import { BelegPdf, BelegSpalte } from './vergleich/BelegSpalte';
 import { VergleichsFenster } from './vergleich/VergleichsFenster';
 import { TYP_LABELS } from './bestellungenListe';
 import { juengstesBestellDokument } from './kettenLinieLogik';
-import { RechnungHochladenKnopf } from './RechnungHochladenKnopf';
+import { RechnungHochladenKnopf } from './rechnungHochladen/RechnungHochladenKnopf';
 import { MIN_QUOTE_VORAUSWAHL, TREFFER_KLASSEN, formatiereQuote, trefferStufe } from './rechnungsVorschlag';
 import {
     VORSCHLAGS_TYPEN,
@@ -86,7 +86,7 @@ function leerText(typ: VorschlagsTyp | null, lieferant: string | null, alleLiefe
     return {
         titel,
         hilfe: alleLieferanten
-            ? 'Vielleicht ist es noch nicht im System. Importiere es beim Lieferanten unter „Dokumente“.'
+            ? 'Vielleicht ist es noch nicht im System. Lade es beim Lieferanten unter „Dokumente“ hoch.'
             : 'Vielleicht kam es unter einem anderen Lieferantennamen. Such bei den anderen Lieferanten.',
     };
 }
@@ -314,7 +314,7 @@ export function DokumentSuchenDialog({ kette, startTyp = null, einzeldokument = 
                                     {nurRechnungen && zielDokument && (
                                         <RechnungHochladenKnopf
                                             bestellDokumentId={zielDokument.id}
-                                            onHochgeladen={() => onVerknuepft()}
+                                            onHochgeladen={onVerknuepft}
                                         />
                                     )}
                                     {!alleLieferanten && (

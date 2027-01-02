@@ -182,7 +182,7 @@ oder einer Auftragsbestätigung (gleiche Nummer, anderer Inhalt) sind keine Dopp
 
 **Welches Dokument bleibt?** Es gelten dieselben Regeln wie beim automatischen Aufräumen (unten):
 - Genau eins ist von Hand gepflegt: Dieses bleibt, auch wenn es das jüngere ist. Von Hand gepflegt
-  heißt: bezahlt, freigegeben, Lagerbestellung, einem Projekt oder einer Kostenstelle zugeordnet,
+  heißt: Angaben von Hand gespeichert, bezahlt, freigegeben, Lagerbestellung, einem Projekt oder einer Kostenstelle zugeordnet,
   aus einem gescannten Beleg oder mit Reklamation. Das zählt auch, wenn das Programm es selbst
   gesetzt hat (z. B. Standard-Kostenstelle des Lieferanten, Zahlung im Voraus).
 - Keins ist gepflegt: Ein sichtbares bleibt vor einem ausgeblendeten, eine bestimmte Dokumentart vor
@@ -218,8 +218,8 @@ Im Log steht je bereinigter Gruppe, welche ID blieb und welche gelöscht wurden
 an jedem Beleg vermerkt ist und alte `urn:`-Nummern berichtigt sind.
 
 **Nicht übernommen werden** und mit dem Doppel weg sind:
-- von Hand korrigierte Rechnungsdaten eines Doppels, das sonst nicht gepflegt ist (z. B. Betrag,
-  Zahlungsziel, Bestellnummer)
+- von Hand korrigierte Rechnungsdaten eines Doppels aus der Zeit vor Migration V496, das sonst nicht
+  gepflegt ist (z. B. Betrag, Zahlungsziel, Bestellnummer)
 - seine ausgelesenen Artikelpositionen samt Werkstoff und Charge. Fehlen sie dem bleibenden Dokument,
   dort neu auslesen.
 
@@ -246,7 +246,9 @@ await fetch('/api/lieferant-dokumente/lieferant/{lieferantId}/relink',{method:'P
 
 ### Dokumente neu von der KI lesen lassen
 Alle Dokumente eines Lieferanten (nur Admin, überschreibt die gelesenen
-Daten, kostet KI-Aufrufe):
+Daten, kostet KI-Aufrufe). Dokumente, deren Angaben jemand von Hand gespeichert hat,
+behalten alle Angaben; gelesen werden dort nur die Positionen. Das gilt auch beim
+einzelnen Dokument:
 ```js
 await fetch('/api/lieferant-dokumente/lieferant/{lieferantId}/reanalyze',{method:'POST',headers:{'X-XSRF-TOKEN':document.cookie.match(/XSRF-TOKEN=([^;]+)/)[1]}}).then(r=>r.json())
 ```

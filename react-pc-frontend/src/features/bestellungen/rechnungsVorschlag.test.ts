@@ -1,10 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-    RECHNUNGS_DATEI_ACCEPT,
     brauchtRueckfrage,
     dokumentAbhaengen,
-    istErlaubteRechnungsDatei,
-    rechnungHochladen,
     rueckfrage,
     antwortFehlerText,
     formatiereQuote,
@@ -58,17 +55,6 @@ describe('rueckfrage', () => {
     });
 });
 
-describe('istErlaubteRechnungsDatei', () => {
-    it('lässt nur PDF, JPG und PNG zu', () => {
-        expect(istErlaubteRechnungsDatei({ name: 'Rechnung.PDF', type: 'application/pdf' })).toBe(true);
-        expect(istErlaubteRechnungsDatei({ name: 'foto.jpeg', type: 'image/jpeg' })).toBe(true);
-        expect(istErlaubteRechnungsDatei({ name: 'scan.png', type: '' })).toBe(true);
-        expect(istErlaubteRechnungsDatei({ name: 'virus.exe', type: 'application/octet-stream' })).toBe(false);
-        expect(istErlaubteRechnungsDatei({ name: 'falsch.pdf', type: 'text/html' })).toBe(false);
-        expect(RECHNUNGS_DATEI_ACCEPT).toContain('.pdf');
-    });
-});
-
 describe('trefferStufe / formatiereQuote', () => {
     it('stuft nach Schwellen ein', () => {
         expect(trefferStufe(100)).toBe('hoch');
@@ -112,22 +98,6 @@ describe('API', () => {
         expect(await dokumentAbhaengen(5)).toBe(0);
         vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, json: async () => ({}) }));
         await expect(dokumentAbhaengen(5)).rejects.toThrow('Der Beleg konnte nicht abgehängt werden.');
-    });
-    it('lädt eine Rechnung als FormData hoch', async () => {
-        const antwort = { ...vorschlag.rechnung, id: 99 };
-        const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => antwort });
-        vi.stubGlobal('fetch', fetchMock);
-        const datei = new File(['%PDF'], 'rechnung.pdf', { type: 'application/pdf' });
-        expect(await rechnungHochladen(12, datei)).toEqual(antwort);
-        const [url, init] = fetchMock.mock.calls[0];
-        expect(url).toBe('/api/bestellungen-uebersicht/rechnung-hochladen');
-        expect(init.method).toBe('POST');
-        const body = init.body as FormData;
-        expect(body.get('bestellDokumentId')).toBe('12');
-        expect((body.get('datei') as File).name).toBe('rechnung.pdf');
-
-        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, json: async () => ({ message: 'Nur PDF' }) }));
-        await expect(rechnungHochladen(12, datei)).rejects.toThrow('Nur PDF');
     });
     it('wirft beim Verknüpfen mit Standardtext, wenn der Server nichts sagt', async () => {
         vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, json: async () => ({ message: '  ' }) }));

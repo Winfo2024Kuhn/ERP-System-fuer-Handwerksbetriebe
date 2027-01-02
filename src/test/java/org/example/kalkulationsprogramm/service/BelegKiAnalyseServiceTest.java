@@ -120,7 +120,7 @@ class BelegKiAnalyseServiceTest {
     @DisplayName("RECHNUNG + Lieferant gesetzt -> LD + LGD werden angelegt")
     void rechnungMitLieferant_erzeugtEingangsrechnung() {
         Lieferanten lief = lieferant(42L, "Aral Tankstelle");
-        Beleg beleg = geprueft(beleg(7L, lief));
+        Beleg beleg = beleg(7L, lief);
 
         given(belegRepository.findById(7L)).willReturn(Optional.of(beleg));
         given(dokumentVorschau.analyzeFile(any(), anyString()))
@@ -143,6 +143,8 @@ class BelegKiAnalyseServiceTest {
         reihenfolge.verify(dokumentVorschau).analyzeFile(any(), anyString());
         reihenfolge.verify(belegRepository).findByIdZumAendern(7L);
         reihenfolge.verify(lieferantDokumentRepository).findByBelegId(7L);
+
+        nachDemPruefen(beleg, analyzeResponseRechnung("RE-2026-001"));
 
         // Beleg-Update: dokumentTyp gesetzt, Status DONE
         verify(belegRepository, org.mockito.Mockito.atLeastOnce()).save(any(Beleg.class));
@@ -171,7 +173,7 @@ class BelegKiAnalyseServiceTest {
     @DisplayName("KASSENBON (SONSTIG) mit Lieferant -> steht als Rechnung in der Kette")
     void sonstig_wirdRechnung() {
         Lieferanten lief = lieferant(42L, "Aral Tankstelle");
-        Beleg beleg = geprueft(beleg(7L, lief));
+        Beleg beleg = beleg(7L, lief);
 
         given(belegRepository.findById(7L)).willReturn(Optional.of(beleg));
         given(dokumentVorschau.analyzeFile(any(), anyString()))
@@ -179,6 +181,7 @@ class BelegKiAnalyseServiceTest {
         given(lieferantDokumentRepository.save(any(LieferantDokument.class))).willAnswer(inv -> inv.getArgument(0));
 
         service.analysiereBelegAsync(7L);
+        nachDemPruefen(beleg, analyzeResponseTyp(LieferantDokumentTyp.SONSTIG, null));
 
         ArgumentCaptor<LieferantDokument> neu = ArgumentCaptor.forClass(LieferantDokument.class);
         verify(lieferantDokumentRepository).save(neu.capture());
@@ -466,15 +469,17 @@ class BelegKiAnalyseServiceTest {
     })
     @DisplayName("Eingangsrechnung nutzt KI-Zahlungsart oder expliziten Bezahlt-Hinweis fuer den Zahlungsstatus")
     void eingangsrechnung_leitetBereitsGezahltAb(String kiCode, Boolean bezahltHinweis, boolean erwartet) {
-        Beleg beleg = geprueft(beleg(7L, lieferant(42L, "Musterbetrieb GmbH")));
+        Beleg beleg = beleg(7L, lieferant(42L, "Musterbetrieb GmbH"));
         given(lieferantDokumentRepository.save(any(LieferantDokument.class)))
                 .willAnswer(inv -> inv.getArgument(0));
-        analysiere(beleg, LieferantDokumentDto.AnalyzeResponse.builder()
+        var gelesen = LieferantDokumentDto.AnalyzeResponse.builder()
                 .dokumentTyp(LieferantDokumentTyp.RECHNUNG)
                 .dokumentNummer("RE-MUSTER-001")
                 .zahlungsart(kiCode)
                 .bereitsGezahlt(bezahltHinweis)
-                .build());
+                .build();
+        analysiere(beleg, gelesen);
+        nachDemPruefen(beleg, gelesen);
 
         ArgumentCaptor<LieferantGeschaeftsdokument> gespeichert =
                 ArgumentCaptor.forClass(LieferantGeschaeftsdokument.class);
@@ -489,14 +494,16 @@ class BelegKiAnalyseServiceTest {
     @CsvSource({"0.19, 19", "0.07, 7", "0.107, 10.7", "19, 19", "0, 0"})
     @DisplayName("MwSt-Satz der KI (Anteil) steht am Beleg in Prozent, an der Eingangsrechnung als Anteil")
     void mwstSatz_amBelegInProzent(String kiSatz, String prozent) {
-        Beleg beleg = geprueft(beleg(7L, lieferant(42L, "Musterbetrieb GmbH")));
+        Beleg beleg = beleg(7L, lieferant(42L, "Musterbetrieb GmbH"));
         given(lieferantDokumentRepository.save(any(LieferantDokument.class)))
                 .willAnswer(inv -> inv.getArgument(0));
 
-        analysiere(beleg, LieferantDokumentDto.AnalyzeResponse.builder()
+        var gelesen = LieferantDokumentDto.AnalyzeResponse.builder()
                 .dokumentTyp(LieferantDokumentTyp.RECHNUNG)
                 .mwstSatz(new BigDecimal(kiSatz))
-                .build());
+                .build();
+        analysiere(beleg, gelesen);
+        nachDemPruefen(beleg, gelesen);
 
         assertThat(beleg.getMwstSatz()).isEqualByComparingTo(prozent);
         ArgumentCaptor<LieferantGeschaeftsdokument> rechnung =
@@ -570,8 +577,9 @@ class BelegKiAnalyseServiceTest {
     }
 
     /** Eine Rechnung kommt erst nach dem Prüfen in die Kette. */
-    private static Beleg geprueft(Beleg beleg) {
-        beleg.setStatus(org.example.kalkulationsprogramm.domain.BelegStatus.VALIDIERT);
-        return beleg;
+    private void nachDemPruefen(Beleg beleg, LieferantDokumentDto.AnalyzeResponse gelesen) {
+        beleg.setStatus(BelegStatus.VALIDIERT);
+        ((BelegKette) org.springframework.test.util.ReflectionTestUtils.getField(service, "belegKette"))
+                .nachAuslesung(beleg, gelesen);
     }
 }

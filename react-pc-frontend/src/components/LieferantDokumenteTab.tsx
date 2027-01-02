@@ -5,7 +5,6 @@ import { Button } from "./ui/button";
 import { cn } from "../lib/utils";
 import type { LieferantDokument } from "../types";
 import LieferantDokumentModal from "./LieferantDokumentModal";
-import { LieferantDokumentImportModal } from "./LieferantDokumentImportModal";
 import { ZuordnungModal } from "./ZuordnungModal";
 import { prependUniqueById } from "../lib/optimisticUploads";
 import { useAuth } from "../auth/AuthContext";
@@ -18,6 +17,7 @@ import { DokumentKarte } from "../features/lieferanten/dokumente/DokumentKarte";
 import { DokumenteSuchleiste } from "../features/lieferanten/dokumente/DokumenteSuchleiste";
 import { usePositionssuche } from "../features/lieferanten/dokumente/usePositionssuche";
 import { useVerlinktesDokument } from "../features/lieferanten/dokumente/useVerlinktesDokument";
+import { LieferantHochladenFenster } from "../features/lieferanten/dokumente/hochladen/LieferantHochladenFenster";
 import { DokumentenKette } from "../features/lieferanten/dokumente/DokumentenKette";
 import { gruppiereDokumente, passtZurSuche, type SortFeld, type SortRichtung } from "../features/lieferanten/dokumente/dokumentGruppen";
 
@@ -53,7 +53,7 @@ export default function LieferantDokumenteTab({ lieferantId, lieferantName, doku
     // UI State für Modals
     const [selectedDokument, setSelectedDokument] = useState<LieferantDokument | null>(null);
     const [showDokumentModal, setShowDokumentModal] = useState(false);
-    const [showImportModal, setShowImportModal] = useState(false);
+    const [zeigtHochladen, setZeigtHochladen] = useState(false);
 
     // Großes Zuordnungsfenster (Aufteilung nach Positionen), geöffnet aus „Dokument bearbeiten“
     const [zuordnungDokument, setZuordnungDokument] = useState<LieferantDokument | null>(null);
@@ -192,11 +192,11 @@ export default function LieferantDokumenteTab({ lieferantId, lieferantName, doku
                 </div>
                 <Button
                     size="sm"
-                    onClick={() => setShowImportModal(true)}
+                    onClick={() => setZeigtHochladen(true)}
                     className="bg-rose-600 text-white hover:bg-rose-700 ml-4"
                 >
                     <Upload className="w-4 h-4 mr-2" />
-                    Dokument importieren
+                    Dokument hochladen
                 </Button>
             </div>
 
@@ -317,16 +317,17 @@ export default function LieferantDokumenteTab({ lieferantId, lieferantName, doku
                 verlinkt={verlinkt.dokument !== null}
             />
 
-            {/* Dokument Import Modal */}
-            <LieferantDokumentImportModal
-                isOpen={showImportModal}
-                onClose={() => setShowImportModal(false)}
-                lieferantId={lieferantId}
-                onSuccess={(createdDokumente) => {
-                    setDokumente(prev => prependUniqueById(prev, createdDokumente));
-                    void loadDokumente();
-                }}
-            />
+            {zeigtHochladen && (
+                <LieferantHochladenFenster
+                    lieferantId={lieferantId}
+                    onClose={() => setZeigtHochladen(false)}
+                    onGespeichert={(neu) => {
+                        setDokumente(prev => prependUniqueById(prev, [neu]));
+                        // Still: Die Ladeanzeige würde das Fenster mit dem Rest einer Sammel-PDF schließen.
+                        void loadDokumente({ still: true });
+                    }}
+                />
+            )}
 
             {/* Dokument einer Kette zuordnen */}
             {suchKette && (

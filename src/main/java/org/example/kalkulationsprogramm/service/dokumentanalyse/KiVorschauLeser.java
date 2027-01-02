@@ -117,7 +117,8 @@ public class KiVorschauLeser {
 
             // Bereits gezahlt
             if (json.has("bereitsGezahlt") && !json.get("bereitsGezahlt").isNull()) {
-                builder.bereitsGezahlt(json.get("bereitsGezahlt").asBoolean(false));
+                // Unlesbares ist „nicht erkannt“, nicht „nicht bezahlt“
+                builder.bereitsGezahlt(json.get("bereitsGezahlt").asBooleanOpt().orElse(null));
             }
             if (json.has("zahlungsart") && !json.get("zahlungsart").isNull()) {
                 builder.zahlungsart(KiAntwortFelder.normalizeZahlungsart(json.get("zahlungsart").asString("")));

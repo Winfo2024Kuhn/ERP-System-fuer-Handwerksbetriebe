@@ -9,6 +9,8 @@ interface BezahltHakenProps {
     automatischErkannt?: boolean;
     /** Gespeicherte Zahlungsart, für den Hinweis „Beim Eingang als bezahlt markiert (Zahlungsart: …)“. */
     zahlungsart?: string | null;
+    /** Eigene Erklärung, solange die Rechnung noch nicht gespeichert ist. */
+    info?: { hintergrund: string; wirkung: string };
 }
 
 const HINTERGRUND =
@@ -17,12 +19,12 @@ const WIRKUNG =
     'Nimmst du den Haken raus und speicherst, erscheint die Rechnung wieder in den Offenen Posten. Auch ein erneutes Auslesen setzt ihn nicht wieder. Schaltest du „Vorauskasse“ beim Lieferanten ab, ändert das nur neue Rechnungen, bereits eingegangene bleiben, wie sie sind.';
 
 /** Haken „Bereits bezahlt“ einer Lieferantenrechnung samt Erklärung und Hinweis auf automatische Erkennung. */
-export function BezahltHaken({ bezahlt, onChange, disabled, automatischErkannt, zahlungsart }: BezahltHakenProps) {
+export function BezahltHaken({ bezahlt, onChange, disabled, automatischErkannt, zahlungsart, info = { hintergrund: HINTERGRUND, wirkung: WIRKUNG } }: BezahltHakenProps) {
     const art = zahlungsartLabel(zahlungsart);
     return (
         <div className="space-y-1">
             <div className="flex items-center gap-2">
-                <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+                <label className="flex cursor-pointer items-center gap-2 text-sm font-medium max-lg:min-h-11">
                     <input
                         type="checkbox"
                         checked={bezahlt}
@@ -32,7 +34,7 @@ export function BezahltHaken({ bezahlt, onChange, disabled, automatischErkannt, 
                     />
                     <span className={bezahlt ? 'text-rose-700' : 'text-slate-700'}>Bereits bezahlt</span>
                 </label>
-                <HintergrundInfo titel="Bereits bezahlt" hintergrund={HINTERGRUND} wirkung={WIRKUNG} />
+                <HintergrundInfo titel="Bereits bezahlt" {...info} />
             </div>
             {bezahlt && automatischErkannt && (
                 <p className="pl-6 text-xs text-slate-500">

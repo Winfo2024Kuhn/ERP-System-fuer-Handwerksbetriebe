@@ -1,10 +1,11 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../components/ui/toast';
 import { ConfirmProvider } from '../components/ui/confirm-dialog';
+import { eintrag } from '../features/lieferanten/dokumente/hochladen/hochladenTestdaten';
 import BestellungenUebersicht from './BestellungenUebersicht';
 
 vi.mock('../components/ui/PdfCanvasViewer', () => ({
@@ -248,18 +249,35 @@ describe('BestellungenUebersicht – Tabs', () => {
         expect(await screen.findByText('Der Beleg konnte nicht abgehängt werden.')).toBeInTheDocument();
     });
 
-    it('lädt eine Rechnung über das Menü zum jüngsten Lieferschein hoch', async () => {
+    it('lädt eine Rechnung über das Menü zum jüngsten Lieferschein hoch; das Fenster übersteht ein Neuladen der Karten', async () => {
+        vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:http://localhost/datei');
+        vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
         const upload = vi.fn();
+        let karten: unknown[] = [LAUFEND];
+        liefere = () => antwort(karten);
         vi.mocked(fetch).mockImplementation(async (eingabe, init) => {
             const url = new URL(String(eingabe), 'http://localhost');
+            if (url.pathname === `${PFAD}/rechnung-vorgabe`) return ok({ lieferantId: 1, lieferantName: 'Max Mustermann GmbH', bestellDokumentNummer: 'LS-2', bestellDokumentTyp: 'LIEFERSCHEIN', bestellnummer: null });
+            if (url.pathname === '/api/lieferanten/1/dokumente/analyze') return ok([eintrag()]);
             if (url.pathname === `${PFAD}/rechnung-hochladen`) { upload((init?.body as FormData).get('bestellDokumentId')); return ok(dok(99, 'RECHNUNG', 'RE-NEU', vorTagen(0))); }
             return antwortFuer(url);
         });
         zeige();
-        await screen.findByText('Max Mustermann GmbH');
-        await userEvent.upload(screen.getByTestId('rechnung-datei'), new File(['%PDF'], 'rechnung.pdf', { type: 'application/pdf' }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Weitere Aktionen für Max Mustermann GmbH' }));
+        (await screen.findByRole('menuitem', { name: 'Rechnung hochladen' })).focus();
+        await userEvent.keyboard('{Enter}');
+        const fenster = await screen.findByRole('dialog', { name: 'Rechnung hochladen' });
+        await within(fenster).findByRole('button', { name: 'Datei auswählen' });
+        await userEvent.upload(within(fenster).getByLabelText('Rechnungsdatei'), new File(['%PDF'], 'rechnung.pdf', { type: 'application/pdf' }));
+        await within(fenster).findByDisplayValue('RE-4711');
+        karten = [];
+        fireEvent.click(screen.getByRole('button', { name: 'Neu laden', hidden: true }));
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Weitere Aktionen für Max Mustermann GmbH', hidden: true })).toBeNull());
+        expect(within(fenster).getByDisplayValue('RE-4711')).toBeInTheDocument();
+        fireEvent.click(within(fenster).getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(upload).toHaveBeenCalledWith('3'));
-        await waitFor(() => expect(uebersichtAufrufe()).toHaveLength(2));
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        await waitFor(() => expect(uebersichtAufrufe()).toHaveLength(3));
     });
 
     it('„Projekten zuordnen“ nennt die offenen Belege und öffnet die erste offene mit Leiste', async () => {

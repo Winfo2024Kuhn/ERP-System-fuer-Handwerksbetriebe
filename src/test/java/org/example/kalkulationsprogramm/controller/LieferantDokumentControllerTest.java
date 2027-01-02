@@ -99,6 +99,8 @@ class LieferantDokumentControllerTest {
 
     @MockitoBean
     private org.example.kalkulationsprogramm.service.wareneingang.WareneingangSchutz wareneingang;
+    @MockitoBean
+    private org.example.kalkulationsprogramm.service.dokumentanalyse.AngabenSperre angabenSperre;
 
     @MockitoBean
     private DatensatzLockService dokumentLockService;
@@ -190,6 +192,43 @@ class LieferantDokumentControllerTest {
 
             // Geänderte Nummern sofort für die Dokumentenkette nutzen
             verify(verknuepfung).performRelink(dokument);
+        }
+
+        @Test
+        @DisplayName("Schreibt das Auslesen zu lange am Beleg: verständliche Meldung, nichts gespeichert")
+        void auslesenHaeltDenBelegZuLange() throws Exception {
+            rechnungMitNummer("RE-001");
+            org.mockito.Mockito.doThrow(new org.springframework.dao.CannotAcquireLockException("belegt"))
+                    .when(angabenSperre).sperreUndLadeNeu(any());
+
+            mockMvc.perform(put("/api/lieferant-dokumente/1").principal(testAuth())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"typ\": \"RECHNUNG\", \"geschaeftsdaten\": {\"betragBrutto\": 191.00}}"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.message").value(
+                            "Das Dokument wird gerade ausgelesen. Bitte versuch es gleich noch einmal."));
+
+            verify(dokumentRepository, org.mockito.Mockito.never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Art hat sich beim Warten geändert und ist nicht mehr sichtbar: 404, nichts gespeichert")
+        void artNachDemWartenNichtMehrSichtbar() throws Exception {
+            LieferantDokument dokument = rechnungMitNummer("RE-001");
+            given(zugriffService.sichtbareTypen(any(), any()))
+                    .willReturn(Optional.of(java.util.EnumSet.of(LieferantDokumentTyp.RECHNUNG)));
+            org.mockito.Mockito.doAnswer(a -> {
+                dokument.setTyp(LieferantDokumentTyp.GUTSCHRIFT);
+                return null;
+            }).when(angabenSperre).sperreUndLadeNeu(any());
+
+            mockMvc.perform(put("/api/lieferant-dokumente/1").principal(testAuth())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"geschaeftsdaten\": {\"betragBrutto\": 191.00}}"))
+                    .andExpect(status().isNotFound());
+
+            verify(dokumentRepository, org.mockito.Mockito.never()).save(any());
+            verify(geschaeftsdokumentRepository, org.mockito.Mockito.never()).save(any());
         }
 
         private LieferantDokument rechnungMitNummer(String nummer) {

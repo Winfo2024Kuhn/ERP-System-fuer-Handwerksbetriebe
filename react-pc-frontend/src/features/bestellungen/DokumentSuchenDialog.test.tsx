@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../components/ui/toast';
 import { ConfirmProvider } from '../../components/ui/confirm-dialog';
+import { eintrag } from '../lieferanten/dokumente/hochladen/hochladenTestdaten';
 import { DokumentSuchenDialog } from './DokumentSuchenDialog';
 import type { KettenVorschlag, VorschlagsTyp } from './kettenVorschlag';
 import type { KettenDokumentTyp } from './bestellungenListe';
@@ -241,14 +242,26 @@ describe('DokumentSuchenDialog', () => {
         expect(screen.getByText('Noch kein Dokument gewählt.')).toBeInTheDocument();
     });
 
-    it('lädt im Rechnungs-Leerzustand eine Rechnung für das jüngste Bestelldokument hoch', async () => {
-        const mock = antworte({ ok: true, body: [] }, { ok: true, body: { id: 77, typ: 'RECHNUNG' } });
+    it('öffnet im Rechnungs-Leerzustand das Fenster zum Hochladen und meldet erst nach dem Speichern', async () => {
+        vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:http://localhost/datei');
+        vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+        const mock = antworte(
+            { ok: true, body: [] },
+            { ok: true, body: { lieferantId: 3, lieferantName: 'Erika Musterfrau KG', bestellDokumentNummer: 'LS-1', bestellDokumentTyp: 'LIEFERSCHEIN', bestellnummer: null } },
+            { ok: true, body: [eintrag()] },
+            { ok: true, body: { id: 77, typ: 'RECHNUNG' } },
+        );
         const { onVerknuepft } = zeige('RECHNUNG');
-        await screen.findByText('Von Erika Musterfrau KG ist noch keine Rechnung da.');
-        const datei = new File(['%PDF'], 'rechnung.pdf', { type: 'application/pdf' });
-        await userEvent.upload(screen.getByTestId('rechnung-datei'), datei);
+        await userEvent.click(await screen.findByRole('button', { name: 'Rechnung hochladen' }));
+        const fenster = await screen.findByRole('dialog', { name: 'Rechnung hochladen' });
+        await within(fenster).findByRole('button', { name: 'Datei auswählen' });
+        await userEvent.upload(within(fenster).getByLabelText('Rechnungsdatei'), new File(['%PDF'], 'rechnung.pdf', { type: 'application/pdf' }));
+        await within(fenster).findByDisplayValue('RE-4711');
+        expect(onVerknuepft).not.toHaveBeenCalled();
+        await userEvent.click(within(fenster).getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(onVerknuepft).toHaveBeenCalled());
-        const [url, init] = mock.mock.calls[1];
+        expect(aufrufUrl(1)).toBe('/api/bestellungen-uebersicht/rechnung-vorgabe?bestellDokumentId=11');
+        const [url, init] = mock.mock.calls[3];
         expect(url).toBe('/api/bestellungen-uebersicht/rechnung-hochladen');
         expect(((init as RequestInit).body as FormData).get('bestellDokumentId')).toBe('11');
     });

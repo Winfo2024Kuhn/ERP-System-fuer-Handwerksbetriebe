@@ -60,6 +60,24 @@ describe('Seite Belege', () => {
         expect(router.state.location.search).toContain('suche=tank');
     });
 
+    it('öffnet mit „Beleg hochladen“ das Fenster und lädt nach dem Hochladen Liste und Zahlen neu', async () => {
+        vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:http://localhost/datei');
+        vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+        const neu = beleg({ id: 8, kiAnalyseStatus: 'PENDING', seite: 'BELEGE' });
+        const mock = stubbeBelege({
+            liste: () => belegSeite([]),
+            sonst: (url, init) => url.pathname === '/api/buchhaltung/belege' && init?.method === 'POST' || url.pathname.endsWith('/belege/8') ? json(neu) : undefined,
+        });
+        zeige(<BelegeSeite />, '/belege');
+        const zahlen = () => mock.mock.calls.filter(([url]) => String(url).includes('anzahl-eingang')).length;
+        await waitFor(() => expect(zahlen()).toBe(1));
+        fireEvent.click(screen.getByRole('button', { name: 'Beleg hochladen' }));
+        const fenster = await screen.findByRole('dialog', { name: 'Beleg hochladen' });
+        fireEvent.change(within(fenster).getByLabelText('Belegdatei'), { target: { files: [new File(['x'], 'quittung.jpg', { type: 'image/jpeg' })] } });
+        expect(await within(fenster).findByRole('button', { name: 'Angaben selbst eintragen' })).toBeVisible();
+        await waitFor(() => expect(zahlen()).toBe(2));
+    });
+
     it('zeigt ohne Recht den Hinweis statt der Liste', async () => {
         vi.stubGlobal('fetch', vi.fn(async () => json({ message: 'nein' }, 403)));
         zeige(<BelegeSeite />, '/belege');

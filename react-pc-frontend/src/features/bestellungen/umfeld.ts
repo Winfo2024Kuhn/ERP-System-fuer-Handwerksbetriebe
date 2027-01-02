@@ -25,8 +25,8 @@ export interface BestellungsAktionen {
     /** Die Gutschrift gehört nicht zu dieser Rechnung. */
     gutschriftAblehnen: (kette: DokumentenKette, gutschrift: KetteDokument, rechnung: KetteDokument) => void;
     rechnungZurGutschriftSuchen: (kette: DokumentenKette, gutschrift: KetteDokument) => void;
-    /** Nach dem Hochladen einer Rechnung: neu laden. */
-    hochgeladen: () => void;
+    /** Öffnet das Fenster; die Rechnung hängt danach an diesem Bestelldokument. */
+    rechnungHochladen: (bestellDokumentId: number) => void;
 }
 
 /** Was jede Bestellung braucht, egal in welcher Liste und Ansicht sie steht. */

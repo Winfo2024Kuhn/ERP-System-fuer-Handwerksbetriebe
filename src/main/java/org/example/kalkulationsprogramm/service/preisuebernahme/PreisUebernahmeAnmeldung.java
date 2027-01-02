@@ -38,16 +38,22 @@ public class PreisUebernahmeAnmeldung {
      * Preise aus der KI-Auswertung vormerken. Erst beim Speichern liegen
      * Artikelpositionen und Lieferant gleichzeitig vor. Geschrieben
      * werden sie nach dem Commit der laufenden Transaktion.
+     *
+     * <p>Hat ein Mensch die Angaben des Belegs geprüft, zählen seine Art, sein Datum und seine Nummer: Ein falsch
+     * gelesenes Datum würde den Preis sonst verwerfen oder falsch einsortieren.
      */
     public void meldeAusKiErgebnis(LieferantDokument dokument, LieferantGeschaeftsdokument geschaeftsdaten) {
         if (geschaeftsdaten != null && geschaeftsdaten.getAiRawJson() != null) {
+            LieferantGeschaeftsdokument vorhandene = dokument.getGeschaeftsdaten();
+            boolean geprueft = vorhandene != null && vorhandene.istVonHandGeprueft();
+            LieferantGeschaeftsdokument kopf = geprueft ? vorhandene : geschaeftsdaten;
             try {
                 verarbeiteArtikelPositionen(
                         objectMapper.readTree(geschaeftsdaten.getAiRawJson()),
                         dokument.getLieferant(),
-                        geschaeftsdaten.getDetectedTyp(),
-                        geschaeftsdaten.getDokumentDatum(),
-                        geschaeftsdaten.getDokumentNummer());
+                        geprueft ? dokument.getTyp() : geschaeftsdaten.getDetectedTyp(),
+                        kopf.getDokumentDatum(),
+                        kopf.getDokumentNummer());
             } catch (Exception e) {
                 log.warn("Preisuebernahme aus KI-Analyse fehlgeschlagen für Dokument {}: {}",
                         dokument.getId(), e.getClass().getSimpleName());

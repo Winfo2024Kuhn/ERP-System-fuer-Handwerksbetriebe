@@ -6,20 +6,16 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.time.LocalDateTime;
 
 import org.example.kalkulationsprogramm.config.CloudflareAccessJwtFilter;
 import org.example.kalkulationsprogramm.config.FrontendUserDetailsService;
 import org.example.kalkulationsprogramm.config.SecurityConfig;
 import org.example.kalkulationsprogramm.domain.LieferantDokument;
 import org.example.kalkulationsprogramm.domain.LieferantDokumentTyp;
-import org.example.kalkulationsprogramm.domain.Lieferanten;
-import org.example.kalkulationsprogramm.repository.FrontendUserProfileRepository;
 import org.example.kalkulationsprogramm.repository.KostenstelleRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentProjektAnteilRepository;
 import org.example.kalkulationsprogramm.repository.LieferantDokumentRepository;
@@ -29,7 +25,6 @@ import org.example.kalkulationsprogramm.repository.ProjektRepository;
 import org.example.kalkulationsprogramm.service.beleg.BelegZugriff;
 import org.example.kalkulationsprogramm.service.BestellungsUebersichtService;
 import org.example.kalkulationsprogramm.service.KettenVorschlagService;
-import org.example.kalkulationsprogramm.service.LieferantDokumentService;
 import org.example.kalkulationsprogramm.service.RechnungsVorschlagService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -37,14 +32,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /**
- * Abhängen und Rechnung hochladen ändern Daten – nur angemeldet und nur mit
+ * Abhängen und Verknüpfen ändern Daten – nur angemeldet und nur mit
  * CSRF-Token.
  */
 @WebMvcTest(controllers = BestellungsUebersichtController.class)
@@ -67,12 +61,10 @@ class BestellungsUebersichtSecurityTest {
     @MockitoBean private ProjektDokumentRepository projektDokumentRepository;
     @MockitoBean private LieferantDokumentProjektAnteilRepository projektAnteilRepository;
     @MockitoBean private KostenstelleRepository kostenstelleRepository;
-    @MockitoBean private FrontendUserProfileRepository frontendUserProfileRepository;
     @MockitoBean private BelegZugriff belegService;
     @MockitoBean private org.example.kalkulationsprogramm.service.beleg.KostenstellenVorschlag kostenstellenVorschlag;
     @MockitoBean private RechnungsVorschlagService rechnungsVorschlagService;
     @MockitoBean private KettenVorschlagService kettenVorschlagService;
-    @MockitoBean private LieferantDokumentService lieferantDokumentService;
     @MockitoBean private BestellungsUebersichtService bestellungsUebersichtService;
     @MockitoBean private org.example.kalkulationsprogramm.service.LieferantDokumentZuordnungService zuordnungService;
     @MockitoBean private org.example.kalkulationsprogramm.service.LieferantDokumentZugriffService zugriffService;
@@ -119,10 +111,6 @@ class BestellungsUebersichtSecurityTest {
     }
 
     private static final String ABHAENGEN = "/api/bestellungen-uebersicht/abhaengen";
-    private static final String HOCHLADEN = "/api/bestellungen-uebersicht/rechnung-hochladen";
-
-    private final MockMultipartFile pdf = new MockMultipartFile("datei", "rechnung.pdf", "application/pdf",
-            "%PDF-1.7".getBytes());
 
     @Test
     @DisplayName("Abhängen ohne Anmeldung: 401")
@@ -162,45 +150,6 @@ class BestellungsUebersichtSecurityTest {
                 .content("{\"dokumentId\": -1}"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(rechnungsVorschlagService);
-    }
-
-    @Test
-    @DisplayName("Hochladen ohne Anmeldung: 401")
-    void hochladenOhneLogin() throws Exception {
-        mockMvc.perform(multipart(HOCHLADEN).file(pdf).param("bestellDokumentId", "10").with(csrf()))
-                .andExpect(status().isUnauthorized());
-        verifyNoInteractions(lieferantDokumentService);
-    }
-
-    @Test
-    @WithMockUser
-    @DisplayName("Hochladen ohne CSRF-Token: 403")
-    void hochladenOhneCsrf() throws Exception {
-        mockMvc.perform(multipart(HOCHLADEN).file(pdf).param("bestellDokumentId", "10"))
-                .andExpect(status().isForbidden());
-        verifyNoInteractions(lieferantDokumentService);
-    }
-
-    @Test
-    @WithMockUser
-    @DisplayName("Hochladen angemeldet mit CSRF: 200 mit der neuen Rechnung")
-    void hochladenErlaubt() throws Exception {
-        Lieferanten lieferant = new Lieferanten();
-        lieferant.setId(4L);
-        LieferantDokument rechnung = new LieferantDokument();
-        rechnung.setId(77L);
-        rechnung.setTyp(LieferantDokumentTyp.RECHNUNG);
-        rechnung.setLieferant(lieferant);
-        rechnung.setOriginalDateiname("rechnung.pdf");
-        rechnung.setGespeicherterDateiname("x_rechnung.pdf");
-        rechnung.setUploadDatum(LocalDateTime.of(2026, 10, 1, 9, 0));
-        given(lieferantDokumentService.rechnungZuBestellungHochladen(eq(10L), any(), any())).willReturn(rechnung);
-
-        mockMvc.perform(multipart(HOCHLADEN).file(pdf).param("bestellDokumentId", "10").with(csrf()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(77))
-                .andExpect(jsonPath("$.typ").value("RECHNUNG"))
-                .andExpect(jsonPath("$.ausgeblendet").value(false));
     }
 
     // ------------------------------------------------------------ Dokumentrechte
@@ -327,22 +276,6 @@ class BestellungsUebersichtSecurityTest {
                 .content("{\"bestellDokumentId\": 10, \"rechnungDokumentId\": 20}"))
                 .andExpect(status().isNotFound());
         verifyNoInteractions(rechnungsVorschlagService);
-    }
-
-    @Test
-    @WithMockUser
-    @DisplayName("Rechnung hochladen: Bestelldokument nicht sichtbar -> 404; ohne Rechnungs-Recht -> 403")
-    void hochladenNichtSichtbar() throws Exception {
-        given(zugriffService.istSichtbar(eq(10L), any())).willReturn(false);
-        mockMvc.perform(multipart(HOCHLADEN).file(pdf).param("bestellDokumentId", "10").with(csrf()))
-                .andExpect(status().isNotFound());
-
-        given(zugriffService.istSichtbar(eq(10L), any())).willReturn(true);
-        nurSichtbar(LieferantDokumentTyp.LIEFERSCHEIN);
-        mockMvc.perform(multipart(HOCHLADEN).file(pdf).param("bestellDokumentId", "10").with(csrf()))
-                .andExpect(status().isForbidden());
-
-        verifyNoInteractions(lieferantDokumentService);
     }
 
     @Test

@@ -82,6 +82,9 @@ class LieferantenControllerTest {
   @MockitoBean
   private org.example.kalkulationsprogramm.repository.LieferantDokumentPositionRepository positionRepository;
 
+  @MockitoBean
+  private org.example.kalkulationsprogramm.service.AngemeldeterMitarbeiterService angemeldeterMitarbeiter;
+
   @Autowired
   private MockMvc mockMvc;
 
@@ -1001,6 +1004,87 @@ class LieferantenControllerTest {
         .andExpect(status().isConflict());
 
     org.assertj.core.api.Assertions.assertThat(lieferantOrdner(TEST_LIEFERANT_ID)).doesNotExist();
+  }
+
+  @Test
+  @DisplayName("Dokument-Import: Wer hochlaedt, steht am Dokument")
+  void dokumentImportMerktSichWerHochlaedt() throws Exception {
+    when(lieferantenRepository.findById(TEST_LIEFERANT_ID)).thenReturn(Optional.of(lieferant(TEST_LIEFERANT_ID)));
+    when(lieferantDokumentRepository.save(any())).thenAnswer(aufruf -> aufruf.getArgument(0));
+    when(lieferantGeschaeftsdokumentRepository.saveAndFlush(any())).thenAnswer(aufruf -> aufruf.getArgument(0));
+    var mitarbeiter = new org.example.kalkulationsprogramm.domain.Mitarbeiter();
+    var anmeldung = new org.springframework.security.authentication.UsernamePasswordAuthenticationToken("max", null);
+    when(angemeldeterMitarbeiter.handelnderMitarbeiter(anmeldung)).thenReturn(Optional.of(mitarbeiter));
+    var metadata = new MockMultipartFile("metadata", "", MediaType.APPLICATION_JSON_VALUE,
+        "{\"dokumentTyp\":\"RECHNUNG\"}".getBytes());
+
+    mockMvc.perform(multipart("/api/lieferanten/" + TEST_LIEFERANT_ID + "/dokumente/import")
+            .file(new MockMultipartFile("datei", "Rechnung.pdf", "application/pdf", "%PDF-1.4 Muster".getBytes()))
+            .file(metadata).principal(anmeldung))
+        .andExpect(status().isOk());
+
+    var gespeichert = ArgumentCaptor.forClass(LieferantDokument.class);
+    verify(lieferantDokumentRepository, org.mockito.Mockito.atLeastOnce()).save(gespeichert.capture());
+    org.assertj.core.api.Assertions.assertThat(gespeichert.getValue().getUploadedBy()).isSameAs(mitarbeiter);
+  }
+
+  @Test
+  @DisplayName("Dokument-Import: JPG und PNG gehen auch, der Typ vom Browser zaehlt nicht")
+  void dokumentImportMitFoto() throws Exception {
+    when(lieferantenRepository.findById(TEST_LIEFERANT_ID)).thenReturn(Optional.of(lieferant(TEST_LIEFERANT_ID)));
+    when(lieferantDokumentRepository.save(any())).thenAnswer(aufruf -> aufruf.getArgument(0));
+    when(lieferantGeschaeftsdokumentRepository.saveAndFlush(any())).thenAnswer(aufruf -> aufruf.getArgument(0));
+    var metadata = new MockMultipartFile("metadata", "", MediaType.APPLICATION_JSON_VALUE,
+        "{\"dokumentNummer\":\"RE-7\",\"bereitsGezahlt\":null}".getBytes());
+
+    for (var foto : List.of(
+        new MockMultipartFile("datei", "Foto.JPG", "application/octet-stream", new byte[] { (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 1 }),
+        new MockMultipartFile("datei", "Foto.png", "image/png", new byte[] { (byte) 0x89, 'P', 'N', 'G', 1 }))) {
+      mockMvc.perform(multipart("/api/lieferanten/" + TEST_LIEFERANT_ID + "/dokumente/import").file(foto).file(metadata))
+          .andExpect(status().isOk());
+    }
+
+    var daten = ArgumentCaptor.forClass(org.example.kalkulationsprogramm.domain.LieferantGeschaeftsdokument.class);
+    verify(lieferantGeschaeftsdokumentRepository, org.mockito.Mockito.times(2)).saveAndFlush(daten.capture());
+    org.assertj.core.api.Assertions.assertThat(daten.getValue().istVonHandGeprueft()).isTrue();
+    org.assertj.core.api.Assertions.assertThat(daten.getValue().getBezahlt()).isNotEqualTo(Boolean.TRUE);
+  }
+
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(strings = {
+      "{\"dokumentNummer\":\"%s\"}", "{\"bestellnummer\":\"%s\"}", "{\"referenzNummer\":\"%s\"}", "{\"zahlungsart\":\"%s\"}",
+      "{\"betragBrutto\":99999999999}", "{\"betragNetto\":-99999999999}", "{\"skontoProzent\":1000}", "{\"mwstSatz\":101}",
+      "{\"skontoTage\":-1}", "{\"nettoTage\":-1}" })
+  @DisplayName("Dokument-Import: Angaben, die nicht in die Datenbank passen: 400 mit Satz, nichts gespeichert")
+  void dokumentImportMitZuLangenAngaben(String angaben) throws Exception {
+    when(lieferantenRepository.findById(TEST_LIEFERANT_ID)).thenReturn(Optional.of(lieferant(TEST_LIEFERANT_ID)));
+    var datei = new MockMultipartFile("datei", "Rechnung.pdf", "application/pdf", "%PDF-1.4 Muster".getBytes());
+    var metadata = new MockMultipartFile("metadata", "", MediaType.APPLICATION_JSON_VALUE,
+        angaben.formatted("x".repeat(51)).getBytes());
+
+    mockMvc.perform(multipart("/api/lieferanten/" + TEST_LIEFERANT_ID + "/dokumente/import").file(datei).file(metadata))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").isNotEmpty());
+
+    verify(lieferantDokumentRepository, org.mockito.Mockito.never()).save(any());
+  }
+
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(strings = { "analyze", "import" })
+  @DisplayName("Analyse und Import: leere oder andere Datei: 400 mit verstaendlicher Meldung")
+  void falscheDateiIst400(String weg) throws Exception {
+    when(lieferantenRepository.existsById(TEST_LIEFERANT_ID)).thenReturn(true);
+    when(lieferantenRepository.findById(TEST_LIEFERANT_ID)).thenReturn(Optional.of(lieferant(TEST_LIEFERANT_ID)));
+    var metadata = new MockMultipartFile("metadata", "", MediaType.APPLICATION_JSON_VALUE, "{}".getBytes());
+
+    for (var falsch : List.of(new MockMultipartFile("datei", "Rechnung.pdf", "application/pdf", new byte[0]),
+        new MockMultipartFile("datei", "schad.exe", "application/pdf", "MZ".getBytes()),
+        new MockMultipartFile("datei", "getarnt.pdf", "application/pdf", "MZ kein PDF".getBytes()))) {
+      mockMvc.perform(multipart("/api/lieferanten/" + TEST_LIEFERANT_ID + "/dokumente/" + weg).file(falsch).file(metadata))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.message").isNotEmpty());
+    }
+    verifyNoInteractions(dateiablage);
   }
 
   @Test
